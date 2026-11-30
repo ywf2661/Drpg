@@ -23,7 +23,7 @@ import necroPortrait from './assets/sprites/portrait_necromancer.png';
 import { renderer } from './render/render';
 import { edgeLeft } from './render/edge';
 import { prayer } from './render/prayer';
-import { drawHeroPortrait, looksOf, paintPortrait, PORTRAIT, setHeroGear } from './render/sprites';
+import { drawHeroPortrait, drawSavedPortrait, looksOf, paintPortrait, PORTRAIT, setHeroGear } from './render/sprites';
 import type { SoundSettings } from './audio/sound';
 import { formatTime, type Run, type Stats } from './save';
 import { offers, sellPrice, type ShopItem, type Wallet } from './shop';
@@ -145,18 +145,15 @@ export function initHud(h: Handlers) {
   $('#title-new').addEventListener('click', through('new'));
   $('#slots-back').addEventListener('click', () => showScreen('main'));
   $('#title-slots').addEventListener('keydown', (e) => e.key === 'Escape' && showScreen('main'));
-  $('#slot-list').addEventListener('click', (e) => {
-    const btn = (e.target as Element).closest<HTMLButtonElement>('button');
-    if (!btn) return;
-    const n = +btn.dataset.slot!;
+  $('#slot-go').addEventListener('click', () => {
+    const n = chosenSlot;
     const s = slotList[n];
     if (slotMode === 'load') return s && h.resume(n);
     if (s && !confirm(`슬롯 ${n + 1}의 「${s.name}」 기록을 지우고 새로 시작할까요?`)) return;
-    chosenSlot = n;
     nameInput.value = '';
     showScreen('pick');
   });
-  nameInput.addEventListener('keydown', (e) => e.key === 'Enter' && title.querySelector<HTMLElement>(`.class-card[data-cls="${picked}"]`)!.focus());
+  nameInput.addEventListener('keydown', (e) => e.key === 'Enter' && $('#pick-go').click());
   $('#title-sound').addEventListener('click', () => soundBtn.click());
   $('#title-help').addEventListener('click', () => $('#help-btn').click());
   $('#pick-back').addEventListener('click', () => showSlots('new'));
@@ -166,9 +163,7 @@ export function initHud(h: Handlers) {
     if (nameInput.reportValidity()) h.pick(picked, nameInput.value, chosenSlot);
   });
   for (const card of classCards()) {
-    const c = card.dataset.cls as HeroClass;
-    card.querySelector('img')!.src = PORTRAITS[c];
-    card.addEventListener('click', () => selectClass(c));
+    card.addEventListener('click', () => selectClass(card.dataset.cls as HeroClass));
   }
   selectClass(picked);
   const smart = $('#smart-key') as HTMLInputElement;
@@ -230,7 +225,7 @@ export function showLoadError(err: unknown) {
 }
 
 const PORTRAITS: Record<HeroClass, string> = { knight: knightPortrait, wizard: wizardPortrait, ranger: rangerPortrait, necromancer: necroPortrait };
-const classCards = () => title.querySelectorAll<HTMLElement>('.class-card');
+const classCards = () => title.querySelectorAll<HTMLElement>('.class-icon');
 let picked: HeroClass = 'knight';
 const nameInput = $('#pick-name') as HTMLInputElement;
 let slotList: (Run | null)[] = [];
@@ -238,10 +233,18 @@ let slotMode: 'new' | 'load' = 'new';
 let chosenSlot = 0;
 let scene: ReturnType<typeof prayer> | null = null;
 
-// 직업 선택: 고른 판이 넓어지며 설명이 나오고, 아래 버튼으로 시작한다
+// 직업 선택: 왼쪽 작은 아이콘을 고르면 가운데 캐릭터와 설명(아이콘의 data-role·data-desc)이 바뀐다
 function selectClass(c: HeroClass) {
   picked = c;
-  for (const card of classCards()) card.setAttribute('aria-pressed', String(card.dataset.cls === c));
+  for (const card of classCards()) {
+    card.setAttribute('aria-pressed', String(card.dataset.cls === c));
+    if (card.dataset.cls !== c) continue;
+    $('#pick-role').textContent = card.dataset.role!;
+    $('#pick-desc').textContent = card.dataset.desc!;
+  }
+  $('#pick-stage').dataset.cls = c;
+  ($('#pick-hero') as HTMLImageElement).src = PORTRAITS[c];
+  $('#pick-cls').textContent = CLASSES[c].name;
   $('#pick-go').textContent = `${CLASSES[c].name}로 시작`; // 네 직업 이름이 모두 받침 없음
 }
 
@@ -249,27 +252,52 @@ function selectClass(c: HeroClass) {
 function showScreen(which: 'main' | 'slots' | 'pick', focus = true) {
   for (const s of ['main', 'slots', 'pick']) $(`#title-${s}`).hidden = s !== which;
   if (!focus) return;
-  const first = { main: () => $('#title-new'), slots: () => title.querySelector<HTMLElement>('#slot-list button:not(:disabled)')!, pick: () => nameInput }[which]();
+  const first = { main: () => $('#title-new'), slots: () => $('#slot-go'), pick: () => nameInput }[which]();
   first.focus();
 }
 
 const placeOf = (r: Run) => (isHub(r.land) ? LANDS[r.land].name : `${LANDS[r.land].name} ${r.floor}${LANDS[r.land].unit}`);
 
-// 저장 슬롯: 이어하기면 빈 슬롯은 못 고르고, 새 게임이면 찬 슬롯은 덮어쓸지 묻는다
+// 저장 슬롯: 왼쪽 작은 칸을 고르면 가운데에 그 판의 캐릭터(입은 장비 그대로)와 아래 정보. 이어하기면 빈 슬롯은 못 고르고, 새 게임이면 찬 슬롯은 덮어쓸지 묻는다
 function showSlots(mode: 'new' | 'load') {
   slotMode = mode;
   $('#slots-mode').textContent = mode === 'new' ? '새 게임' : '이어하기';
   $('#slot-list').replaceChildren(
     ...slotList.map((r, i) => {
-      const b = document.createElement('button');
-      b.dataset.slot = String(i);
-      b.disabled = mode === 'load' && !r;
-      b.append(Object.assign(document.createElement('b'), { textContent: r ? r.name : `슬롯 ${i + 1}` }));
-      b.append(Object.assign(document.createElement('span'), { textContent: r ? `슬롯 ${i + 1} · ${CLASSES[r.cls].name} Lv ${r.level} · ${placeOf(r)}` : '비어 있음' }));
+      const b = Object.assign(document.createElement('button'), { className: r ? 'slot-pick' : 'slot-pick empty', disabled: mode === 'load' && !r, ariaLabel: `슬롯 ${i + 1}${r ? ` ${r.name}` : ' 비어 있음'}` });
+      if (r) {
+        const c = b.appendChild(document.createElement('canvas'));
+        void drawSavedPortrait(c, r.gear, r.cls, looksOf({ mods: r.mods }), 1);
+      }
+      b.append(Object.assign(document.createElement('span'), { textContent: r ? r.name : '비어 있음' }));
+      b.addEventListener('click', () => selectSlot(i));
       return b;
     }),
   );
+  const first = mode === 'load' ? slotList.findIndex(Boolean) : Math.max(0, slotList.findIndex((r) => !r));
+  selectSlot(first);
   showScreen('slots');
+}
+
+let slotDrawn = 0; // 늦게 끝난 미리보기가 나중에 고른 슬롯 그림을 덮지 않게
+function selectSlot(n: number) {
+  chosenSlot = n;
+  const r = slotList[n];
+  $('#slot-list').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
+  $('#slot-stage').dataset.cls = r?.cls ?? '';
+  $('#slot-no').textContent = `슬롯 ${n + 1}`;
+  $('#slot-name').textContent = r ? r.name : '비어 있음';
+  $('#slot-desc').textContent = r ? `${CLASSES[r.cls].name} · Lv ${r.level}\n${placeOf(r)}\n${gearName('weapon', r.gear.weapon, r.mods.weapon, r.cls)}` : '새 기록을 시작할 수 있다.';
+  $('#slot-go').textContent = slotMode === 'load' ? '이어하기' : r ? '덮어쓰고 새로 시작' : '여기서 새로 시작';
+  const c = $('#slot-hero') as HTMLCanvasElement;
+  const ticket = ++slotDrawn;
+  if (!r) return void Object.assign(c, { width: 0, height: 0 });
+  const off = document.createElement('canvas');
+  void drawSavedPortrait(off, r.gear, r.cls, looksOf({ mods: r.mods }), 8).then(() => {
+    if (ticket !== slotDrawn) return;
+    Object.assign(c, { width: off.width, height: off.height });
+    c.getContext('2d')!.drawImage(off, 0, 0);
+  });
 }
 
 // 첫 화면: 제목·메뉴와 기도하는 자. 저장이 있으면 이어하기를 맨 위에
