@@ -264,6 +264,9 @@ function tickAltars(w: World, hero: Entity) {
   }
 }
 
+// 4구역 웅덩이 섬: 사공이 살아 있으면 그 섬 나루의 배가 묶여 있다(웅덩이에서 뱃사공 결전을 한 번 겪고 간다)
+const pondHeld = (w: World, hero: Entity) => !!w.fm?.mini && Math.hypot(hero.x - w.fm.cx, hero.z - w.fm.cz) <= 13 && w.entities.some((e) => e.skin === 'plague_boatman' && e.state !== 'dead');
+
 // 나룻배(호숫가 섬 나루): 나루 끝 판자 칸에 서면 탄다. 배는 건너편 나루로 FERRY.speed로 가고, 물 위를 누르면 그 줄 위 자리로 앞뒤로 간다(배를 누르면 선다).
 // 끝에 닿으면 그 나루에 내린다(처음 나루로 되돌아가도 내린다). 탄 배는 거기 남고 빈 배는 반대편에 있다 — 그림은 두 배가 엇갈려 지나간다.
 // 건너는 길 중간에 물속 손 하나: 배가 다가오면 FERRY.warn초 예고(붉은 원) 뒤 FERRY.up초 올라와 있고, 그동안 배가 곁을 지나면 마을 사람이 기어오른다.
@@ -277,6 +280,10 @@ function tickFerry(w: World, hero: Entity) {
     for (let line = 0; line < w.ferries.length; line++) {
       const from = w.ferries[line].docks.findIndex(([x, z]) => z * w.grid.w + x === cell);
       if (from < 0) continue;
+      if (pondHeld(w, hero)) {
+        if (!w.combos.some((c) => c.kind === 'ward' && c.age < 0.8)) w.combos.push({ id: w.nextItem++, x: hero.x, z: hero.z, kind: 'ward', age: 0 }); // 사공이 웅덩이에 있는 동안 이 섬의 배는 묶여 있다
+        return;
+      }
       const f = w.ferries[line];
       const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]);
       const [lo, hi] = FERRY.hand;
