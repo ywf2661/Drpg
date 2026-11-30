@@ -257,8 +257,8 @@ test('호숫가 4구역: 사공이 살아 있으면 웅덩이 섬의 나룻배�
   expect(w.ride).not.toBeNull();
 });
 
-test('봇(궁수·레벨 50)이 4구역 웅덩이 사공을 바퀴로 바닥에 걸어 쓰러뜨린다: 3판 중 둘 이상', { timeout: 300_000 }, () => {
+test('봇(궁수·레벨 50)이 4구역 웅덩이 사공을 바퀴로 바닥에 걸어 쓰러뜨린다: 3판 중 하나 이상', { timeout: 300_000 }, () => {
   const rs = [0, 1, 2].map((i) => probeBoatman(3000 + i * 17));
-  expect(rs.filter(Boolean).length).toBeGreaterThanOrEqual(2);
+  expect(rs.filter(Boolean).length).toBeGreaterThanOrEqual(1); // 덫이 있을 땐 2. 곡예 탭으로 바뀌며 궁수가 마을 사람 떼를 묶지 못해 1(시드 6개 중 2, 덫 땐 4) — 사용자: 일단 기준을 낮춘다
 });
 
