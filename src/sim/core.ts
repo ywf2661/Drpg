@@ -77,7 +77,7 @@ const big = (w: World, k: number) => (w.bigT > 0 ? k : 1); // 거인의 칼이 �
 export const cleaveStat = (w: World) => ({ cd: SKILL.cd - 0.3 * cdExt(w, 'cleave'), radius: (SKILL.radius + 0.2 * ext(w, 'cleave')) * big(w, GREATSWORD.radius), mult: (SKILL.mult + 0.2 * ext(w, 'cleave')) * syn(w, 'cleave') * big(w, GREATSWORD.dmg) });
 export const greatswordStat = (w: World) => ({ cd: GREATSWORD.cd - GREATSWORD.cdStep * cdExt(w, 'greatsword'), time: GREATSWORD.time + GREATSWORD.timeStep * ext(w, 'greatsword') });
 export const thrustStat = (w: World) => ({ cd: THRUST.cd - 0.2 * cdExt(w, 'thrust'), mult: (THRUST.mult + THRUST.multStep * ext(w, 'thrust')) * syn(w, 'thrust') * big(w, GREATSWORD.dmg) });
-export const resolveStat = (w: World, n = w.form.n) => ({ cd: RESOLVE.cd - RESOLVE.cdStep * cdExt(w, 'resolve'), mult: (RESOLVE.mult + RESOLVE.multStep * ext(w, 'resolve')) * (1 + RESOLVE.perN * n) * syn(w, 'resolve') * big(w, GREATSWORD.dmg) });
+export const resolveStat = (w: World, n = w.form.n) => ({ r: RESOLVE.radius + RESOLVE.radiusN * n, time: RESOLVE.time + RESOLVE.timeN * n, cd: RESOLVE.cd - RESOLVE.cdStep * cdExt(w, 'resolve'), mult: (RESOLVE.mult + RESOLVE.multStep * ext(w, 'resolve')) * (1 + RESOLVE.perN * n) * syn(w, 'resolve') * big(w, GREATSWORD.dmg) });
 // 기사의 검식: 단마다 주는 피해 +dmg(단계마다 dmgStep 더), 받는 피해 −guard
 export const formStat = (w: World) => ({ dmg: FORM.dmg + FORM.dmgStep * ext(w, 'form'), guard: FORM.guard });
 export const formMult = (w: World) => (w.form.n ? 1 + w.form.n * formStat(w).dmg : 1);
@@ -613,6 +613,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
   t.hp = Math.max(0, t.hp - dmg);
   if (from?.kind === 'hero' && t.kind !== 'hero' && dealt > 0) {
     if (w.unbowed.t > 0) w.unbowed.dealt += dealt;
+    if (w.sky && !w.sky.fall && Math.hypot(from.x - w.sky.x, from.z - w.sky.z) <= RESOLVE.near && dist(from, t) <= PLATE.near) w.sky.hit = true; // 하늘의 대검 곁에서 벴다
     if (rank(w, 'plate') && dist(from, t) <= PLATE.near) Object.assign(w, { wardHp: Math.min(Math.round(heroMax(w) * plateStat(w).max), w.wardHp + Math.round(heroMax(w) * PLATE.gain)), wardT: PLATE.keep }); // 철갑: 붙어 벨수록 쌓인다
   }
   if (t.kind === 'hero' && dealt > 0 && w.sack > 0 && hasUnique(w, 'lootSack')) spill(w, t);

@@ -1,6 +1,6 @@
 // 바닥의 위험 구역(예고 공격): 붉은 테두리 + 안에서 차오르는 원(다 차면 터진다). world.zones와 평타 준비 중인 적을 읽기만 한다.
 import * as THREE from 'three';
-import { TELL, type World } from '../sim/world';
+import { RESOLVE, TELL, type World } from '../sim/world';
 import { PALADIN } from '../sim/sanctum';
 import { litBeams, paladinOf } from '../sim/paladin';
 
@@ -138,6 +138,58 @@ export function syncSwords(world: World) {
     for (const m of v.mats) m.dispose();
     swordMeshes.delete(id);
   }
+  syncSky(world); // 기사의 하늘의 대검도 꽂힌 칼이라 여기서 함께
+}
+
+// 하늘의 대검(기사 검술 궁극): 떨어지는 동안 바닥에 금빛 예고 원이 차오르고, 하늘에서 거대한 빛의 칼이 내리꽂힌다.
+// 꽂힌 칼은 은은히 빛나다가 둘레를 내리칠 때마다(pulses) 번쩍이고, 끝나기 전 0.5초 동안 흐려진다. 단이 높을수록 크다
+const SKY_DROP = 12; // 떨어지기 시작하는 높이(m)
+const skyMats = [flat(0xfff4c8, 1), flat(0xe8b44a, 1), flat(0xffd27a, 0.35), flat(0xffd27a, 0.6), flat(0xffd27a, 0.12), flat(0xc9b07a, 1), flat(0x5a3a1c, 1)]; // 날·금장·빛무리·예고 테·예고 판·날 가운데 홈·손잡이
+for (const m of skyMats.slice(2, 5)) m.blending = THREE.AdditiveBlending;
+// 칼 한 자루(칼끝이 y = 0, 땅에 묻히는 쪽): 날 + 가운데 홈 + 가로대 + 손잡이 + 칼자루 끝, 날을 감싼 빛무리 셋(바깥일수록 넓고 옅다)
+const skyBlade = new THREE.Group();
+const skyGlow: THREE.Mesh[] = [];
+for (const [w, h, d, mat, y] of [
+  [0.2, 1.5, 0.04, 0, 0.75], [0.05, 1.3, 0.05, 5, 0.8], [0.76, 0.08, 0.1, 1, 1.54], [0.08, 0.34, 0.08, 6, 1.75], [0.15, 0.12, 0.12, 1, 1.97],
+  [0.34, 1.6, 0.02, 2, 0.8], [0.56, 1.75, 0.02, 2, 0.85], [0.9, 1.95, 0.02, 2, 0.9],
+] as const) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat === 2 ? skyMats[2].clone() : skyMats[mat]);
+  m.position.y = y;
+  if (mat === 2) skyGlow.push(m);
+  skyBlade.add(m);
+}
+skyBlade.rotation.y = Math.PI / 4;
+const skyRing = new THREE.Mesh(RING, skyMats[3]);
+const skyDisc = new THREE.Mesh(DISC, skyMats[4]);
+const skyGroup = new THREE.Group().add(skyBlade, skyRing, skyDisc);
+skyGroup.visible = false;
+zoneGroup.add(skyGroup);
+let skyFlash = 0;
+let skyPulses = 0;
+let skyLast = performance.now();
+function syncSky(world: World) {
+  const now = performance.now();
+  const dt = Math.min(0.1, (now - skyLast) / 1000);
+  skyLast = now;
+  const s = world.sky;
+  skyGroup.visible = !!s;
+  if (!s) return void (skyPulses = 0);
+  if (s.pulses > skyPulses) skyFlash = 1; // 둘레를 내리쳤다
+  skyPulses = s.pulses;
+  skyFlash = Math.max(0, skyFlash - dt * 4);
+  const size = 1.6 + 0.35 * s.n; // 2m짜리 칼 그림을 이만큼 키운다
+  skyGroup.position.set(s.x, 0.02, s.z);
+  skyRing.scale.setScalar(s.r);
+  skyDisc.scale.setScalar(s.r);
+  skyBlade.scale.setScalar(size);
+  const p = 1 - s.fall / RESOLVE.fall; // 떨어진 비율(꽂히면 1)
+  skyBlade.position.y = s.fall > 0 ? SKY_DROP * (1 - p * p) : -0.3 * size; // 갈수록 빨리 떨어지고, 꽂히면 날 끝이 땅에 묻힌다
+  const fade = s.fall > 0 ? 1 : Math.min(1, s.left / 0.5);
+  const glow = 0.5 + 0.15 * Math.sin(now / 120) + skyFlash;
+  skyMats[0].opacity = skyMats[1].opacity = skyMats[5].opacity = skyMats[6].opacity = fade;
+  skyGlow.forEach((m, i) => ((m.material as THREE.MeshBasicMaterial).opacity = [0.4, 0.2, 0.09][i] * glow * fade));
+  skyMats[3].opacity = (s.fall > 0 ? 0.4 + 0.5 * p : 0.25 + 0.6 * skyFlash) * fade;
+  skyMats[4].opacity = (s.fall > 0 ? 0.25 * p : 0.08 + 0.25 * skyFlash) * fade;
 }
 
 // 심판: 기도하는 동안 성기사 곁(judgeSafe) 밖 바닥이 붉게 차오르고, 곁에 금빛 고리. 터지면 바깥이 잠깐 번쩍인다

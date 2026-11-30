@@ -1,6 +1,6 @@
 // 특수 행동: 주인공 스킬(가르기·돌진 베기), 보스 돌진, 해골 왕 소환, 마법사 물러나기, 화살·화염구.
 import { findPath, seeThrough, walkable, type Cell } from './path';
-import { PUDDLE, THRUST, RESOLVE, FORM, REEL, RADIUS, FINALE, ARCHER, AXE, BOUNCE, CHAIN_AXE, CHARGE, DASH, DT, GREATSWORD, FIREBALL, KEY_CD, KING, KNOCK, MAGE, METEOR, PIERCE, RANGER, REPATH, ROLL, GLIDE, SHOUT, SKILL, SLAM, STATS, TRAIL, TREASURE, WIZ, type Entity, type Shot, type World, HIT } from './rules';
+import { PUDDLE, THRUST, RESOLVE, REEL, RADIUS, FINALE, ARCHER, AXE, BOUNCE, CHAIN_AXE, CHARGE, DASH, DT, GREATSWORD, FIREBALL, KEY_CD, KING, KNOCK, MAGE, METEOR, PIERCE, RANGER, REPATH, ROLL, GLIDE, SHOUT, SKILL, SLAM, STATS, TRAIL, TREASURE, WIZ, type Entity, type Shot, type World, HIT } from './rules';
 import { fireBurst, magicHit, stun } from './wizard';
 import { arrowHit, landed } from './ranger';
 import { landSword } from './paladin';
@@ -169,40 +169,52 @@ export function thrustStep(hero: Entity) {
   Object.assign(hero, { phase: 'none', state: 'idle', attackT: 0 });
 }
 
-// 결단의 일격: 칼을 높이 들어 내리친다(가르기처럼 휘두르고 HIT_AT에 resolveHit). 쌓인 기사의 검식 단을 모두 실어 쓴다
+// 하늘의 대검: 조준점(RESOLVE.range 안, 없으면 가까운 적, 그것도 없으면 앞 2m)에 RESOLVE.fall초 뒤 빛의 칼이 꽂힌다(tickSky). 쌓인 기사의 검식 단을 모두 싣는다
 export function resolve(w: World, hero: Entity, x?: number, z?: number): number {
-  swingCleave(w, hero, x, z); // 사슬 도끼를 배워도 휘두르기
-  w.slash = 'resolve';
-  w.resolveN = w.form.n;
-  w.form.n = 0;
-  return resolveStat(w, w.resolveN).cd;
-}
-// 앞쪽 반원을 내리친다(단이 높을수록 세다). 3단이면 앞쪽 일직선으로 땅이 갈라지며 맞은 적이 기절. 단을 실었으면 바닥의 칼선도 함께 베인다
-export function resolveHit(w: World, hero: Entity) {
-  const n = w.resolveN;
+  const near = w.entities.filter((e) => e !== hero && e.state !== 'dead' && dist(e, hero) <= RESOLVE.range).sort((a, b) => dist(a, hero) - dist(b, hero))[0];
+  let [tx, tz] = x !== undefined && z !== undefined ? [x, z] : near ? [near.x, near.z] : [hero.x + Math.sin(hero.facing) * 2, hero.z + Math.cos(hero.facing) * 2];
+  const d = Math.hypot(tx - hero.x, tz - hero.z);
+  if (d > RESOLVE.range) [tx, tz] = [hero.x + ((tx - hero.x) * RESOLVE.range) / d, hero.z + ((tz - hero.z) * RESOLVE.range) / d];
+  if (d > 1e-6) hero.facing = Math.atan2(tx - hero.x, tz - hero.z);
+  const n = w.form.n;
   const st = resolveStat(w, n);
-  const [fx, fz] = [Math.sin(hero.facing), Math.cos(hero.facing)];
-  const hit: Entity[] = [];
-  for (const e of w.entities) {
-    if (e === hero || e.state === 'dead') continue;
-    const [dx, dz] = [e.x - hero.x, e.z - hero.z];
-    if (Math.hypot(dx, dz) > RESOLVE.radius + RADIUS || dx * fx + dz * fz < 0 || !clearLine(w, hero, e)) continue;
-    skillHit(w, e, Math.round(roll(w, hero) * st.mult));
-    hit.push(e);
-    stagger(w, e);
-  }
-  if (n >= FORM.max) {
-    for (const e of lineFoes(w, hero, RESOLVE.len, RESOLVE.width)) {
-      skillHit(w, e, Math.round(roll(w, hero) * RESOLVE.split * syn(w, 'resolve')));
+  w.sky = { x: tx, z: tz, fall: RESOLVE.fall, left: st.time, r: st.r, n, cd: 0, hit: false, pulses: 0 };
+  w.form.n = 0;
+  w.casts++; // 칼을 하늘로 드는 동작
+  return st.cd;
+}
+
+// 하늘의 대검 한 틱: 떨어지는 중이면 기다렸다가 꽂히며 둘레의 적에게 피해·기절·밀어냄(단을 실었으면 바닥 칼선도 베인다).
+// 꽂혀 있는 동안 주인공이 곁(RESOLVE.near)에서 적을 베면(core의 hurt가 hit) 칼도 둘레를 내리친다
+export function tickSky(w: World, hero: Entity) {
+  const s = w.sky!;
+  const around = () => w.entities.filter((e) => e !== hero && e.state !== 'dead' && Math.hypot(e.x - s.x, e.z - s.z) <= s.r + RADIUS);
+  if (s.fall > 0) {
+    if ((s.fall -= DT) > 1e-9) return;
+    s.fall = 0;
+    const st = resolveStat(w, s.n);
+    const hit = around();
+    for (const e of hit) {
+      skillHit(w, e, Math.round(roll(w, hero) * st.mult));
       stun(e, RESOLVE.stun);
-      if (!hit.includes(e)) hit.push(e);
+      const r = Math.hypot(e.x - s.x, e.z - s.z);
+      knock(w, e, r > 1e-6 ? (e.x - s.x) / r : 1, r > 1e-6 ? (e.z - s.z) / r : 0, KNOCK.shout);
     }
-    w.cutFx = { n: w.cutFx.n + 1, seg: [hero.x, hero.z, hero.x + fx * RESOLVE.len, hero.z + fz * RESOLVE.len], full: true };
+    w.blasts.push({ id: w.nextItem++, x: s.x, z: s.z, r: s.r, age: 0, kind: 'slam' });
+    if (s.n > 0) snapAll(w, hero);
+    temper(w, hero, hit);
+    w.shouts++; // 땅 울림 그림·소리
+    s.hit = false;
+    return;
   }
-  if (n > 0) snapAll(w, hero);
-  temper(w, hero, hit);
-  w.cleaves++;
-  w.resolveN = 0;
+  s.cd = Math.max(0, s.cd - DT);
+  if (s.hit && !s.cd) {
+    for (const e of around()) skillHit(w, e, Math.round(roll(w, hero) * RESOLVE.pulse * syn(w, 'resolve')));
+    w.blasts.push({ id: w.nextItem++, x: s.x, z: s.z, r: s.r, age: 0, kind: 'slam' });
+    Object.assign(s, { cd: RESOLVE.every, pulses: s.pulses + 1 });
+  }
+  s.hit = false; // 칼이 내리친 피해로는 다시 켜지지 않게, 내리친 뒤에 끈다
+  if ((s.left -= DT) <= 0) w.sky = null;
 }
 
 // 거인의 칼: time초 동안 칼이 커진다(평타·가르기·찌르기가 넓고 세지고 느려진다 — core의 수치·bigSweep)

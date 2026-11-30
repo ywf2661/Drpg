@@ -494,15 +494,15 @@ export type World = {
   unbowed: { t: number; dealt: number }; // 불굴(철벽 궁극): 남은 시간(초), 그동안 준 피해
   auraT: number; // 눈보라 남은 시간(초)
   auraAcc: number; // 눈보라 다음 타격까지 쌓인 시간
-  slash: 'cleave' | 'mark' | 'resolve'; // 지금 휘두르는 베기 종류(가르기·그어두기·결단의 일격)
+  slash: 'cleave' | 'mark'; // 지금 휘두르는 베기 종류(가르기·그어두기)
   edgeSwings: number; // 충전을 쓴 휘두름 수(렌더용: 불티)
   edgeSlashes: number; // 해방 참격 수(렌더·소리용)
   edgeHits: EdgeHit[]; // 강화 효과를 받은 적(렌더·소리용, TEMPER.hitAge초)
   edge: { kind: 'flame' | 'frost' | 'both' | null; left: number; t: number }; // 칼 강화(벼림): 종류, 남은 충전, 해방 남은 시간(초)
   form: { last: SkillId | null; t: number; n: number }; // 연계: 마지막에 쓴 검술·발도 스킬, 이어 쓸 수 있는 남은 시간(초), 기사의 검식 단(0~FORM.max)
-  resolveN: number; // 지금 휘두르는 결단의 일격에 실은 단
+  sky: { x: number; z: number; fall: number; left: number; r: number; n: number; cd: number; hit: boolean; pulses: number } | null; // 하늘의 대검: 자리, 떨어지기까지 남은 시간(0 = 꽂힘), 서 있을 남은 시간, 반경, 실은 단, 다음 내리치기까지, 곁에서 벴나, 내리친 수(그림)
   bigT: number; // 거인의 칼 남은 시간(초)
-  cutFx: { n: number; seg: [number, number, number, number]; full: boolean }; // 찌르기·결단의 일격 칼끝 빛줄기(렌더·소리용): 횟수, 직선, 굵은 줄기(무겁게)인가
+  cutFx: { n: number; seg: [number, number, number, number]; full: boolean }; // 찌르기 칼끝 빛줄기(렌더·소리용): 횟수, 직선, 굵은 줄기(무겁게)인가
   reeled: Record<number, number>; // 휘청인 무거운 적(id) → 다시 휘청일 수 있을 때까지 남은 시간
   impacts: number; // 스킬이 적을 맞힌 누적 횟수(렌더용: 멈춤·흔들림)
 };
@@ -831,11 +831,12 @@ export const CHAIN_AXE = { speed: 32, back: 24, range: 6, grow: 0.5, hold: 1, st
 // 검술 탭 연계(2026-11-30, 설계: docs/superpowers/specs/2026-11-30-knight-sword-combo-design.md)
 // 기사의 검식(패시브): 검술·발도 스킬을 window초 안에 다른 스킬로 이어 쓰면 단 +1(최대 max). 단마다 피해 +dmg, 받는 피해 −guard(단계마다 dmgStep 더). 발도 칼선은 단마다 한 줄 더(gap m 간격)
 export const FORM = { window: 2, max: 3, dmg: 0.15, dmgStep: 0.02, guard: 0.1, gap: 0.35 };
-export const FORM_SKILLS: SkillId[] = ['cleave', 'thrust', 'mark', 'graze', 'flash']; // 단을 올리는 스킬(결단의 일격은 단을 쓴다)
+export const FORM_SKILLS: SkillId[] = ['cleave', 'thrust', 'mark', 'graze', 'flash']; // 단을 올리는 스킬(하늘의 대검은 단을 쓴다)
 // 찌르기(검술 2): 재사용, 내디디는 거리(가르기 뒤 2초 안이면 far), 미끄러지는 속도, 칼끝이 닿는 길이(내디딘 끝에서 더), 폭, 배율(단계마다 +multStep)
 export const THRUST = { cd: 3, step: 1, far: 3, speed: 16, reach: 1.6, width: 1, mult: 1.6, multStep: 0.25 };
-// 결단의 일격(검술 궁극): 재사용(단계마다 −cdStep), 내리치는 반원 반경, 배율(단마다 +perN), 3단이면 앞쪽 일직선 땅 가르기(길이·폭·배율·기절)
-export const RESOLVE = { cd: 12, cdStep: 0.5, radius: 2.2, mult: 2.5, multStep: 0.3, perN: 0.6, len: 7, width: 1.4, split: 3, stun: 1.5 };
+// 하늘의 대검(검술 궁극, 2026-12-01 결단의 일격을 바꿈): 재사용(단계마다 −cdStep), 조준 거리, 떨어지는 시간, 반경(단마다 +radiusN), 꽂힐 때 배율(단계마다 +multStep, 단마다 +perN), 기절,
+// 서 있는 시간(단마다 +timeN), 주인공이 near m 안에서 적을 베면 칼도 둘레를 pulse 배율로 내리친다(every초에 한 번까지)
+export const RESOLVE = { cd: 12, cdStep: 0.5, range: 6, fall: 0.5, radius: 2, radiusN: 0.4, mult: 2.5, multStep: 0.3, perN: 0.6, stun: 1.5, time: 3, timeN: 1, near: 3, pulse: 0.6, every: 0.5 };
 // 거인의 칼(전설 「거인의 대검」): 재사용(단계마다 −cdStep), 지속(단계마다 +timeStep), 가르기 범위·피해 배율, 평타 간격 배율,
 // 평타 반원 반경, 맞은 적 밀어내기(m), 5단계 끝 한 바퀴 반경·배율
 export const GREATSWORD = { cd: 20, cdStep: 1, time: 6, timeStep: 0.5, radius: 1.8, dmg: 1.5, slow: 1.4, sweep: 2.5, knock: 1.5, finaleR: 3.5, finale: 3 };

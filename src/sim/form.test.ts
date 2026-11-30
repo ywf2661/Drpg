@@ -1,4 +1,4 @@
-// 기사 검술 연계: 찌르기(가르기 뒤 2초 안이면 파고든다), 기사의 검식(연계 단), 결단의 일격(단을 실어 내리친다)
+// 기사 검술 연계: 찌르기(가르기 뒤 2초 안이면 파고든다), 기사의 검식(연계 단), 하늘의 대검(단을 실어 빛의 칼을 꽂는다)
 import { expect, test } from 'vitest';
 import { createWorld, DT, FORM, formMult, hurt, RESOLVE, step, THRUST, useClass, type Command, type SkillId, type World } from './world';
 
@@ -6,7 +6,7 @@ const run = (w: World, sec: number, cmds: Command[] = []) => {
   step(w, cmds);
   for (let i = Math.round(sec / DT) - 1; i > 0; i--) step(w, []);
 };
-// 기사: Q 가르기, W 찌르기, E 그어두기, R 결단의 일격. 적은 체력이 크다(stun이면 제자리에 서 있다)
+// 기사: Q 가르기, W 찌르기, E 그어두기, R 하늘의 대검. 적은 체력이 크다(stun이면 제자리에 서 있다)
 const make = (map: string[], more: Partial<Record<SkillId, number>> = {}, stun = true) => {
   const w = createWorld(1, map);
   useClass(w, 'knight');
@@ -86,28 +86,47 @@ test('기사의 검식: 단마다 주는 피해 +15%, 받는 피해 −10%', () 
   expect(hp - hero.hp).toBeLessThan(plain);
 });
 
-test('결단의 일격: 단이 높을수록 세고, 단을 다 쓴다. 3단이면 앞쪽 일직선 땅 가르기로 먼 적도 맞고 기절한다', () => {
+test('하늘의 대검: 조준한 자리에 잠시 뒤 꽂혀 둘레의 적이 맞고 기절한다. 단이 높을수록 크고 세고, 단을 다 쓰고, 시간이 지나면 사라진다', () => {
   const hit = (n: number) => {
-    const w = make(['Hm....m.'], { form: 1 }, false);
+    const w = make(['H....m..m']);
     w.form = { last: 'cleave', t: 1, n };
-    run(w, 0.6, [{ type: 'throw', x: 7.5, z: 0.5 }]);
+    w.entities[1].stunT = 0; // 기절하는지 보려고 하나만 풀어 둔다
+    step(w, [{ type: 'throw', x: 5.5, z: 0.5 }]);
+    expect(lost(w, 1)).toBe(0); // 아직 떨어지는 중
+    run(w, RESOLVE.fall + 0.05);
     return w;
   };
   const [zero, three] = [hit(0), hit(3)];
+  expect(lost(zero, 1)).toBeGreaterThan(0);
+  expect(zero.entities[1].stunT).toBeGreaterThan(RESOLVE.stun - 0.1);
   expect(lost(three, 1)).toBeGreaterThan(lost(zero, 1) * 2);
   expect(three.form.n).toBe(0);
-  expect(lost(zero, 2)).toBe(0); // 먼 적: 내리치는 반원 밖
+  expect(lost(zero, 2)).toBe(0); // 3m 떨어진 적: 단 0의 칼은 안 닿고 3단의 큰 칼은 닿는다
   expect(lost(three, 2)).toBeGreaterThan(0);
-  expect(three.entities[2].stunT).toBeGreaterThan(RESOLVE.stun - 0.6);
+  expect(zero.sky).not.toBeNull();
+  run(zero, RESOLVE.time + 0.1);
+  expect(zero.sky).toBeNull();
 });
 
-test('발도 덤: 연계 중의 그어두기는 단마다 칼선이 한 줄 더, 단을 실은 결단의 일격은 바닥의 칼선을 함께 벤다', () => {
+test('하늘의 대검: 꽂힌 칼 곁에서 적을 베면 칼도 둘레를 함께 내리친다', () => {
+  const after = (attack: boolean) => {
+    const w = make(['Hm.m....']);
+    run(w, RESOLVE.fall + 0.05, [{ type: 'throw', x: 3, z: 0.5 }]); // 칼이 주인공 2.5m 앞에 꽂힌다
+    const before = lost(w, 2);
+    run(w, 1.5, attack ? [{ type: 'attack', targetId: 1 }] : []);
+    return lost(w, 2) - before; // 주인공 칼이 안 닿는 적
+  };
+  expect(after(false)).toBe(0);
+  expect(after(true)).toBeGreaterThan(0);
+});
+
+test('발도 덤: 연계 중의 그어두기는 단마다 칼선이 한 줄 더, 단을 실은 하늘의 대검은 바닥의 칼선을 함께 벤다', () => {
   const w = make(['H.m.....'], { form: 1 });
   w.form = { last: 'cleave', t: 1, n: 1 };
-  run(w, 0.5, [{ type: 'shout' }]); // 그어두기: 단 2가 되어 칼선 셋
+  run(w, 0.35, [{ type: 'shout' }]); // 그어두기: 단 2가 되어 칼선 셋
   expect(w.form.n).toBe(2);
   expect(w.cuts.filter((c) => c.src === 'mark')).toHaveLength(3);
-  run(w, 0.45, [{ type: 'throw' }]); // 칼선이 베이기(1초) 전에 내리친다
+  run(w, RESOLVE.fall + 0.05, [{ type: 'throw', x: 2.5, z: 0.5 }]); // 칼선이 베이기(1초) 전에 꽂힌다
   expect(w.cuts).toEqual([]);
   expect(w.snapped.filter((c) => c.src === 'mark')).toHaveLength(3);
 });
