@@ -1,6 +1,6 @@
 // 궁수 곡예 탭: 갈고리 화살·공중제비 사격·기세·숨 멈춤. 설계: docs/superpowers/specs/2026-11-27-acrobat-tab-design.md
 import { expect, test } from 'vitest';
-import { createWorld, DT, GRAPPLE, MOMENTUM, setLevel, step, useClass, type Command, type SkillId, type World } from './world';
+import { createWorld, DT, GRAPPLE, MOMENTUM, ROLL, setLevel, step, useClass, type Command, type SkillId, type World } from './world';
 import { walkable } from './path';
 import { hurt, roll } from './core';
 import { grappleStat, shaft } from './ranger';
@@ -355,4 +355,45 @@ test('갈고리: 물 건너 큰 적에게 날아가다 물 앞에서 막히면 �
   run(w, 1, [{ type: 'dash', x: boss.x, z: boss.z }]);
   run(w, 90);
   expect(boss.hp).toBe(boss.maxHp);
+});
+
+test('구르기가 도중에 끊겨도 다음 구르기는 평소 속도이고 공중제비 화살이 남지 않는다', () => {
+  const w = flipper(['............', '.....H......'], 5);
+  run(w, 1, [{ type: 'shout', x: 11, z: 1.5 }]);
+  Object.assign(hero(w), { phase: 'none', state: 'idle' }); // 다른 기믹이 끊었다
+  w.rollSpeed = GRAPPLE.speed;
+  const x0 = hero(w).x;
+  run(w, 1, [{ type: 'roll', x: 0, z: 1.5 }]);
+  run(w, 5);
+  expect(x0 - hero(w).x).toBeLessThan(ROLL.speed * 6 * DT + 0.05);
+  for (let i = 0; i < 60; i++) step(w, []);
+  expect(w.shots.filter((s) => s.kind === 'pierce')).toHaveLength(0);
+});
+
+test('숨 멈춤이 저절로 풀려도 하얗게 번쩍인다', () => {
+  const w = breather(['H.....m']);
+  run(w, 1, [{ type: 'throw' }]);
+  let flashed = false;
+  for (let i = 0; i < 200; i++) step(w, []), (flashed ||= w.breathFlash > 0);
+  expect(flashed).toBe(true);
+});
+
+test('숨 멈춤: 갈고리로 끌려가는 중에도 다시 누르면 풀린다', () => {
+  const w = breather(['H.......#']);
+  run(w, 1, [{ type: 'throw' }]);
+  run(w, 1, [{ type: 'dash', x: 8.5, z: 0.5 }]);
+  for (let i = 0; i < 40 && hero(w).phase !== 'roll'; i++) step(w, []);
+  expect(hero(w).phase).toBe('roll');
+  run(w, 1, [{ type: 'throw' }]);
+  expect(w.slowT).toBe(0);
+});
+
+test('배 위에서는 갈고리·공중제비를 쓰지 않는다', () => {
+  const w = ranger(['H.......#'], { flip: 1 });
+  w.keys.shout = 'flip';
+  w.ride = { ...(w.ride ?? {}) } as never;
+  run(w, 1, [{ type: 'dash', x: 8.5, z: 0.5 }]);
+  run(w, 1, [{ type: 'shout', x: 8.5, z: 0.5 }]);
+  expect(w.grapple).toBeNull();
+  expect(hero(w).phase).toBe('none');
 });

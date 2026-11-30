@@ -214,9 +214,9 @@ export function worldTurn(w: World): boolean {
 export function step(w: World, cmds: Command[]): void {
   const hero = w.entities[0];
   if (hero.state === 'dead') w.slowT = 0;
-  const turn = worldTurn(w); // 주인공 몫(대기·입력·주인공 행동·갈고리)은 매 틱, 나머지는 turn일 때만
-  w.slowT = Math.max(0, w.slowT - DT);
   w.breathFlash = Math.max(0, w.breathFlash - DT);
+  const turn = worldTurn(w); // 주인공 몫(대기·입력·주인공 행동·갈고리)은 매 틱, 나머지는 turn일 때만
+  if (w.slowT > 0 && (w.slowT = Math.max(0, w.slowT - DT)) === 0) w.breathFlash = 0.3; // 저절로 풀려도 번쩍인다
   gearKeys(w); // 전설 스킬: 장비를 바꾸는 길이 여럿이라 여기 한 곳에서 칸을 맞춘다
   w.skillCd = Math.max(0, w.skillCd - DT);
   w.dashCd = Math.max(0, w.dashCd - DT);
@@ -466,6 +466,8 @@ function command(w: World, hero: Entity, c: Command) {
   if (w.ride && c.type === 'move') return steerBoat(w, c.x, c.z); // 배 위: 누른 곳으로 배를 몬다
   if (w.ride && (c.type === 'amove' || c.type === 'open' || c.type === 'take' || c.type === 'roll')) return; // 그 밖엔 공격·스킬만
   const going = c.type === 'move' || c.type === 'amove' || c.type === 'attack' || c.type === 'open' || c.type === 'take';
+  const bk = CMD_KEY[c.type];
+  if (bk && w.slowT > 0 && w.keys[bk] === 'breath') return releaseBreath(w, bk); // 숨 멈춤: 끌려가거나 도는 중에도 다시 누르면 풀린다
   if (hero.phase !== 'none' || (going && (w.castT > 0 || (hero.state === 'attack' && hero.skill)))) {
     // 돌진·구르기 중에는 물약 말고는 못 하고, 스킬 시전 중에는 못 움직인다. 이동·공격은 마지막 것을 기억했다가 끝나면 따른다
     if (going) w.queued = c;
@@ -522,7 +524,8 @@ function cast(w: World, hero: Entity, c: Command) {
   }
   const key = CMD_KEY[c.type];
   const id = key && w.keys[key];
-  if (key && id === 'breath' && w.slowT > 0) return releaseBreath(w, key); // 숨 멈춤 중 다시 누르면 바로 풀린다
+  if (key && id === 'breath' && w.slowT > 0) return releaseBreath(w, key);
+  if (w.ride && (id === 'grapple' || id === 'flip')) return; // 배 위에서는 날아가거나 구르지 않는다 // 숨 멈춤 중 다시 누르면 바로 풀린다
   const pulling = id === 'cleave' && !!hookStuck(w); // 거대적에 박힌 사슬을 당겨 날아간다: 재사용 대기·기력과 상관없이, 기력도 안 든다
   if (!key || !id || !rank(w, id) || (w[KEY_CD[key]] > 0 && !pulling)) return; // 빈 칸·재사용 대기 중
   if (!canAfford(w, id) && !pulling) return; // 기력·마나 부족

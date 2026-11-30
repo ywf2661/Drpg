@@ -437,6 +437,7 @@ export function rollStart(w: World, hero: Entity, x?: number, z?: number) {
   if (hasUnique(w, 'runnerBoots')) decoy(w, hero.x, hero.z); // 도망자의 장화: 구른 자리에 허수아비
   Object.assign(hero, { phase: 'roll', phaseT: hasUnique(w, 'flowWings') ? GLIDE.dist : ROLL.dist, dx, dz, state: 'move', path: [], attackT: 0, skill: false, repathT: 0, facing: Math.atan2(dx, dz) });
   w.rollCd = ROLL.cd;
+  [w.rollSpeed, w.flipFrom, w.kick] = [0, null, null]; // 끊긴 갈고리·공중제비가 남긴 것을 지운다
   w.trail = emberLine(w, hero.x, hero.z); // 불꽃 걸음: 구르며 늘어나는 불길
 }
 

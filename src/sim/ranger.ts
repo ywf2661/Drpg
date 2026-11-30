@@ -139,6 +139,7 @@ const big = (e: Entity) => heavy(e) || e.kind === 'warrior' || e.elite;
 function haul(w: World, hero: Entity, tx: number, tz: number, speed = GRAPPLE.speed) {
   const d = Math.hypot(tx - hero.x, tz - hero.z);
   if (d < 0.05) return landed(w, hero);
+  w.flipFrom = null;
   Object.assign(hero, { phase: 'roll', phaseT: d, dx: (tx - hero.x) / d, dz: (tz - hero.z) / d, state: 'move', path: [], attackT: 0, skill: false, repathT: 0 });
   w.rollSpeed = speed;
 }
@@ -167,7 +168,7 @@ export function tickGrapple(w: World, hero: Entity) {
     const d = Math.hypot(g.x - hero.x, g.z - hero.z);
     for (let k = 0; k <= d; k += 0.25) {
       const [px, pz] = [g.x - g.dx * k, g.z - g.dz * k];
-      if (walkable(w.grid, Math.floor(px), Math.floor(pz))) return haul(w, hero, px, pz);
+      if (walkable(w.grid, Math.floor(px), Math.floor(pz))) return (w.kick = null), haul(w, hero, px, pz);
     }
     return;
   }
@@ -191,6 +192,7 @@ export function tickGrapple(w: World, hero: Entity) {
 export function flip(w: World, hero: Entity, x?: number, z?: number): number {
   const st = flipStat(w);
   const [dx, dz] = aimDir(w, hero, PIERCE.aim, x, z);
+  [w.rollSpeed, w.kick] = [0, null];
   Object.assign(hero, { phase: 'roll', phaseT: FLIP.dist, dx: -dx, dz: -dz, state: 'move', path: [], attackT: 0, skill: false, repathT: 0, facing: Math.atan2(dx, dz) });
   w.volleys.push({ x: hero.x, z: hero.z, r: FLIP.radius, t: FLIP.delay, left: 1, mult: st.mult, later: st.mult, blast: 'rain' });
   w.flipFrom = mastered(w, 'flip') ? [hero.x, hero.z] : null;
