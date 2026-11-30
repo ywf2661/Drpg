@@ -110,26 +110,31 @@ export function initSound() {
   // 게임 소리는 배경 소리: 음악 앱을 끊지 않고 섞인다(무음 스위치를 따른다). iOS 사파리 16.4+
   const session = (navigator as { audioSession?: { type: string } }).audioSession;
   if (session) session.type = 'ambient';
-  // 사파리를 나가거나 화면이 가려지면 음악·효과음을 멈추고, 돌아오면 이어서
+  // 사파리를 나가거나 화면이 가려지면 음악·효과음을 멈춘다. 돌아온 뒤 첫 입력에서 소리를 새로 만든다:
+  // 아이폰은 한 번 끊긴 AudioContext를 resume해도 소리가 안 나는 일이 있어서(WebKit), 되살리지 않고 바꾼다
+  let stale = false;
   const away = () => {
     music?.pause();
     void ctx?.suspend();
+    if (ctx) stale = true;
   };
   addEventListener('pagehide', away);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return away();
-    if (!ctx) return;
-    void ctx.resume();
-    playMusic(track);
+    if (document.hidden) away();
   });
   const start = () => {
+    if (ctx && !stale) return;
+    const at = music?.currentTime ?? 0;
     if (ctx) {
-      void ctx.resume();
-      if (music?.paused) playMusic(track); // 돌아왔을 때 입력 없이는 재생을 막는 브라우저 대비
-      return;
+      void ctx.close().catch(() => {});
+      music?.removeAttribute('src');
+      music = musicGain = wind = null;
+      loaded = '';
     }
     ctx = new AudioContext();
     playMusic(track);
+    if (stale && music) music.currentTime = at; // 듣던 곳부터
+    if (stale) return void (stale = false); // 효과음 버퍼는 그대로 다시 쓴다
     for (const [path, url] of Object.entries(URLS)) {
       const name = path.split('/').pop()!.replace('.ogg', '');
       fetch(url)
