@@ -21,10 +21,15 @@ const run = (w: World, sec: number) => {
 const wheels = (w: World) => w.chests.filter((c) => c.kind === 'wheel');
 const cell = (w: World, x: number, z: number) => w.grid.blocked[Math.floor(z) * w.grid.w + Math.floor(x)];
 
-test('뱃사공은 호수 가운데 배 위에 있고, 나루마다 바퀴(넷), 물이 찼을 때 운석을 주인공에게 떨어뜨린다', () => {
+const aim = (w: World, k: number) => (w.fm!.ang = w.fm!.docks[k]); // 배를 바퀴 k 쪽으로
+const C = FERRYMAN.center;
+const fromC = (e: { x: number; z: number }) => Math.hypot(e.x - C, e.z - C);
+
+test('뱃사공의 배는 호수 가운데를 빙 돈다, 나루마다 바퀴(넷), 물이 찼을 때 운석을 주인공에게 떨어뜨린다', () => {
   const w = arena();
   const b = boss(w);
-  expect([b.x, b.z]).toEqual([FERRYMAN.center, FERRYMAN.center]);
+  expect(fromC(b)).toBeCloseTo(FERRYMAN.orbit);
+  const a0 = Math.atan2(b.x - C, b.z - C);
   expect(wheels(w)).toHaveLength(4);
   for (const c of wheels(w)) expect(cell(w, c.x + 0.5, c.z + 0.5)).toBe(1); // 바퀴는 막는다
   expect(w.fm!.phase).toBe('full');
@@ -34,15 +39,35 @@ test('뱃사공은 호수 가운데 배 위에 있고, 나루마다 바퀴(넷),
     if (w.zones.some((z) => z.kind === 'plague')) fell = true;
   }
   expect(fell).toBe(true);
-  expect([b.x, b.z]).toEqual([FERRYMAN.center, FERRYMAN.center]); // 움직이지 않는다
+  expect(fromC(b)).toBeCloseTo(FERRYMAN.orbit);
+  expect(Math.abs(Math.atan2(b.x - C, b.z - C) - a0)).toBeGreaterThan(1); // 돌았다
+});
+
+test('배가 먼 쪽에 있을 때 돌리면 헛돈다: 물이 조금만 빠지고(배는 떠서 계속 돈다) 곧 다시 찬다, 바퀴는 부서진다', () => {
+  const w = arena();
+  const b = boss(w);
+  w.fm!.ang = w.fm!.docks[0] + Math.PI; // 맞은편
+  touchChest(w, wheels(w)[0]);
+  expect(w.fm!.phase).toBe('drain');
+  expect(w.fm!.hit).toBe(false);
+  run(w, FERRYMAN.drain + 0.2);
+  expect(w.fm!.phase).toBe('fill'); // 딜 타이밍 없이 바로 찬다
+  expect(w.fm!.r).toBeGreaterThan(FERRYMAN.orbit + 1);
+  expect(cell(w, b.x, b.z)).toBe(2); // 배는 물 위
+  run(w, FERRYMAN.missFill + 0.2);
+  expect(w.fm!.phase).toBe('full');
+  expect(w.fm!.wheels[0]).toBeGreaterThan(0);
 });
 
 test('바퀴를 돌리면 물이 배 한 칸만큼 남을 때까지 빠지고(바닥을 걷는다), 마을 사람이 기어 나오고, 돌린 바퀴는 부서진다', () => {
   const w = arena();
-  const C = FERRYMAN.center;
   expect(cell(w, C + 5.5, C + 0.5)).toBe(2); // 물
   const n0 = w.entities.length;
+  aim(w, 0);
   touchChest(w, wheels(w)[0]);
+  expect(w.fm!.hit).toBe(true);
+  step(w, []);
+  const [bx, bz] = [boss(w).x, boss(w).z];
   expect(w.fm!.phase).toBe('drain');
   touchChest(w, wheels(w)[1]); // 빠지는 동안 다른 바퀴는 안 돈다
   run(w, FERRYMAN.drain + 0.2);
@@ -52,15 +77,17 @@ test('바퀴를 돌리면 물이 배 한 칸만큼 남을 때까지 빠지고(�
   expect(cell(w, C - 0.5, C - 0.5)).toBe(0); // 배가 바닥에 얹혀 곁까지 걸어간다(남은 물은 그림으로만)
   expect(w.entities.slice(n0).filter((e) => e.skin === 'plague_villager').length).toBeGreaterThanOrEqual(FERRYMAN.crawl);
   expect(w.fm!.wheels.filter((k) => k > 0)).toHaveLength(1);
+  expect(Math.hypot(boss(w).x - bx, boss(w).z - bz)).toBeLessThan(0.3); // 배는 그 자리 바닥에 걸렸다
+  expect(Math.hypot(boss(w).x - (wheels(w)[0].x + 0.5), boss(w).z - (wheels(w)[0].z + 0.5))).toBeLessThan(10); // 돌린 바퀴 쪽
 });
 
 test('딜 타이밍엔 배 곁에서 근접으로 친다, 물은 가운데부터 차올라 주인공을 밀어내고(피해 없음) 잡몹은 빠져 죽는다', () => {
   const w = arena();
   const [hero, b] = [w.entities[0], boss(w)];
-  const C = FERRYMAN.center;
+  aim(w, 0);
   touchChest(w, wheels(w)[0]);
   run(w, FERRYMAN.drain + 0.2);
-  Object.assign(hero, { x: C + 1.1, z: C + 0.2, path: [] });
+  Object.assign(hero, { x: b.x + 1.1, z: b.z + 0.2, path: [] });
   step(w, [{ type: 'attack', targetId: b.id }]);
   const hp = b.hp;
   run(w, 2);
@@ -68,7 +95,7 @@ test('딜 타이밍엔 배 곁에서 근접으로 친다, 물은 가운데부터
   run(w, FERRYMAN.dry);
   expect(w.fm!.phase).toBe('fill');
   const villagers = w.entities.filter((e) => e.skin === 'plague_villager' && e.state !== 'dead');
-  Object.assign(hero, { x: C + 3.2, z: C + 0.5, path: [], target: null });
+  Object.assign(hero, { x: C + 1.6, z: C + 0.5, path: [], target: null });
   run(w, FERRYMAN.fill + 0.5);
   expect(w.fm!.phase).toBe('full');
   expect(Math.hypot(hero.x - C, hero.z - C)).toBeGreaterThan(FERRYMAN.full - 0.5); // 밀려났다
@@ -79,6 +106,7 @@ test('딜 타이밍엔 배 곁에서 근접으로 친다, 물은 가운데부터
 test('바퀴는 돌고 돈다: 넷을 다 쓰고 물이 다 차면 가장 오래된 바퀴가 고쳐진다(막히지 않는다)', () => {
   const w = arena();
   const cycle = (k: number) => {
+    aim(w, k);
     touchChest(w, wheels(w)[k]);
     run(w, FERRYMAN.drain + FERRYMAN.dry + FERRYMAN.fill + 1);
   };

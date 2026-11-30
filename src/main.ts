@@ -223,7 +223,7 @@ function enterFloor(n: number, carry: Carry) {
   if (wIntro) wardenMet = true, bossCard('time_warden');
   const act2Boss = (land === 'lake' || land === 'raid' || land === 'mine' || land === 'temple') && n === FLOORS ? world.entities.find((e) => e.kind === 'boss' && e.skin) : undefined;
   bIntro = act2Boss ? { t: 0, boss: act2Boss } : null;
-  if (act2Boss?.skin === 'plague_ferryman') act2Boss.x = act2Boss.z = FERRYMAN.center; // 나루 끝('M')에서 생기고 첫 틱에 호수 가운데 배로 옮겨진다 — 연출 동안은 sim이 서 있으니 미리 옮긴다
+  if (act2Boss?.skin === 'plague_ferryman') [act2Boss.x, act2Boss.z] = [FERRYMAN.center, FERRYMAN.center - FERRYMAN.orbit]; // 나루 끝('M')에서 생기고 첫 틱에 호수를 도는 배(북쪽에서 시작)로 옮겨진다 — 연출 동안은 sim이 서 있으니 미리 옮긴다
   if (act2Boss) bossCard(act2Boss.skin!);
   setWarpFrozen(false), setWardenHold(false), setIntroGhost(null), $('#boss-title').classList.remove('on');
   outro = null;

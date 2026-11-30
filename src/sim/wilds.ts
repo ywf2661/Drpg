@@ -9,6 +9,7 @@ import type { Cell } from './path';
 import { isHub, type Land } from './rules';
 import { generateArena } from './sanctum';
 import { flows } from './sluice';
+import { POND, pondWheels } from './ferryman';
 import { generateMine, generateMineArena } from './minemap';
 import { generateTemple, generateTempleArena } from './templemap';
 import { generateWarp, generateWarpArena } from './warpmap';
@@ -350,6 +351,7 @@ function wild(seed: number, floor: number, land: Wild, from: Side): string[] {
       for (const [ox, oz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) set([x + ox, z + oz], '=');
     }
   };
+  isleK = null;
   const ferries = isle ? islands(cells, rand, hero, from, exits[0].side) : [];
   // 호숫가 1구역: 들어온 곳과 출구 사이 길목에 마을 광장(7×7) — 길이 광장을 지나 사제·앓는 주민을 꼭 만난다
   let square: Cell | null = null;
@@ -530,11 +532,14 @@ function wild(seed: number, floor: number, land: Wild, from: Side): string[] {
   for (const line of ferries) line.forEach(([x, z], i) => (cells[z][x] = i === 0 || i === line.length - 1 ? 'f' : 'u'));
   if (land === 'raid' && floor < FLOORS && !raidClose(cells, hero, at(exits[0].side, exits[0].t, 1))) return wild(seed + 1, floor, land, from);
   if (land === 'lake' && !puzzleOk(cells, hero, at(exits[0].side, exits[0].t, 1), floor > 1 && !isle)) return wild(seed + 1, floor, land, from);
+  if (isle && isleK) cells[isleK[1]][isleK[0]] = 'K';
   return finish(cells, rand);
 }
 
 // 섬 나루(호숫가 4구역): 3×3 섬 자리 중 들어온 쪽 섬 → 가운데 섬 → 출구 쪽 섬을 잇고, 곁가지 섬 1~2(상자). 섬끼리는 나룻배 줄로만 잇는다.
 // 줄은 가로·세로 곧은 물길: 양쪽 섬 끝 땅 칸이 나루(판자 '_'), 그 앞 물 칸이 배 'f'. 돌려주는 것 = 줄마다 배~배 칸들(만드는 동안은 판자)
+let isleK: Cell | null = null;
+const POND_ISLE = 8.5; // 웅덩이 섬 반지름(웅덩이 POND.full + 둘레 땅)
 const MIN_ISLE = 500; // 섬 나루는 땅이 적다
 const ISLE_COUNT = 20;
 const SLOT = [12, N / 2, N - 13];
@@ -558,15 +563,32 @@ function islands(cells: string[][], rand: () => number, hero: Cell, from: Side, 
   }
   const key = (s: Cell) => s[1] * 3 + s[0];
   const center = new Map(used.map((s) => [key(s), [SLOT[s[0]], SLOT[s[1]]] as Cell]));
+  const pond = key(chain[1]); // 가운데 섬: 둥근 웅덩이를 두른 섬, 웅덩이 가운데 배 위에 사공('K') — 뱃사공 결전을 작게 미리 겪는다(ferryman.ts POND)
   for (const s of used) {
     const [cx, cz] = center.get(key(s))!;
-    const r = 6 + rand();
+    const r = key(s) === pond ? POND_ISLE : 6 + rand();
     for (let z = Math.floor(cz - r - 1); z <= cz + r + 1; z++) for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) if (cells[z]?.[x] === 'u' && Math.hypot(x - cx, z - cz) <= r + (rand() - 0.5) * 0.9) cells[z][x] = '.';
     for (let k = int(1, 3); k > 0; k--) {
       const [tx, tz, tr] = [cx + int(-4, 4), cz + int(-4, 4), 0.7 + rand() * 0.8]; // 섬 위 덤불·나무
       for (let z = Math.floor(tz - tr); z <= tz + tr; z++) for (let x = Math.floor(tx - tr); x <= tx + tr; x++) if (cells[z]?.[x] === '.' && Math.hypot(x - tx, z - tz) <= tr) cells[z][x] = '#';
     }
+    if (key(s) !== pond) continue;
+    // 웅덩이(가운데 칸 기준 반지름 POND.full)와 그 둘레 땅. 바퀴 자리(대각선 둘, ferryman.ts pondWheels) 곁은 비운다
+    for (let z = cz - 10; z <= cz + 10; z++)
+      for (let x = cx - 10; x <= cx + 10; x++) {
+        const d = Math.hypot(x + 0.5 - cx - 0.5, z + 0.5 - cz - 0.5);
+        if (d <= POND.full) cells[z][x] = 'u';
+        else if (d <= POND.full + 1.8 && cells[z][x] === '#') cells[z][x] = '.';
+      }
+    for (const [wx, wz] of pondWheels(cx + 0.5, cz + 0.5)) for (let z = wz - 1; z <= wz + 1; z++) for (let x = wx - 1; x <= wx + 1; x++) if (cells[z][x] === '#') cells[z][x] = '.';
+    isleK = [cx, cz]; // 사공 자리('K')는 맵을 다 만든 뒤 찍는다(사이 단계가 물 한가운데 칸을 덮지 않게)
   }
+  const rim = (s: Cell) => (key(s) === pond ? POND.full + 2 : 0); // 웅덩이 섬은 흙길이 웅덩이 둘레에서 시작한다
+  const from0 = (s: Cell, toward: Cell, ax: number): Cell => {
+    const c = center.get(key(s))!;
+    const dir = Math.sign(toward[ax] - c[ax]);
+    return ax === 0 ? [c[0] + dir * Math.ceil(rim(s)), c[1]] : [c[0], c[1] + dir * Math.ceil(rim(s))];
+  };
   // 2칸 폭 흙길: (x0, z0)에서 옆으로 꺾어 (x1, z1)까지
   const lay = ([x0, z0]: Cell, [x1, z1]: Cell) => {
     for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) for (const dz of [0, 1]) set([x, z0 + dz], '=');
@@ -584,13 +606,13 @@ function islands(cells: string[][], rand: () => number, hero: Cell, from: Side, 
     const cell = (t: number): Cell => (ax === 0 ? [t, lat] : [lat, t]);
     const ch = (t: number) => cells[cell(t)[1]][cell(t)[0]];
     const ch2 = (t: number, dl: number) => (ax === 0 ? cells[lat + dl][t] : cells[t][lat + dl]);
-    let t0 = c0[ax];
-    while (ch(t0) !== 'u') t0 += dir; // 첫 물 칸 = 배 자리
-    let t1 = c1[ax];
+    let t0 = c0[ax] + dir * Math.ceil(rim(p));
+    while (ch(t0) !== 'u') t0 += dir; // 첫 물 칸 = 배 자리(웅덩이 섬은 웅덩이 바깥에서 센다)
+    let t1 = c1[ax] - dir * Math.ceil(rim(q));
     while (ch(t1) !== 'u') t1 -= dir;
     for (let k = 0; Math.abs(t1 - t0) > 11; k++) k % 2 ? (set(cell(t1), '_'), (t1 -= dir)) : (set(cell(t0), '_'), (t0 += dir)); // 멀면 나루 판자를 물 쪽으로 늘린다(한 번 건너기 ≤ 11m)
-    lay(c0, cell(t0 - 2 * dir));
-    lay(c1, cell(t1 + 2 * dir));
+    lay(from0(p, c1, ax), cell(t0 - 2 * dir));
+    lay(from0(q, c0, ax), cell(t1 + 2 * dir));
     if (bar) {
       for (let t = t0 - dir; t !== t1 + 2 * dir; t += dir) for (const dl of [0, 1]) if ('u='.includes(ch2(t, dl))) set(ax === 0 ? [t, lat + dl] : [lat + dl, t], '7');
       set(ax === 0 ? [t0 - 3 * dir, lat - 2] : [lat - 2, t0 - 3 * dir], '8'); // 물높이 바퀴: 모래톱이 시작되는 섬(물을 낮춘 채 갇히지 않게)

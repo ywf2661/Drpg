@@ -4,6 +4,10 @@ import { clearLine } from './core';
 import { createWorld, step, type World } from './world';
 import { OPEN, walkDistances } from './dungeon';
 import { generateLakeArena, generateWild, makeMap, WILD } from './wilds';
+import { LANDS } from './rules';
+import { POND } from './ferryman';
+import { touchChest } from './gimmicks';
+import { probeBoatman } from './bot';
 
 const count = (map: string[], ch: string) => map.join('').split('').filter((c) => ch.includes(c)).length;
 
@@ -89,7 +93,7 @@ test('호숫가 4구역(섬 나루): 섬끼리는 다리 없이 나룻배 줄로
       const exits = map.flatMap((r, z) => [...r].flatMap((c, x) => (c === 'l' ? [[x, z]] : [])));
       expect(exits.length).toBe(3); // 결전장으로
       for (const [x, z] of exits) expect([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => d[(z + dz) * WILD + x + dx] >= 0)).toBe(true);
-      for (let z = 0; z < WILD; z++) for (let x = 0; x < WILD; x++) if (OPEN(cells[z][x]) && cells[z][x] !== 'l') expect(d[z * WILD + x]).toBeGreaterThanOrEqual(0);
+      for (let z = 0; z < WILD; z++) for (let x = 0; x < WILD; x++) if (OPEN(cells[z][x]) && !'lK'.includes(cells[z][x])) expect(d[z * WILD + x], `${seed}${from} ${x},${z} ${cells[z][x]}`).toBeGreaterThanOrEqual(0); // K = 웅덩이 가운데 배 위의 사공
     }
 });
 
@@ -204,3 +208,57 @@ test('수문 퍼즐(1구역): 우물은 사제 광장 바로 곁, 바퀴도 광�
     expect(Math.hypot(p[0] - wheel[0], p[1] - wheel[1])).toBeLessThan(18);
   }
 });
+
+// 4구역 웅덩이 섬(설계: docs/superpowers/specs/2026-11-30-ferryman-orbit-design.md): 뱃사공 결전을 작게 미리
+test('호숫가 4구역: 가운데 섬 웅덩이에 사공 하나(K), 웅덩이를 도는 배, 대각선 바퀴 둘 — 배가 그 쪽일 때 돌리면 바닥에 걸린다', () => {
+  for (let seed = 1; seed <= 12; seed++)
+    for (const from of ['w', 'n', 'e', 's'] as const) expect(count(generateWild(seed, ISLE, 'lake', from, ['lake']), 'K'), `${seed}${from}`).toBe(1);
+  const w = createWorld(3, makeMap(3, ISLE, 'lake', 'w'), 1, 1, LANDS.lake.skins);
+  w.land = 'lake';
+  w.entities[0].maxHp = w.entities[0].hp = 1e9;
+  step(w, []);
+  const b = w.entities.find((e) => e.skin === 'plague_boatman')!;
+  expect(b.kind).toBe('king');
+  const fm = w.fm!;
+  expect(fm.mini).toBe(true);
+  expect(Math.hypot(b.x - fm.cx, b.z - fm.cz)).toBeCloseTo(POND.orbit);
+  const wheels = fm.ids.map((id) => w.chests[id]);
+  expect(wheels).toHaveLength(2);
+  for (const c of wheels) expect(w.grid.blocked[c.z * WILD + c.x]).toBe(1);
+  fm.ang = fm.docks[1] + Math.PI; // 먼 쪽: 헛돈다
+  touchChest(w, wheels[1]);
+  expect(fm.hit).toBe(false);
+  for (let i = 0; i < (POND.drain + POND.missFill + 0.5) * 60; i++) step(w, []);
+  expect(fm.phase).toBe('full');
+  fm.ang = fm.docks[0];
+  touchChest(w, wheels[0]);
+  expect(fm.hit).toBe(true);
+  for (let i = 0; i < (POND.drain + 0.2) * 60; i++) step(w, []);
+  expect(fm.phase).toBe('dry');
+  expect(w.grid.blocked[Math.floor(b.z) * WILD + Math.floor(b.x)]).toBe(0); // 배 곁까지 걸어간다
+});
+
+test('호숫가 4구역: 사공이 살아 있으면 웅덩이 섬의 나룻배는 묶여 있고, 쓰러지면 탄다', () => {
+  const w = createWorld(3, makeMap(3, ISLE, 'lake', 'w'), 1, 1, LANDS.lake.skins);
+  w.land = 'lake';
+  const hero = w.entities[0];
+  hero.maxHp = hero.hp = 1e9;
+  step(w, []);
+  const fm = w.fm!;
+  const f = w.ferries.find((f) => f.docks.some(([x, z]) => Math.hypot(x + 0.5 - fm.cx, z + 0.5 - fm.cz) < 12))!;
+  const [dx, dz] = f.docks.find(([x, z]) => Math.hypot(x + 0.5 - fm.cx, z + 0.5 - fm.cz) < 12)!;
+  Object.assign(hero, { x: dx + 0.5, z: dz + 0.5, path: [] });
+  for (let i = 0; i < 30; i++) step(w, []);
+  expect(w.ride).toBeNull();
+  const b = w.entities.find((e) => e.skin === 'plague_boatman')!;
+  Object.assign(b, { hp: 0, state: 'dead' });
+  w.ferryLock = -1;
+  for (let i = 0; i < 30 && !w.ride; i++) step(w, []);
+  expect(w.ride).not.toBeNull();
+});
+
+test('봇(궁수·레벨 50)이 4구역 웅덩이 사공을 바퀴로 바닥에 걸어 쓰러뜨린다: 3판 중 둘 이상', { timeout: 300_000 }, () => {
+  const rs = [0, 1, 2].map((i) => probeBoatman(3000 + i * 17));
+  expect(rs.filter(Boolean).length).toBeGreaterThanOrEqual(2);
+});
+
