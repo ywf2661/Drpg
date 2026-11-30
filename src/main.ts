@@ -101,6 +101,9 @@ let outro: number | null = null;
 const outroOn = () => outro !== null && outro < OUTRO.end;
 let ending = false; // 엔딩 2(검은 화면·후일담·크레딧)를 보는 중
 const letterbox = (on: boolean) => ($('#letterbox').classList.toggle('on', on), document.body.classList.toggle('cine', on)); // 연출: 띠 + UI 숨김
+let riftCine = false; // 틈이 벌어질 때(꿰매기 안내 전까지)·다 꿰맨 뒤 닫히는 연출
+// 지금 연출 중인가: 매 프레임 이것으로 띠를 켜고 끈다(여러 연출이 겹쳐도 하나가 끝났다고 띠가 걷히지 않게). 연출 동안 적은 제자리에 선다(world.hold)
+const cineOn = () => (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine;
 let entry: Carry = startOf('knight'); // 이 층에 들어올 때의 물약·장비·레벨(사망 후 다시 시작하면 이것으로)
 // 지역 의뢰: 지금 이야기 단계의 지역에서만. 이 구역에 놓을 대상 글자(2·3·4구역, 아직 안 끝낸 구역)
 const questHere = () => STORY[stage].land === land;
@@ -226,6 +229,7 @@ function enterFloor(n: number, carry: Carry) {
   outro = null;
   setOutro(null);
   setHoldHalo(world.horseDrop); // 처음 쓰러뜨리는 판: 빛 고리는 마녀 앞에서 떨어질 때 나타난다
+  riftCine = false;
   letterbox(false);
   setGaze(null);
   sound.playMusic(sound.musicFor(n));
@@ -908,7 +912,6 @@ function wardenIntroStep(dt: number) {
   const boss = world.entities.find((e) => e.skin === 'time_warden');
   const C = STITCH.center;
   if (w.t === 0) {
-    letterbox(true);
     step(world, []); // 파수꾼 상태(문자판·잔상 그림)가 생기게 한 틱
     if (!w.short) setWarpFrozen(true), setWardenHold(true);
   }
@@ -928,20 +931,19 @@ function wardenIntroStep(dt: number) {
   if (w.t >= tStart + WI.title * 0.7) $('#boss-title').classList.remove('on');
   if (w.t >= end) {
     wIntro = null;
-    letterbox(false), setGaze(null), setIntroGhost(null), setWarpFrozen(false), setWardenHold(false);
+    setGaze(null), setIntroGhost(null), setWarpFrozen(false), setWardenHold(false);
     if (boss) Object.assign(boss, { target: hero.id, repathT: 0 });
   }
 }
 // 2막 결전장 첫 연출 한 프레임(bIntro 참고)
 function bossIntroStep(dt: number) {
   const b = bIntro!;
-  if (b.t === 0) letterbox(true);
   const was = b.t;
   b.t += dt;
   setGaze({ x: b.boss.x, z: b.boss.z }); // 카메라는 render가 부드럽게 따라간다
   if (was < BI.pan && b.t >= BI.pan) ($('#boss-title').classList.add('on'), sound.synth('sealed'));
   if (b.t >= BI.pan + BI.title * 0.7) $('#boss-title').classList.remove('on');
-  if (b.t >= BI.pan + BI.title) (bIntro = null), letterbox(false), setGaze(null);
+  if (b.t >= BI.pan + BI.title) (bIntro = null), setGaze(null);
 }
 addEventListener('pointerdown', () => {
   if (bIntro && bIntro.t > 0 && bIntro.t < BI.pan) bIntro.t = BI.pan - 1e-3; // 건너뛰기: 이름 카드로
@@ -956,7 +958,6 @@ function introStep(dt: number, cut: boolean) {
   if (cut) commands.length = 0;
   if (intro === 'wait' && hero.z < cz + ARENA.r - 0.5) {
     intro = 'walk';
-    letterbox(true);
     commands.length = 0;
   }
   if (intro === 'walk' && Math.hypot(hero.x - spot.x, hero.z - spot.z) > 0.3) {
@@ -970,7 +971,6 @@ function introStep(dt: number, cut: boolean) {
     showTalks(prayerMeet(!hasHorse(relics))); // 열려 있는 동안 싸움은 멈춘다
   } else if (intro === 'talk' && !talking()) {
     intro = null;
-    letterbox(false);
     setGaze(null);
     const boss = world.entities.find((e) => e.kind === 'boss' && e.state !== 'dead');
     if (boss) Object.assign(boss, { target: hero.id, repathT: 0 }); // 멀리서 성소만 끄지 못하게 바로 노린다
@@ -993,6 +993,8 @@ requestAnimationFrame(function frame(now) {
   if (intro) introStep(dt, cut);
   if (wIntro) wardenIntroStep(dt);
   if (bIntro) bossIntroStep(dt);
+  world.hold = cineOn();
+  letterbox(world.hold);
   if (aiming && world.entities[0].state === 'dead') cancelAim();
   setAim(aiming ? aimGuide() : null);
   renderer.domElement.classList.toggle('aiming', !!aiming || amoving);
@@ -1087,7 +1089,7 @@ requestAnimationFrame(function frame(now) {
   // 뒤틀린 차원 결전: 파수꾼을 처음 쓰러뜨리면(act2 6) 틈이 벌어진다 → 다급한 신호 → 꿰매기(sim/stitch.ts). 닫히면 신호 → 후일담 → 천막
   if (o === 'clear' && land === 'warp' && floor === FLOORS && act2 < 7 && !stitchState(world) && clearT >= 0.8) {
     startStitch(world);
-    letterbox(true); // 틈이 벌어지는 연출: 띠 + UI 숨김(퍼즐을 시작할 때 걷힌다)
+    riftCine = true; // 틈이 벌어지는 연출: 띠 + UI 숨김(퍼즐을 시작할 때 걷힌다)
     riftGaze();
     riftTalk = true;
   }
@@ -1096,7 +1098,7 @@ requestAnimationFrame(function frame(now) {
     if (riftTalk && sw.t >= 2) (riftTalk = false), patrolTalk(RIFT_OPEN); // 틈이 커지는 걸 잠깐 보여 준 뒤 신호
     for (const ev of sw.events.splice(0)) {
       if (ev === 'start') stitchGuide = true;
-      else if (ev === 'done' && sw.k >= 4) letterbox(true), riftGaze(); // 다 꿰맸다: 틈이 닫히는 연출
+      else if (ev === 'done' && sw.k >= 4) (riftCine = true), riftGaze(); // 다 꿰맸다: 틈이 닫히는 연출
       else if (ev === 'done') hint(sw.k === 3 ? STITCH_SUN : STITCH_DONE[sw.k - 1]);
       else if (ev === 'drawn') hint(STITCH_DRAWN);
       else if (ev === 'nopotion') say(STITCH_NOPOTION);
@@ -1116,7 +1118,7 @@ requestAnimationFrame(function frame(now) {
       if (demoT < 0) (demoT = 0), setGaze({ x: sw.holes.reduce((a, q) => a + q[0], 0) / sw.holes.length, z: sw.holes.reduce((a, q) => a + q[1], 0) / sw.holes.length });
       demoT += dt;
       setStitchDemo(demoT);
-      if (demoT >= STITCH_DEMO) (stitchGuide = false), (demoT = -1), setStitchDemo(null), letterbox(false), setGaze(null), hint(STITCH_GUIDE);
+      if (demoT >= STITCH_DEMO) (stitchGuide = false), (demoT = -1), setStitchDemo(null), (riftCine = false), setGaze(null), hint(STITCH_GUIDE);
     }
     $('#stitch-rule').hidden = sw.phase !== 'sew' || stitchGuide || riftTalk;
     if (sw.phase === 'closing' && !renderer.domElement.style.transition) renderer.domElement.style.filter = sw.closeT < 1.2 ? 'saturate(0.45)' : sw.closeT < 1.8 ? `saturate(${0.45 + (sw.closeT - 1.2) / 0.6 * 0.55})` : ''; // ① 정적: 색이 빠졌다 돌아온다
@@ -1159,7 +1161,6 @@ requestAnimationFrame(function frame(now) {
       showTalks(prayerFall(world.horseDrop)); // 처음 쓰러뜨린 판(목마를 떨군 판)이면 긴 대화 → 엔딩 1
       if (world.horseDrop && boss) {
         outro = 0;
-        letterbox(true);
         setGaze({ x: boss.x, z: boss.z });
       }
     }
@@ -1167,10 +1168,7 @@ requestAnimationFrame(function frame(now) {
       const was = outro!;
       outro = Math.min(OUTRO.end, was + dt);
       if (was < OUTRO.say && outro >= OUTRO.say) showTalks(WITCH_LINES);
-      if (outro >= OUTRO.end) {
-        letterbox(false);
-        setGaze(null);
-      }
+      if (outro >= OUTRO.end) setGaze(null);
     }
     if (outro !== null && boss) setOutro({ t: outro, x: boss.x, z: boss.z, face: boss.facing, hx: world.entities[0].x, hz: world.entities[0].z });
   } // 저장은 지우지 않는다(야영지로 가기 전에 탭을 닫아도 캐릭터가 남는다)

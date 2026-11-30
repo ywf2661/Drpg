@@ -249,6 +249,10 @@ export function step(w: World, cmds: Command[]): void {
   for (const id in w.reeled) if ((w.reeled[id] -= DT) <= 0) delete w.reeled[id];
   for (const e of w.entities) {
     if (e.state === 'dead') continue; // 같은 틱 앞 순서에서 죽었을 수도 있음
+    if (w.hold && e !== hero) {
+      if (e.state === 'move') Object.assign(e, { state: 'idle', path: [] }); // 연출 중: 제자리에 선다
+      continue;
+    }
     if (e !== hero && special(w, e, hero)) continue; // 잠든 몬스터·무덤·보물 고블린
     if (e.stunT > 0) {
       e.stunT = Math.max(0, e.stunT - DT); // 기절: 생각도 행동도 하지 않는다

@@ -210,7 +210,7 @@ export function showTalks(lines: Line[]) {
   if (lines.length) showLine(lines[0]);
 }
 export const showTalk = (who: string, text: string) => showTalks([[who, text]]);
-export const talking = () => talkDlg.open;
+export const talking = () => talkDlg.open || talkQueue.length > 0; // 줄 사이(창이 닫히고 다음 줄이 열리기 전 — close 이벤트는 한 박자 늦게 온다)도 대화 중
 
 // 소리 버튼 글자와 패널의 값을 설정에 맞춘다
 export function showSound(s: SoundSettings) {
