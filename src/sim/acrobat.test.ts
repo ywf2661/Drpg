@@ -4,6 +4,7 @@ import { createWorld, DT, GRAPPLE, MOMENTUM, setLevel, step, useClass, type Comm
 import { walkable } from './path';
 import { hurt, roll } from './core';
 import { grappleStat, shaft } from './ranger';
+import { think } from './bot';
 
 function ranger(map: string[], ranks: Partial<Record<SkillId, number>> = {}): World {
   const w = createWorld(1, map);
@@ -335,4 +336,14 @@ test('숨 멈춤: 세상 차례 — 적 화살·불길·매는 느리고, 구르
   const r1 = moved(a, 10, [{ type: 'roll', x: 5, z: 0.5 }])[0];
   const r2 = moved(b, 10, [{ type: 'roll', x: 5, z: 0.5 }])[0];
   expect(r2).toBeCloseTo(r1, 1);
+});
+
+test('봇(궁수 기본): 붙은 적이 있으면 그 반대쪽으로, 보스에겐 그쪽으로 갈고리를 쏜다', () => {
+  const w = ranger(['..........', '....Hm....', '..........']);
+  w.dashCd = 0;
+  const flee = think(w, true, false).find((c) => c.type === 'dash');
+  expect(flee && 'x' in flee && flee.x! < hero(w).x).toBe(true);
+  const b = ranger(['..........', 'H......M..', '..........']);
+  const go = think(b, true, false).find((c) => c.type === 'dash');
+  expect(go && 'x' in go && go.x! > hero(b).x).toBe(true);
 });

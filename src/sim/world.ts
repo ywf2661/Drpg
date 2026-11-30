@@ -32,7 +32,7 @@ export { hookStuck } from './abilities';
 export { afterimageStat, lingerStat, retraceStat, swapStat } from './afterimage';
 export { assistStat, flockStat, rideStat, swoopStat } from './hawk';
 export { blizzardStat, boltStat, chainStat, cometStat, embersStat, fireStat, firefieldStat, frostArmorStat, frostStat, staticStat, tempestStat, wardStat } from './wizard';
-export { arrowStormStat, critStat, downpourStat, fireRainStat, focusStat, pierceStat, rainStat, spreadStat } from './ranger';
+export { arrowStormStat, critStat, downpourStat, fireRainStat, focusStat, pierceStat, rainStat, spreadStat, grappleStat, flipStat, momentumStat, breathStat } from './ranger';
 export { graveKingStat, boneArmorStat, bonesStat, corpseStat, curseStat, giantStat, lordStat, plagueStat, prisonStat, spearStat } from './necro';
 export { reel, wear, hurt, makeUnique, finaleStat, gearKeys, keyCut, pocket, socketRune, unsocketRune, rollRune, runeRand, type RuneTarget, hasUnique, quality, rollUnique, setCount, uniqueOf, baseRank, gearBonus, rollAffixes, rollSkillAffix, canAfford, resMax, skillCost, attackInterval, copyMods, defenseScore, moveSpeed, randSlot, worn, axeStat, heavy, bagBlocked, bagFits, bagSpot, bounceStat, thrustStat, resolveStat, formStat, formMult, markStat, grazeStat, echoStat, flashStat, flameEdgeStat, frostEdgeStat, reforgeStat, unleashStat, cleaveStat, dashStat, discardFromBag, equipFromBag, moveGear, greatswordStat, gainXp, gearDiff, gearSize, heroMax, isBetter, leapStat, mastered, mod, moveInBag, rank, syn, trailStat, winding, rollGear, setLevel, shoutStat, weaponScore } from './core';
 

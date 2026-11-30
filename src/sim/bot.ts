@@ -18,8 +18,10 @@ const TEMPER: SkillId[] = ['cleave', 'thrust', 'shout', 'flameEdge'];
 const AFTER: SkillId[] = ['fireball', 'afterimage', 'lightning', 'ward'];
 // 매 빌드: 궁수 기본 빌드의 집중(throw 칸)을 덮쳐라로(봇은 throw 칸을 적이 보이면 쓴다 → 가까운 적). 매 밸런스 측정용
 const HAWK_BUILD: SkillId[] = ['pierce', 'grapple', 'rain', 'swoop'];
-export type Build = 'basic' | 'iaido' | 'sword' | 'temper' | 'afterimage' | 'hawk';
-const SLOTS: Record<Build, SkillId[] | null> = { basic: null, iaido: IAIDO, sword: SWORD, temper: TEMPER, afterimage: AFTER, hawk: HAWK_BUILD };
+// 곡예 빌드: 궁수 기본 빌드의 화살비(shout 칸)를 공중제비 사격으로, 집중(throw 칸)을 숨 멈춤으로. 곡예 밸런스 측정용
+const ACROBAT: SkillId[] = ['pierce', 'grapple', 'flip', 'breath'];
+export type Build = 'basic' | 'iaido' | 'sword' | 'temper' | 'afterimage' | 'hawk' | 'acrobat';
+const SLOTS: Record<Build, SkillId[] | null> = { basic: null, iaido: IAIDO, sword: SWORD, temper: TEMPER, afterimage: AFTER, hawk: HAWK_BUILD, acrobat: ACROBAT };
 const LEARN = (cls: HeroClass, build: Build = 'basic'): SkillId[] => (build === 'iaido' ? IAIDO_LEARN : SLOTS[build] ?? BASIC[cls]).flatMap((id) => { const t = TREES[cls].find((t) => t.skills.includes(id))!; return t.skills.slice(0, t.skills.indexOf(id) + 1); });
 // 빌드 스킬을 다 찍은 뒤 남는 포인트: 그 스킬들이 있는 탭의 패시브까지(칸이 필요 없고, 같은 탭 포인트는 시너지로 피해도 올린다)
 const MORE = (cls: HeroClass, build: Build = 'basic'): SkillId[] => {
@@ -50,7 +52,7 @@ function loadCarry(w: World, c: Carry, land: Land, maxTier: number): World {
 
 // 간단한 플레이어: 체력이 낮으면 물약, 가까운 적부터 공격, 스킬은 뻔한 상황에만(무리면 가르기, 둘러싸이거나 보스 예고면 함성,
 // 멀리서 쏘는 적에겐 도끼·돌진), 좋은 아이템 줍기, 다 잡으면 계단(바깥 지역은 같은 지역 출구). dodge면 바닥의 예고 구역은 걸어 나가고 평타·화살·화염구는 굴러서 피한다
-function think(w: World, skills: boolean, dodge: boolean, land: Land = 'dungeon', build: Build = 'basic'): Command[] {
+export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'dungeon', build: Build = 'basic'): Command[] {
   const hero = w.entities[0];
   const cmds: Command[] = [];
   if (hero.hp < hero.maxHp * 0.6 && w.potions > 0) cmds.push({ type: 'drink' }); // 서서히 차므로 미리 마신다
@@ -114,8 +116,14 @@ function think(w: World, skills: boolean, dodge: boolean, land: Land = 'dungeon'
       const dd = d(close.x, close.z) || 1;
       cmds.push({ type: 'dash', x: hero.x + ((hero.x - close.x) / dd) * GRAPPLE.range, z: hero.z + ((hero.z - close.z) / dd) * GRAPPLE.range });
     }
-    if (skills && (big ?? t) && ready('shout')) cmds.push({ type: 'shout', x: (big ?? t)!.x, z: (big ?? t)!.z });
-    if (skills && t && ready('throw')) cmds.push({ type: 'throw' });
+    if (build === 'acrobat') {
+      // 곡예: 붙으면 공중제비, 보스·해골 왕이 보이면 숨 멈춤
+      if (skills && near(2) >= 1 && ready('shout') && close) cmds.push({ type: 'shout', x: close.x, z: close.z });
+      if (skills && big && ready('throw') && w.slowT <= 0) cmds.push({ type: 'throw' });
+    } else {
+      if (skills && (big ?? t) && ready('shout')) cmds.push({ type: 'shout', x: (big ?? t)!.x, z: (big ?? t)!.z });
+      if (skills && t && ready('throw')) cmds.push({ type: 'throw' });
+    }
     if (dodge && ROLL.on && w.rollCd <= 0 && hero.phase === 'none' && near(2) >= 1) return [...cmds, { type: 'roll' }];
   } else if (nec) {
     // 강령술사: 적이 보이면 해골·시체 거인, 표식은 보스·해골 왕 또는 가까운 적에게, 보스거나 여럿이면 해골 왕

@@ -87,10 +87,11 @@ const RIFT_EVERY = 0.08;
 const RIFT_TINT = new THREE.Color('#9fdcff');
 let riftT = 0;
 // 주인공 판자를 다 움직인 뒤 매 프레임(직업·날개와 상관없이): 걷기 잔상을 남기고 모든 잔상을 흐리게 한다
-export function ghostTick(s: Sprite, rift: boolean, dt: number) {
-  if (rift && s.anim === 'move') {
+const BREATH_TINT = new THREE.Color('#7dff9a'); // 숨 멈춤(곡예 궁극): 주인공만 움직이는 초록 잔상 꼬리
+export function ghostTick(s: Sprite, rift: boolean, dt: number, breath = false) {
+  if ((rift && s.anim === 'move') || (breath && s.anim !== 'stance')) {
     if ((riftT -= dt) <= 0) {
-      ghost(s, RIFT_TINT, 0.8);
+      ghost(s, breath ? BREATH_TINT : RIFT_TINT, 0.8);
       riftT = RIFT_EVERY;
     }
   } else riftT = 0;

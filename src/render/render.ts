@@ -37,6 +37,7 @@ import { cutsFx, flashFx, iaidoGroup, resetIaido } from './iaido';
 import { freshEdgeHits, resetTemper, temperFx, temperGroup } from './temper';
 import { ghostFx, ghostGroup, resetGhosts } from './ghost';
 import { hawkFx, hawkGroup, resetHawk, rideLift } from './hawk';
+import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
 import { EDGE_COLOR, splitLost } from './edge';
 import type { EdgeHit } from '../sim/rules';
@@ -211,7 +212,7 @@ export async function initRender(world: World, theme: Theme) {
   sun.shadow.bias = -0.002;
   Object.assign(sun.shadow.camera, { left: -SUN_BOX, right: SUN_BOX, top: SUN_BOX, bottom: -SUN_BOX, near: 1, far: 40 });
   scene.add(sun, sun.target);
-  scene.add(rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, hawkGroup, legendGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
+  scene.add(rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, hawkGroup, acroGroup, legendGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
   addEventListener('resize', resize);
   resize();
   const [f, w, cf, cw, ff, fw, sf, sw, rf, rw, pk, lg] = await Promise.all([loadSheet(floorUrl), loadSheet(wallUrl), loadSheet(caveFloorUrl), loadSheet(caveWallUrl), loadSheet(fieldFloorUrl), loadSheet(fieldWallUrl), loadSheet(snowFloorUrl), loadSheet(snowWallUrl), loadSheet(ruinsFloorUrl), loadSheet(ruinsWallUrl), loadSheet(plankUrl), loadSheet(logUrl), loadSprites(), loadProps(), setHeroGear(world.gear, world.cls, looksOf(world))]);
@@ -331,7 +332,7 @@ export function draw(world: World, dt: number) {
     const lost = e.maxHp === s.maxHp ? Math.round(s.hp - e.hp) : 0; // 갑옷 교체로 줄어든 것은 맞은 것이 아니다
     if (e !== hero && e.skin !== 'time_warden' && Math.hypot(e.x - f.lx, e.z - f.lz) > SLIDE_MIN) // 파수꾼은 숨어서 옮겨 가고 돌진한다(밀려난 게 아니다) [f.kx, f.kz] = [f.kx + f.lx - e.x, f.kz + f.lz - e.z];
     [f.lx, f.lz] = [e.x, e.z];
-    updateSprite(s, e, e.skin === 'time_warden' && wardenHeld() ? 0 : dt, attackInterval(world, e)); // 결전장 첫 연출: 시간이 멈춘 동안 파수꾼 그림도 멈춘다
+    updateSprite(s, e, e.skin === 'time_warden' && wardenHeld() ? 0 : e === hero ? dt : dt * timeScale(world), attackInterval(world, e)); // 숨 멈춤: 적 그림도 거의 멈춘다 // 결전장 첫 연출: 시간이 멈춘 동안 파수꾼 그림도 멈춘다
     if (lost > 0) {
       const eh = e === hero ? undefined : edgeBy.get(e.id);
       const [main, extra] = splitLost(lost, eh?.dmg ?? 0); // 벼림 추가 피해는 색을 달리해 따로
@@ -351,7 +352,7 @@ export function draw(world: World, dt: number) {
     else if (e === hero && hasUnique(world, 'flowWings')) (leapFx(s, e, frozen ? 0 : dt), flashFx(s, e, dt), tickWings(time, frozen ? 0 : dt, e, s, true)); // 흐르는 깃의 갑옷: 구르기 대신 활강(날개·수퍼맨 자세)
     else if (e === hero) (rollFx(s, e, frozen ? 0 : dt), leapFx(s, e, frozen ? 0 : dt), flashFx(s, e, dt), tickWings(time, dt, e, s, false)); // 발도: 일섬·스쳐 베기 질주(iaido.ts, 멈춤은 안에서 따진다)
     if (e === hero && e.phase === 'ride') s.mesh.position.y = rideLift(e.phaseT); // 매 타기: 매가 들어 올린다
-    if (e === hero) ghostTick(s, hasUnique(world, 'riftArmor'), frozen ? 0 : dt); // 잔상 흐리기 + 틈에서 나온 자의 걷기 잔상(roll.ts)
+    if (e === hero) ghostTick(s, hasUnique(world, 'riftArmor'), frozen ? 0 : dt, world.slowT > 0); // 잔상 흐리기 + 틈에서 나온 자의 걷기 잔상(roll.ts)
     if (e.skin === 'mummy') s.mesh.scale.y = e.downT ? 0.35 : 1; // 그늘에서 쓰러진 붕대 망령: 엎어져 있다가 일어난다
     s.mat.color.copy(TORCH_TINT).multiply(s.tint).multiplyScalar(e === hero ? (view.day ? 1.05 : 1.15 * flicker) : light(e.x, e.z));
     // 낮: 시야 밖의 적은 서서히 사라진다(발밑 고리도 판자의 자식이라 같이)
@@ -381,7 +382,7 @@ export function draw(world: World, dt: number) {
       allySprites.set(a.id, s);
       scene.add(s.mesh);
     }
-    updateSprite(s, a, dt, a.interval);
+    updateSprite(s, a, dt * timeScale(world), a.interval);
     s.mesh.visible = a.from !== 'graveKing' && !a.decoy; // 무덤 왕·허수아비는 3D 모형(legendfx.ts)
     s.mat.color.copy(TORCH_TINT).multiply(s.tint).multiplyScalar(light(a.x, a.z) * (0.45 + (0.55 * a.hp) / a.maxHp)); // 맞을수록 어두워진다
   }
@@ -405,7 +406,8 @@ export function draw(world: World, dt: number) {
   syncFlames(world);
   temperFx(world, sprites[0].mesh.position, time, frozen ? 0 : dt, fresh);
   ghostFx(world, time, frozen ? 0 : dt); // 잔상(마법사)
-  hawkFx(world, sprites[0].mesh.position, time, frozen ? 0 : dt); // 궁수의 매
+  hawkFx(world, sprites[0].mesh.position, time, frozen ? 0 : dt * timeScale(world)); // 궁수의 매
+  acroFx(world, sprites[0].mesh.position); // 곡예: 갈고리 줄·기세 고리·숨 멈춤 막
   legendFx(world, frozen ? 0 : dt, time); // 전설 무기: 무덤 왕·종언 검기·천둥새
   syncChests(world);
   const altars = world.chests.filter((c) => c.kind === 'altar');

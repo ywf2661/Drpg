@@ -41,6 +41,11 @@ test('궁수 봇도 5층까지 깨지만 여러 번 죽고, 스킬 없이는 못
   expect(bare.filter((r) => r.cleared).length).toBeLessThanOrEqual(5); // 화살만으로는 못 깬다. 지금 0
 });
 
+test('궁수 곡예 빌드(관통 사격·갈고리·공중제비·숨 멈춤)도 5층까지 깬다', { timeout: 300_000 }, () => {
+  const rs = Array.from({ length: 30 }, (_, i) => playthrough(i + 1, true, true, 'ranger', 'dungeon', 'acrobat'));
+  expect(rs.filter((r) => r.cleared).length).toBeGreaterThanOrEqual(7); // 지금 10(사망 118). 화살비가 없어 기본 빌드보다 약하다
+});
+
 test('강령술사 봇도 5층까지 깨지만 여러 번 죽고, 스킬 없이는 못 깨며, 피하지 않으면 훨씬 어렵다', { timeout: 300_000 }, () => {
   const play = (skills: boolean, dodge = true) => Array.from({ length: 30 }, (_, i) => playthrough(i + 1, skills, dodge, 'necromancer'));
   const deaths = (rs: ReturnType<typeof play>) => rs.reduce((a, r) => a + r.deaths, 0);
