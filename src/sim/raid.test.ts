@@ -100,3 +100,16 @@ test('결전장: 늘 같은 손 맵, 처음엔 통이 없고 군막에서 하나
   hurt(w, boss, 100, hero);
   expect(boss.hp).toBe(hp2 - 100);
 });
+
+test('우두머리 돌진: 내려찍기 시간이 멀리서 지나 있어도 돌진 예고는 끝까지 달린다(바로 앞 내려찍기로 바뀌지 않는다)', () => {
+  const w = createWorld(1, generateRaidArena(), 1, 1, { boss: 'raider_chief' });
+  const [hero, boss] = [w.entities[0], w.entities.find((e) => e.kind === 'boss')!];
+  hero.maxHp = hero.hp = 1e9;
+  const phases = new Set<string>();
+  for (let i = 0; i < 60 * 6 && !phases.has('charge'); i++) {
+    step(w, []);
+    phases.add(boss.phase);
+    expect(w.blasts.some((b) => b.kind === 'slam' && b.age === 0)).toBe(false); // 멀리서 다가오는 동안 내려찍지 않는다
+  }
+  expect(phases.has('charge')).toBe(true);
+});

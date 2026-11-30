@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import type { World } from '../sim/world';
 import { PUDDLE } from '../sim/rules';
 import { lakeLow } from '../sim/sluice';
+import { aground as onBed, cfgOf, isRiver } from '../sim/ferryman';
 
 const Y = -0.12; // 물면 높이(m): 물가가 한 턱 낮아 보이게
 const DEEP = 4; // 물가에서 이만큼(칸) 떨어지면 가장 깊은 색
@@ -30,7 +31,7 @@ const uniforms = {
   uSize: { value: new THREE.Vector2(1, 1) },
   uBoats: { value: Array.from({ length: BOATS }, () => new THREE.Vector4(-99, -99, 0, 0)) }, // x, z, 속도 x, 속도 z
   uHero: { value: new THREE.Vector3(-99, -99, 0) }, // x, z, 여울 위인가
-  uArena: { value: new THREE.Vector3(0, 0, -1) }, // 뱃사공 결전 물: 가운데 x, z, 반지름(음수 = 결전장 아님) — 그 밖의 호수는 마른 바닥
+  uArena: { value: new THREE.Vector4(0, 0, -1, 0) }, // 뱃사공 결전 물: 가운데 x, z, 반지름(음수 = 결전 아님), 호수 바닥 반지름(그 안에서 반지름 밖은 마른 바닥, 그 밖은 여느 물 — 4구역 웅덩이)
 };
 let lakeWheels: { root: THREE.Group; wheel: THREE.Group; spin: number }[] = []; // 결전장 바퀴(sim의 fm.ids 차례)
 
@@ -43,7 +44,7 @@ uniform sampler2D uBlack;
 uniform vec2 uSize;
 uniform vec4 uBoats[${BOATS}];
 uniform vec3 uHero;
-uniform vec3 uArena;
+uniform vec4 uArena;
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise2(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash2(i), hash2(i + vec2(1, 0)), u.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), u.x), u.y); }
@@ -51,7 +52,7 @@ vec4 maskAt(vec2 wp) { return texture2D(uMask, wp / uSize); }
 // 물이 있는 자리: 물 칸 안쪽으로만(땅 칸 위로는 넘지 않게) 울퉁불퉁한 물가 선
 float waterEdge(vec2 wp, vec4 m) { return m.r - 0.16 + (noise2(wp * 2.3) - 0.5) * 0.3; }
 // 결전 물 안쪽까지의 거리(m, 음수 = 물이 빠진 바닥). 결전장이 아니면 늘 1
-float arenaIn(vec2 wp) { return uArena.z < 0.0 ? 1.0 : uArena.z - length(wp - uArena.xy) + (noise2(wp * 2.3) - 0.5) * 0.3; }
+float arenaIn(vec2 wp) { float d = length(wp - uArena.xy); return uArena.z < 0.0 || d > uArena.w ? 1.0 : uArena.z - d + (noise2(wp * 2.3) - 0.5) * 0.3; }
 `;
 const VERT = (s: THREE.WebGLProgramParametersWithUniforms) => {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWater;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWater = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -95,11 +96,11 @@ export function tickWater(time: number, world: World) {
   // 뱃사공의 배: 물 위에 있는 동안 발밑에. 물 위에서 쓰러지면 천천히 기울며 가라앉는다
   // 결전 물: 반지름을 셰이더로. 뱃사공의 배는 가운데에 늘, 물이 빠지면 바닥에 얹혀 기운다. 쓰러지면 천천히 가라앉는다
   const fm = world.fm;
-  uniforms.uArena.value.set(fm ? 24 : 0, fm ? 24 : 0, fm ? fm.r : -1);
-  const boss = fm && world.entities.find((e) => e.skin === 'plague_ferryman');
+  uniforms.uArena.value.set(fm ? fm.cx : 0, fm ? fm.cz : 0, fm ? fm.r : -1, fm ? cfgOf(fm).full + 0.6 : 0);
+  const boss = fm && world.entities.find(isRiver);
   if (boss && fm) {
     if (!bossBoat) group.add((bossBoat = boat()));
-    const aground = fm.r < 1.5; // 배 둘레만 물이 남았다
+    const aground = onBed(fm); // 배가 바닥에 걸렸다
     sink = boss.state === 'dead' && !aground ? sink + 1 / 60 : 0;
     bossBoat.visible = sink < 3;
     bossBoat.position.set(boss.x, (aground ? Y - 0.16 : Y - 0.06 + Math.sin(time * 1.8) * 0.02) - sink * 0.2, boss.z);

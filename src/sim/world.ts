@@ -664,8 +664,8 @@ function act(w: World, e: Entity) {
   if (e.skin === 'time_warden') {
     if (warden(w, e, t)) return; // 시간의 파수꾼: 시계바늘 베기·멈춘 시간·되감기·명멸의 틈, 잔상(돌진은 안 한다)
   } else
-  if (e.skin === 'plague_ferryman') {
-    if (ferryman(w, e, t)) return; // 뱃사공: 물 위·나루·배에 오르기(돌진은 안 한다)
+  if (e.skin === 'plague_ferryman' || e.skin === 'plague_boatman') {
+    if (ferryman(w, e, t)) return; // 뱃사공(4구역 사공도): 호수를 도는 배 위, 바퀴로 물을 빼야 근접이 닿는다(돌진은 안 한다)
   } else
   if (e.kind === 'boss' && charge(w, e, t)) return;
   if (e.kind === 'hero' && e.phase === 'charge') return dashStep(w, e);

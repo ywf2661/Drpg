@@ -4,6 +4,7 @@ import { makeMap, opposite, type Side } from './wilds';
 import { buy, deathGold, sell } from '../shop';
 import { act2Land, depthOf, LAND_LIST, MAX_LEVEL, tierOf, isPassive, MARK_LETTER, markBit, openLands, STORY } from './rules';
 import { learn, toughenBoss, uniqueOf, BASIC, canAfford, copyMods, createWorld, exitAt, sideOf, KEY_CD, KEYS, LANDS, learnBlock, newSkills, type Land, DT, isBetter, outcome, RANGE, ROLL, setLevel, step, TELL, TREES, winding, type BagItem, type Command, type Gear, type HeroClass, type SkillId, type SkillName, type World } from './world';
+import { aground, cfgOf, gap, isRiver, wheelHits } from './ferryman';
 
 type Carry = { pity: number; cls: HeroClass; potions: number; gear: Gear; mods: World['mods']; level: number; xp: number; gold: number; ranks: World['ranks']; keys: World['keys']; points: number; bag: BagItem[] };
 const START = (cls: HeroClass): Carry => ({ pity: 0, cls, potions: 2, gear: { weapon: 2, armor: 2, helm: 2, boots: 2 }, mods: { weapon: [], armor: [], helm: [], boots: [] }, level: 1, xp: 0, gold: 0, ...newSkills(cls), points: 0, bag: [] });
@@ -149,19 +150,39 @@ function think(w: World, skills: boolean, dodge: boolean, land: Land = 'dungeon'
     if (shooter && ready('throw')) cmds.push({ type: 'throw', x: shooter.x, z: shooter.z });
     else if (shooter && ready('dash') && d(shooter.x, shooter.z) > 3.5) cmds.push({ type: 'dash', x: shooter.x, z: shooter.z });
   }
-  // 뱃사공 결전: 둘레에 붙은 적이 없으면 물이 찼을 땐 가장 가까운 멀쩡한 바퀴로, 배가 바닥에 걸렸으면 뱃사공을 친다
+  // 뱃사공 결전(4구역 웅덩이 사공도): 물이 찼으면 배가 다가올 바퀴 곁에서 기다렸다가 배가 그 쪽에 오면 돌리고, 배가 바닥에 걸렸으면 친다
   const fm = w.fm;
-  const ferry = fm && w.entities.find((e) => e.skin === 'plague_ferryman' && e.state !== 'dead');
-  if (fm && ferry && fm.phase === 'drain') {
-    // 물이 빠지는 동안 물가를 따라 배 쪽으로 들어간다
-    const [dx, dz] = [hero.x - 24, hero.z - 24];
-    const k = (fm.r + 1.2) / (Math.hypot(dx, dz) || 1);
-    if (k < 1) return [...cmds, { type: 'move', x: 24 + dx * k, z: 24 + dz * k }];
-  }
-  if (fm && ferry && fm.phase === 'dry') return hero.target === ferry.id ? cmds : [...cmds, { type: 'attack', targetId: ferry.id }]; // 딜 타이밍엔 마을 사람을 두고 뱃사공부터
-  if (fm && ferry && !foes.some((e) => d(e.x, e.z) < 3)) {
-    const wheel = fm.phase === 'full' && fm.ids.filter((_, k) => !fm.wheels[k]).map((id) => w.chests[id]).sort((a, b) => d(a.x, a.z) - d(b.x, b.z))[0];
-    if (wheel) return w.opening === wheel.id ? cmds : [...cmds, { type: 'open', chestId: wheel.id }];
+  const ferry = fm && w.entities.find((e) => isRiver(e) && e.state !== 'dead');
+  const fc = fm && cfgOf(fm);
+  if (fm && fc && ferry && Math.hypot(hero.x - fm.cx, hero.z - fm.cz) <= fc.reach + 2) {
+    if (aground(fm) && fm.phase === 'drain') {
+      // 물이 빠지는 동안 물가를 따라 배 쪽으로 들어간다
+      const [dx, dz] = [hero.x - fm.cx, hero.z - fm.cz];
+      const k = (fm.r + 1.2) / (Math.hypot(dx, dz) || 1);
+      if (k < 1) return [...cmds, { type: 'move', x: fm.cx + dx * k, z: fm.cz + dz * k }];
+    }
+    if (fm.phase === 'dry') return hero.target === ferry.id ? cmds : [...cmds, { type: 'attack', targetId: ferry.id }]; // 딜 타이밍엔 마을 사람을 두고 뱃사공부터
+    if (fm.phase === 'full' && !foes.some((e) => e !== ferry && d(e.x, e.z) < 3)) {
+      // 배가 가장 먼저 닿을 멀쩡한 바퀴(걸어가는 시간보다 늦게 닿는 것 중)
+      const speed = (Math.PI * 2) / (ferry.hp <= ferry.maxHp / 2 && ferry.kind === 'boss' ? fc.lapHalf : fc.lap);
+      const ahead = (k: number) => {
+        const a = (((fm.docks[k] - fm.ang) * fm.spin) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2); // 도는 쪽으로 남은 각
+        return a <= fc.window ? 0 : (a - fc.window * 0.6) / speed;
+      };
+      const best = fm.ids
+        .map((id, k) => ({ k, ch: w.chests[id], walk: d(w.chests[id].x + 0.5, w.chests[id].z + 0.5) / 4 }))
+        .filter((o) => !fm.wheels[o.k])
+        .sort((a, b) => Math.max(ahead(a.k), a.walk) - Math.max(ahead(b.k), b.walk))[0];
+      if (best) {
+        const { ch } = best;
+        const [ox, oz] = [ch.x + 0.5 - fm.cx, ch.z + 0.5 - fm.cz];
+        const o = Math.hypot(ox, oz) || 1;
+        const [sx, sz] = [ch.x + 0.5 + (ox / o) * 1.1, ch.z + 0.5 + (oz / o) * 1.1]; // 바퀴 바깥쪽 곁
+        if (wheelHits(fm, best.k) && gap(fm.ang, fm.docks[best.k]) < fc.window * 0.75 && d(ch.x + 0.5, ch.z + 0.5) < 2.2) return w.opening === ch.id ? cmds : [...cmds, { type: 'open', chestId: ch.id }];
+        if (d(sx, sz) > 0.6) return [...cmds, { type: 'move', x: sx, z: sz }];
+        return cmds; // 바퀴 곁에서 배를 기다린다
+      }
+    }
   }
   const wanted = w.items.find((i) => ok(i.x, i.z) && (i.kind === 'gold' ? true : i.kind === 'potion' ? w.potions < 8 : isBetter(w, i)));
   if (foes.length && (d(foes[0].x, foes[0].z) < 9 || !wanted)) {
@@ -337,3 +358,20 @@ export function probe(seed: number, cls: HeroClass, land: Land, n: number, cycle
   const boss = w.entities.find((e) => e.kind === 'boss');
   return { kills, taken, dead: hero.state === 'dead', time: t * DT, maxHp: hero.maxHp, boss: boss ? boss.hp / boss.maxHp : -1, left: w.entities.filter((e) => e !== hero && e.state !== 'dead' && e.id >= 0).length };
 }
+
+// 호숫가 4구역 웅덩이 섬: 웅덩이 둘레에 세운 봇이 사공과 싸운다(궁수·레벨 50·4단계, 4구역 세기). true = 사공을 쓰러뜨렸다
+export function probeBoatman(seed: number, cls: HeroClass = 'ranger', time = 120): boolean {
+  const depth = depthOf('lake', ISLE_FLOOR);
+  const w = createWorld(seed, makeMap(seed, ISLE_FLOOR, 'lake', 'w'), floorPower(depth, 1), cyclePower(1), LANDS.lake.skins, depth > FLOORS);
+  w.hitScale = hitScale(depth, 1);
+  loadCarry(w, { ...START(cls), potions: 8, gear: { weapon: 4, armor: 4, helm: 4, boots: 4 }, level: MAX_LEVEL, points: MAX_LEVEL - 1 }, 'lake', tierOf(depth));
+  for (let c = think(w, true, true, 'lake').find((c) => c.type === 'learn'); c?.type === 'learn'; c = think(w, true, true, 'lake').find((c) => c.type === 'learn')) learn(w, c.skill);
+  step(w, []);
+  const fm = w.fm!;
+  const hero = w.entities[0];
+  Object.assign(hero, { x: fm.cx + 0.5, z: fm.cz + fm.r + 1.8, path: [] });
+  const b = w.entities.find((e) => e.skin === 'plague_boatman')!;
+  for (let t = 0; t < time / DT && hero.state !== 'dead' && b.state !== 'dead'; t++) step(w, t % THINK === 0 ? think(w, true, true, 'lake') : []);
+  return b.state === 'dead';
+}
+const ISLE_FLOOR = FLOORS - 1;
