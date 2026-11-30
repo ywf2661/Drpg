@@ -433,57 +433,50 @@
       #title h2 { margin: 0; font-size: 40px; font-weight: 700; letter-spacing: 8px; color: var(--gold-hi); }
       #slots-back, #pick-back { min-height: 44px; padding: 0 4px; font-size: 15px; letter-spacing: 3px; color: #a8977a; }
       #slots-back:hover, #slots-back:focus-visible, #pick-back:hover, #pick-back:focus-visible { color: var(--gold-hi); }
-      /* 저장 슬롯 셋: 가운데 세로 목록 */
-      #slot-list { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(520px, calc(100vw - 32px)); display: grid; gap: 12px; }
-      #slot-list button { display: grid; gap: 6px; min-height: 44px; padding: 18px 24px; color: var(--ink); border: 1px solid #3a2a1a; border-radius: 3px; background: linear-gradient(#1e140d, #0e0a07); box-shadow: inset 0 0 0 1px #000, inset 0 0 40px #000c; }
-      #slot-list button:hover:not(:disabled), #slot-list button:focus-visible { border-color: var(--gold); }
-      #slot-list button:disabled { opacity: 0.45; cursor: default; }
-      #slot-list b { font-size: 20px; letter-spacing: 4px; color: var(--gold-hi); }
-      #slot-list span { font-size: 14px; letter-spacing: 1px; color: var(--ink-dim); }
-      /* 아이디 입력(직업 선택 위) */
-      #pick-name-row { display: flex; align-items: center; gap: 10px; margin: 0 24px 4px auto; font-size: 13px; letter-spacing: 4px; color: #a8977a; }
-      #pick-name { width: 200px; padding: 8px 10px; font: 16px var(--serif); letter-spacing: 1px; color: var(--gold-hi); background: #0e0a07; border: 1px solid var(--gold-lo); border-radius: 3px; }
+      /* 저장 슬롯·직업 선택: 왼쪽 작은 고르기 줄 · 가운데 큰 캐릭터 · 오른쪽 설명(세로 화면은 설명이 아래) */
+      .stage { --glow: #c9a14a55; position: absolute; left: 64px; right: 64px; top: 140px; bottom: 40px; display: grid; grid-template-columns: 120px minmax(0, 1fr) minmax(0, 380px); align-items: center; gap: 24px; }
+      .stage[data-cls='wizard'] { --glow: #7d9bff55; }
+      .stage[data-cls='ranger'] { --glow: #3fdc5a44; }
+      .stage[data-cls='necromancer'] { --glow: #b06aff55; }
+      .picker { display: flex; flex-direction: column; align-items: center; gap: 40px; }
+      .class-icon { width: 60px; height: 60px; display: grid; place-items: center; rotate: 45deg; color: var(--ink-faint); border: 1px solid var(--gold-lo) !important; border-radius: 5px; background: linear-gradient(135deg, #22170f, #100b07) !important; box-shadow: inset 0 0 0 1px #000; transition: color 0.2s, box-shadow 0.2s; }
+      .class-icon svg { rotate: -45deg; width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+      .class-icon:hover, .class-icon:focus-visible { color: var(--gold); border-color: var(--gold) !important; outline: none; }
+      .class-icon[aria-pressed='true'] { color: var(--gold-hi); border-color: var(--blood-hi) !important; background: linear-gradient(135deg, #4a1812, #1c0b08) !important; box-shadow: 0 0 18px #9c1f16cc, inset 0 0 10px #e04a3644; }
+      #slot-list { gap: 14px; }
+      .slot-pick { width: 76px; height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; padding: 4px 0 6px; overflow: hidden; font-size: 12px; text-align: center !important; color: var(--ink-dim); border: 1px solid var(--gold-lo) !important; border-radius: 3px; background: linear-gradient(#22170f, #100b07) !important; }
+      .slot-pick canvas { height: 58px; max-width: 70px; object-fit: contain; image-rendering: pixelated; }
+      .slot-pick span { max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .slot-pick.empty { color: #6e6250; border-style: dashed !important; background: #0e0a07 !important; }
+      .slot-pick:hover:not(:disabled), .slot-pick:focus-visible { border-color: var(--gold) !important; outline: none; }
+      .slot-pick:disabled { opacity: 0.45; cursor: default; }
+      .slot-pick[aria-pressed='true'] { color: var(--gold-hi); border-color: var(--blood-hi) !important; background: linear-gradient(#3a1410, #1c0b08) !important; box-shadow: 0 0 14px #9c1f16aa; }
+      .hero-view { position: relative; height: 100%; min-height: 0; display: flex; align-items: flex-end; justify-content: center; }
+      .hero-view::before { content: ''; position: absolute; bottom: 2%; width: 60%; height: 10%; border-radius: 50%; background: var(--glow); filter: blur(12px); }
+      .hero-view img, .hero-view canvas { position: relative; height: min(500px, 100%); max-width: 100%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 12px 14px #000); }
+      .info { display: flex; flex-direction: column; gap: 14px; }
+      .info em { font-style: normal; font-size: 14px; letter-spacing: 4px; color: var(--gold); }
+      .info b { font-size: 52px; font-weight: 900; letter-spacing: 14px; line-height: 1.1; color: var(--gold-hi); text-shadow: 0 2px 0 #000; white-space: nowrap; }
+      .info hr { width: 56px; margin: 0; border: 0; border-top: 1px solid var(--gold-lo); }
+      .info p { margin: 0; min-height: 5.4em; font-size: 16px; line-height: 1.8; white-space: pre-line; color: var(--ink-dim); }
+      #pick-name-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 13px; letter-spacing: 4px; color: #a8977a; }
+      #pick-name { flex: 1; min-width: 0; padding: 10px; font: 16px var(--serif); letter-spacing: 1px; color: var(--gold-hi); background: #0e0a07; border: 1px solid var(--gold-lo); border-radius: 3px; }
       #pick-name:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 10px #c9a14a44; }
-      #classes { position: absolute; left: 64px; right: 64px; top: 140px; bottom: 110px; display: flex; gap: 14px; }
-      .class-card { container-type: inline-size; --tint: #c9a14a22; flex: 1 1 0; min-width: 0; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; padding: 0 12px 40px !important; color: var(--ink); border: 1px solid #3a2a1a !important; border-radius: 3px; background: radial-gradient(ellipse at 50% 100%, var(--tint) 0%, transparent 65%), linear-gradient(#1e140d, #0e0a07) !important; box-shadow: inset 0 0 0 1px #000, inset 0 0 40px #000c; transition: flex-grow 0.35s ease, border-color 0.2s; }
-      .class-card[data-cls='wizard'] { --tint: #7d9bff22; }
-      .class-card[data-cls='ranger'] { --tint: #3fdc5a1c; }
-      .class-card[data-cls='necromancer'] { --tint: #b06aff1f; }
-      .class-card img { height: min(230px, 30vh); image-rendering: pixelated; filter: brightness(0.55) saturate(0.6) drop-shadow(0 8px 10px #000); transition: filter 0.25s; }
-      .class-card:hover img, .class-card:focus-visible img { filter: brightness(0.85) saturate(0.8) drop-shadow(0 8px 10px #000); }
-      .class-card .txt { display: grid; justify-items: center; gap: 8px; }
-      .class-card b { font-size: min(22px, 17cqi); letter-spacing: min(6px, 2cqi); white-space: nowrap; color: #c9b98f; }
-      .class-card em { font-style: normal; font-size: min(13px, 10cqi); letter-spacing: min(2px, 1cqi); white-space: nowrap; color: #8f8068; text-align: center; }
-      .class-card small { display: none; }
-      .class-card[aria-pressed='true'] { flex-grow: 2.6; flex-direction: row; align-items: flex-end; justify-content: center; gap: 36px; padding: 0 40px 44px !important; border-color: var(--gold) !important; }
-      .class-card[aria-pressed='true'] img { height: min(330px, 44vh); filter: brightness(1.15) drop-shadow(0 10px 12px #000); }
-      .class-card[aria-pressed='true'] .txt { justify-items: start; gap: 14px; max-width: 320px; padding-bottom: 12px; }
-      .class-card[aria-pressed='true'] b { order: 1; font-size: 40px; font-weight: 800; letter-spacing: 10px; color: var(--gold-hi); text-shadow: 0 2px 0 #000; }
-      .class-card[aria-pressed='true'] em { order: 0; color: var(--gold); letter-spacing: 4px; text-align: left; }
-      .class-card[aria-pressed='true'] small { order: 2; display: block; font-size: 15px; line-height: 1.8; color: var(--ink-dim); }
-      .class-card[aria-pressed='true'] small::before { content: ''; display: block; width: 48px; height: 1px; margin-bottom: 14px; background: var(--gold-lo); }
-      /* 선택된 카드가 좁으면(낮은 해상도 창) 그림을 설명 뒤 배경으로 깔아 설명 칸이 눌리지 않게 */
-      @media (min-width: 701px) { @container (max-width: 460px) {
-        .class-card[aria-pressed='true'] img { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); opacity: 0.35; }
-        .class-card[aria-pressed='true'] .txt { position: relative; max-width: none; }
-        .class-card[aria-pressed='true'] b { font-size: min(40px, 14cqi); letter-spacing: min(10px, 3cqi); white-space: nowrap; }
-      } }
-      #pick-go { position: absolute; right: 64px; bottom: 40px; min-height: 52px; padding: 0 44px; font-size: 20px; font-weight: 700; letter-spacing: 6px; color: var(--gold-hi); text-align: center !important; background: linear-gradient(#3a2416, #1c120b) !important; border: 1px solid var(--blood) !important; border-top-color: var(--blood-hi) !important; border-radius: 3px; box-shadow: inset 0 1px 0 #ffffff1c, 0 2px 0 #000; }
-      #pick-go:hover, #pick-go:focus-visible { color: #fff; box-shadow: inset 0 1px 0 #ffffff1c, 0 2px 0 #000, 0 0 20px #9c1f1666; }
-      @media (max-width: 700px) {
-        #title-slots header, #title-pick header { left: 16px; right: 16px; top: 20px; flex-wrap: wrap; }
-        #pick-name-row { order: 3; width: 100%; margin: 8px 0 0; }
-        #pick-name { flex: 1; min-width: 0; }
-        #title h2 { font-size: 28px; }
-        #classes { left: 16px; right: 16px; top: 150px; bottom: 96px; flex-direction: column; gap: 8px; }
-        .class-card, .class-card[aria-pressed='true'] { flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; padding: 0 16px !important; }
-        .class-card img { height: min(80px, 10vh); }
-        .class-card[aria-pressed='true'] { flex-grow: 2.4; }
-        .class-card[aria-pressed='true'] img { height: min(150px, 22vh); }
-        .class-card .txt { justify-items: start; }
-        .class-card[aria-pressed='true'] b { font-size: 26px; letter-spacing: 6px; }
-        .class-card[aria-pressed='true'] small { font-size: 13px; line-height: 1.6; }
-        #pick-go { left: 16px; right: 16px; bottom: 24px; }
+      .info .go { min-height: 54px; padding: 0 24px; font-size: 20px; font-weight: 700; letter-spacing: 6px; color: var(--gold-hi); text-align: center !important; background: linear-gradient(#3a2416, #1c120b) !important; border: 1px solid var(--blood) !important; border-top-color: var(--blood-hi) !important; border-radius: 3px; box-shadow: inset 0 1px 0 #ffffff1c, 0 2px 0 #000; }
+      .info .go:hover, .info .go:focus-visible { color: #fff; box-shadow: inset 0 1px 0 #ffffff1c, 0 2px 0 #000, 0 0 20px #9c1f1666; }
+      @media (max-width: 700px), (orientation: portrait) {
+        #title-slots header, #title-pick header { left: 16px; right: 16px; top: 20px; }
+        #title h2 { font-size: 26px; }
+        .stage { left: 16px; right: 16px; top: 96px; bottom: max(20px, env(safe-area-inset-bottom, 0px)); grid-template-columns: 76px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 12px 8px; }
+        .picker { align-self: start; gap: 30px; padding-top: 16px; }
+        .class-icon { width: 50px; height: 50px; }
+        .class-icon svg { width: 26px; height: 26px; }
+        .hero-view img, .hero-view canvas { height: min(360px, 100%); }
+        .info { grid-column: 1 / -1; gap: 10px; }
+        .info b { font-size: 38px; letter-spacing: 10px; }
+        .info p { min-height: 4.5em; font-size: 14px; line-height: 1.7; }
+        #pick-name-row { margin-top: 4px; }
+        .info .go { min-height: 52px; font-size: 19px; }
       }
       #smart-hint { color: var(--ink-faint); font-size: 11px; margin-top: -4px; }
       #tester { position: fixed; left: 16px; top: 58px; z-index: 3; display: flex; gap: 6px; }
@@ -641,17 +634,24 @@
       </div>
       <div id="title-slots" hidden>
         <header><div><p id="slots-mode">새 게임</p><h2>저장 슬롯</h2></div><button id="slots-back" title="Esc">뒤로</button></header>
-        <div id="slot-list"></div>
+        <div class="stage" id="slot-stage">
+          <div class="picker" id="slot-list" role="group" aria-label="저장 슬롯"></div>
+          <div class="hero-view"><canvas id="slot-hero" aria-hidden="true"></canvas></div>
+          <div class="info"><em id="slot-no"></em><b id="slot-name"></b><hr /><p id="slot-desc"></p><button id="slot-go" class="go">이어하기</button></div>
+        </div>
       </div>
       <div id="title-pick" hidden>
-        <header><div><p>새 게임</p><h2>직업 선택</h2></div><label id="pick-name-row">아이디 <input id="pick-name" maxlength="12" required autocomplete="off" spellcheck="false" placeholder="이름을 입력하세요" /></label><button id="pick-back" title="Esc">뒤로</button></header>
-        <div id="classes">
-          <button class="class-card" data-cls="knight"><img alt="" /><span class="txt"><b>기사</b><em>근접 · 방어</em><small>검과 방패를 들고 맨 앞에 선다. 공격을 받아쳐 흐름을 끊고, 돌진과 투척으로 거리를 좁힌다. 네 직업 가운데 가장 단단하다.</small></span></button>
-          <button class="class-card" data-cls="wizard"><img alt="" /><span class="txt"><b>마법사</b><em>원거리 · 원소</em><small>화염과 냉기, 번개를 다룬다. 적을 얼려 묶어 두고 멀리서 태운다. 몸이 약해 마나 방패와 순간이동에 기대야 한다.</small></span></button>
-          <button class="class-card" data-cls="ranger"><img alt="" /><span class="txt"><b>궁수</b><em>원거리 · 사격</em><small>거리를 벌릴수록 강해진다. 화살로 적을 꿰뚫고, 덫으로 길목을 막고, 화살비로 무리를 쓸어낸다.</small></span></button>
-          <button class="class-card" data-cls="necromancer"><img alt="" /><span class="txt"><b>강령술사</b><em>소환 · 저주</em><small>해골 병사를 일으켜 앞에 세운다. 저주로 적을 무르게 만들고, 생명을 빨아들여 버틴다.</small></span></button>
+        <header><div><p>새 게임</p><h2>직업 선택</h2></div><button id="pick-back" title="Esc">뒤로</button></header>
+        <div class="stage" id="pick-stage">
+          <div class="picker" id="classes" role="group" aria-label="직업">
+            <button class="class-icon" data-cls="knight" aria-label="기사" data-role="근접 · 방어" data-desc="검과 방패를 들고 맨 앞에 선다. 공격을 받아쳐 흐름을 끊고, 돌진과 투척으로 거리를 좁힌다. 네 직업 가운데 가장 단단하다."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L9 15M7 13l4 4M6.5 17.5L4 20M15 5h4v4" /></svg></button>
+            <button class="class-icon" data-cls="wizard" aria-label="마법사" data-role="원거리 · 원소" data-desc="화염과 냉기, 번개를 다룬다. 적을 얼려 묶어 두고 멀리서 태운다. 몸이 약해 마나 방패와 순간이동에 기대야 한다."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1.5 3.5 6 5 6 10a6 6 0 0 1-12 0c0-2.8 1.6-4.2 2.8-5.8.8 1.8 1.8 2.8 3.2 2.8 0-2.6-1-4.6 0-7z" /></svg></button>
+            <button class="class-icon" data-cls="ranger" aria-label="궁수" data-role="원거리 · 사격" data-desc="거리를 벌릴수록 강해진다. 화살로 적을 꿰뚫고, 덫으로 길목을 막고, 화살비로 무리를 쓸어낸다."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3c8 3 8 15 0 18M6 3v18M6 12h13M16 9l3 3-3 3" /></svg></button>
+            <button class="class-icon" data-cls="necromancer" aria-label="강령술사" data-role="소환 · 저주" data-desc="해골 병사를 일으켜 앞에 세운다. 저주로 적을 무르게 만들고, 생명을 빨아들여 버틴다."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a7 7 0 0 0-7 7c0 3 2 4 2 6v2h10v-2c0-2 2-3 2-6a7 7 0 0 0-7-7zM10 18v3M14 18v3" /><circle cx="9.5" cy="11" r="1.5" /><circle cx="14.5" cy="11" r="1.5" /></svg></button>
+          </div>
+          <div class="hero-view"><img id="pick-hero" alt="" /></div>
+          <div class="info"><em id="pick-role"></em><b id="pick-cls"></b><hr /><p id="pick-desc"></p><label id="pick-name-row">아이디 <input id="pick-name" maxlength="12" required autocomplete="off" spellcheck="false" placeholder="이름을 입력하세요" /></label><button id="pick-go" class="go">기사로 시작</button></div>
         </div>
-        <button id="pick-go">기사로 시작</button>
       </div>
     </div>
     <button id="help-btn" title="조작법">?</button>

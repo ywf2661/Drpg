@@ -428,6 +428,29 @@ export function drawHeroPortrait(c: HTMLCanvasElement, scale: number) {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(src, x, (anims.stance.row + dir) * cell[1] + y, w, h, 0, 0, w * scale, h * scale);
 }
+// 저장 슬롯 미리보기: 그 판의 장비로 시트를 따로 구워 보관함 인형과 같은 모습을 그린다(게임 속 주인공 시트는 건드리지 않는다)
+// 인형 영역(PORTRAIT)은 긴 무기 끝을 자르므로, 정면 칸 전체에서 그림이 있는 곳만 잘라 scale배로
+export async function drawSavedPortrait(c: HTMLCanvasElement, g: Gear, cls: HeroClass, looks: Looks, scale: number) {
+  const tex = await heroSheet(g, cls, looks);
+  const { cell, anims } = SHEETS.hero.info;
+  const cut = Object.assign(document.createElement('canvas'), { width: cell[0], height: cell[1] });
+  const cx = cut.getContext('2d', { willReadFrequently: true })!;
+  cx.drawImage(tex.image as HTMLCanvasElement, 0, (anims.stance.row + PORTRAIT.dir) * cell[1], cell[0], cell[1], 0, 0, cell[0], cell[1]);
+  tex.dispose();
+  const a = cx.getImageData(0, 0, cell[0], cell[1]).data;
+  let [x0, y0, x1, y1] = [cell[0], cell[1], -1, -1];
+  for (let i = 3; i < a.length; i += 4) {
+    if (!a[i]) continue;
+    const [x, y] = [((i - 3) / 4) % cell[0], Math.floor((i - 3) / 4 / cell[0])];
+    [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+  }
+  if (x1 < 0) return;
+  const [w, h] = [x1 - x0 + 1, y1 - y0 + 1];
+  Object.assign(c, { width: w * scale, height: h * scale });
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(cut, x0, y0, w, h, 0, 0, w * scale, h * scale);
+}
 
 export function makeSprite(e: Entity): Sprite {
   const key = e.skin ?? e.kind;
