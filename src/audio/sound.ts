@@ -1,15 +1,22 @@
 // 효과음 재생(Web Audio). 첫 사용자 입력에서 AudioContext를 만들고 파일을 받아 디코드한다.
-// ponytail: FLARE 원본 Ogg Vorbis 그대로. 디코드 못 하는 브라우저(구형 Safari)는 그 소리만 무음
+// 파일은 ogg(FLARE 원본)와 m4a(AAC, 같은 소리를 ffmpeg로 옮긴 것) 둘. AAC를 읽는 브라우저(아이폰 사파리 포함)는 m4a를 먼저,
+// 못 읽거나 디코드에 실패하면 다른 쪽으로 다시 받는다
 import { FLOORS } from '../sim/dungeon';
 import type { SoundEvent, SoundName } from './events';
 
-const URLS = import.meta.glob('../assets/sounds/*.ogg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const MUSIC = import.meta.glob('../assets/music/*.ogg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const URLS = import.meta.glob('../assets/sounds/*.{ogg,m4a}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const MUSIC = import.meta.glob('../assets/music/*.{ogg,m4a}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+type Ext = 'm4a' | 'ogg';
+// 먼저 쓸 형식: AAC를 재생할 수 있으면 m4a(아이폰 사파리는 ogg를 못 읽는 버전이 있다)
+const formats = (): Ext[] => (new Audio().canPlayType('audio/mp4; codecs="mp4a.40.2"') ? ['m4a', 'ogg'] : ['ogg', 'm4a']);
+const urlOf = (dir: 'sounds' | 'music', name: string, ext: Ext) => (dir === 'sounds' ? URLS : MUSIC)[`../assets/${dir}/${name}.${ext}`];
 const MUSIC_VOLUME = 0.3;
 let music: HTMLAudioElement | null = null; // 스트리밍 재생(곡당 약 3MB). 처음 재생할 때 만든다
 let musicGain: GainNode | null = null;
 let track = ''; // 지금 층의 곡
 let loaded = ''; // music에 실제로 넣은 곡
+let musicRetry = 0; // 음악을 받다 끊겨 다시 받은 횟수
+let musicExt = 0; // formats()에서 지금 음악에 쓰는 형식의 순번(재생 오류가 나면 다음 형식으로 한 번 바꾼다)
 const FILES: Record<SoundName, string[]> = {
   swing: ['melee_attack', 'melee_attack_2', 'melee_attack_3'],
   hero_hit: ['male_hit'],
@@ -82,14 +89,26 @@ export function playMusic(name: string) {
   if (!ctx || document.hidden || settings.muted || settings.music === 0) return music?.pause();
   if (!music) {
     // 음량은 Web Audio로(아이폰은 audio.volume을 무시한다)
-    music = Object.assign(new Audio(), { loop: true });
+    music = Object.assign(new Audio(), { loop: true, preload: 'auto' });
+    const el = music;
+    el.addEventListener('error', () => {
+      // 이 형식을 못 읽었다 → 다른 형식으로, 받다가 끊겼다 → 같은 파일을 다시(세 번까지). 둘 다 듣던 곳부터
+      if (el !== music) return;
+      const network = el.error?.code === MediaError.MEDIA_ERR_NETWORK;
+      if (network ? ++musicRetry > 3 : musicExt >= 1) return;
+      if (!network) musicExt++;
+      const at = el.currentTime;
+      el.src = urlOf('music', loaded, formats()[musicExt]);
+      el.currentTime = at;
+      if (!document.hidden && !settings.muted && settings.music > 0) el.play().catch(() => {});
+    });
     musicGain = ctx.createGain();
     ctx.createMediaElementSource(music).connect(musicGain).connect(ctx.destination);
   }
   musicGain!.gain.value = MUSIC_VOLUME * settings.music;
   if (loaded !== name) {
     loaded = name;
-    music.src = MUSIC[`../assets/music/${name}.ogg`];
+    music.src = urlOf('music', name, formats()[musicExt]);
   }
   music.play().catch(() => {}); // 재생 못 하면(형식·정책) 조용히
 }
@@ -135,13 +154,18 @@ export function initSound() {
     playMusic(track);
     if (stale && music) music.currentTime = at; // 듣던 곳부터
     if (stale) return void (stale = false); // 효과음 버퍼는 그대로 다시 쓴다
-    for (const [path, url] of Object.entries(URLS)) {
-      const name = path.split('/').pop()!.replace('.ogg', '');
-      fetch(url)
+    const [first, second] = formats();
+    const load = (name: string, ext: Ext) =>
+      fetch(urlOf('sounds', name, ext))
         .then((r) => r.arrayBuffer())
-        .then((b) => ctx!.decodeAudioData(b))
+        .then((b) => ctx!.decodeAudioData(b));
+    for (const path of Object.keys(URLS)) {
+      if (!path.endsWith(`.${first}`)) continue;
+      const name = path.split('/').pop()!.replace(`.${first}`, '');
+      load(name, first)
+        .catch(() => load(name, second)) // 이 형식을 못 읽으면 다른 형식으로
         .then((buf) => buffers.set(name, buf))
-        .catch(() => {}); // 디코드 실패 = 그 소리만 무음
+        .catch(() => {}); // 둘 다 실패 = 그 소리만 무음
     }
   };
   addEventListener('pointerdown', start);
