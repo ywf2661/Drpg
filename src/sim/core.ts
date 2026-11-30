@@ -1,6 +1,6 @@
 // 공용 전투·이동 도구: 난수, 거리·시야, 데미지·피해·드롭, 레벨, 걷기. world·abilities가 함께 쓴다.
 import { findPath, seeThrough, walkable, type Cell, type Grid } from './path';
-import { GREATSWORD, DOWNCUT, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BONES, BOUNCE, BURST, DRAIN, FOCUS, FROST_ARMOR, KEY_CD, KEYS, LEAP, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WARD, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
+import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BONES, BOUNCE,  DRAIN, FOCUS, FROST_ARMOR, KEY_CD, KEYS, LEAP, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WARD, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
 import { HORSE, warded } from './sanctum';
 import { MINE } from './rules';
 import { edgeFall } from './mine';
@@ -75,14 +75,12 @@ export function cutCd(w: World, id: SkillId, by: number) {
 const axeMod = (w: World) => ({ cd: 1 - AXES.cd * Math.min(rank(w, 'axes'), RANK_MAX + 2), dmg: 1 + AXES.dmg * rank(w, 'axes') }); // 도끼 숙련
 const big = (w: World, k: number) => (w.bigT > 0 ? k : 1); // 거인의 칼이 켜져 있으면 k배
 export const cleaveStat = (w: World) => ({ cd: SKILL.cd - 0.3 * cdExt(w, 'cleave'), radius: (SKILL.radius + 0.2 * ext(w, 'cleave')) * big(w, GREATSWORD.radius), mult: (SKILL.mult + 0.2 * ext(w, 'cleave')) * syn(w, 'cleave') * big(w, GREATSWORD.dmg) });
-export const burstStat = (w: World) => ({ hp: BURST.hp + 0.05 * ext(w, 'burst') });
 export const greatswordStat = (w: World) => ({ cd: GREATSWORD.cd - GREATSWORD.cdStep * cdExt(w, 'greatsword'), time: GREATSWORD.time + GREATSWORD.timeStep * ext(w, 'greatsword') });
-// 내리베기: p = 모은 정도(0~1). 길이·배율은 p에 따라 커진다
-export const downcutStat = (w: World, at?: number) => {
-  const full = mastered(w, 'downcut') ? DOWNCUT.fullMaster : DOWNCUT.full;
-  const p = at ?? Math.min(1, Math.max(0, w.cut) / full); // at: 모은 정도를 정해서 본다(설명 글)
-  return { cd: DOWNCUT.cd - 0.4 * cdExt(w, 'downcut'), full, p, len: (DOWNCUT.len0 + (DOWNCUT.len1 - DOWNCUT.len0) * p + DOWNCUT.lenStep * ext(w, 'downcut')) * big(w, GREATSWORD.len), mult: (DOWNCUT.mult0 + (DOWNCUT.mult1 - DOWNCUT.mult0) * p + DOWNCUT.multStep * ext(w, 'downcut')) * syn(w, 'downcut') * big(w, GREATSWORD.dmg) };
-};
+export const thrustStat = (w: World) => ({ cd: THRUST.cd - 0.2 * cdExt(w, 'thrust'), mult: (THRUST.mult + THRUST.multStep * ext(w, 'thrust')) * syn(w, 'thrust') * big(w, GREATSWORD.dmg) });
+export const resolveStat = (w: World, n = w.form.n) => ({ cd: RESOLVE.cd - RESOLVE.cdStep * cdExt(w, 'resolve'), mult: (RESOLVE.mult + RESOLVE.multStep * ext(w, 'resolve')) * (1 + RESOLVE.perN * n) * syn(w, 'resolve') * big(w, GREATSWORD.dmg) });
+// 기사의 검식: 단마다 주는 피해 +dmg(단계마다 dmgStep 더), 받는 피해 −guard
+export const formStat = (w: World) => ({ dmg: FORM.dmg + FORM.dmgStep * ext(w, 'form'), guard: FORM.guard });
+export const formMult = (w: World) => (w.form.n ? 1 + w.form.n * formStat(w).dmg : 1);
 // 휘청임: 무거운 적만, REEL.every초에 한 번 잠깐 기절
 export function reel(w: World, e: Entity) {
   if (!heavy(e) || (w.reeled[e.id] ?? 0) > 0) return;
@@ -184,7 +182,7 @@ const total = (m: World['mods'], kind: AffixKind) => SLOTS.reduce((s, sl) => s +
 export const worn = (w: World, kind: AffixKind) => total(w.mods, kind);
 
 // 이동 속도(m/s). 주인공은 신발 + '날랜' 옵션
-export const moveSpeed = (w: World, e: Entity) => (e.kind === 'hero' ? STATS.hero.speed * (1 + CLASSES[w.cls].boots[w.gear.boots - 1].move + worn(w, 'move') / 100) * (w.trophies.swift ? ELITE_FX.swiftMove : 1) * (w.trophies.rushing ? SET_HUNTER.rush : 1) * (w.buff?.kind === 'haste' ? 1 + SHRINE.haste : 1) * (w.pits.some(([x, z]) => Math.hypot(e.x - x, e.z - z) <= PIT.r) ? PIT.slow : 1) * (w.cut >= 0 ? DOWNCUT.slow : 1) : w.allies.includes(e as Ally) ? BONES.speed : STATS[e.kind].speed * (e.eliteKind === 'swift' ? ELITE_FX.swiftMove : e.eliteKind === 'rushing' ? ELITE_FX.rush : 1) * (e.skin ? SKINS[e.skin].speed : 1));
+export const moveSpeed = (w: World, e: Entity) => (e.kind === 'hero' ? STATS.hero.speed * (1 + CLASSES[w.cls].boots[w.gear.boots - 1].move + worn(w, 'move') / 100) * (w.trophies.swift ? ELITE_FX.swiftMove : 1) * (w.trophies.rushing ? SET_HUNTER.rush : 1) * (w.buff?.kind === 'haste' ? 1 + SHRINE.haste : 1) * (w.pits.some(([x, z]) => Math.hypot(e.x - x, e.z - z) <= PIT.r) ? PIT.slow : 1) : w.allies.includes(e as Ally) ? BONES.speed : STATS[e.kind].speed * (e.eliteKind === 'swift' ? ELITE_FX.swiftMove : e.eliteKind === 'rushing' ? ELITE_FX.rush : 1) * (e.skin ? SKINS[e.skin].speed : 1));
 
 // 장비 점수(자동 장착 비교). 무기 = 옵션을 반영한 초당 데미지(흡혈은 가산), 방어구(갑옷·투구·신발) = 세 부위를 합쳐 버티는 체력(재생·가시·이동 속도 가산)
 export function weaponScore(tier: number, aff: Affix[], cls: HeroClass = 'knight'): number {
@@ -519,7 +517,7 @@ export function roll(w: World, a: Entity) {
   // 주인공의 무기 옵션: 데미지%, 치명타(옵션이 있을 때만 굴림 → 옵션 없는 판은 난수열이 그대로)
   // 몬스터: hitScale이 있으면 기준 체력 × 종류 비율(굴림은 평균 대비 비율로만 쓴다), 없으면 층 배율 공식
   const mob = w.hitScale > 0 ? (hitBase(w.cls) * HIT[a.kind] * w.hitScale) / ((lo + hi) / 2) : (1 + (a.power - 1) * DMG_SCALE) * MONSTER_DMG;
-  const scale = a.kind === 'hero' ? (1 + 0.05 * (w.level - 1) + (w.cls === 'knight' ? KNIGHT_LATE.dmg * Math.max(0, w.level - KNIGHT_LATE.from) : 0)) * (1 + worn(w, 'dmg') / 100) * (w.trophies.warlord ? SET_HUNTER.aura : 1) * (w.buff?.kind === 'fury' ? 1 + SHRINE.fury : 1) * (1 + crownBonus(w)) : mob * (a.elite ? ELITE.dmg : 1) * (led(w, a) ? ELITE_FX.auraDmg : 1);
+  const scale = a.kind === 'hero' ? (1 + 0.05 * (w.level - 1) + (w.cls === 'knight' ? KNIGHT_LATE.dmg * Math.max(0, w.level - KNIGHT_LATE.from) : 0)) * (1 + worn(w, 'dmg') / 100) * (w.trophies.warlord ? SET_HUNTER.aura : 1) * (w.buff?.kind === 'fury' ? 1 + SHRINE.fury : 1) * (1 + crownBonus(w)) * formMult(w) : mob * (a.elite ? ELITE.dmg : 1) * (led(w, a) ? ELITE_FX.auraDmg : 1);
   const crit = a.kind === 'hero' ? worn(w, 'crit') : 0;
   const twice = crit > 0 && rand(w) < crit / 100 ? 2 : 1;
   return Math.round((lo + Math.floor(rand(w) * (hi - lo + 1))) * scale * (a.kind === 'hero' ? w.ghostScale : 1)) * twice; // 잔상 몫이면 줄인다
@@ -598,6 +596,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
   if (t.skin === 'treasure' && !t.cd) Object.assign(t, { cd: 1, fearT: TREASURE.run }); // 보물 고블린: 멀리서 맞아도 도망
   if (t.kind === 'hero') {
     if (w.buff?.kind === 'guard') dmg = Math.round(dmg * (1 - SHRINE.guard)); // 수호의 성소
+    if (w.form.n) dmg = Math.round(dmg * (1 - w.form.n * FORM.guard)); // 기사의 검식: 단마다 덜 아프다
     if (w.trophies.unyielding) dmg = Math.round(dmg * SET_HUNTER.steady); // 불굴의 정예에게서 얻은 특성
     dmg = Math.max(1, Math.round(dmg * (1 - Math.min(0.75, CLASSES[w.cls].armors[w.gear.armor - 1].reduce + worn(w, 'guard') / 100)) * (w.shoutT > 0 ? 1 - (w.cls === 'wizard' ? FROST_ARMOR.reduce + FROST_ARMOR.per * ext(w, 'frostArmor') : shoutStat(w).reduce) : 1)));
     if (hasUnique(w, 'lootSack')) dmg = Math.max(1, Math.round(dmg * (1 - w.sack / 100))); // 전리품 자루

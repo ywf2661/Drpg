@@ -3,7 +3,7 @@ import { swingCleave } from './abilities';
 import { clearLine, cutCd, dist, echoStat, flashStat, grazeStat, markStat, mastered, rank, roll, skillHit, hurt } from './core';
 import { walkable } from './path';
 import { temper } from './temper';
-import { RIFT, CUT, DT, ECHO, FLASH, GRAZE, SKILL, type Cut, type Entity, type Point, type SkillId, type World } from './rules';
+import { FORM, RIFT, CUT, DT, ECHO, FLASH, GRAZE, SKILL, type Cut, type Entity, type Point, type SkillId, type World } from './rules';
 
 type Seg = Cut['segs'][number];
 
@@ -30,8 +30,20 @@ export function crossSegs(x: number, z: number, len: number, diag: boolean): Seg
 }
 
 // 칼선을 긋는다. 그을 때 벤 적(hit)은 베이는 순간 어디 있든 맞는다
+// 기사의 검식 연계 중에 긋는 발도 칼선(그어두기·스쳐 베기·일섬)은 단마다 한 줄 더, 양옆으로 FORM.gap씩 번갈아 비켜서
 export function addCut(w: World, segs: Seg[], mult: number, hit: Entity[], src: SkillId, t: number = CUT.delay): void {
-  w.cuts.push({ id: w.nextItem++, segs, t, mult, hit: hit.filter((e) => e.state !== 'dead').map((e) => e.id), src });
+  const ids = hit.filter((e) => e.state !== 'dead').map((e) => e.id);
+  const n = src === 'mark' || src === 'graze' || src === 'flash' ? w.form.n : 0;
+  for (let k = 0; k <= n; k++) {
+    const off = FORM.gap * Math.ceil(k / 2) * (k % 2 ? 1 : -1);
+    w.cuts.push({ id: w.nextItem++, segs: off ? segs.map((s) => shift(s, off)) : segs, t, mult, hit: ids, src });
+  }
+}
+// 선분을 제 방향의 옆으로 off만큼 민다
+function shift([x0, z0, x1, z1]: Seg, off: number): Seg {
+  const l = Math.hypot(x1 - x0, z1 - z0) || 1;
+  const [nx, nz] = [(-(z1 - z0) / l) * off, ((x1 - x0) / l) * off];
+  return [x0 + nx, z0 + nz, x1 + nx, z1 + nz];
 }
 
 export function segDist(x: number, z: number, [x0, z0, x1, z1]: Seg): number {
@@ -61,6 +73,13 @@ function snap(w: World, hero: Entity, c: Cut): void {
     if (e.hp <= 0) killed = true;
   }
   if (killed && c.src === 'graze' && mastered(w, 'graze')) cutCd(w, 'graze', Infinity); // 5단계: 베여 죽으면 다시
+}
+
+// 바닥의 칼선이 모두 한꺼번에 베인다(일섬의 칼을 넣는 순간·단을 실은 결단의 일격)
+export function snapAll(w: World, hero: Entity): void {
+  const all = w.cuts;
+  w.cuts = [];
+  for (const c of all) snap(w, hero, c);
 }
 
 // 칼선 한 틱: 시간이 다 된 칼선이 베인다
@@ -132,8 +151,8 @@ export function grazeStep(w: World, hero: Entity): void {
 }
 
 // 칼의 여운: 베는 스킬은 칸을 채우고, 칸이 가득하면 다음 다른 탭 베기(TAKES)가 벤 모양 그대로 칼선을 남긴다
-const SLASHES: SkillId[] = ['cleave', 'downcut', 'dash', 'leap', 'mark', 'graze', 'flash'];
-const TAKES: SkillId[] = ['cleave', 'downcut', 'dash', 'leap'];
+const SLASHES: SkillId[] = ['cleave', 'thrust', 'resolve', 'dash', 'leap', 'mark', 'graze', 'flash'];
+const TAKES: SkillId[] = ['cleave', 'thrust', 'dash', 'leap'];
 export function echoCast(w: World, id: SkillId, cast: () => number): number {
   if (!rank(w, 'echo') || !SLASHES.includes(id)) return cast();
   const arm = w.echo >= ECHO.need && TAKES.includes(id);
@@ -201,8 +220,6 @@ export function flashStep(w: World, hero: Entity): void {
   if (hop(w, hero)) return;
   Object.assign(hero, { phase: 'none', path: [] });
   addCut(w, polySegs(w.flashPath), flashStat(w).cut, w.entities.filter((e) => w.flashHits.includes(e.id)), 'flash');
-  const all = w.cuts;
-  w.cuts = [];
-  for (const c of all) snap(w, hero, c);
+  snapAll(w, hero);
   if (rank(w, 'echo')) w.echo = ECHO.need;
 }

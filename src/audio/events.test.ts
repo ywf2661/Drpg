@@ -91,7 +91,7 @@ test('가르기 타격', () => {
   expect(names(soundEvents(prev, w))).toEqual(['cleave']);
 });
 
-test('내리베기: 다 모은 베기는 가르기 소리에 무거운 소리가 겹친다, 덜 모으면 가르기 소리만', () => {
+test('찌르기·결단의 일격: 파고든 찌르기·땅 가르기는 휘두르는 소리에 무거운 소리가 겹친다, 보통 찌르기는 휘두르는 소리만', () => {
   const w = createWorld(1, ['H..']);
   let prev = snapshot(w);
   Object.assign(w, { cleaves: 1, cutFx: { n: 1, seg: [0, 0, 1, 0], full: true } });

@@ -27,7 +27,7 @@ import { bossScale, cyclePower, FLOORS, floorPower, hitScale } from './sim/dunge
 import { arriveAt, makeMap, opposite, themeOf, type Side } from './sim/wilds';
 import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear, makeUnique, hurt, bagSpot, type Slot, FREE_AGAIN, FREE_GOAL, beatCount, runeRow, socketRune, unsocketRune, afterClear, bossHpScale, bossName, MARK_LETTER, markBit, markCount, markGold, captainNews, questOn, depthOf, tierOf, openLands, STORY, canAfford, LANDS, LAND_LIST, type Land, BLINK, ROLL, SKILL, CURSE, curseStat, AXE, BOLT, boltStat, PIERCE, RAIN, rainStat, TRAP, bind, chainStat, COMET, cometStat, copyMods, CORPSE, createWorld, exitAt, sideOf, DASH, GRAZE, dashStat, discardFromBag, DT, equipFromBag, moveGear, BAG, STASH, FIREBALL, FIREFIELD, firefieldStat, fireRainStat, gainXp, HUNT, KEY_CD, LEAP, leapStat, learn as learnNow, newSkills, PLAGUE, plagueStat, PRISON, prisonStat, respec, TEMPEST, xpToNext, moveInBag, outcome, setLevel, step, type BagItem, type Gear, type HeroClass, type SkillId, type SkillName, type World } from './sim/world';
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
-import { DOWNCUT, downcutStat, toughenBoss, gearDiff } from './sim/world';
+import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, RIFT_CLOSED, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
 import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerFall, prayerMeet, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
 
@@ -591,7 +591,7 @@ const emptyKey = (key: SkillName) => (world.points ? openTree() : sayLocked(key)
 // 칸의 스킬을 쓸 기력·마나가 모자라면 알리고 true(조준도 시작하지 않는다)
 const short = (cmd: Exclude<AimCmd, 'roll'>) => {
   const id = world.keys[CMD_SKILL[cmd]];
-  if (!id || canAfford(world, id) || charging(cmd)) return false; // 모으던 내리베기는 모자라도 벤다(터치 탭도)
+  if (!id || canAfford(world, id)) return false;
   sayShort(world, id);
   return true;
 };
@@ -650,28 +650,16 @@ let smartKey = (() => {
     return false;
   }
 })();
-// 내리베기를 모으는 중인가(이 칸에 끼워져 있고, 모으기 시작 명령이 아직 sim에 안 들어갔어도)
-const charging = (cmd: Exclude<AimCmd, 'roll'>) => world.keys[CMD_SKILL[cmd]] === 'downcut' && (world.cut >= 0 || commands.some((c) => c.type === cmd));
 // 스킬 키(Q W E R): 조준할 스킬이면 조준 시작 → 좌클릭(또는 같은 키 한 번 더)에 쓴다. 재사용 대기 중이면 조준하지 않는다.
 // 조준 표(AIM)에 없는 스킬(가르기·함성·소환 등)은 바로 쓴다(가르기는 가까운 적 쪽 — 커서 쪽은 우클릭)
 function skillKey(cmd: Exclude<AimCmd, 'roll'>) {
   if (!world.keys[CMD_SKILL[cmd]]) return emptyKey(CMD_SKILL[cmd]);
-  if (charging(cmd)) return commands.push({ type: cmd, ...(aim() ?? {}) }); // 모으던 내리베기: 커서 쪽으로 벤다(기력이 모자라도)
   if (short(cmd)) return void (aiming === cmd && cancelAim()); // 모자라면 조준하지 않고 알린다
   const shape = aimShape(cmd);
   if (!shape) return commands.push({ type: cmd });
   if (smartKey) return commands.push({ type: cmd, ...(aim() ?? {}) });
   if (aiming === cmd) return fireAim();
   if (world[COOLDOWN[cmd]] <= 0 && world.entities[0].state !== 'dead') startAim(cmd);
-}
-// 내리베기를 모으는 동안: 벨 직선(커서 쪽, 마우스가 없으면 바라보는 쪽, 길이 = 지금 모은 만큼). 다 모이면 굵게
-function cutGuide() {
-  const hero = world.entities[0];
-  const p = aim();
-  const d = p ? Math.hypot(p.x - hero.x, p.z - hero.z) : 0;
-  const [dx, dz] = d > 1e-6 ? [(p!.x - hero.x) / d, (p!.z - hero.z) / d] : [Math.sin(hero.facing), Math.cos(hero.facing)];
-  const st = downcutStat(world);
-  return { kind: 'line' as const, x: hero.x, z: hero.z, dx, dz, len: st.len, width: DOWNCUT.width * (st.p >= 1 ? 1.5 : 1) };
 }
 // 조준 표시: 직선은 주인공에서 커서 쪽으로 사거리만큼(벽·닫힌 문에서 끊음), 원은 커서 지점(사거리까지로 당김). 커서가 없으면 null
 function aimGuide() {
@@ -780,7 +768,6 @@ addEventListener('keydown', (e) => {
   }
   if (document.querySelector('dialog[open]')) return; // 창을 보는 동안은 게임 키를 쌓지 않는다
   if (e.shiftKey && SKILL_KEYS[e.code]) return learn(SKILL_KEYS[e.code]); // Shift + 스킬 키 = 포인트로 단계 올리기
-  if (e.repeat && SKILL_KEYS[e.code] && world.keys[SKILL_KEYS[e.code]] === 'downcut') return; // 내리베기는 꾹 누르는 동안 모은다(키 반복으로 베지 않게)
   if (e.code === 'KeyQ') skillKey('skill');
   else if (e.code === 'KeyW') skillKey('dash');
   else if (e.code === 'KeyE') skillKey('shout');
@@ -790,12 +777,6 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'Space') (e.preventDefault(), roll());
   else if (e.code === 'Digit1') drink();
   else if (e.code === 'KeyM') toggleAutomap();
-});
-// 내리베기: 누르고 있던 키를 떼면 벤다(한 번 더 눌러도 벤다)
-const SLOT_CMD = { cleave: 'skill', dash: 'dash', shout: 'shout', throw: 'throw' } as const;
-addEventListener('keyup', (e) => {
-  const slot = SKILL_KEYS[e.code];
-  if (slot && !e.shiftKey && !document.querySelector('dialog[open]') && charging(SLOT_CMD[slot])) skillKey(SLOT_CMD[slot]);
 });
 // 테스터 모드: 주소 끝에 ?test를 붙이면 왼쪽 위에 레벨 +5·다음 층 버튼(배포판에서도 폰으로 시험할 수 있게)
 // ponytail: 진행 저장에도 그대로 남는다(테스트로 올린 레벨·층). 섞이는 게 싫으면 테스터 모드에서는 saveRun을 건너뛸 것
@@ -1013,7 +994,7 @@ requestAnimationFrame(function frame(now) {
   if (wIntro) wardenIntroStep(dt);
   if (bIntro) bossIntroStep(dt);
   if (aiming && world.entities[0].state === 'dead') cancelAim();
-  setAim(aiming ? aimGuide() : world.cut >= 0 ? cutGuide() : null);
+  setAim(aiming ? aimGuide() : null);
   renderer.domElement.classList.toggle('aiming', !!aiming || amoving);
   if (paused || hitstop > 0) acc = 0; // 타격 멈춤 동안은 sim이 서 있다(명령은 큐에 남는다)
   else for (acc += dt; acc >= DT; acc -= DT) step(world, commands.splice(0));

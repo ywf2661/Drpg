@@ -8,7 +8,7 @@ export type HeroClass = 'knight' | 'wizard' | 'ranger' | 'necromancer';
 
 // 스킬 트리의 스킬. 탭마다 [1단계, 2단계, 패시브, 궁극기] 순서(TREES)
 export type SkillId =
-  | 'cleave' | 'downcut' | 'burst' | 'greatsword' | 'dash' | 'shout' | 'trail' | 'leap' | 'throw' | 'bounce' | 'axes' | 'chainAxe'
+  | 'cleave' | 'thrust' | 'form' | 'resolve' | 'greatsword' | 'dash' | 'shout' | 'trail' | 'leap' | 'throw' | 'bounce' | 'axes' | 'chainAxe'
   | 'fireball' | 'firefield' | 'embers' | 'comet' | 'frost' | 'ward' | 'frostArmor' | 'blizzard' | 'lightning' | 'chain' | 'static' | 'tempest'
   | 'pierce' | 'spread' | 'crit' | 'focus' | 'trap' | 'push' | 'snare' | 'hunt' | 'rain' | 'fireRain' | 'downpour' | 'arrowStorm'
   | 'bones' | 'giant' | 'boneMastery' | 'lord' | 'curse' | 'plague' | 'curseMastery' | 'corpseBlast' | 'spear' | 'boneArmor' | 'drain' | 'prison'
@@ -20,7 +20,7 @@ export type SkillId =
 export type Tab = { name: string; skills: [SkillId, SkillId, SkillId, SkillId] };
 export const TREES: Record<HeroClass, Tab[]> = {
   knight: [
-    { name: '검술', skills: ['cleave', 'downcut', 'burst', 'greatsword'] },
+    { name: '검술', skills: ['cleave', 'thrust', 'form', 'resolve'] },
     { name: '돌격', skills: ['dash', 'shout', 'trail', 'leap'] },
     { name: '투척', skills: ['throw', 'bounce', 'axes', 'chainAxe'] },
     { name: '발도', skills: ['mark', 'graze', 'echo', 'flash'] },
@@ -49,6 +49,7 @@ export const TREES: Record<HeroClass, Tab[]> = {
 // 칸 정리는 gearKeys(입으면 빈 칸에, 벗으면 그 탭 1단계 스킬로). 설계: docs/superpowers/specs/2026-11-20-legend-weapons-design.md
 export const GEAR_SKILLS: Partial<Record<SkillId, { cls: HeroClass; tab: number; u: UniqueId }>> = {
   finale: { cls: 'knight', tab: 0, u: 'caliburx' },
+  greatsword: { cls: 'knight', tab: 0, u: 'giantBlade' },
   graveKing: { cls: 'necromancer', tab: 0, u: 'graveSkull' },
   march: { cls: 'necromancer', tab: 0, u: 'boneFlute' }, // 2막 전설
   banner: { cls: 'knight', tab: 1, u: 'bannerSpear' },
@@ -112,7 +113,7 @@ export type Entity = {
   eliteKind?: EliteKind; // 정예의 특성(createWorld가 정한다)
   skin?: Skin; // 초원·설원의 몬스터: 원형(kind)은 그대로, 그림·이름·수치가 다르다
   // 보스 돌진: phase 예고·돌진, phaseT 예고 남은 시간 또는 돌진 남은 거리, cd 재사용 대기, (dx, dz) 돌진 방향
-  phase: 'none' | 'windup' | 'charge' | 'roll' | 'leap' | 'graze' | 'flash' | 'raise' | 'pray' | 'ride' | 'pull'; // roll = 주인공 구르기(phaseT 남은 거리), leap = 대지 강타 체공(phaseT 남은 시간), ride = 매 타기(phaseT 남은 시간), pull = 박힌 사슬을 당겨 날아감(phaseT 남은 시간, 무적)
+  phase: 'none' | 'windup' | 'charge' | 'roll' | 'leap' | 'thrust' | 'graze' | 'flash' | 'raise' | 'pray' | 'ride' | 'pull'; // roll = 주인공 구르기(phaseT 남은 거리), leap = 대지 강타 체공(phaseT 남은 시간), ride = 매 타기(phaseT 남은 시간), pull = 박힌 사슬을 당겨 날아감(phaseT 남은 시간, 무적)
   phaseT: number;
   cd: number;
   dx: number;
@@ -149,7 +150,7 @@ export type AffixKind = 'dmg' | 'speed' | 'leech' | 'crit' | 'life' | 'guard' | 
 export type Affix = { kind: AffixKind; value: number; skill?: SkillId; tab?: number; u?: UniqueId; key?: SkillName; r?: Rune; star?: number; awake?: true };
 
 // 고유 장비(전설·세트). 설계: docs/superpowers/specs/2026-11-16-legendary-design.md
-export type UniqueId = 'crackedHalo' | 'boomerang' | 'splitOrb' | 'hawkHood' | 'boneShroud' | 'duelist' | 'emberStep' | 'berserker' | 'crownless' | 'hunterWeapon' | 'hunterArmor' | 'hunterHelm' | 'hunterBoots' | 'caliburx' | 'elemStaff' | 'graveSkull' | 'stormBow'
+export type UniqueId = 'crackedHalo' | 'boomerang' | 'splitOrb' | 'hawkHood' | 'boneShroud' | 'duelist' | 'emberStep' | 'berserker' | 'crownless' | 'hunterWeapon' | 'hunterArmor' | 'hunterHelm' | 'hunterBoots' | 'caliburx' | 'elemStaff' | 'graveSkull' | 'stormBow' | 'giantBlade'
   | 'powderHammer' | 'bannerSpear' | 'wellScepter' | 'plagueStaff' | 'boneFlute' | 'galeBow' | 'twinBows' | 'collectorCrown' | 'runnerBoots' | 'lootSack' | 'flowWings' // 2막 전설(act2), flowWings = 2막 엔딩 보상
   | 'riftWeapon' | 'riftArmor' | 'riftHelm' | 'riftBoots'; // 2막 세트 「틈에서 나온 자」
 // name의 %는 그 단계의 기본 이름. cls: 그 직업일 때만 떨어진다. fixed: 고정 옵션(tab = 탭 하나 +1, tier1 = 1단계 스킬 하나 +1을 드롭 때 굴림).
@@ -171,6 +172,7 @@ export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroCla
   elemStaff: { name: '엘리멘탈 스태프', slot: 'weapon', cls: 'wizard', only: true, fixed: [{ kind: 'allSkills', value: 1 }], desc: '마지막에 쓴 스킬의 속성으로 빛나고, 스킬이 맞히면 그 속성으로 한 번 더 피해를 준다' },
   graveSkull: { name: '갇힌 왕의 두개골', slot: 'weapon', cls: 'necromancer', only: true, fixed: [{ kind: 'tab', value: 1, tab: 0 }], desc: '소환 탭에 「무덤 왕의 귀환」이 생긴다' },
   stormBow: { name: '천둥새의 장궁', slot: 'weapon', cls: 'ranger', only: true, fixed: [{ kind: 'skill', value: 2, skill: 'pierce' }], desc: '화살이 맞힌 적 근처의 모든 적에게 번개가 튄다' },
+  giantBlade: { name: '거인의 대검', slot: 'weapon', cls: 'knight', fixed: [{ kind: 'tab', value: 1, tab: 0 }], desc: '검술 탭에 「거인의 칼」이 생긴다' }, // 검술 궁극기였던 거인의 칼(2026-11-30 결단의 일격으로 바뀜)
   hunterWeapon: { name: '정예 사냥꾼의 %', slot: 'weapon', set: 'hunter', fixed: [{ kind: 'dmg', value: 20 }], look: '#b8322a', desc: '' },
   hunterArmor: { name: '정예 사냥꾼의 흉갑', slot: 'armor', set: 'hunter', fixed: [{ kind: 'life', value: 25 }], look: '#b8322a', desc: '' },
   hunterHelm: { name: '정예 사냥꾼의 가면', slot: 'helm', set: 'hunter', fixed: ['tab'], look: '#b8322a', desc: '' },
@@ -481,14 +483,15 @@ export type World = {
   trail: number; // 지금 돌진이 늘이는 불길(fires의 id, -1 = 없음)
   auraT: number; // 눈보라 남은 시간(초)
   auraAcc: number; // 눈보라 다음 타격까지 쌓인 시간
-  slash: 'cleave' | 'mark'; // 지금 휘두르는 베기 종류(가르기·그어두기)
+  slash: 'cleave' | 'mark' | 'resolve'; // 지금 휘두르는 베기 종류(가르기·그어두기·결단의 일격)
   edgeSwings: number; // 충전을 쓴 휘두름 수(렌더용: 불티)
   edgeSlashes: number; // 해방 참격 수(렌더·소리용)
   edgeHits: EdgeHit[]; // 강화 효과를 받은 적(렌더·소리용, TEMPER.hitAge초)
   edge: { kind: 'flame' | 'frost' | 'both' | null; left: number; t: number }; // 칼 강화(벼림): 종류, 남은 충전, 해방 남은 시간(초)
-  cut: number; // 내리베기 모은 시간(초), 모으지 않으면 -1
+  form: { last: SkillId | null; t: number; n: number }; // 연계: 마지막에 쓴 검술·발도 스킬, 이어 쓸 수 있는 남은 시간(초), 기사의 검식 단(0~FORM.max)
+  resolveN: number; // 지금 휘두르는 결단의 일격에 실은 단
   bigT: number; // 거인의 칼 남은 시간(초)
-  cutFx: { n: number; seg: [number, number, number, number]; full: boolean }; // 내리베기 타격(렌더·소리용): 횟수, 벤 직선, 다 모은 베기인가
+  cutFx: { n: number; seg: [number, number, number, number]; full: boolean }; // 찌르기·결단의 일격 칼끝 빛줄기(렌더·소리용): 횟수, 직선, 굵은 줄기(무겁게)인가
   reeled: Record<number, number>; // 휘청인 무거운 적(id) → 다시 휘청일 수 있을 때까지 남은 시간
   impacts: number; // 스킬이 적을 맞힌 누적 횟수(렌더용: 멈춤·흔들림)
 };
@@ -793,7 +796,6 @@ export const SKILL = { cd: 4, radius: 2, mult: 1.5, aim: 2.5 }; // 가르기: �
 
 export const RANK_MAX = 5;
 export const COMBO = { counter: 2, stunned: 1.5, back: 2, age: 0.6 }; // 연계 배율(예고 중·기절 중·도망치는 적에게 스킬), 기록 유지 시간
-export const BURST = { radius: 1.6, hp: 0.3 }; // 시체 폭발(검술 패시브): 반경, 피해(시체 최대 체력 비율, 단계마다 +0.05). 가르기·내리베기·거인의 칼 평타로 죽은 적
 export const TRAIL = { time: 3, tick: 0.5, width: 0.8, mult: 0.35 }; // 불길(돌격 패시브): 유지 시간, 피해 간격, 길 폭(반경), 한 번 피해 배율(단계마다 +25%). 불바다·잔불·운석도 같은 간격
 // 발도(기사 넷째 탭): 그어두기가 적에게 검흔을 새기고, 납도가 한꺼번에 터뜨린다
 export const CUT = { delay: 1, near: 0.6 }; // 칼선: 그은 뒤 베이기까지(초), 선에서 이 거리 안이면 맞는다(m)
@@ -810,12 +812,17 @@ export const LEAP = { cd: 10, range: 6, radius: 2.5, mult: 2, stun: 1, air: 0.45
 export const BOUNCE = { cd: 4, count: 3, range: 5, mult: 1 }; // 튕기는 도끼(투척 2): 재사용, 튕김 횟수(5단계 두 배), 다음 적을 찾는 거리, 배율
 export const AXES = { cd: 0.06, dmg: 0.1 }; // 도끼 숙련(투척 패시브): 단계마다 도끼 스킬 재사용 대기 −6%, 피해 +10%
 export const CHAIN_AXE = { speed: 32, back: 24, range: 6, grow: 0.5, hold: 1, stun: 1, stuck: 1.5, pull: 20, pullMax: 1 }; // 사슬 도끼(투척 궁극, 패시브 — 가르기가 사슬 가르기로): 날아가는·되감는 속도, 사거리(단계마다 +grow), 놓는 거리(주인공 앞), 5단계 기절(초), 거대적에 박혀 있는 시간(초 — 그동안 가르기를 다시 누르면 당겨 날아간다), 당겨 날아가는 속도(m/s)·최대 시간(초)
-// 내리베기(검술 2): 재사용, 다 모으는 시간(5단계), 다 모인 뒤 들고 있을 수 있는 시간, 길이(p 0→1, 단계마다 +lenStep), 폭,
-// 배율(p 0→1, 단계마다 +multStep), 다 모으면 밀어내는 거리, 모으는 동안 이동 속도 배율
-export const DOWNCUT = { cd: 6, full: 1.5, fullMaster: 1, hold: 1, len0: 2, len1: 6, lenStep: 0.3, width: 1.2, mult0: 1.2, mult1: 4, multStep: 0.3, knock: 2, slow: 0.4 };
-// 거인의 칼(검술 궁극): 재사용(단계마다 −cdStep), 지속(단계마다 +timeStep), 가르기 범위·내리베기 길이·피해 배율, 평타 간격 배율,
+// 검술 탭 연계(2026-11-30, 설계: docs/superpowers/specs/2026-11-30-knight-sword-combo-design.md)
+// 기사의 검식(패시브): 검술·발도 스킬을 window초 안에 다른 스킬로 이어 쓰면 단 +1(최대 max). 단마다 피해 +dmg, 받는 피해 −guard(단계마다 dmgStep 더). 발도 칼선은 단마다 한 줄 더(gap m 간격)
+export const FORM = { window: 2, max: 3, dmg: 0.15, dmgStep: 0.02, guard: 0.1, gap: 0.35 };
+export const FORM_SKILLS: SkillId[] = ['cleave', 'thrust', 'mark', 'graze', 'flash']; // 단을 올리는 스킬(결단의 일격은 단을 쓴다)
+// 찌르기(검술 2): 재사용, 내디디는 거리(가르기 뒤 2초 안이면 far), 미끄러지는 속도, 칼끝이 닿는 길이(내디딘 끝에서 더), 폭, 배율(단계마다 +multStep)
+export const THRUST = { cd: 3, step: 1, far: 3, speed: 16, reach: 1.6, width: 1, mult: 1.6, multStep: 0.25 };
+// 결단의 일격(검술 궁극): 재사용(단계마다 −cdStep), 내리치는 반원 반경, 배율(단마다 +perN), 3단이면 앞쪽 일직선 땅 가르기(길이·폭·배율·기절)
+export const RESOLVE = { cd: 12, cdStep: 0.5, radius: 2.2, mult: 2.5, multStep: 0.3, perN: 0.6, len: 7, width: 1.4, split: 3, stun: 1.5 };
+// 거인의 칼(전설 「거인의 대검」): 재사용(단계마다 −cdStep), 지속(단계마다 +timeStep), 가르기 범위·피해 배율, 평타 간격 배율,
 // 평타 반원 반경, 맞은 적 밀어내기(m), 5단계 끝 한 바퀴 반경·배율
-export const GREATSWORD = { cd: 20, cdStep: 1, time: 6, timeStep: 0.5, radius: 1.8, len: 1.5, dmg: 1.5, slow: 1.4, sweep: 2.5, knock: 1.5, finaleR: 3.5, finale: 3 };
+export const GREATSWORD = { cd: 20, cdStep: 1, time: 6, timeStep: 0.5, radius: 1.8, dmg: 1.5, slow: 1.4, sweep: 2.5, knock: 1.5, finaleR: 3.5, finale: 3 };
 export const REEL = { stun: 0.5, every: 2 }; // 휘청임(무거운 적): 기절 시간, 다시 휘청일 수 있기까지(초)
 export const KNOCK = { cleave: 0.9, dash: 0.7, axe: 0.6, shout: 0.4 }; // 스킬에 맞은 적이 밀려나는 거리(m)
 export const SHOUT = { cd: 15, radius: 4, stun: 2, time: 6, reduce: 0.3, heal: 0.15 }; // 전투의 함성: 재사용, 범위, 기절, 피해 감소 시간·비율, 5단계의 회복(최대 체력 비율)

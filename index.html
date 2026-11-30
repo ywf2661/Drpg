@@ -513,6 +513,8 @@
       .pips.full { color: #fff; animation: pips-glow 0.6s ease-in-out infinite alternate; } /* 가득: 다음 베기에 칼선 */
       @keyframes pips-glow { from { text-shadow: 0 0 2px #fff, 1px 0 #000, -1px 0 #000; } to { text-shadow: 0 0 8px #fff, 0 0 14px #ffd66b, 1px 0 #000, -1px 0 #000; } }
       @media (prefers-reduced-motion: reduce) { .pips.full { animation: none; } }
+      .pips.form { color: #e8c070; text-align: center; } .pips.form.max { color: #fff; text-shadow: 0 0 6px #ffb347, 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; } /* 기사의 검식: 연계 단 */
+      .form-bar { height: 3px; margin: 2px auto 0; background: #ffd66b; box-shadow: 0 0 0 1px #000; border-radius: 1px; } /* 이어 쓸 남은 시간 */
       .label.rune-label { font-weight: bold; } .label.r0 { color: #e8e0d0; } .label.r1 { color: #5aa0ff; } .label.r2 { color: #ffd84a; } .label.r3 { color: #ff4fd8; }
       .label.q3 { color: var(--legend); font-weight: bold; font-size: 13px; } .label.q4 { color: var(--set); font-weight: bold; font-size: 13px; } /* 전설·세트 */
       .pop { position: fixed; z-index: 2; pointer-events: none; font-weight: 800; font-size: 16px; font-family: var(--serif); color: #f4ead6; text-shadow: 0 2px 0 #000, 0 0 4px #000, 1px 0 0 #000, -1px 0 0 #000; } /* 떠오르는 데미지 숫자(명조, 검은 테로 읽히게) */

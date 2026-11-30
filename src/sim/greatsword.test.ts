@@ -1,16 +1,17 @@
-// 거인의 칼(검술 궁극기): 몇 초 동안 칼이 커져 평타·가르기·내리베기가 넓고 세지는 대신 느려진다
+// 거인의 칼(전설 「거인의 대검」의 스킬): 몇 초 동안 칼이 커져 평타·가르기·찌르기가 넓고 세지는 대신 느려진다
 import { expect, test } from 'vitest';
-import { attackInterval, cleaveStat, createWorld, downcutStat, DT, GREATSWORD, step, useClass, type Command, type SkillId, type World } from './world';
+import { attackInterval, cleaveStat, createWorld, thrustStat, DT, GREATSWORD, rank, step, useClass, type Command, type SkillId, type World } from './world';
 
 const run = (w: World, sec: number, cmds: Command[] = []) => {
   step(w, cmds);
   for (let i = Math.round(sec / DT) - 1; i > 0; i--) step(w, []);
 };
-// 기사, 거인의 칼 r단계를 Q에. 적은 체력이 크고 기절해 제자리에 서 있다
+// 기사, 거인의 대검을 들어 거인의 칼 r단계를 Q에(대검 1단계 + 스킬 옵션 r−1). 적은 체력이 크고 기절해 제자리에 서 있다
 const make = (map: string[], r = 1, more: Partial<Record<SkillId, number>> = {}) => {
   const w = createWorld(1, map);
   useClass(w, 'knight');
-  Object.assign(w.ranks, { greatsword: r }, more);
+  Object.assign(w.ranks, more);
+  w.mods.weapon = [{ kind: 'unique', value: 0, u: 'giantBlade' }, ...(r > 1 ? [{ kind: 'skill' as const, value: r - 1, skill: 'greatsword' as const }] : [])];
   w.keys.cleave = 'greatsword';
   w.gear.weapon = 1;
   for (const e of w.entities.slice(1)) Object.assign(e, { hp: 1e5, maxHp: 1e5, stunT: 1e9 });
@@ -61,12 +62,18 @@ test('거인의 칼: 가르기 범위·피해가 커진다(사슬 도끼를 배�
   }
 });
 
-test('거인의 칼: 내리베기 길이·피해 ×1.5', () => {
-  const w = make(['H....'], 1, { downcut: 1 });
-  const base = downcutStat(w, 1);
+test('거인의 대검을 들어야 거인의 칼이 생긴다', () => {
+  const w = make(['H....'], 3);
+  expect(rank(w, 'greatsword')).toBe(3);
+  w.mods.weapon = [];
+  expect(rank(w, 'greatsword')).toBe(0);
+});
+
+test('거인의 칼: 찌르기 피해 ×1.5', () => {
+  const w = make(['H....'], 1, { thrust: 1 });
+  const base = thrustStat(w);
   w.bigT = 1;
-  expect(downcutStat(w, 1).len / base.len).toBeCloseTo(GREATSWORD.len);
-  expect(downcutStat(w, 1).mult / base.mult).toBeCloseTo(GREATSWORD.dmg);
+  expect(thrustStat(w).mult / base.mult).toBeCloseTo(GREATSWORD.dmg);
 });
 
 test('거인의 칼: 가르기에 맞은 보스는 밀리지 않고 휘청인다', () => {

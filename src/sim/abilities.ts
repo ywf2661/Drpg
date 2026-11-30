@@ -1,12 +1,12 @@
 // 특수 행동: 주인공 스킬(가르기·돌진 베기), 보스 돌진, 해골 왕 소환, 마법사 물러나기, 화살·화염구.
 import { findPath, seeThrough, walkable, type Cell } from './path';
-import { PUDDLE, DOWNCUT, RADIUS, FINALE, ARCHER, AXE, BOUNCE, CHAIN_AXE, BURST, CHARGE, DASH, DT, GREATSWORD, FIREBALL, KEY_CD, KING, KNOCK, LEAP, MAGE, METEOR, PIERCE, RANGER, REPATH, ROLL, GLIDE, SHOUT, SKILL, SLAM, STATS, TRAIL, TREASURE, WIZ, type Entity, type Shot, type World, HIT } from './rules';
+import { PUDDLE, THRUST, RESOLVE, FORM, REEL, RADIUS, FINALE, ARCHER, AXE, BOUNCE, CHAIN_AXE, CHARGE, DASH, DT, GREATSWORD, FIREBALL, KEY_CD, KING, KNOCK, LEAP, MAGE, METEOR, PIERCE, RANGER, REPATH, ROLL, GLIDE, SHOUT, SKILL, SLAM, STATS, TRAIL, TREASURE, WIZ, type Entity, type Shot, type World, HIT } from './rules';
 import { fireBurst, magicHit, nearest, stun } from './wizard';
 import { arrowHit } from './ranger';
 import { landSword } from './paladin';
 import { temper } from './temper';
-import { crossSegs, echoCut, halfSegs, ringSegs } from './iaido';
-import { downcutStat, reel, finaleStat, emberLine, hasUnique, axeStat, bounceStat, heavy, burstStat, canHit, cellOf, cleaveStat, clearLine, cutCd, dashStat, dist, greatswordStat, face, friends, heroMax, hurt, keyOf, knock, leapStat, makeEntity, mastered, pathTo, rank, roll, shoutStat, skillHit, trailStat, walk, waypoints, hitOf } from './core';
+import { crossSegs, echoCut, halfSegs, ringSegs, snapAll } from './iaido';
+import { thrustStat, resolveStat, syn, attackInterval, reel, finaleStat, emberLine, hasUnique, axeStat, bounceStat, heavy, canHit, cellOf, cleaveStat, clearLine, cutCd, dashStat, dist, greatswordStat, face, friends, heroMax, hurt, keyOf, knock, leapStat, makeEntity, mastered, pathTo, rank, roll, shoutStat, skillHit, trailStat, walk, waypoints, hitOf } from './core';
 import { hammerKeg } from './powder';
 import { decoy } from './necro'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 
@@ -111,51 +111,101 @@ function hookEnd(w: World, hero: Entity, t?: Entity): false {
   return false;
 }
 
-// 내리베기: 모으지 않을 때 쓰면 모으기 시작(재사용 대기 없음 → 0), 모으는 중에 쓰면 벤다(재사용 대기를 돌려준다)
-export function downcut(w: World, hero: Entity, x?: number, z?: number): number {
-  if (w.cut < 0) {
-    w.cut = 0;
-    if (hero.state === 'attack') Object.assign(hero, { state: 'idle', attackT: 0, skill: false });
-    return 0;
-  }
-  const cd = downcutStat(w).cd;
-  downcutStrike(w, hero, x, z);
-  return cd;
-}
-// 내리베기 타격: 조준점(없으면 가까운 적, 그것도 없으면 바라보는 방향)으로 폭 DOWNCUT.width의 직선, 벽에 막히지 않은 적 모두
-export function downcutStrike(w: World, hero: Entity, x?: number, z?: number) {
-  const st = downcutStat(w);
+// 결이 같은 조준: 조준점(없으면 SKILL.aim 안의 가까운 적, 그것도 없으면 바라보는 쪽)을 바라본다
+function aimAt(w: World, hero: Entity, x?: number, z?: number) {
   if (x !== undefined && z !== undefined) hero.facing = Math.atan2(x - hero.x, z - hero.z);
   else {
     const near = w.entities.filter((e) => e !== hero && e.state !== 'dead' && dist(e, hero) <= SKILL.aim).sort((a, b) => dist(a, hero) - dist(b, hero))[0];
     if (near) face(hero, near);
   }
+}
+// 폭 width·길이 len의 직선(hero에서 바라보는 쪽) 안, 벽에 막히지 않은 산 적
+function lineFoes(w: World, hero: Entity, len: number, width: number): Entity[] {
   const [fx, fz] = [Math.sin(hero.facing), Math.cos(hero.facing)];
-  const push = KNOCK.cleave + (DOWNCUT.knock - KNOCK.cleave) * st.p;
+  return w.entities.filter((e) => {
+    if (e === hero || e.state === 'dead') return false;
+    const [dx, dz] = [e.x - hero.x, e.z - hero.z];
+    const along = dx * fx + dz * fz;
+    return along >= -RADIUS && along <= len + RADIUS && Math.abs(dx * fz - dz * fx) <= width / 2 + RADIUS && clearLine(w, hero, e);
+  });
+}
+// 휘청: 무거운 적은 휘청임(reel), 나머지는 잠깐 멈칫
+function stagger(w: World, e: Entity) {
+  if (heavy(e)) reel(w, e);
+  else stun(e, REEL.stun);
+}
+
+// 찌르기: 한 걸음 내디디며 일직선으로 찌른다. 가르기 뒤 FORM.window초 안이면 가르기 후딜을 끊고 THRUST.far만큼 파고들고, 맞은 적이 휘청인다.
+// 칼끝은 내디딘 끝에서 THRUST.reach 더 닿는다. 내디디는 길은 thrustStep이 미끄러진다(벽 앞에서 멈춘다)
+export function thrust(w: World, hero: Entity, x?: number, z?: number): number {
+  aimAt(w, hero, x, z);
+  const after = w.form.last === 'cleave' && w.form.t > 0;
+  const [fx, fz] = [Math.sin(hero.facing), Math.cos(hero.facing)];
+  const go = after ? THRUST.far : THRUST.step;
+  let d = 0;
+  while (d < go && walkable(w.grid, Math.floor(hero.x + fx * (d + 0.25)), Math.floor(hero.z + fz * (d + 0.25)))) d += 0.25;
+  const len = d + THRUST.reach;
+  const st = thrustStat(w);
+  const hit = lineFoes(w, hero, len, THRUST.width);
+  for (const e of hit) {
+    skillHit(w, e, Math.round(roll(w, hero) * st.mult));
+    if (w.bigT > 0) bigKnock(w, hero, e, fx, fz);
+    else knock(w, e, fx, fz, KNOCK.dash);
+    if (after) stagger(w, e);
+  }
+  temper(w, hero, hit);
+  const seg: [number, number, number, number] = [hero.x, hero.z, hero.x + fx * len, hero.z + fz * len];
+  echoCut(w, 'thrust', () => [seg], hit); // 칼의 여운: 찌른 직선 그대로
+  w.cutFx = { n: w.cutFx.n + 1, seg, full: after };
+  w.cleaves++;
+  // 칼을 뻗은 채(휘두르기 마지막 칸) 앞으로 미끄러진다
+  Object.assign(hero, { phase: 'thrust', phaseT: d, dx: fx, dz: fz, state: 'attack', attackT: attackInterval(w, hero) * 0.95, skill: false, path: [] });
+  return st.cd;
+}
+export function thrustStep(hero: Entity) {
+  const step = Math.min(hero.phaseT, THRUST.speed * DT);
+  [hero.x, hero.z] = [hero.x + hero.dx * step, hero.z + hero.dz * step];
+  if ((hero.phaseT -= step) > 1e-9) return;
+  Object.assign(hero, { phase: 'none', state: 'idle', attackT: 0 });
+}
+
+// 결단의 일격: 칼을 높이 들어 내리친다(가르기처럼 휘두르고 HIT_AT에 resolveHit). 쌓인 기사의 검식 단을 모두 실어 쓴다
+export function resolve(w: World, hero: Entity, x?: number, z?: number): number {
+  swingCleave(w, hero, x, z); // 사슬 도끼를 배워도 휘두르기
+  w.slash = 'resolve';
+  w.resolveN = w.form.n;
+  w.form.n = 0;
+  return resolveStat(w, w.resolveN).cd;
+}
+// 앞쪽 반원을 내리친다(단이 높을수록 세다). 3단이면 앞쪽 일직선으로 땅이 갈라지며 맞은 적이 기절. 단을 실었으면 바닥의 칼선도 함께 베인다
+export function resolveHit(w: World, hero: Entity) {
+  const n = w.resolveN;
+  const st = resolveStat(w, n);
+  const [fx, fz] = [Math.sin(hero.facing), Math.cos(hero.facing)];
   const hit: Entity[] = [];
-  const killed: Entity[] = [];
   for (const e of w.entities) {
     if (e === hero || e.state === 'dead') continue;
     const [dx, dz] = [e.x - hero.x, e.z - hero.z];
-    const along = dx * fx + dz * fz;
-    if (along < -RADIUS || along > st.len + RADIUS || Math.abs(dx * fz - dz * fx) > DOWNCUT.width / 2 + RADIUS || !clearLine(w, hero, e)) continue;
+    if (Math.hypot(dx, dz) > RESOLVE.radius + RADIUS || dx * fx + dz * fz < 0 || !clearLine(w, hero, e)) continue;
     skillHit(w, e, Math.round(roll(w, hero) * st.mult));
     hit.push(e);
-    if (w.bigT > 0) bigKnock(w, hero, e, fx, fz);
-    else knock(w, e, fx, fz, push);
-    if (st.p >= 1) reel(w, e);
-    if (e.hp <= 0) killed.push(e);
+    stagger(w, e);
   }
-  if (rank(w, 'burst')) burst(w, hero, killed);
+  if (n >= FORM.max) {
+    for (const e of lineFoes(w, hero, RESOLVE.len, RESOLVE.width)) {
+      skillHit(w, e, Math.round(roll(w, hero) * RESOLVE.split * syn(w, 'resolve')));
+      stun(e, RESOLVE.stun);
+      if (!hit.includes(e)) hit.push(e);
+    }
+    w.cutFx = { n: w.cutFx.n + 1, seg: [hero.x, hero.z, hero.x + fx * RESOLVE.len, hero.z + fz * RESOLVE.len], full: true };
+  }
+  if (n > 0) snapAll(w, hero);
   temper(w, hero, hit);
-  const seg: [number, number, number, number] = [hero.x, hero.z, hero.x + fx * st.len, hero.z + fz * st.len];
-  echoCut(w, 'downcut', () => [seg], hit); // 칼의 여운: 벤 직선 그대로
-  w.cutFx = { n: w.cutFx.n + 1, seg, full: st.p >= 1 };
-  w.cut = -1;
   w.cleaves++;
+  w.resolveN = 0;
 }
 
-// 거인의 칼: time초 동안 칼이 커진다(평타·가르기·내리베기가 넓고 세지고 느려진다 — core의 수치·bigSweep)
+// 거인의 칼: time초 동안 칼이 커진다(평타·가르기·찌르기가 넓고 세지고 느려진다 — core의 수치·bigSweep)
 export function greatsword(w: World): number {
   const st = greatswordStat(w);
   w.bigT = st.time;
@@ -172,7 +222,6 @@ function bigKnock(w: World, hero: Entity, e: Entity, fx: number, fz: number) {
 function bigSwing(w: World, hero: Entity, r: number, mult: number, halfOnly: boolean) {
   const [fx, fz] = [Math.sin(hero.facing), Math.cos(hero.facing)];
   const hit: Entity[] = [];
-  const killed: Entity[] = [];
   for (const e of w.entities) {
     if (e === hero || e.state === 'dead') continue;
     const [dx, dz] = [e.x - hero.x, e.z - hero.z];
@@ -180,9 +229,7 @@ function bigSwing(w: World, hero: Entity, r: number, mult: number, halfOnly: boo
     hurt(w, e, Math.round(roll(w, hero) * mult), hero);
     hit.push(e);
     bigKnock(w, hero, e, fx, fz);
-    if (e.hp <= 0) killed.push(e);
   }
-  if (rank(w, 'burst')) burst(w, hero, killed);
   temper(w, hero, hit);
   w.cleaves++;
 }
@@ -215,7 +262,6 @@ export function finale(w: World, hero: Entity, x?: number, z?: number): number {
 export function cleave(w: World, hero: Entity) {
   const fx = Math.sin(hero.facing);
   const fz = Math.cos(hero.facing);
-  const killed: Entity[] = [];
   const hit: Entity[] = [];
   for (const e of w.entities) {
     if (e === hero || e.state === 'dead') continue;
@@ -228,9 +274,7 @@ export function cleave(w: World, hero: Entity) {
     const d = Math.hypot(dx, dz);
     if (w.bigT > 0) bigKnock(w, hero, e, fx, fz);
     else knock(w, e, d > 1e-6 ? dx / d : fx, d > 1e-6 ? dz / d : fz, KNOCK.cleave);
-    if (e.hp <= 0) killed.push(e);
   }
-  if (rank(w, 'burst')) burst(w, hero, killed);
   temper(w, hero, hit);
   if (hasUnique(w, 'powderHammer')) hammerKeg(w, hero);
   w.cleaves++;
@@ -238,9 +282,9 @@ export function cleave(w: World, hero: Entity) {
   echoCut(w, 'cleave', () => (mastered(w, 'cleave') ? ringSegs(hero.x, hero.z, r) : halfSegs(hero, r)), hit); // 칼의 여운: 벤 모양 그대로
 }
 
-// 시체 폭발(검술 패시브)·시체 폭발(강령술사 궁극): 죽은 적마다 그 자리에서 터져 주변 적에게 최대 체력에 비례한 피해.
+// 시체 폭발(강령술사 궁극): 죽은 적마다 그 자리에서 터져 주변 적에게 최대 체력에 비례한 피해.
 // 터져서 죽은 적도 줄에 넣어 이어서 터진다
-export function burst(w: World, hero: Entity, dead: Entity[], hp = burstStat(w).hp, radius = BURST.radius) {
+export function burst(w: World, hero: Entity, dead: Entity[], hp: number, radius: number) {
   for (let i = 0; i < dead.length; i++) {
     const c = dead[i];
     w.blasts.push({ id: w.nextItem++, x: c.x, z: c.z, age: 0, kind: 'fire' });

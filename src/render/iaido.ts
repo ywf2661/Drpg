@@ -243,7 +243,7 @@ type Floor = { meshes: THREE.Mesh[]; core: THREE.MeshBasicMaterial; glow: THREE.
 const floors = new Map<number, Floor>();
 const snapSeen = new Set<number>();
 let clock = 0;
-let cutFxSeen = 0; // 본 내리베기 타격 수
+let cutFxSeen = 0; // 본 칼끝 빛줄기 수(찌르기·결단의 일격)
 
 const ICE_COLOR = 0x7fdcff; // 결빙의 궤적(틈에서 나온 자 2부위)
 const colorOf = (c: Cut) => (c.src === 'echo' ? ECHO_COLOR : c.src === 'ice' ? ICE_COLOR : 0xffffff);
@@ -277,7 +277,7 @@ export function cutsFx(world: World, dt: number) {
   update(dt); // 칼선이 사라지는 시간은 직업과 상관없이 여기서(얼음 궤적은 마법사에게도 그어진다)
   clock += dt;
   if (world.cutFx.n > cutFxSeen) {
-    const [x0, z0, x1, z1] = world.cutFx.seg; // 내리베기: 벤 직선을 따라 금빛 칼날 빛
+    const [x0, z0, x1, z1] = world.cutFx.seg; // 찌르기·결단의 일격 땅 가르기: 직선을 따라 금빛 칼날 빛
     const full = world.cutFx.full;
     line(new THREE.Vector3(x0, SNAP.y, z0), new THREE.Vector3(x1, SNAP.y, z1), { geo: LENS, color: ECHO_COLOR, width: full ? 0.9 : 0.5, life: 0.4 });
     rumble(full ? 0.35 : 0.12);
@@ -319,7 +319,7 @@ export function cutsFx(world: World, dt: number) {
 // 층이 바뀔 때 옛 좌표의 상태를 비운다
 export function resetIaido() {
   hop = null;
-  cutFxSeen = 0; // 새 층의 내리베기 타격은 0부터 센다
+  cutFxSeen = 0; // 새 층의 빛줄기는 0부터 센다
   bursts.length = 0;
   for (const l of lines) Object.assign(l, { live: false, age: l.life }), place(l); // 남은 칼선은 숨긴다
   starAt = null;

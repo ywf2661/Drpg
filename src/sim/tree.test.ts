@@ -27,18 +27,18 @@ test('배우기: 레벨·아래 단계·포인트가 모자라면 못 배우고,
   Object.assign(w, newSkills('knight'), { points: 10 });
   expect(w.keys).toEqual({ cleave: 'cleave', dash: null, shout: null, throw: null });
   expect(learnBlock(w, 'fireball')).toBe('다른 직업의 스킬');
-  expect(learnBlock(w, 'downcut')).toBe(`레벨 ${TIER_LEVEL[1]}부터 배울 수 있음`);
+  expect(learnBlock(w, 'thrust')).toBe(`레벨 ${TIER_LEVEL[1]}부터 배울 수 있음`);
   setLevel(w, TIER_LEVEL[1], 0);
   expect(learnBlock(w, 'shout')).toBe('바로 아래 단계 스킬을 먼저 배워야 함'); // 돌진 베기를 안 배웠다
-  learn(w, 'downcut');
+  learn(w, 'thrust');
   learn(w, 'throw');
-  expect(w.keys).toEqual({ cleave: 'cleave', dash: 'downcut', shout: 'throw', throw: null });
+  expect(w.keys).toEqual({ cleave: 'cleave', dash: 'thrust', shout: 'throw', throw: null });
   setLevel(w, TIER_LEVEL[2], 0);
-  learn(w, 'burst');
-  expect(w.ranks.burst).toBe(1);
-  expect(Object.values(w.keys)).not.toContain('burst');
-  for (let i = 0; i < 6; i++) learn(w, 'burst');
-  expect(w.ranks.burst).toBe(5);
+  learn(w, 'form');
+  expect(w.ranks.form).toBe(1);
+  expect(Object.values(w.keys)).not.toContain('form');
+  for (let i = 0; i < 6; i++) learn(w, 'form');
+  expect(w.ranks.form).toBe(5);
   expect(w.points).toBe(10 - 7); // 최고 단계에서는 포인트를 쓰지 않는다
   w.points = 0;
   expect(learnBlock(w, 'dash')).toBe('스킬 포인트 없음');
@@ -47,30 +47,30 @@ test('배우기: 레벨·아래 단계·포인트가 모자라면 못 배우고,
   step(w, [{ type: 'learn', skill: 'dash' }]);
   expect(w.keys.throw).toBe('dash');
   // 궁극기도 레벨과 패시브를 거쳐야
-  expect(learnBlock(w, 'greatsword')).toBe(`레벨 ${TIER_LEVEL[3]}부터 배울 수 있음`);
+  expect(learnBlock(w, 'resolve')).toBe(`레벨 ${TIER_LEVEL[3]}부터 배울 수 있음`);
 });
 
 test('끼우기: 배운 액티브만, 다른 칸에 있던 스킬은 맞바꾸고 두 칸의 재사용 대기는 긴 쪽으로', () => {
   const w = createWorld(1, ['H....']);
-  w.ranks.downcut = 1;
-  w.ranks.burst = 1;
+  w.ranks.thrust = 1;
+  w.ranks.form = 1;
   w.skillCd = 3;
   w.throwCd = 0.5;
-  bind(w, 'throw', 'burst'); // 패시브
+  bind(w, 'throw', 'form'); // 패시브
   bind(w, 'throw', 'leap'); // 안 배움
   bind(w, 'throw', 'fireball'); // 다른 직업
   expect(w.keys.throw).toBe('throw');
   bind(w, 'throw', 'cleave');
   expect(w.keys).toEqual({ cleave: 'throw', dash: 'dash', shout: 'shout', throw: 'cleave' });
   expect([w.skillCd, w.throwCd]).toEqual([3, 3]);
-  bind(w, 'dash', 'downcut');
-  expect(w.keys.dash).toBe('downcut');
+  bind(w, 'dash', 'thrust');
+  expect(w.keys.dash).toBe('thrust');
   expect(Object.values(w.keys).filter((k) => k === 'dash')).toHaveLength(0); // 빈 데서 끼우면 원래 것은 빠진다
 });
 
 test('되돌리기: 금화를 내고 포인트를 모두 돌려받아 새 판의 스킬로', () => {
   const w = createWorld(1, ['H....']);
-  w.ranks = { cleave: 3, downcut: 2, throw: 1 };
+  w.ranks = { cleave: 3, thrust: 2, throw: 1 };
   w.points = 1;
   respec(w);
   expect(w.ranks.cleave).toBe(3); // 금화가 없다
@@ -86,7 +86,7 @@ test('시너지: 같은 탭의 다른 스킬에 찍은 포인트마다 피해 +8
   const w = createWorld(1, ['H....']);
   w.ranks = { cleave: 1 };
   const base = cleaveStat(w).mult;
-  w.ranks = { cleave: 1, downcut: 3, burst: 2, dash: 5 };
+  w.ranks = { cleave: 1, thrust: 3, form: 2, dash: 5 };
   expect(cleaveStat(w).mult).toBeCloseTo(base * 1.4);
 });
 
@@ -99,22 +99,9 @@ test('모든 직업의 모든 액티브 스킬이 칸에서 나가고 재사용 
       if (id === 'retrace') w.memos.push({ id: 'fireball', x: 1.5, z: 1.5, age: 0 }); // 기억이 있어야
       if (id === 'ride' || id === 'flock') w.ranks.swoop = 1; // 매가 있어야(덮쳐라를 배워야 배울 수 있다)
       step(w, [{ type: 'skill', x: 3.5, z: 1.5 }]);
-      if (id === 'downcut') step(w, [{ type: 'skill', x: 3.5, z: 1.5 }]); // 모으고 다시 눌러 벤다
       expect(w[KEY_CD.cleave], `${cls} ${id}`).toBeGreaterThan(0);
       expect(w.cdFull.cleave).toBe(w.skillCd);
     }
-});
-
-test('시체 폭발(패시브): 가르기로 죽은 적이 터지고, 터져서 죽은 적도 이어서 터진다', () => {
-  const go = (burst: number) => {
-    const w = make(['Hm.mm'], 'knight', { cleave: 3, burst });
-    w.entities[1].hp = 1;
-    for (const e of w.entities.slice(2)) Object.assign(e, { hp: 13, maxHp: 45 });
-    run(w, 0.5, [{ type: 'skill', x: 5, z: 0.5 }]);
-    return w;
-  };
-  expect(go(0).entities.slice(1).map((e) => e.state === 'dead')).toEqual([true, false, false]);
-  expect(go(1).entities.slice(1).map((e) => e.state === 'dead')).toEqual([true, true, true]);
 });
 
 test('불길(패시브): 돌진한 길이 3초 동안 타며 그 위의 적을 태운다', () => {

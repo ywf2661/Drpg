@@ -190,13 +190,22 @@ test('2막 진행(act2): 되읽고, 없으면 0, 범위 밖·2막 전에 천막�
   expect(decodeSave(encodeSave({ ...tent, act2: 0 }))).toMatchObject({ land: 'camp', floor: 0 }); // 버리지 않고 야영지로
 });
 
-test('옛 세이브: 회오리·처형 단계와 칸, 룬 주머니, 장비 룬을 내리베기·거인의 칼로 옮긴다', () => {
+test('옛 세이브: 회오리·처형 단계와 칸, 룬 주머니, 장비 룬을 찌르기·결단의 일격으로 옮긴다', () => {
   const knight = { ...run, cls: 'knight' as const, ranks: { cleave: 1, whirl: 3, burst: 1, execute: 1 }, keys: { cleave: 'cleave', dash: 'whirl', shout: 'execute', throw: null }, runes: { 'whirl+2': 1 }, mods: { ...run.mods, weapon: [{ kind: 'socket', value: 1 }, { kind: 'skill', value: 1, skill: 'execute', r: 'execute+1' }] } };
   const r = decodeSave(JSON.stringify({ ...JSON.parse(encodeSave(knight as never)) }));
-  expect(r?.ranks).toEqual({ cleave: 1, downcut: 3, burst: 1, greatsword: 1 });
-  expect(r?.keys).toEqual({ cleave: 'cleave', dash: 'downcut', shout: 'greatsword', throw: null });
-  expect(r?.runes).toEqual({ 'downcut+2': 1 });
-  expect(r?.mods.weapon.map((a) => a.r)).toEqual([undefined, 'greatsword+1']);
+  expect(r?.ranks).toEqual({ cleave: 1, thrust: 3, form: 1, resolve: 1 });
+  expect(r?.keys).toEqual({ cleave: 'cleave', dash: 'thrust', shout: 'resolve', throw: null });
+  expect(r?.runes).toEqual({ 'thrust+2': 1 });
+  expect(r?.mods.weapon.map((a) => a.r)).toEqual([undefined, 'resolve+1']);
+});
+
+test('옛 세이브: 내리베기·시체 폭발·거인의 칼(검술 궁극)을 찌르기·기사의 검식·결단의 일격으로, 칸의 거인의 칼은 비운다', () => {
+  const knight = { ...run, cls: 'knight' as const, ranks: { cleave: 1, downcut: 3, burst: 1, greatsword: 2 }, keys: { cleave: 'cleave', dash: 'downcut', shout: 'greatsword', throw: null }, runes: { 'greatsword+1': 1 }, mods: { ...run.mods, weapon: [{ kind: 'socket', value: 1 }, { kind: 'skill', value: 1, skill: 'greatsword', r: 'downcut+2' }] } };
+  const r = decodeSave(encodeSave(knight as never));
+  expect(r?.ranks).toEqual({ cleave: 1, thrust: 3, form: 1, resolve: 2 });
+  expect(r?.keys).toEqual({ cleave: 'cleave', dash: 'thrust', shout: null, throw: null });
+  expect(r?.runes).toEqual({ 'resolve+1': 1 });
+  expect(r?.mods.weapon.map((a) => a.r)).toEqual([undefined, 'thrust+2']);
 });
 
 test('담금질: ★·깨어남·재료를 되읽고, 어긋난 ★·깨어남은 버린다', () => {
