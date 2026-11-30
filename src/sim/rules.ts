@@ -286,7 +286,7 @@ export const MINE = { appear: 0.5, hang: 3, hangMult: 2, light: 7 };
 // 사암 신전 햇빛이 드는 자물쇠(설계: 2026-11-26-act2-temple-design.md 3·4절): turn = 고리가 90° 도는 시간(초), burn = 빛 안 망령이 타는 양(초당 최대 체력의 몫), down·rise = 그늘에서 쓰러진 망령이 일어나기까지(초)·일어날 때 체력, crush = 칸막이가 정예·보스에게 주는 피해(최대 체력의 몫)
 export const WARP = { delay: 4, fireEvery: 3, fireUp: 1, fireDmg: 0.15 }; // 뒤틀린 차원: 메아리 늦음(초), 불기둥 주기·솟는 시간(초)·피해(최대 체력 비율, 한 번 솟을 때 한 번)
 export const TEMPLE = { turn: 1.5, burn: 0.4, down: 4, rise: 0.5, crush: 0.3 };
-export const POWDER = { fuse: 1.5, chain: 0.25, r: 2.5, spark: 6, hero: 0.25, mob: 0.7, boss: 0.1, roll: 3.5 }; // roll: 구르는 통 빠르기(m/s)
+export const POWDER = { fuse: 1.5, chain: 0.25, r: 2.5, spark: 6, hero: 0.25, mob: 0.7, boss: 0.03, roll: 3.5 }; // boss: 우두머리가 들이받은 통(최대 체력 비율 — 통은 기절을 만드는 것, 피해는 그동안 주인공이), roll: 구르는 통 빠르기(m/s)
 export type Ride = { line: number; from: 0 | 1; s: number; to: number; riders: number[]; hand: { s: number; t: number } | null }; // 타고 건너는 중: s = 간 거리(m), to = 배가 가는 곳(m, 누른 곳), riders = 배에 기어오른 몬스터, hand = 물속 손(t: 예고 뒤 지난 초, 음수 = 아직 예고 전)
 // 보물 고블린(초원): 주인공을 보면 run초 동안 speed m/s로 도망치고 못 잡으면 사라진다. 잡으면 금화 더미 gold개, 장비 gear개
 export const TREASURE = { run: 12, speed: 3.6, gold: 5, gear: 2 };

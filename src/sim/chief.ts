@@ -11,12 +11,12 @@ import { kegAt } from './powder';
 import { DT, HIT, POWDER, type Entity, type World } from './rules';
 
 export const CHIEF = { kegs: 3, rollEvery: 5, rollFirst: 1.5, stun: 3, bump: 1.3, throwEvery: 5, throwHalf: 3.5, slamEvery: 4, slamR: 1.7, slamAt: 1.5, windup: 0.8, slamMult: 1.6, raiders: 4 };
-type ChiefState = { throwT: number; slamT: number; raised: boolean; rollT: number };
+type ChiefState = { throwT: number; slamT: number; raised: boolean; rollT: number; slam: boolean }; // slam: 내려찍기 예고 중(돌진 예고와 가른다)
 const state = new WeakMap<World, ChiefState>();
 
 // true = 이번 틱은 이것으로 끝(평소 행동을 건너뛴다)
 export function chief(w: World, e: Entity, t: Entity | null): boolean {
-  const s = state.get(w) ?? { throwT: CHIEF.throwEvery, slamT: CHIEF.slamEvery, raised: false, rollT: CHIEF.rollFirst };
+  const s = state.get(w) ?? { throwT: CHIEF.throwEvery, slamT: CHIEF.slamEvery, raised: false, rollT: CHIEF.rollFirst, slam: false };
   state.set(w, s);
   const hero = w.entities[0];
   if (!t && hero.state !== 'dead') [e.target, t] = [0, hero];
@@ -35,9 +35,11 @@ export function chief(w: World, e: Entity, t: Entity | null): boolean {
     }
     return false;
   }
-  if (e.phase === 'windup' && s.slamT < 0) {
-    // 내려찍기 예고 중(돌진 예고와 가르려고 slamT를 음수로 둔다)
+  if (s.slam && e.phase !== 'windup') s.slam = false; // 기절 따위로 예고가 끊겼다
+  if (e.phase === 'windup' && s.slam) {
+    // 내려찍기 예고 중(돌진 예고는 abilities.ts charge가 맡는다)
     if ((e.phaseT -= DT) > 0) return true;
+    s.slam = false;
     const [x, z] = [e.x + Math.sin(e.facing) * CHIEF.slamAt, e.z + Math.cos(e.facing) * CHIEF.slamAt];
     w.blasts.push({ id: w.nextItem++, x, z, age: 0, kind: 'slam' });
     for (const f of friends(w)) if (Math.hypot(f.x - x, f.z - z) <= CHIEF.slamR) hurt(w, f, hitOf(w, e, CHIEF.slamMult, HIT.big), e);
@@ -65,9 +67,10 @@ export function chief(w: World, e: Entity, t: Entity | null): boolean {
     }
     face(e, t);
   }
-  if ((s.slamT -= DT) <= 0 && Math.hypot(t.x - e.x, t.z - e.z) <= 3) {
+  s.slamT = Math.max(0, s.slamT - DT); // 멀리 있으면 0에서 기다린다
+  if (s.slamT <= 0 && Math.hypot(t.x - e.x, t.z - e.z) <= 3) {
     face(e, t);
-    s.slamT = -1;
+    s.slam = true;
     Object.assign(e, { phase: 'windup', phaseT: CHIEF.windup, state: 'idle', attackT: 0, path: [] });
     w.zones.push({ id: w.nextItem++, x: e.x + Math.sin(e.facing) * CHIEF.slamAt, z: e.z + Math.cos(e.facing) * CHIEF.slamAt, r: CHIEF.slamR, t: CHIEF.windup, total: CHIEF.windup, dmg: 0, owner: -1, kind: 'warn' });
     return true;
