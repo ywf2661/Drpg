@@ -175,7 +175,8 @@ test('자동 장착은 고유 장비를 입히지도 벗기지도 않는다', ()
 });
 
 test('고유 장비 이름·등급·판매 가격', () => {
-  expect(gearName('weapon', 2, [{ kind: 'unique', value: 0, u: 'hunterWeapon' }, { kind: 'dmg', value: 20 }])).toBe('정예 사냥꾼의 숏소드');
+  expect(gearName('weapon', 2, [{ kind: 'unique', value: 0, u: 'hunterWeapon' }, { kind: 'dmg', value: 20 }])).toBe('정예 사냥꾼의 발톱검');
+  expect(gearName('weapon', 2, [{ kind: 'unique', value: 0, u: 'hunterWeapon' }], 'necromancer')).toBe('정예 사냥꾼의 등뼈 완드');
   expect(gearName('armor', 2, [{ kind: 'unique', value: 0, u: 'crownless' }])).toBe('왕관 없는 왕의 망토');
   expect(gearName('weapon', 2, [{ kind: 'dmg', value: 20 }, skill('cleave', 1)])).toBe('날카로운 숏소드'); // 스킬 옵션은 접두어 없음
   expect(quality({ affixes: [{ kind: 'unique', value: 0, u: 'crownless' }] })).toBe(3);

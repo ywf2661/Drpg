@@ -139,7 +139,12 @@ LEGEND_LAYERS = {
     'wizard_main_well': ('wizard', 'greatstaff@frost', ('gemdrip', (60, 170, 255))),  # 우물 사제의 홀(2막): 물빛 보석 + 떨어지는 물방울
     'necromancer_off_plague': ('necromancer', None, ('orb', (150, 230, 60))),  # 역병 의사의 지팡이(2막): 왼손 위 독기 해골
     'hero_main_axe': ('hero', 'hand_axe', ('edge', (150, 200, 255))),  # 돌아오는 도끼날(1막): 한손 도끼 + 서늘한 쇠빛, 방패는 그대로
-    'hero_main_spear': ('hero', 'staff', ('spear', (60, 110, 220)), 1.2),  # 원정대 깃발창(2막): FLARE엔 창이 없어 장대 끝에 창날·깃발을 덧그린다  # 우두머리의 화약 망치(2막): 양손 망치 + 잉걸불 빛
+    'hero_main_spear': ('hero', 'staff', ('spear', (60, 110, 220)), 1.2),
+    # 정예 사냥꾼의 무기(1막 세트): 검붉게 다시 칠하고 뼈 발톱을 덧그린다 — 발톱검·해골 지팡이·발톱 활·등뼈 완드(아이템창 그림 src/assets/legend/hunterWeapon_<직업>)
+    'hero_main_hunter': ('hero', 'longsword', ('hunter', 'blade')),
+    'wizard_main_hunter': ('wizard', 'greatstaff@base', ('hunter', 'skull')),
+    'ranger_main_hunter': ('ranger', 'longbow', ('hunter', 'bow')),
+    'necromancer_main_hunter': ('necromancer', 'rod@base', ('hunter', 'fang')),  # 원정대 깃발창(2막): FLARE엔 창이 없어 장대 끝에 창날·깃발을 덧그린다  # 우두머리의 화약 망치(2막): 양손 망치 + 잉걸불 빛
 }
 # 엘리멘탈 스태프 색(시안 staffs.py): 보석 색조(0~255)·밝기 배율, 자루 회색 섞기·RGB 배율. base = 색은 원본, 보석 표식만
 STAFF_TINTS = {'base': None, 'fire': (8, 1.15, 0.2, (1.1, 0.75, 0.6)), 'frost': (133, 1.2, 0.5, (0.85, 1.0, 1.25)),
@@ -468,6 +473,96 @@ def spearhead(c, color):
     return c
 
 
+BLOOD = [(16, 6, 8), (84, 16, 18), (160, 36, 32), (222, 104, 84)]  # 정예 사냥꾼 무기 칠: 어두움 → 밝음
+BONE = [(70, 52, 36), (150, 128, 96), (214, 198, 166), (244, 236, 214)]
+BONE_EDGE = (78, 58, 40)
+
+
+def ramp(stops, t):
+    t = max(0.0, min(1.0, t)) * (len(stops) - 1)
+    i = min(int(t), len(stops) - 2)
+    return tuple(round(a + (b - a) * (t - i)) for a, b in zip(stops[i], stops[i + 1]))
+
+
+def claw(d, p, o, s, L, W):
+    """p에서 o 쪽으로 L만큼 뻗다가 s 쪽으로 휘는 뼈 발톱(뿌리 반폭 W, 원본 px)"""
+    nx, ny = -o[1], o[0]
+    base = [(p[0] + nx * W, p[1] + ny * W), (p[0] - nx * W, p[1] - ny * W)]
+    tip = (p[0] + o[0] * L + s[0] * L * 0.45, p[1] + o[1] * L + s[1] * L * 0.45)
+    bend = (p[0] + o[0] * L * 0.6 - s[0] * W * 0.3, p[1] + o[1] * L * 0.6 - s[1] * W * 0.3)
+    d.polygon([base[0], bend, tip, base[1]], fill=BONE[2], outline=BONE_EDGE, width=2)
+
+
+def hunter_weapon(c, style):
+    """정예 사냥꾼의 무기: 무기를 검붉게(등뼈 완드는 뼈 색 + 붉은 마디) 다시 칠하고 손잡이→끝 축을 따라 뼈 발톱을 덧그린다"""
+    a = c.getchannel('A')
+    pts = [(x, y) for y in range(0, c.height, 2) for x in range(0, c.width, 2) if a.getpixel((x, y)) > 60]
+    if len(pts) < 2:
+        return c
+    gem = [(x, y) for y in range(c.height) for x in range(c.width) if a.getpixel((x, y)) == 254]  # 지팡이·완드 머리(staff_tint 표식)
+    c.putalpha(a.point(lambda p: 255 if p == 254 else p))
+    if gem:  # 머리가 끝, 그 반대쪽 끝이 밑동(손잡이 = 가슴에 가까운 곳으로 잡으면 머리를 밑동으로 잘못 짚는다)
+        tx, ty = sum(p[0] for p in gem) / len(gem), sum(p[1] for p in gem) / len(gem)
+        hx, hy = max(pts, key=lambda p: (p[0] - tx) ** 2 + (p[1] - ty) ** 2)
+    else:
+        hx, hy = min(pts, key=lambda p: (p[0] - TORSO[0]) ** 2 + (p[1] - TORSO[1]) ** 2)  # 손잡이
+        tx, ty = max(pts, key=lambda p: (p[0] - hx) ** 2 + (p[1] - hy) ** 2)  # 끝
+    ln = math.hypot(tx - hx, ty - hy) or 1
+    u = ((tx - hx) / ln, (ty - hy) / ln)
+    n = (-u[1], u[0])
+    neg = lambda v: (-v[0], -v[1])
+    at = lambda f: (hx + (tx - hx) * f, hy + (ty - hy) * f)
+    px = c.load()
+    for y in range(c.height):
+        for x in range(c.width):
+            r, g, b, al = px[x, y]
+            if not al:
+                continue
+            lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+            if style == 'fang':  # 마디진 뼈: 축을 따라 일정한 간격마다 붉은 띠
+                k = ((x - hx) * u[0] + (y - hy) * u[1]) % 14
+                px[x, y] = (*ramp(BLOOD if k < 3 else BONE, lum * 1.2), al)
+            else:
+                px[x, y] = (*ramp(BLOOD, lum * 0.9), al)
+    d = ImageDraw.Draw(c)
+    if ln < 12:  # 무기가 화면 쪽을 겨눠 점처럼 보이는 칸: 칠만
+        return c
+    if style == 'blade':  # 날밑 양옆 발톱(끝 쪽으로 휜다) + 칼날 톱니(손잡이 쪽으로 휜 가시)
+        for side in (n, neg(n)):
+            claw(d, at(0.12), side, u, 18, 4)
+            for f in (0.4, 0.6, 0.8):
+                claw(d, at(f), side, neg(u), 8, 3)
+    elif style == 'skull':  # 끝에 뿔 달린 해골 + 그 아래 발톱 한 쌍
+        for side in (n, neg(n)):
+            claw(d, at(0.78), side, neg(u), 11, 3)
+        sx, sy = tx, ty  # 보석 자리를 해골이 덮는다
+        d.ellipse((sx - 10, sy - 11, sx + 10, sy + 7), fill=BONE[2], outline=BONE_EDGE, width=2)
+        for k in (-1, 1):  # 해골은 늘 화면을 본다: 눈구멍·뿔은 화면 좌우
+            d.ellipse((sx + k * 5 - 3, sy - 4, sx + k * 5 + 2, sy + 1), fill=(30, 10, 10))
+            horn = [(sx + k * 8, sy - 7), (sx + k * 15, sy - 10), (sx + k * 18, sy - 17), (sx + k * 15, sy - 24)]
+            d.line(horn[:3], fill=(110, 90, 64), width=5)
+            d.line(horn[2:], fill=BONE[3], width=3)
+    elif style == 'bow':  # 양 끝은 바깥으로, 손잡이 옆은 활 등 쪽으로 뻗는 발톱
+        e1 = (tx, ty)
+        e2 = max(pts, key=lambda p: (p[0] - tx) ** 2 + (p[1] - ty) ** 2)
+        mx, my = (e1[0] + e2[0]) / 2, (e1[1] + e2[1]) / 2
+        bl = math.hypot(e2[0] - e1[0], e2[1] - e1[1]) or 1
+        v = ((e2[0] - e1[0]) / bl, (e2[1] - e1[1]) / bl)
+        sl = math.hypot(hx - mx, hy - my)
+        back = ((hx - mx) / sl, (hy - my) / sl) if sl > 3 else (-v[1], v[0])  # 시위 → 활 등
+        claw(d, e1, neg(v), back, 22, 6)
+        claw(d, e2, v, back, 22, 6)
+        for e, k in ((e1, -1), (e2, 1)):  # 활 팔 가운데(손잡이와 끝 사이 활 위의 점)에서도 활 등 쪽으로, 끝 쪽으로 휜다
+            q = min(pts, key=lambda p: (p[0] - (hx + e[0]) / 2) ** 2 + (p[1] - (hy + e[1]) / 2) ** 2)
+            claw(d, q, back, (v[0] * k, v[1] * k), 14, 4)
+        for k in (-1, 1):
+            claw(d, (hx + v[0] * k * 8, hy + v[1] * k * 8), back, (v[0] * k, v[1] * k), 13, 4)
+    elif style == 'fang':  # 끝에서 휘어 나온 송곳니
+        claw(d, (tx, ty), u, n, 28, 6)
+        claw(d, at(0.6), n, neg(u), 10, 3)
+    return c
+
+
 def legend_frames(cls, src, fx, grow=1):
     """전설 무기 레이어 한 장의 프레임(frames_of와 같은 꼴). src = 원본@색(None = 그림 없이 덧그리기만), fx = (종류, 색), grow = 칼날 배율"""
     anims = CLASS_SHEETS[cls][1]
@@ -497,8 +592,8 @@ def legend_frames(cls, src, fx, grow=1):
                     base.draw(c, s, i, d)
                     if grow != 1:
                         c = stretch(c, grow)
-                    if kind == 'spear':
-                        c = spearhead(c, color)
+                    if kind in ('spear', 'hunter'):
+                        c = spearhead(c, color) if kind == 'spear' else hunter_weapon(c, color)
                         bb = c.getbbox() or (FOOT[0], FOOT[1], FOOT[0] + 1, FOOT[1] + 1)
                         frames[(anim, d, i)] = (c.crop(bb), bb[:2])
                         continue
@@ -672,9 +767,11 @@ def pack(name, frames, meta, scale, dirs, bbox=None, json_name=None):
     print(f'{name}: cell {cw}x{ch}, sheet {cols * cw}x{rows * ch}')
 
 
-def legend_layers(bbox):
-    """전설 무기 레이어: 직업 레이어와 같은 칸(bbox)에 굽는다 — 칸 밖으로 번진 빛은 잘린다"""
+def legend_layers(bbox, only=''):
+    """전설 무기 레이어: 직업 레이어와 같은 칸(bbox)에 굽는다 — 칸 밖으로 번진 빛은 잘린다. only = 이름에 이 글자가 든 것만"""
     for name, (cls, src, fx, *grow) in LEGEND_LAYERS.items():
+        if only not in name:
+            continue
         pack(name, *legend_frames(cls, src, fx, *grow), SCALE, 8, bbox=bbox, json_name='hero')
 
 
@@ -995,6 +1092,9 @@ if __name__ == '__main__':
     import sys
     if sys.argv[1:] == ['witch']:  # 마녀만 다시 굽는다(CREDITS.txt는 전체 실행에서)
         witch()
+        sys.exit()
+    if sys.argv[1:2] == ['legend']:  # 전설 무기 레이어만 다시 굽는다(python tools/sprites.py legend [이름 일부])
+        legend_layers(hero_bbox(hero_layers()), (sys.argv[2:] or [''])[0])
         sys.exit()
     SHEETS.mkdir(parents=True, exist_ok=True)
     PUBLIC.mkdir(parents=True, exist_ok=True)

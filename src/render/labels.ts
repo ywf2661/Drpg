@@ -15,11 +15,13 @@ const v = new THREE.Vector3();
 let layer: HTMLElement;
 
 // 장비 이름: 옵션 접두어들 + 기본 이름(예: '날카로운 신속한 롱소드'). 고유 장비는 고유 이름(%는 기본 이름), 스킬 옵션은 접두어가 없다
+// 정예 사냥꾼의 무기는 단계 무기 이름 대신 직업별 생김새 이름(아이템창 그림 src/assets/legend/hunterWeapon_<직업>)
+const HUNTER_WEAPON: Record<HeroClass, string> = { knight: '발톱검', wizard: '해골 지팡이', ranger: '발톱 활', necromancer: '등뼈 완드' };
 export function gearName(kind: Slot, tier: number, affixes: Affix[], cls: HeroClass = 'knight'): string {
   const base = gearTable(cls)[kind][tier - 1].name;
   const u = uniqueOf({ affixes });
   const star = starOf(affixes) ? ` ★${starOf(affixes)}` : ''; // 담금질
-  if (u) return UNIQUES[u].name.replace('%', base) + star;
+  if (u) return UNIQUES[u].name.replace('%', u === 'hunterWeapon' ? HUNTER_WEAPON[cls] : base) + star;
   return [...plainAffixes(affixes).map((a) => AFFIXES[a.kind].name).filter(Boolean), base].join(' ') + star;
 }
 

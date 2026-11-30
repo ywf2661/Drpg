@@ -232,13 +232,14 @@ const LEGEND_LAYERS: Partial<Record<UniqueId, (elem: number) => Record<string, s
   elemStaff: (e) => ({ main: `wizard_main_elem${ELEM_SHEET[e] ?? 'base'}` }),
   graveSkull: () => ({ main: 'necromancer_main_4', off: 'necromancer_off_skull' }),
   stormBow: () => ({ main: 'ranger_main_storm' }),
+  hunterWeapon: () => ({ main: '%_main_hunter' }), // 정예 사냥꾼의 무기: 직업별 검붉은 무기 + 뼈 발톱(%는 heroSheet가 직업 접두어로)
 };
 // 벼림으로 칼을 강화한 동안은 무기 색이 강화 색(전설 원색보다 먼저)
 export function looksOf(w: Pick<World, 'mods'> & Partial<Pick<World, 'edge' | 'elem' | 'bigT'>>): Looks {
   const out: Looks = {};
   for (const s of SLOTS) {
     const u = uniqueOf({ affixes: w.mods[s] });
-    if (u && UNIQUES[u].look) out[s] = UNIQUES[u].look;
+    if (u && UNIQUES[u].look && u !== 'hunterWeapon') out[s] = UNIQUES[u].look; // 사냥꾼 무기는 색까지 구운 그림(물들이면 뼈 발톱도 붉어진다)
     if (u && LEGEND_LAYERS[u]) out.layers = { ...out.layers, ...LEGEND_LAYERS[u]!(w.elem ?? -1) };
     if (u === 'hunterHelm') out.horns = true;
   }
@@ -283,7 +284,7 @@ async function heroSheet(g: Gear, cls: HeroClass, looks: Looks): Promise<THREE.T
   await Promise.all(
     Object.keys(HERO_LAYERS).map(async (l) => {
       const over = looks.layers?.[l];
-      const url = over === undefined ? layerUrl(l, g, cls) : over ? HERO_URLS[`../assets/sprites/${over}.png`] : undefined;
+      const url = over === undefined ? layerUrl(l, g, cls) : over ? HERO_URLS[`../assets/sprites/${over.replace('%', PREFIX[cls])}.png`] : undefined;
       if (!url) return; // 그 직업에 없는 레이어(또는 전설 무기가 지운 방패)
       if (!layerImages.has(url)) layerImages.set(url, new THREE.ImageLoader().loadAsync(url));
       const color = over && l !== 'main' ? undefined : looks[HERO_LAYERS[l]]; // 전설이 덧댄 왼손 그림(해골·둘째 활)은 갑옷 색으로 물들이지 않는다
