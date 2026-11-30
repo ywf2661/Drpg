@@ -2,7 +2,7 @@
 import { findPath, seeThrough, walkable, type Cell } from './path';
 import { PUDDLE, THRUST, RESOLVE, FORM, REEL, RADIUS, FINALE, ARCHER, AXE, BOUNCE, CHAIN_AXE, CHARGE, DASH, DT, GREATSWORD, FIREBALL, KEY_CD, KING, KNOCK, LEAP, MAGE, METEOR, PIERCE, RANGER, REPATH, ROLL, GLIDE, SHOUT, SKILL, SLAM, STATS, TRAIL, TREASURE, WIZ, type Entity, type Shot, type World, HIT } from './rules';
 import { fireBurst, magicHit, nearest, stun } from './wizard';
-import { arrowHit } from './ranger';
+import { arrowHit, landed } from './ranger';
 import { landSword } from './paladin';
 import { temper } from './temper';
 import { crossSegs, echoCut, halfSegs, ringSegs, snapAll } from './iaido';
@@ -470,7 +470,7 @@ function land(w: World, hero: Entity) {
 
 export function rollStep(w: World, hero: Entity) {
   const glide = hasUnique(w, 'flowWings') && (hero.dx !== 0 || hero.dz !== 0); // 활강: 벽·닫힌 문만 빼고 넘어간다. 제자리 무적(자리 바꾸기)은 날지 않는다
-  const step = (glide ? GLIDE.speed : ROLL.speed) * DT;
+  const step = (glide ? GLIDE.speed : w.rollSpeed || ROLL.speed) * DT;
   const [nx, nz] = [hero.x + hero.dx * step, hero.z + hero.dz * step];
   if (glide ? glideOk(w, Math.floor(nx), Math.floor(nz)) : walkable(w.grid, Math.floor(nx), Math.floor(nz))) [hero.x, hero.z] = [nx, nz];
   else if (glide) hero.phaseT = 0; // 벽에 닿았다: 거기서 내린다
@@ -479,6 +479,8 @@ export function rollStep(w: World, hero: Entity) {
   if ((hero.phaseT -= step) > 0) return;
   if (glide) land(w, hero);
   Object.assign(hero, { phase: 'none', state: 'idle', path: [] });
+  w.rollSpeed = 0;
+  landed(w, hero); // 곡예: 걷어차기·기세·공중제비 화살
 }
 
 // 돌진 한 틱: 지나가는 길 DASH.hit 안의, 이번 돌진에서 아직 안 맞은 적에게 피해. 불길(돌격 패시브)은 길을 따라 늘어난다
@@ -635,7 +637,7 @@ export function fly(w: World, hero: Entity) {
     if (s.kind === 'hook') return hookFly(w, hero, s);
     const fire = s.kind === 'fire';
     const speed = { fire: MAGE.speed, axe: AXE.speed, arrow: ARCHER.speed, bolt: WIZ.speed, fireball: FIREBALL.speed, shaft: RANGER.speed, pierce: PIERCE.speed }[s.kind];
-    const step = speed * DT;
+    const step = speed * (s.fast ?? 1) * DT;
     const [nx, nz] = [s.x + s.dx * step, s.z + s.dz * step];
     s.left -= step;
     const wall = !seeThrough(w.grid, Math.floor(nx), Math.floor(nz)); // 물 위는 날아간다

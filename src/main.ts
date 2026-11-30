@@ -621,6 +621,7 @@ const AIM: Partial<Record<SkillId, (w: World) => AimShape>> = {
   tempest: () => ({ kind: 'circle', range: TEMPEST.range, r: TEMPEST.radius }),
   pierce: ARROW,
   spread: ARROW,
+  grapple: ARROW, // 갈고리 화살: 쏘는 쪽 직선
   spear: ARROW,
   rain: (w) => ({ kind: 'circle', range: RAIN.range, r: rainStat(w).radius }),
   fireRain: (w) => ({ kind: 'circle', range: RAIN.range, r: fireRainStat(w).radius }),

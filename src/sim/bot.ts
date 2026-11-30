@@ -3,7 +3,7 @@ import { bossScale, cyclePower, FLOORS, floorPower, hitScale } from './dungeon';
 import { makeMap, opposite, type Side } from './wilds';
 import { buy, deathGold, sell } from '../shop';
 import { act2Land, depthOf, LAND_LIST, MAX_LEVEL, tierOf, isPassive, MARK_LETTER, markBit, openLands, STORY } from './rules';
-import { learn, toughenBoss, uniqueOf, BASIC, canAfford, copyMods, createWorld, exitAt, sideOf, KEY_CD, KEYS, LANDS, learnBlock, newSkills, type Land, DT, isBetter, outcome, RANGE, ROLL, setLevel, step, TELL, TREES, winding, type BagItem, type Command, type Gear, type HeroClass, type SkillId, type SkillName, type World } from './world';
+import { GRAPPLE, learn, toughenBoss, uniqueOf, BASIC, canAfford, copyMods, createWorld, exitAt, sideOf, KEY_CD, KEYS, LANDS, learnBlock, newSkills, type Land, DT, isBetter, outcome, RANGE, ROLL, setLevel, step, TELL, TREES, winding, type BagItem, type Command, type Gear, type HeroClass, type SkillId, type SkillName, type World } from './world';
 
 type Carry = { pity: number; cls: HeroClass; potions: number; gear: Gear; mods: World['mods']; level: number; xp: number; gold: number; ranks: World['ranks']; keys: World['keys']; points: number; bag: BagItem[] };
 const START = (cls: HeroClass): Carry => ({ pity: 0, cls, potions: 2, gear: { weapon: 2, armor: 2, helm: 2, boots: 2 }, mods: { weapon: [], armor: [], helm: [], boots: [] }, level: 1, xp: 0, gold: 0, ...newSkills(cls), points: 0, bag: [] });
@@ -102,13 +102,18 @@ function think(w: World, skills: boolean, dodge: boolean, land: Land = 'dungeon'
     } else if (skills && ready('dash') && (near(2.5) >= 2 || (big?.phase === 'windup' && d(big.x, big.z) < 3))) cmds.push({ type: 'dash' });
     if (skills && ready('throw') && (hero.hp < hero.maxHp * 0.7 || near(2) >= 2)) cmds.push({ type: 'throw' });
   } else if (rng) {
-    // 궁수: 관통 사격은 가까운 적에게, 다가오는 적 앞에 덫, 화살비는 보스·해골 왕 또는 가까운 적에게, 적이 보이면 집중.
+    // 궁수: 관통 사격은 가까운 적에게, 보스에겐 갈고리로 날아가 걷어차고 적이 붙으면 반대쪽으로 갈고리, 화살비는 보스·해골 왕 또는 가까운 적에게, 적이 보이면 집중.
     // 붙으면 굴러서 거리를 벌린다(조준 없는 구르기 = 가까운 적의 반대쪽)
     const t = foes.find((e) => d(e.x, e.z) < 8);
     const big = foes.find((e) => (e.kind === 'boss' || e.kind === 'king') && d(e.x, e.z) < 8);
     const close = foes.find((e) => d(e.x, e.z) < 4);
     if (skills && t && ready('cleave')) cmds.push({ type: 'skill', x: t.x, z: t.z });
-    if (skills && close && ready('dash')) cmds.push({ type: 'dash', x: close.x, z: close.z });
+    if (skills && big && ready('dash') && d(big.x, big.z) > 3) cmds.push({ type: 'dash', x: big.x, z: big.z }); // 갈고리 화살: 보스에겐 날아가 걷어차 기절
+    else if (skills && close && ready('dash')) {
+      // 갈고리 화살: 붙은 적의 반대쪽으로 쏴 벽·기둥까지 날아가 거리를 벌린다
+      const dd = d(close.x, close.z) || 1;
+      cmds.push({ type: 'dash', x: hero.x + ((hero.x - close.x) / dd) * GRAPPLE.range, z: hero.z + ((hero.z - close.z) / dd) * GRAPPLE.range });
+    }
     if (skills && (big ?? t) && ready('shout')) cmds.push({ type: 'shout', x: (big ?? t)!.x, z: (big ?? t)!.z });
     if (skills && t && ready('throw')) cmds.push({ type: 'throw' });
     if (dodge && ROLL.on && w.rollCd <= 0 && hero.phase === 'none' && near(2) >= 1) return [...cmds, { type: 'roll' }];

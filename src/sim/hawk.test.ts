@@ -14,7 +14,7 @@ const runFor = (w: World, sec: number, cmds: Command[] = []) => { w.res = 1000; 
 const hurtOf = (w: World, i: number) => w.entities[i].maxHp - w.entities[i].hp;
 
 test('궁수는 탭 넷(넷째 = 매)', () => {
-  expect(TREES.ranger.map((t) => t.name)).toEqual(['사격', '사냥', '하늘', '매']);
+  expect(TREES.ranger.map((t) => t.name)).toEqual(['사격', '곡예', '하늘', '매']);
   expect(TREES.ranger[3].skills).toEqual(['swoop', 'ride', 'assist', 'flock']);
   expect(SKILLS.assist).toEqual({ cls: 'ranger', tab: 3, tier: 2 });
   expect(isPassive('assist')).toBe(true);

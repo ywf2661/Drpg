@@ -1,9 +1,10 @@
 // 궁수 스킬: 화살(평타), 사격(관통 사격·세 갈래·치명·집중), 곡예(갈고리 화살·공중제비 사격·기세·숨 멈춤), 하늘(화살비·불화살·폭우·화살 폭풍). 스페이스는 기사 구르기.
 // 스킬은 쓰이면 재사용 대기(초)를, 쓰지 못했으면 0을 돌려준다. 명사수는 core의 hurt. 떨어지는 화살비·운석(tickVolleys)은 직업과 무관하게 돈다
-import { walkable } from './path';
-import { LEGEND2, STORM_BOW, ARROW_STORM, CRIT, DOWNPOUR, DT, FIRE_RAIN, FOCUS, KNOCK, PIERCE, RAIN, RANGER, SPREAD, TRAIL, type Entity, type Shot, type World } from './rules';
-import { attackInterval, hasUnique, cdExt, ext, hurt, knock, mastered, rand, rank, roll, skillHit, syn } from './core';
-import { aimDir, blast, foes, spot } from './wizard';
+import { seeThrough, walkable } from './path';
+import { AXE, FLIP, GRAPPLE, MOMENTUM, KEY_CD, LEGEND2, STORM_BOW, ARROW_STORM, CRIT, DOWNPOUR, DT, FIRE_RAIN, FOCUS, KNOCK, PIERCE, RAIN, RANGER, SPREAD, TRAIL, type Entity, type Shot, type World } from './rules';
+import { attackInterval, hasUnique, cdExt, ext, heavy, hurt, keyOf, knock, mastered, rand, rank, roll, skillHit, syn } from './core';
+import { aimDir, blast, foes, spot, stun } from './wizard';
+import { openGate } from './abilities'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 import { assist } from './hawk';
 
 // 스킬 단계별 수치(1단계 = 기본값). 피해 배율에는 시너지가 붙는다
@@ -11,6 +12,9 @@ export const pierceStat = (w: World) => ({ cd: PIERCE.cd - 0.3 * cdExt(w, 'pierc
 export const spreadStat = (w: World) => ({ cd: SPREAD.cd - 0.3 * cdExt(w, 'spread'), count: mastered(w, 'spread') ? SPREAD.max : 3, mult: (SPREAD.mult + 0.2 * ext(w, 'spread')) * syn(w, 'spread') });
 export const critStat = (w: World) => ({ chance: CRIT.chance * rank(w, 'crit') });
 export const focusStat = (w: World) => ({ cd: FOCUS.cd - cdExt(w, 'focus'), time: FOCUS.time + 0.5 * ext(w, 'focus') });
+export const grappleStat = (w: World) => ({ cd: GRAPPLE.cd - 0.3 * cdExt(w, 'grapple'), mult: (GRAPPLE.mult + 0.2 * ext(w, 'grapple')) * syn(w, 'grapple') });
+export const flipStat = (w: World) => ({ cd: FLIP.cd - 0.3 * cdExt(w, 'flip'), mult: (FLIP.mult + 0.2 * ext(w, 'flip')) * syn(w, 'flip') });
+export const momentumStat = (w: World) => ({ time: MOMENTUM.time + MOMENTUM.step * ext(w, 'momentum') });
 export const rainStat = (w: World) => ({
   cd: RAIN.cd - 0.5 * cdExt(w, 'rain'),
   radius: (RAIN.radius + 0.15 * ext(w, 'rain')) * (mastered(w, 'rain') ? RAIN.big : 1),
@@ -20,8 +24,9 @@ export const fireRainStat = (w: World) => ({ cd: FIRE_RAIN.cd - 0.5 * cdExt(w, '
 export const downpourStat = (w: World) => ({ waves: Math.ceil(rank(w, 'downpour') / 2) }); // 화살비·불화살이 더 내리는 횟수
 export const arrowStormStat = (w: World) => ({ cd: ARROW_STORM.cd - 0.5 * cdExt(w, 'arrowStorm'), count: ARROW_STORM.count + ext(w, 'arrowStorm'), mult: (ARROW_STORM.mult + 0.2 * ext(w, 'arrowStorm')) * syn(w, 'arrowStorm') });
 
-// 치명(사격 패시브): 화살 피해 2배 확률. 배우지 않았으면 난수를 쓰지 않는다
-const crit = (w: World) => (rank(w, 'crit') && rand(w) < critStat(w).chance ? 2 : 1);
+// 치명(사격 패시브): 화살 피해 2배 확률. 배우지 않았으면 난수를 쓰지 않는다. 기세(곡예 패시브) 중이면 난수 없이 반드시 2배(겹쳐 곱하지 않는다)
+const crit = (w: World) => (w.momentumT > 0 ? 2 : rank(w, 'crit') && rand(w) < critStat(w).chance ? 2 : 1);
+const fast = (w: World): Partial<Shot> => (w.momentumT > 0 ? { fast: MOMENTUM.speed } : {}); // 기세: 화살이 빠르다
 
 // 화살: 평타가 맞는 순간(swing) 대상 쪽으로 쏜다. 집중 중에는 조금 벌어진 두 발
 export function shaft(w: World, hero: Entity, t: Entity) {
@@ -29,7 +34,7 @@ export function shaft(w: World, hero: Entity, t: Entity) {
   const [dx, dz] = [(t.x - hero.x) / d, (t.z - hero.z) / d];
   for (const a of w.focusT > 0 ? [-FOCUS.spread / 2, FOCUS.spread / 2] : [0]) {
     const [c, sn] = [Math.cos(a), Math.sin(a)];
-    w.shots.push({ id: w.nextItem++, x: hero.x, z: hero.z, dx: dx * c + dz * sn, dz: dz * c - dx * sn, dmg: roll(w, hero) * crit(w), left: RANGER.flight, kind: 'shaft' });
+    w.shots.push({ id: w.nextItem++, x: hero.x, z: hero.z, dx: dx * c + dz * sn, dz: dz * c - dx * sn, dmg: roll(w, hero) * crit(w), left: RANGER.flight, kind: 'shaft', ...fast(w) });
   }
 }
 
@@ -99,7 +104,7 @@ function volley(w: World, hero: Entity, mult: number, angles: number[], more: Pa
   for (const wait of waits)
     for (const a of angles) {
       const [c, sn] = [Math.cos(a), Math.sin(a)];
-      w.shots.push({ id: w.nextItem++, x: hero.x, z: hero.z, dx: dx * c + dz * sn, dz: dz * c - dx * sn, dmg: Math.round(roll(w, hero) * mult) * crit(w), left: PIERCE.flight, kind: 'pierce', ...more, ...(wait ? { wait } : {}) });
+      w.shots.push({ id: w.nextItem++, x: hero.x, z: hero.z, dx: dx * c + dz * sn, dz: dz * c - dx * sn, dmg: Math.round(roll(w, hero) * mult) * crit(w), left: PIERCE.flight, kind: 'pierce', ...fast(w), ...more, ...(wait ? { wait } : {}) });
     }
   w.casts++;
 }
@@ -116,6 +121,101 @@ export function spreadShot(w: World, hero: Entity, x?: number, z?: number): numb
   const st = spreadStat(w);
   volley(w, hero, st.mult, Array.from({ length: st.count }, (_, k) => (k - (st.count - 1) / 2) * SPREAD.angle), {}, x, z);
   return st.cd;
+}
+
+// 갈고리 화살(곡예 1): 조준점(없으면 가까운 적, 그것도 없으면 바라보는 쪽)으로 갈고리를 쏜다. 날기·끌기는 tickGrapple
+export function grapple(w: World, hero: Entity, x?: number, z?: number): number {
+  if (w.grapple) return 0;
+  const [dx, dz] = aimDir(w, hero, GRAPPLE.range, x, z);
+  hero.facing = Math.atan2(dx, dz);
+  w.grapple = { x: hero.x, z: hero.z, dx, dz, left: GRAPPLE.range };
+  w.casts++;
+  return grappleStat(w).cd;
+}
+// 큰 적(걷어찬다): 무거운 적·전사·정예. 나머지는 끌려온다
+const big = (e: Entity) => heavy(e) || e.kind === 'warrior' || e.elite;
+// 주인공을 (tx, tz)까지 구르기로 끌고 간다(무적, 구르기의 벽 처리 그대로)
+function haul(w: World, hero: Entity, tx: number, tz: number, speed = GRAPPLE.speed) {
+  const d = Math.hypot(tx - hero.x, tz - hero.z);
+  if (d < 0.05) return landed(w, hero);
+  Object.assign(hero, { phase: 'roll', phaseT: d, dx: (tx - hero.x) / d, dz: (tz - hero.z) / d, state: 'move', path: [], attackT: 0, skill: false, repathT: 0 });
+  w.rollSpeed = speed;
+}
+// 갈고리 한 틱(숨 멈춤과 무관하게 매 틱): 벽 → 그 앞 걸을 수 있는 곳까지 끌려감, 작은 적 → 끌어옴, 큰 적 → 날아가 걷어참, 빗나감 → 대기 절반
+export function tickGrapple(w: World, hero: Entity) {
+  const g = w.grapple;
+  if (!g) return;
+  if (hero.state === 'dead') return void (w.grapple = null);
+  if (g.back) {
+    const t = g.drag !== undefined ? w.entities[g.drag] : undefined;
+    const d = Math.hypot(hero.x - g.x, hero.z - g.z);
+    const step = GRAPPLE.back * DT;
+    const [nx, nz] = [g.x + ((hero.x - g.x) / (d || 1)) * step, g.z + ((hero.z - g.z) / (d || 1)) * step];
+    if (!t || t.state === 'dead' || d - step <= GRAPPLE.hold || !walkable(w.grid, Math.floor(nx), Math.floor(nz))) return void (w.grapple = null);
+    [g.x, g.z, t.x, t.z] = [nx, nz, nx, nz];
+    Object.assign(t, { state: 'idle', attackT: 0, path: [], repathT: 0, phase: 'none', stunT: Math.max(t.stunT, 2 * DT) }); // 끌려오는 동안은 아무것도 못 한다
+    return;
+  }
+  const step = GRAPPLE.hook * DT;
+  const [nx, nz] = [g.x + g.dx * step, g.z + g.dz * step];
+  g.left -= step;
+  if (!seeThrough(w.grid, Math.floor(nx), Math.floor(nz))) {
+    // 벽·기둥: 걸린 자리에서 주인공 쪽으로 당겨 처음 걸을 수 있는 곳까지
+    openGate(w, Math.floor(nx), Math.floor(nz));
+    w.grapple = null;
+    const d = Math.hypot(g.x - hero.x, g.z - hero.z);
+    for (let k = 0; k <= d; k += 0.25) {
+      const [px, pz] = [g.x - g.dx * k, g.z - g.dz * k];
+      if (walkable(w.grid, Math.floor(px), Math.floor(pz))) return haul(w, hero, px, pz);
+    }
+    return;
+  }
+  if (g.left <= 0) {
+    w.grapple = null; // 빗나감: 재사용 대기 절반
+    const key = keyOf(w, 'grapple');
+    if (key) w[KEY_CD[key]] = Math.min(w[KEY_CD[key]], grappleStat(w).cd / 2);
+    return;
+  }
+  [g.x, g.z] = [nx, nz];
+  const t = w.entities.find((e) => e !== hero && e.state !== 'dead' && Math.hypot(e.x - g.x, e.z - g.z) <= AXE.hit);
+  if (!t) return;
+  if (!big(t)) return void Object.assign(g, { back: true, drag: t.id, x: t.x, z: t.z });
+  w.grapple = null;
+  w.kick = t.id;
+  const d = Math.hypot(t.x - hero.x, t.z - hero.z) || 1;
+  haul(w, hero, t.x - ((t.x - hero.x) / d) * GRAPPLE.hold, t.z - ((t.z - hero.z) / d) * GRAPPLE.hold);
+}
+// 공중제비 사격(곡예 2): 앞쪽(조준점 → 가까운 적 → 바라보는 쪽)을 본 채 반대쪽으로 FLIP.dist 구르고(무적, 벽이면 제자리),
+// 떠난 자리에 화살이 쏟아진다. 5단계는 착지하며 떠난 자리로 관통 화살 한 발(landed). 구르기 대기는 쓰지 않는다
+export function flip(w: World, hero: Entity, x?: number, z?: number): number {
+  const st = flipStat(w);
+  const [dx, dz] = aimDir(w, hero, PIERCE.aim, x, z);
+  Object.assign(hero, { phase: 'roll', phaseT: FLIP.dist, dx: -dx, dz: -dz, state: 'move', path: [], attackT: 0, skill: false, repathT: 0, facing: Math.atan2(dx, dz) });
+  w.volleys.push({ x: hero.x, z: hero.z, r: FLIP.radius, t: FLIP.delay, left: 1, mult: st.mult, later: st.mult, blast: 'rain' });
+  w.flipFrom = mastered(w, 'flip') ? [hero.x, hero.z] : null;
+  w.casts++;
+  return st.cd;
+}
+
+// 구르기(구르기·갈고리·공중제비)가 끝난 순간(rollStep이 부른다): 걷어차기
+export function landed(w: World, hero: Entity) {
+  if (rank(w, 'momentum')) {
+    w.momentumT = momentumStat(w).time; // 기세: 발밑 금색 고리 + 글자
+    w.combos.push({ id: w.nextItem++, x: hero.x, z: hero.z, kind: 'momentum', age: 0 });
+  }
+  const t = w.kick !== null ? w.entities[w.kick] : undefined;
+  w.kick = null;
+  if (t && t.state !== 'dead') {
+    skillHit(w, t, Math.round(roll(w, hero) * grappleStat(w).mult));
+    stun(t, GRAPPLE.stun);
+    const d = Math.hypot(hero.x - t.x, hero.z - t.z) || 1;
+    Object.assign(hero, { phase: 'roll', phaseT: GRAPPLE.bounce, dx: (hero.x - t.x) / d, dz: (hero.z - t.z) / d, state: 'move', path: [] }); // 반대쪽으로 튕겨 나온다
+  }
+  if (w.flipFrom) {
+    const [fx, fz] = w.flipFrom;
+    w.flipFrom = null;
+    if (Math.hypot(fx - hero.x, fz - hero.z) > 0.3) volley(w, hero, pierceStat(w).mult, [0], {}, fx, fz); // 벽에 막혀 제자리였으면 쏠 쪽이 없다
+  }
 }
 
 // 화살비·불화살: 지점(사거리로 당김), 없으면 가까운 적에게 RAIN.delay초 뒤 떨어진다. 폭우(하늘 패시브)면 몇 번 더 약하게

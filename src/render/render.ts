@@ -184,7 +184,7 @@ let castsSeen = 0;
 let comboSeen = -1;
 let restShown = 0; // 모닥불 회복 중 이미 +숫자로 띄운 양
 let restPopT = 0; // 다음 +숫자까지(초): 1초마다 모아서 // 글자를 띄운 마지막 연계 기록 id(id는 늘 커진다)
-const COMBO_TEXT = { counter: '받아치기!', stunned: '약점!', back: '등 뒤!', reset: '가르기 준비!', dodge: '회피!', ward: '막힘' };
+const COMBO_TEXT = { counter: '받아치기!', stunned: '약점!', back: '등 뒤!', reset: '가르기 준비!', dodge: '회피!', ward: '막힘', momentum: '기세' };
 const SLIDE_MIN = 0.3; // 한 프레임에 이보다 멀리 옮겨졌으면 걸은 것이 아니라 밀려난 것(가장 빠른 걸음도 0.15m)
 const tex = {} as Record<Theme, { floor: THREE.Texture; wall: THREE.Texture }>; // 테마별 바닥·벽 질감
 let floorTex: THREE.Texture;

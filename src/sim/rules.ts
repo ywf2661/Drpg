@@ -299,10 +299,10 @@ export const SPIKE = { period: 3, warn: 1, up: 0.8, dmg: 5 };
 // 날아가는 화살. (dx, dz) 단위 방향, dmg는 쏠 때 굴린 값, left는 남은 비행 거리(m)
 // hit: 관통 도끼(5단계)·관통 화염구가 이미 맞힌 적 id
 // 주인공 것(몬스터만 맞음): axe = 도끼, bolt = 마법사 마력탄(평타), fireball = 마법사 화염구
-export type Shot = { id: number; x: number; z: number; dx: number; dz: number; dmg: number; left: number; kind: 'arrow' | 'fire' | 'axe' | 'bolt' | 'fireball' | 'shaft' | 'pierce' | 'hook'; drag?: number; stuck?: number; hit?: number[]; bounce?: number; through?: boolean; wait?: number; back?: boolean; pull?: boolean; small?: boolean; ricochet?: boolean; scale?: number }; // back: 돌아오는 도끼날로 되돌아오는 중, small: 쪼개진 작은 화염구, scale: 잔상이 쏜 것(터지며 생기는 잔불에 곱한다), ricochet: 매의 눈 두건으로 이미 튕김 // bounce: 남은 튕김(튕기는 도끼), through: 맞혀도 계속 난다(도끼 5단계), wait: 이 시간(초) 동안 주인공 자리에서 기다렸다 난다. shaft = 궁수 화살, pierce = 관통 사격·뼈 창, hook = 사슬 가르기의 사슬 도끼(drag: 끌고 오는 적 id, back: 되감는 중, stuck: 거대적에 박혀 빠지기까지 남은 초, pull: 주인공이 사슬을 당겨 그 적에게 날아가는 중)
+export type Shot = { id: number; x: number; z: number; dx: number; dz: number; dmg: number; left: number; kind: 'arrow' | 'fire' | 'axe' | 'bolt' | 'fireball' | 'shaft' | 'pierce' | 'hook'; drag?: number; stuck?: number; hit?: number[]; bounce?: number; through?: boolean; wait?: number; back?: boolean; pull?: boolean; small?: boolean; ricochet?: boolean; scale?: number; fast?: number }; // fast: 기세로 빠른 화살(속도 배수), back: 돌아오는 도끼날로 되돌아오는 중, small: 쪼개진 작은 화염구, scale: 잔상이 쏜 것(터지며 생기는 잔불에 곱한다), ricochet: 매의 눈 두건으로 이미 튕김 // bounce: 남은 튕김(튕기는 도끼), through: 맞혀도 계속 난다(도끼 5단계), wait: 이 시간(초) 동안 주인공 자리에서 기다렸다 난다. shaft = 궁수 화살, pierce = 관통 사격·뼈 창, hook = 사슬 가르기의 사슬 도끼(drag: 끌고 오는 적 id, back: 되감는 중, stuck: 거대적에 박혀 빠지기까지 남은 초, pull: 주인공이 사슬을 당겨 그 적에게 날아가는 중)
 
 // 스킬 연계 기록(렌더용 글자). counter = 받아치기, stunned = 약점, reset = 돌진 → 가르기 준비. age초 뒤 지운다
-export type Combo = { id: number; x: number; z: number; kind: 'counter' | 'stunned' | 'back' | 'reset' | 'dodge' | 'ward'; age: number }; // ward = 빛 고리에 막힘(성기사) // back = 공포로 도망치는 적
+export type Combo = { id: number; x: number; z: number; kind: 'counter' | 'stunned' | 'back' | 'reset' | 'dodge' | 'ward' | 'momentum'; age: number }; // momentum = 기세(곡예 착지) // ward = 빛 고리에 막힘(성기사) // back = 공포로 도망치는 적
 
 // 돌진 '불길'이 남긴 불타는 길(선분). t초 동안, acc가 TRAIL.tick을 넘을 때마다 길 위의 적에게 피해
 // r: 폭(반경), mult: 한 번 피해 배율(× 주인공 굴림). 불바다·잔불·운석은 점(x0 = x1)에 넓은 r
@@ -455,6 +455,13 @@ export type World = {
   wardBroke: boolean; // 이번 틱에 방패가 깨졌다(5단계 폭발)
   storm: { x: number; z: number; t: number; r: number; mult: number }[]; // 천둥 폭풍: t초 뒤 떨어질 벼락(반경 r 안 적에게 굴림 × mult, 잠깐 기절)
   focusT: number; // 궁수 집중 남은 시간(초)
+  grapple: { x: number; z: number; dx: number; dz: number; left: number; drag?: number; back?: boolean } | null; // 날고 있는 갈고리 화살(drag: 끌어오는 작은 적 id, back: 되감는 중). w.shots가 아니라 여기서 돈다(숨 멈춤에도 제 속도)
+  grappleSpare: boolean; // 갈고리 5단계: 한 번 더 쓸 여분이 있다
+  grappleRefill: number; // 여분이 다시 차기까지(초)
+  kick: number | null; // 갈고리로 날아가 걷어찰 큰 적 id(구르기가 끝나면 찬다)
+  momentumT: number; // 기세(곡예 패시브) 남은 시간: 화살이 반드시 치명, 빠르게
+  flipFrom: [number, number] | null; // 공중제비 5단계: 착지하며 이 자리(떠난 자리)로 관통 화살
+  rollSpeed: number; // 0 = ROLL.speed, 아니면 이 속도로 구른다(갈고리로 끌려가기). 구르기가 끝나면 0
   allies: Ally[]; // 강령술사의 해골 병사(entities 밖, id는 음수. 몬스터가 노리고 때린다)
   curses: { id: number; x: number; z: number; r: number; t: number; acc: number; amp: number; plague: number }[]; // 표식·역병 구역(t초 남음). amp = 받는 피해 증가(0 = 역병, 소환수가 노리지 않는다), plague = 0.5초마다 피해 배율, acc = 그 누적
   raised: number[]; // 저주(5단계)로 이미 일으킨 시체 id
