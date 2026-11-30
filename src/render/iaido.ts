@@ -144,7 +144,7 @@ function corner(x0: number, z0: number, dx0: number, dz0: number, x1: number, z1
   return [x0 + dx0 * t, z0 + dz0 * t];
 }
 
-// 주인공 판자를 그린 뒤(rollFx·leapFx 다음) 매 프레임. dt는 실제 시간(타격 멈춤 중에도 흐른다)
+// 주인공 판자를 그린 뒤(rollFx 다음) 매 프레임. dt는 실제 시간(타격 멈춤 중에도 흐른다)
 export function flashFx(s: Sprite, e: Entity, dt: number) {
   const live = hitstop > 0 ? 0 : dt; // 판자 움직임은 sim과 같이 멈춘다
   const on = (e.phase === 'flash' || e.phase === 'graze') && e.state !== 'dead'; // 스쳐 베기도 같은 질주

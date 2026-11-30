@@ -1,6 +1,6 @@
 // 공용 전투·이동 도구: 난수, 거리·시야, 데미지·피해·드롭, 레벨, 걷기. world·abilities가 함께 쓴다.
 import { findPath, seeThrough, walkable, type Cell, type Grid } from './path';
-import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BONES, BOUNCE,  DRAIN, FOCUS, FROST_ARMOR, KEY_CD, KEYS, LEAP, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WARD, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
+import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BONES, BOUNCE,  DRAIN, FOCUS, FROST_ARMOR, KEY_CD, KEYS, PLATE, UNBOWED, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WARD, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
 import { HORSE, warded } from './sanctum';
 import { MINE } from './rules';
 import { edgeFall } from './mine';
@@ -94,8 +94,8 @@ export const shoutStat = (w: World) => ({
   reduce: SHOUT.reduce + 0.04 * ext(w, 'shout'),
   radius: SHOUT.radius + 0.3 * ext(w, 'shout'),
 });
-export const trailStat = (w: World) => ({ mult: TRAIL.mult * (1 + 0.25 * ext(w, 'trail')) });
-export const leapStat = (w: World) => ({ cd: LEAP.cd - 0.5 * cdExt(w, 'leap'), radius: LEAP.radius, mult: (LEAP.mult + 0.3 * ext(w, 'leap')) * syn(w, 'leap') });
+export const plateStat = (w: World) => ({ max: PLATE.max + PLATE.maxStep * ext(w, 'plate') });
+export const unbowedStat = (w: World) => ({ cd: UNBOWED.cd - UNBOWED.cdStep * cdExt(w, 'unbowed'), time: UNBOWED.time + UNBOWED.timeStep * ext(w, 'unbowed'), heal: UNBOWED.heal + UNBOWED.healStep * ext(w, 'unbowed') });
 export const axeStat = (w: World) => ({ cd: (AXE.cd - 0.2 * cdExt(w, 'throw')) * axeMod(w).cd, mult: (AXE.mult + 0.25 * ext(w, 'throw')) * syn(w, 'throw') * axeMod(w).dmg });
 export const bounceStat = (w: World) => ({ cd: (BOUNCE.cd - 0.2 * cdExt(w, 'bounce')) * axeMod(w).cd, count: BOUNCE.count * (mastered(w, 'bounce') ? 2 : 1), mult: (BOUNCE.mult + 0.2 * ext(w, 'bounce')) * syn(w, 'bounce') * axeMod(w).dmg });
 // 발도 탭
@@ -551,7 +551,7 @@ export function damage(w: World, a: Entity, t: Entity) {
 // 피해 적용: 주인공은 갑옷(+단단한)으로 줄이되 최소 1. from이 주인공이면 흡혈, 근접(from)이 주인공을 치면 가시 반사.
 // 몬스터가 죽으면 경험치·드롭. 실제로 준 피해를 돌려준다
 export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
-  if (t.kind === 'hero' && (t.phase === 'roll' || t.phase === 'leap' || t.phase === 'flash' || t.phase === 'graze' || t.phase === 'ride' || t.phase === 'pull')) {
+  if (t.kind === 'hero' && (t.phase === 'roll' || t.phase === 'flash' || t.phase === 'graze' || t.phase === 'ride' || t.phase === 'pull')) {
     w.combos.push({ id: w.nextItem++, x: t.x, z: t.z, kind: 'dodge', age: 0 }); // 구르는 중: 무적
     return 0;
   }
@@ -608,8 +608,13 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
       if (!w.wardHp) w.wardBroke = true; // 깨짐(5단계 폭발은 wizard.ts가 다음 틱에)
     }
   }
+  if (t.kind === 'hero' && w.unbowed.t > 0) dmg = Math.min(dmg, t.hp - 1); // 불굴: 체력 1은 남는다
   const dealt = Math.min(t.hp, dmg);
   t.hp = Math.max(0, t.hp - dmg);
+  if (from?.kind === 'hero' && t.kind !== 'hero' && dealt > 0) {
+    if (w.unbowed.t > 0) w.unbowed.dealt += dealt;
+    if (rank(w, 'plate') && dist(from, t) <= PLATE.near) Object.assign(w, { wardHp: Math.min(Math.round(heroMax(w) * plateStat(w).max), w.wardHp + Math.round(heroMax(w) * PLATE.gain)), wardT: PLATE.keep }); // 철갑: 붙어 벨수록 쌓인다
+  }
   if (t.kind === 'hero' && dealt > 0 && w.sack > 0 && hasUnique(w, 'lootSack')) spill(w, t);
   if (t.kind === 'hero' && !t.hp && rewind(w, t)) return dealt; // 「금 간 빛 고리」: 쓰러지는 대신 되감긴다
   const hero = w.entities[0];

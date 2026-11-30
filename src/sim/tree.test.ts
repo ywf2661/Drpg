@@ -4,7 +4,7 @@ import { shaft } from './ranger';
 import { hookStuck } from './abilities';
 import { hurt } from './core';
 import { CHAIN_AXE } from './rules';
-import { axeStat, BASIC, BOUNCE, bind, bonesStat, cleaveStat, createWorld, critStat, DT, isPassive, KEY_CD, KEYS, LEAP, learn, learnBlock, newSkills, RESPEC, respec, setLevel, SPREAD, step, TIER_LEVEL, TREES, useClass, type Command, type HeroClass, type SkillId, type World } from './world';
+import { axeStat, BASIC, BOUNCE, bind, bonesStat, cleaveStat, createWorld, critStat, DT, isPassive, KEY_CD, KEYS, PLATE, UNBOWED, heroMax, learn, learnBlock, newSkills, RESPEC, respec, setLevel, SPREAD, step, TIER_LEVEL, TREES, useClass, type Command, type HeroClass, type SkillId, type World } from './world';
 
 const run = (w: World, sec: number, cmds: Command[] = []) => {
   step(w, cmds);
@@ -57,7 +57,7 @@ test('끼우기: 배운 액티브만, 다른 칸에 있던 스킬은 맞바꾸�
   w.skillCd = 3;
   w.throwCd = 0.5;
   bind(w, 'throw', 'form'); // 패시브
-  bind(w, 'throw', 'leap'); // 안 배움
+  bind(w, 'throw', 'unbowed'); // 안 배움
   bind(w, 'throw', 'fireball'); // 다른 직업
   expect(w.keys.throw).toBe('throw');
   bind(w, 'throw', 'cleave');
@@ -104,30 +104,39 @@ test('모든 직업의 모든 액티브 스킬이 칸에서 나가고 재사용 
     }
 });
 
-test('불길(패시브): 돌진한 길이 3초 동안 타며 그 위의 적을 태운다', () => {
-  const plain = make(['H.a......'], 'knight');
-  run(plain, 4, [{ type: 'dash', x: 9, z: 0.5 }]);
-  expect(plain.fires).toEqual([]);
-  const w = make(['H.a......'], 'knight', { trail: 1 });
-  run(w, 1, [{ type: 'dash', x: 9, z: 0.5 }]);
-  expect(w.fires).toHaveLength(1);
-  expect(w.fires[0].x1).toBeGreaterThan(5); // 1단계 돌진 5m 끝까지
-  run(w, 3);
-  expect(w.fires).toEqual([]);
-  expect(lost(w)).toBeGreaterThanOrEqual(lost(plain) + 5);
+test('철갑(패시브): 붙은 적을 벨 때마다 보호막이 쌓이고(최대치까지), 4초 동안 안 베면 사라진다', () => {
+  const plain = make(['Hm...'], 'knight');
+  run(plain, 2, [{ type: 'attack', targetId: 1 }]);
+  expect(plain.wardHp).toBe(0);
+  const w = make(['Hm...'], 'knight', { plate: 1 });
+  run(w, 0.8, [{ type: 'attack', targetId: 1 }]);
+  const one = Math.round(heroMax(w) * PLATE.gain);
+  expect(w.wardHp).toBeGreaterThanOrEqual(one);
+  run(w, 20, [{ type: 'attack', targetId: 1 }]);
+  expect(w.wardHp).toBe(Math.round(heroMax(w) * PLATE.max)); // 최대치에서 멈춘다
+  const far = make(['H....m'], 'knight', { plate: 1, throw: 1 });
+  run(far, 1, [{ type: 'throw', x: 5.5, z: 0.5 }]); // 멀리서 던진 도끼는 안 쌓인다
+  expect(lost(far)).toBeGreaterThan(0);
+  expect(far.wardHp).toBe(0);
+  w.entities[1].state = 'dead';
+  run(w, PLATE.keep + 0.1);
+  expect(w.wardHp).toBe(0);
 });
 
-test('대지 강타: 커서 쪽으로 뛰어 내려찍고, 둘레의 적이 다치고 기절한다', () => {
-  const w = make(['H.....m..'], 'knight', { leap: 1 }, 'leap');
-  w.entities[1].stunT = 0;
-  step(w, [{ type: 'skill', x: 6.5, z: 0.5 }]);
-  expect(w.entities[0].phase).toBe('leap'); // 날아가는 중: 무적, 아직 안 내려찍었다
-  expect(lost(w)).toBe(0);
-  run(w, LEAP.air);
-  expect(w.entities[0].phase).toBe('none');
-  expect(w.entities[0].x).toBeGreaterThan(5);
-  expect(lost(w)).toBeGreaterThan(0);
-  expect(w.entities[1].stunT).toBeGreaterThan(0);
+test('불굴: 그동안은 체력이 1 밑으로 안 내려가고, 끝나면 입힌 피해의 일부만큼 회복', () => {
+  const w = make(['Hm...'], 'knight', { unbowed: 1 }, 'unbowed');
+  const hero = w.entities[0];
+  step(w, [{ type: 'skill' }]);
+  expect(w.unbowed.t).toBeGreaterThan(0);
+  hurt(w, hero, 1e6);
+  expect(hero.hp).toBe(1);
+  expect(hero.state).not.toBe('dead');
+  hurt(w, w.entities[1], 200, hero);
+  run(w, UNBOWED.time + DT);
+  expect(w.unbowed.t).toBe(0);
+  expect(hero.hp).toBeGreaterThanOrEqual(1 + Math.round(200 * UNBOWED.heal)); // (저절로 차는 체력도 조금)
+  hurt(w, hero, 1e6); // 끝나면 다시 쓰러진다
+  expect(hero.state).toBe('dead');
 });
 
 test('튕기는 도끼는 세 번(5단계 여섯 번) 튀고, 도끼 숙련은 도끼를 더 자주·세게', () => {

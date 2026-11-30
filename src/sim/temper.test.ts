@@ -16,7 +16,7 @@ const runFor = (w: World, sec: number, cmds: Command[] = []) => { w.res = 100; s
 const flame = (left = 6) => ({ kind: 'flame' as const, left, t: 0 });
 
 test('기사는 탭 다섯(다섯째 = 벼림)', () => {
-  expect(TREES.knight.map((t) => t.name)).toEqual(['검술', '돌격', '투척', '발도', '벼림']);
+  expect(TREES.knight.map((t) => t.name)).toEqual(['검술', '철벽', '투척', '발도', '벼림']);
   expect(TREES.knight[4].skills).toEqual(['flameEdge', 'frostEdge', 'reforge', 'unleash']);
   expect(SKILLS.reforge).toEqual({ cls: 'knight', tab: 4, tier: 2 });
   expect(isPassive('reforge')).toBe(true);
@@ -95,7 +95,6 @@ test('충전을 쓰는 타격과 쓰지 않는 타격', () => {
   expect(left('cleave', ['Hm...'], { type: 'skill', ...at(1.5) }, 0.6), '가르기').toBe(5);
   expect(left('mark', ['Hm...'], { type: 'skill', ...at(1.5) }, 0.6), '그어두기').toBe(5);
   expect(left('dash', ['Hmm...'], { type: 'skill', ...at(5.5) }, 1), '돌진 베기(돌진 하나 = 1)').toBe(5);
-  expect(left('leap', ['H...m.'], { type: 'skill', ...at(4.5) }, 1), '대지 강타').toBe(5);
   expect(left('flash', ['Hm.m..'], { type: 'skill' }, 1.5), '일섬(꿰뚫을 때마다)').toBe(4);
   expect(left('thrust', ['Hm...'], { type: 'skill', ...at(1.5) }, 0.3), '찌르기').toBe(5);
   expect(left('throw', ['H..m.'], { type: 'skill', ...at(3.5) }), '도끼').toBe(6);

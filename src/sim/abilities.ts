@@ -1,12 +1,12 @@
 // 특수 행동: 주인공 스킬(가르기·돌진 베기), 보스 돌진, 해골 왕 소환, 마법사 물러나기, 화살·화염구.
 import { findPath, seeThrough, walkable, type Cell } from './path';
-import { PUDDLE, THRUST, RESOLVE, FORM, REEL, RADIUS, FINALE, ARCHER, AXE, BOUNCE, CHAIN_AXE, CHARGE, DASH, DT, GREATSWORD, FIREBALL, KEY_CD, KING, KNOCK, LEAP, MAGE, METEOR, PIERCE, RANGER, REPATH, ROLL, GLIDE, SHOUT, SKILL, SLAM, STATS, TRAIL, TREASURE, WIZ, type Entity, type Shot, type World, HIT } from './rules';
-import { fireBurst, magicHit, nearest, stun } from './wizard';
+import { PUDDLE, THRUST, RESOLVE, FORM, REEL, RADIUS, FINALE, ARCHER, AXE, BOUNCE, CHAIN_AXE, CHARGE, DASH, DT, GREATSWORD, FIREBALL, KEY_CD, KING, KNOCK, MAGE, METEOR, PIERCE, RANGER, REPATH, ROLL, GLIDE, SHOUT, SKILL, SLAM, STATS, TRAIL, TREASURE, WIZ, type Entity, type Shot, type World, HIT } from './rules';
+import { fireBurst, magicHit, stun } from './wizard';
 import { arrowHit, landed } from './ranger';
 import { landSword } from './paladin';
 import { temper } from './temper';
-import { crossSegs, echoCut, halfSegs, ringSegs, snapAll } from './iaido';
-import { thrustStat, resolveStat, syn, attackInterval, reel, finaleStat, emberLine, hasUnique, axeStat, bounceStat, heavy, canHit, cellOf, cleaveStat, clearLine, cutCd, dashStat, dist, greatswordStat, face, friends, heroMax, hurt, keyOf, knock, leapStat, makeEntity, mastered, pathTo, rank, roll, shoutStat, skillHit, trailStat, walk, waypoints, hitOf } from './core';
+import { echoCut, halfSegs, ringSegs, snapAll } from './iaido';
+import { thrustStat, resolveStat, syn, attackInterval, reel, finaleStat, emberLine, hasUnique, axeStat, bounceStat, heavy, canHit, cellOf, cleaveStat, clearLine, cutCd, dashStat, dist, greatswordStat, face, friends, heroMax, hurt, keyOf, knock, unbowedStat, makeEntity, mastered, rank, roll, shoutStat, skillHit, walk, waypoints, hitOf } from './core';
 import { hammerKeg } from './powder';
 import { decoy } from './necro'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 
@@ -378,50 +378,22 @@ export function dashStart(w: World, hero: Entity, x?: number, z?: number): numbe
   hero.facing = Math.atan2(dx, dz);
   Object.assign(w, { dashHit: [], opening: null, toStairs: false });
   if (w.echoOn === 'dash') w.echoFrom = [hero.x, hero.z];
-  w.trail = rank(w, 'trail') ? w.nextItem : -1;
-  if (rank(w, 'trail')) w.fires.push({ id: w.nextItem++, x0: hero.x, z0: hero.z, x1: hero.x, z1: hero.z, t: TRAIL.time, acc: 0, r: TRAIL.width, mult: trailStat(w).mult }); // 불길: 돌진하며 늘어난다
   w.dashes++;
   return dashStat(w).cd;
 }
 
-// 대지 강타: 조준점(없으면 가까운 적, 그것도 없으면 바라보는 쪽)으로 LEAP.range까지 뛰어오른다(벽 앞에서 멈춤).
-// LEAP.air초 동안 날아가며(무적, 적을 넘는다) 내린 자리에서 leapLand
-export function leap(w: World, hero: Entity, x?: number, z?: number): number {
-  const near = nearest(w, hero, LEAP.range);
-  const [tx, tz] = x !== undefined && z !== undefined ? [x, z] : near ? [near.x, near.z] : [hero.x + Math.sin(hero.facing) * LEAP.range, hero.z + Math.cos(hero.facing) * LEAP.range];
-  const d = Math.hypot(tx - hero.x, tz - hero.z);
-  const [dx, dz] = d > 1e-6 ? [(tx - hero.x) / d, (tz - hero.z) / d] : [Math.sin(hero.facing), Math.cos(hero.facing)];
-  let k = 0;
-  while (k + 0.1 <= Math.min(LEAP.range, d) && walkable(w.grid, Math.floor(hero.x + dx * (k + 0.1)), Math.floor(hero.z + dz * (k + 0.1)))) k += 0.1;
-  // dx, dz = 초당 이동량(뛰는 거리와 상관없이 LEAP.air초에 내린다), phaseT = 남은 체공 시간
-  Object.assign(hero, { phase: 'leap', phaseT: LEAP.air, dx: (dx * k) / LEAP.air, dz: (dz * k) / LEAP.air, state: 'idle', path: hero.path.slice(-1), attackT: 0, skill: false, repathT: 0, facing: Math.atan2(dx, dz) });
-  Object.assign(w, { opening: null, toStairs: false });
-  w.dashes++;
-  return leapStat(w).cd;
+// 불굴(철벽 궁극): 잠시 체력이 1 밑으로 안 내려가고(core의 hurt), 끝나면 그동안 준 피해의 일부만큼 회복(tickUnbowed)
+export function unbowed(w: World): number {
+  const st = unbowedStat(w);
+  w.unbowed = { t: st.time, dealt: 0 };
+  w.shouts++; // 땅 울림 그림·소리
+  return st.cd;
 }
 
-// 대지 강타 체공 한 틱. 다 날았으면 내린 자리 둘레의 적에게 피해·기절·밀어냄
-export function leapStep(w: World, hero: Entity) {
-  const t = Math.min(DT, hero.phaseT); // 마지막 틱은 남은 만큼만(조준한 자리를 넘어 벽에 박히지 않게)
-  [hero.x, hero.z] = [hero.x + hero.dx * t, hero.z + hero.dz * t];
-  if ((hero.phaseT -= DT) > 1e-9) return;
-  const to = hero.path[0];
-  Object.assign(hero, { phase: 'none', dx: 0, dz: 0, path: (to && pathTo(w, hero, to[0], to[1])) ?? [] });
-  const st = leapStat(w);
-  w.blasts.push({ id: w.nextItem++, x: hero.x, z: hero.z, age: 0, kind: 'slam' });
-  const hit: Entity[] = [];
-  for (const e of w.entities) {
-    if (e === hero || e.state === 'dead') continue;
-    const r = dist(e, hero);
-    if (r > st.radius) continue;
-    skillHit(w, e, Math.round(roll(w, hero) * st.mult));
-    hit.push(e);
-    stun(e, LEAP.stun);
-    knock(w, e, r > 1e-6 ? (e.x - hero.x) / r : 1, r > 1e-6 ? (e.z - hero.z) / r : 0, KNOCK.shout);
-  }
-  temper(w, hero, hit);
-  echoCut(w, 'leap', () => crossSegs(hero.x, hero.z, st.radius * 2, false), hit); // 칼의 여운: 십자
-  w.shouts++; // 땅 울림 그림·소리
+export function tickUnbowed(w: World, hero: Entity) {
+  if ((w.unbowed.t = Math.max(0, w.unbowed.t - DT)) > 0 || hero.state === 'dead') return;
+  hero.hp = Math.min(hero.maxHp, hero.hp + Math.round(w.unbowed.dealt * unbowedStat(w).heal));
+  w.blasts.push({ id: w.nextItem++, x: hero.x, z: hero.z, age: 0, kind: 'heal' });
 }
 
 // 구르기 시작: 조준점(없으면 가까운 적의 반대쪽, 적도 없으면 바라보는 쪽)으로. 휘두르기는 끊기고 공격 대상·가던 목적지는 유지한다
@@ -484,12 +456,10 @@ export function rollStep(w: World, hero: Entity) {
   landed(w, hero); // 곡예: 걷어차기·기세·공중제비 화살
 }
 
-// 돌진 한 틱: 지나가는 길 DASH.hit 안의, 이번 돌진에서 아직 안 맞은 적에게 피해. 불길(돌격 패시브)은 길을 따라 늘어난다
+// 돌진 한 틱: 지나가는 길 DASH.hit 안의, 이번 돌진에서 아직 안 맞은 적에게 피해
 export function dashStep(w: World, hero: Entity) {
   // 칼의 여운: 멈춘 자리까지 직선
   if (!rush(w, hero, DASH.speed)) return echoCut(w, 'dash', () => [[w.echoFrom[0], w.echoFrom[1], hero.x, hero.z]], w.entities.filter((e) => w.dashHit.includes(e.id)));
-  const trail = w.fires.find((f) => f.id === w.trail);
-  if (trail) [trail.x1, trail.z1] = [hero.x, hero.z];
   const first = !w.dashHit.length; // 돌진 하나 = 휘두름 하나: 처음 맞힌 틱에만 충전을 쓴다
   const hit: Entity[] = [];
   for (const e of w.entities) {

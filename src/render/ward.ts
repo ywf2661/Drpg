@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { World } from '../sim/world';
 
 const COLOR = new THREE.Color(0x4fa6ff);
+const PLATE_COLOR = new THREE.Color(0xffc861); // 기사 철갑: 금빛 강철
 const SHARDS = 28;
 const BURST = 0.35; // 깨지거나 사그라드는 시간(초)
 const WARN = 1.5; // 남은 시간이 이보다 적으면 깜빡인다(초)
@@ -103,7 +104,10 @@ export function syncWard(w: World) {
   const hero = w.entities[0];
   const on = w.wardHp > 0 && hero.state !== 'dead';
   [st.x, st.z] = [hero.x, hero.z];
-  if (on && (!st.on || w.wardHp > st.hp)) Object.assign(st, { max: w.wardHp, popT: 0, flash: 0.6 }); // 새로 씀
+  const plate = w.cls === 'knight'; // 철갑: 벨 때마다 조금씩 쌓인다 — 처음에만 튀어나오고, 쌓일 땐 살짝 번쩍
+  bubbleMat.uniforms.color.value = runeMat.color = plate ? PLATE_COLOR : COLOR;
+  if (on && plate && st.on && w.wardHp > st.hp) Object.assign(st, { max: Math.max(st.max, w.wardHp), flash: 0.3 });
+  else if (on && (!st.on || w.wardHp > st.hp)) Object.assign(st, { max: w.wardHp, popT: 0, flash: 0.6 }); // 새로 씀
   else if (on && w.wardHp < st.hp) st.flash = 1; // 흡수
   if (st.on && !on) {
     st.endT = 0;

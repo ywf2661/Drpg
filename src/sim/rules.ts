@@ -8,7 +8,7 @@ export type HeroClass = 'knight' | 'wizard' | 'ranger' | 'necromancer';
 
 // 스킬 트리의 스킬. 탭마다 [1단계, 2단계, 패시브, 궁극기] 순서(TREES)
 export type SkillId =
-  | 'cleave' | 'thrust' | 'form' | 'resolve' | 'greatsword' | 'dash' | 'shout' | 'trail' | 'leap' | 'throw' | 'bounce' | 'axes' | 'chainAxe'
+  | 'cleave' | 'thrust' | 'form' | 'resolve' | 'greatsword' | 'dash' | 'shout' | 'plate' | 'unbowed' | 'throw' | 'bounce' | 'axes' | 'chainAxe'
   | 'fireball' | 'firefield' | 'embers' | 'comet' | 'frost' | 'ward' | 'frostArmor' | 'blizzard' | 'lightning' | 'chain' | 'static' | 'tempest'
   | 'pierce' | 'spread' | 'crit' | 'focus' | 'grapple' | 'flip' | 'momentum' | 'breath' | 'rain' | 'fireRain' | 'downpour' | 'arrowStorm'
   | 'bones' | 'giant' | 'boneMastery' | 'lord' | 'curse' | 'plague' | 'curseMastery' | 'corpseBlast' | 'spear' | 'boneArmor' | 'drain' | 'prison'
@@ -21,7 +21,7 @@ export type Tab = { name: string; skills: [SkillId, SkillId, SkillId, SkillId] }
 export const TREES: Record<HeroClass, Tab[]> = {
   knight: [
     { name: '검술', skills: ['cleave', 'thrust', 'form', 'resolve'] },
-    { name: '돌격', skills: ['dash', 'shout', 'trail', 'leap'] },
+    { name: '철벽', skills: ['dash', 'shout', 'plate', 'unbowed'] },
     { name: '투척', skills: ['throw', 'bounce', 'axes', 'chainAxe'] },
     { name: '발도', skills: ['mark', 'graze', 'echo', 'flash'] },
     { name: '벼림', skills: ['flameEdge', 'frostEdge', 'reforge', 'unleash'] },
@@ -113,7 +113,7 @@ export type Entity = {
   eliteKind?: EliteKind; // 정예의 특성(createWorld가 정한다)
   skin?: Skin; // 초원·설원의 몬스터: 원형(kind)은 그대로, 그림·이름·수치가 다르다
   // 보스 돌진: phase 예고·돌진, phaseT 예고 남은 시간 또는 돌진 남은 거리, cd 재사용 대기, (dx, dz) 돌진 방향
-  phase: 'none' | 'windup' | 'charge' | 'roll' | 'leap' | 'thrust' | 'graze' | 'flash' | 'raise' | 'pray' | 'ride' | 'pull'; // roll = 주인공 구르기(phaseT 남은 거리), leap = 대지 강타 체공(phaseT 남은 시간), ride = 매 타기(phaseT 남은 시간), pull = 박힌 사슬을 당겨 날아감(phaseT 남은 시간, 무적)
+  phase: 'none' | 'windup' | 'charge' | 'roll' | 'thrust' | 'graze' | 'flash' | 'raise' | 'pray' | 'ride' | 'pull'; // roll = 주인공 구르기(phaseT 남은 거리), ride = 매 타기(phaseT 남은 시간), pull = 박힌 사슬을 당겨 날아감(phaseT 남은 시간, 무적)
   phaseT: number;
   cd: number;
   dx: number;
@@ -490,7 +490,8 @@ export type World = {
   points: number; // 남은 스킬 포인트(레벨업마다 1)
   keys: Record<SkillName, SkillId | null>; // 칸 Q W E R에 끼운 액티브 스킬
   cdFull: Record<SkillName, number>; // 칸마다 마지막으로 건 재사용 대기(HUD의 남은 비율)
-  trail: number; // 지금 돌진이 늘이는 불길(fires의 id, -1 = 없음)
+  trail: number; // 지금 구르기가 늘이는 불길(「불꽃 걸음」, fires의 id, -1 = 없음)
+  unbowed: { t: number; dealt: number }; // 불굴(철벽 궁극): 남은 시간(초), 그동안 준 피해
   auraT: number; // 눈보라 남은 시간(초)
   auraAcc: number; // 눈보라 다음 타격까지 쌓인 시간
   slash: 'cleave' | 'mark' | 'resolve'; // 지금 휘두르는 베기 종류(가르기·그어두기·결단의 일격)
@@ -807,7 +808,7 @@ export const SKILL = { cd: 4, radius: 2, mult: 1.5, aim: 2.5 }; // 가르기: �
 
 export const RANK_MAX = 5;
 export const COMBO = { counter: 2, stunned: 1.5, back: 2, age: 0.6 }; // 연계 배율(예고 중·기절 중·도망치는 적에게 스킬), 기록 유지 시간
-export const TRAIL = { time: 3, tick: 0.5, width: 0.8, mult: 0.35 }; // 불길(돌격 패시브): 유지 시간, 피해 간격, 길 폭(반경), 한 번 피해 배율(단계마다 +25%). 불바다·잔불·운석도 같은 간격
+export const TRAIL = { time: 3, tick: 0.5, width: 0.8, mult: 0.35 }; // 바닥 불길(불꽃 걸음·불화살): 유지 시간, 피해 간격, 길 폭(반경), 한 번 피해 배율. 불바다·잔불·운석도 같은 간격
 // 발도(기사 넷째 탭): 그어두기가 적에게 검흔을 새기고, 납도가 한꺼번에 터뜨린다
 export const CUT = { delay: 1, near: 0.6 }; // 칼선: 그은 뒤 베이기까지(초), 선에서 이 거리 안이면 맞는다(m)
 export const MARK = { hit: 0.4, cut: 1.2, cd: 1.5 }; // 그어두기: 바로 들어가는 피해, 칼선 배율, 재사용
@@ -818,7 +819,11 @@ export const FLASH = { cd: 14, range: 6, max: 5, hit: 0.5, cut: 1.5, speed: 30, 
 // charges 충전, flame 불 배율, flameCd 불 대기, burstR·burst 5단계 화염 폭발, hits·freeze 서리 빙결 타수·시간, frostCd 서리 대기,
 // reforgeR·reforge·reforgeFreeze 덧벼림 반경·배율·빙결, time·cd 해방 시간·대기, len·width·slash 해방 참격 길이·폭·배율
 export const TEMPER = { charges: 6, flame: 0.4, flameCd: 4, burstR: 1.5, burst: 0.6, hits: 3, freeze: 1, frostCd: 6, reforgeR: 2.5, reforge: 0.3, reforgeFreeze: 0.8, time: 6, cd: 15, len: 3, width: 0.8, slash: 0.5, hitAge: 0.5 };
-export const LEAP = { cd: 10, range: 6, radius: 2.5, mult: 2, stun: 1, air: 0.45, height: 1.6 }; // 대지 강타(돌격 궁극): 재사용, 뛰는 거리, 착지 반경, 배율, 기절, 체공(초), 높이(m, 그림)
+// 철벽 탭(2026-12-01, 설계: docs/superpowers/specs/2026-12-01-knight-ironwall-design.md)
+// 철갑(패시브): near m 안의 적을 칠 때마다 최대 체력의 gain만큼 보호막(마나 방패와 같은 wardHp), 최대 max(단계마다 +maxStep). keep초 동안 못 치면 사라진다
+export const PLATE = { near: 2.5, gain: 0.02, max: 0.2, maxStep: 0.04, keep: 4 };
+// 불굴(궁극): 재사용(단계마다 −cdStep), time초(단계마다 +timeStep) 동안 체력이 1 밑으로 안 내려가고, 끝날 때 그동안 준 피해의 heal(단계마다 +healStep)만큼 회복
+export const UNBOWED = { cd: 30, cdStep: 1, time: 4, timeStep: 0.25, heal: 0.3, healStep: 0.05 };
 
 export const BOUNCE = { cd: 4, count: 3, range: 5, mult: 1 }; // 튕기는 도끼(투척 2): 재사용, 튕김 횟수(5단계 두 배), 다음 적을 찾는 거리, 배율
 export const AXES = { cd: 0.06, dmg: 0.1 }; // 도끼 숙련(투척 패시브): 단계마다 도끼 스킬 재사용 대기 −6%, 피해 +10%

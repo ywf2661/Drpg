@@ -17,7 +17,7 @@ const runFor = (w: World, sec: number, cmds: Command[] = []) => { w.res = 100; s
 const run = (patch: object = {}) => ({ name: '용사', ore: 0, hearts: 0, marks: 0, news: false, took: false, runes: {}, beat: 0, marksBy: [0, 0, 0, 0], relics: 0, relicMiss: [0, 0, 0, 0], stash: [], act2: 0, cls: 'knight' as const, floor: 2, potions: 2, gear: { weapon: 2, armor: 2, helm: 2, boots: 2 }, mods: { weapon: [], armor: [], helm: [], boots: [] }, ranks: { cleave: 1 }, points: 0, keys: { cleave: 'cleave' as const, dash: null, shout: null, throw: null }, bag: [], autoEquip: true, level: 1, xp: 0, gold: 0, cycle: 0, stats: { time: 0, kills: 0, deaths: 0 }, pity: 0, land: 'dungeon' as const, from: 'w' as const, stage: 0, ...patch });
 
 test('기사는 탭 넷째가 발도, 다른 직업은 셋', () => {
-  expect(TREES.knight.map((t) => t.name).slice(0, 4)).toEqual(['검술', '돌격', '투척', '발도']);
+  expect(TREES.knight.map((t) => t.name).slice(0, 4)).toEqual(['검술', '철벽', '투척', '발도']);
   expect(TREES.knight[3].skills).toEqual(['mark', 'graze', 'echo', 'flash']);
   expect(TREES.necromancer).toHaveLength(3);
   for (const c of ['wizard', 'ranger'] as HeroClass[]) expect(TREES[c]).toHaveLength(4);

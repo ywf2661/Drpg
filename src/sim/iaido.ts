@@ -22,13 +22,6 @@ export function arcSegs(cx: number, cz: number, r: number, a0: number, a1: numbe
 }
 export const ringSegs = (cx: number, cz: number, r: number) => arcSegs(cx, cz, r, 0, Math.PI * 2, 24);
 export const halfSegs = (hero: Entity, r: number) => arcSegs(hero.x, hero.z, r, hero.facing - Math.PI / 2, hero.facing + Math.PI / 2);
-// 가운데 (x, z)에서 길이 len인 두 선: diag면 X자, 아니면 십자
-export function crossSegs(x: number, z: number, len: number, diag: boolean): Seg[] {
-  const h = len / 2;
-  const [a, b] = diag ? [h * Math.SQRT1_2, h * Math.SQRT1_2] : [h, 0];
-  return [[x - a, z - b, x + a, z + b], [x - b, z + a, x + b, z - a]];
-}
-
 // 칼선을 긋는다. 그을 때 벤 적(hit)은 베이는 순간 어디 있든 맞는다
 // 기사의 검식 연계 중에 긋는 발도 칼선(그어두기·스쳐 베기·일섬)은 단마다 한 줄 더, 양옆으로 FORM.gap씩 번갈아 비켜서
 export function addCut(w: World, segs: Seg[], mult: number, hit: Entity[], src: SkillId, t: number = CUT.delay): void {
@@ -151,8 +144,8 @@ export function grazeStep(w: World, hero: Entity): void {
 }
 
 // 칼의 여운: 베는 스킬은 칸을 채우고, 칸이 가득하면 다음 다른 탭 베기(TAKES)가 벤 모양 그대로 칼선을 남긴다
-const SLASHES: SkillId[] = ['cleave', 'thrust', 'resolve', 'dash', 'leap', 'mark', 'graze', 'flash'];
-const TAKES: SkillId[] = ['cleave', 'thrust', 'dash', 'leap'];
+const SLASHES: SkillId[] = ['cleave', 'thrust', 'resolve', 'dash', 'mark', 'graze', 'flash'];
+const TAKES: SkillId[] = ['cleave', 'thrust', 'dash'];
 export function echoCast(w: World, id: SkillId, cast: () => number): number {
   if (!rank(w, 'echo') || !SLASHES.includes(id)) return cast();
   const arm = w.echo >= ECHO.need && TAKES.includes(id);
