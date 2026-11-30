@@ -31,6 +31,7 @@ import { gearName, setRuneNamer } from './render/labels';
 import { FLOORS } from './sim/dungeon';
 import { RELIC_FROM, RELIC_TEXT, RELICS, SANCTUM, type Line } from './sim/sanctum';
 import { greatswordStat, GREATSWORD, thrustStat, resolveStat, formStat, RESOLVE, FORM, isHub, FINALE, GRAVE_KING, finaleStat, graveKingStat, GEAR_SKILLS, GEAR_SKILL_LIST, runeIcon, STAT_RUNES, GEAR_SIZE, RUNE_COLOR, runeAffix, runeGrade, plainAffixes, socketsOf, runesIn, type Rune, type RuneTarget, BUFFS, TREASURE, TRIAL, quality, setCount, SET_HUNTER, UNIQUES, uniqueOf, gearBonus, rank, canAfford, RESOURCE, resMax, skillCost, swoopStat, rideStat, assistStat, flockStat, HAWK, afterimageStat, swapStat, lingerStat, retraceStat, AFTERIMAGE, arrowStormStat, markStat, grazeStat, echoStat, flashStat, flameEdgeStat, frostEdgeStat, reforgeStat, unleashStat, TEMPER, CUT, GRAZE, FLASH, axeStat, AXES, CHAIN_AXE, BAG, STASH, bagBlocked, bagFits, BLINK, blizzardStat, BOLT, BONE_ARMOR, BONE_MASTERY, boneArmorStat, bonesStat, boltStat, bossName, bounceStat, CHAIN, chainStat, CLASSES, cleaveStat, COMBO, COMET, cometStat, CORPSE, corpseStat, CRIT, critStat, CURSE_MASTERY, curseStat, dashStat, DOWNPOUR, downpourStat, DRAIN, ELITE_KINDS, EMBERS, embersStat, FIREFIELD, firefieldStat, fireRainStat, fireStat, FOCUS, focusStat, FROST_ARMOR, frostArmorStat, frostStat, gearDiff, gearSize, giantStat, isPassive, KEY_CD, KEY_LABEL, KEYS, LANDS, LEAP, leapStat, learnBlock, LORD, lordStat, mastered, monsterName, outcome, pierceStat, PLAGUE, plagueStat, POTION, PRISON, prisonStat, RANGER, RAIN, rainStat, RANK_MAX, RESPEC, ROLL, shoutStat, SKILLS, SLOTS, spearStat, spreadStat, staticStat, tempestStat, trailStat, TREES, WARD, wardStat, xpToNext, MAX_LEVEL, type Affix, type BagItem, type GearItem, type HeroClass, type Land, type SkillId, type SkillName, type Slot, type World, LEGEND2, RIFT, type SetId, FORGE, type Awake, heroMax, hookStuck, grappleStat, flipStat, momentumStat, breathStat, GRAPPLE, FLIP, MOMENTUM } from './sim/world';
+import { fillName, NAME_FALLBACK } from './name';
 import { awakeChoices, forgeCost, starOf } from './sim/forge';
 
 export const $ = (sel: string) => document.querySelector<HTMLElement>(sel)!;
@@ -189,6 +190,10 @@ export function showFloor(n: number, cycle: number, land: Land = 'dungeon', goal
   replay(floorTitle);
 }
 
+// 대사 속 {name}을 바꿀 주인공 아이디(시작·이어하기 때 main이 정한다)
+let heroName = NAME_FALLBACK;
+export const setHeroName = (name: string) => (heroName = name);
+
 // 순찰대장의 말·단서 창. 닫으면 게임이 이어진다
 const talkDlg = document.querySelector<HTMLDialogElement>('#talk')!;
 // 여러 줄 대화: [말하는 이(빈칸 = 지문), 글]을 차례로. 마지막 줄 전까지 버튼은 [다음](닫으면 다음 줄이 열린다)
@@ -201,7 +206,7 @@ talkDlg.addEventListener('close', () => {
 function showLine([who, text, look]: Line) {
   talkDlg.className = look ?? '';
   $('#talk-who').textContent = who;
-  $('#talk-text').textContent = text;
+  $('#talk-text').textContent = fillName(text, heroName);
   talkBtn.textContent = talkQueue.length ? '다음' : '닫기';
   if (!talkDlg.open) talkDlg.showModal();
 }
@@ -797,7 +802,7 @@ let hintUntil = 0; // 힌트가 떠 있는 동안(ms)은 다른 알림이 덮어
 export function say(text: string) {
   if (performance.now() < hintUntil) return;
   toast.classList.remove('hint');
-  toast.textContent = text;
+  toast.textContent = fillName(text, heroName);
   replay(toast);
 }
 

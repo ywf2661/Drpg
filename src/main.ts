@@ -3,7 +3,7 @@ import { FERRYMAN } from './sim/ferryman';
 import { snapshot, soundEvents } from './audio/events';
 import * as sound from './audio/sound';
 import { gearGain } from './sim/core';
-import { $, hint, initHud, say, sayLocked, sayShort, showBag, showPick, showTalk, showTalks, showTitle, showTree, showFloor, showLoadError, showShop, showSound, talking, updateHud, showForge } from './hud';
+import { $, hint, initHud, setHeroName, say, sayLocked, sayShort, showBag, showPick, showTalk, showTalks, showTitle, showTree, showFloor, showLoadError, showShop, showSound, talking, updateHud, showForge } from './hud';
 import { awaken, temper } from './sim/forge';
 import { aim, aiming, amoving, cancelAim, commands, dragAim, fireAim, setSkillGate, hovered, initInput, pollInput, startAim, startAmove, type AimCmd } from './input';
 import { drawAutomap, initAutomap, resetAutomap, toggleAutomap } from './render/automap';
@@ -128,7 +128,8 @@ const middle = (cells: { x: number; z: number }[]) => ({ x: cells.reduce((a, e) 
 const SMITH_INTRO = [
   '원정대 대장장이일세. 이 땅 몬스터들 몸에서 보랏빛 광석이 나오는데, 그걸 가져오면 자네 장비를 두들겨서 더 단단하게 만들어 주지.',
   '한 번 두들길 때마다 별이 하나씩 붙네. 별이 셋, 다섯이 되면 장비가 깨어나 새 힘이 깃드는데, 셋 중에 마음에 드는 걸 고르면 되네.',
-  '다섯째 별은 광석만으론 안 되고, 우두머리 놈들한테서 나오는 심장 조각이 하나 있어야 하네. 다음에 오면 바로 모루를 데워 두지.',
+  '다섯째 별은 광석만으론 안 되고, 우두머리 놈들한테서 나오는 심장 조각이 하나 있어야 하네.',
+  '그래, 이름이 뭐라고? …{name:이라고/라고}. 기억해 두지. 다음에 오면 바로 모루를 데워 두겠네.',
 ];
 const CHEST_SIGN: Partial<Record<string, string>> = { elder: '순찰대장', merchant: '상인', asker: '주민', stash: '창고', smith: '대장장이', priest: '사제', sick: '앓는 주민', keg: '화약통', crystal: '보랏빛 결정', handle: '자칼 손잡이', wheel: '수문 핸들' };
 // 머리 위 !: 순찰대장은 새 이야기가 있을 때, 의뢰인은 아직 안 맡긴 부탁이 있을 때
@@ -262,7 +263,7 @@ function leave() {
 
 // 주민(배경)이 하는 말: 누를 때마다 다음 줄
 // 성물이 둘 이상이면 땅 밑 기도 소리 한 줄이 섞인다
-const VILLAGER = ['불 곁을 떠나지 마세요. 해가 지면 초원도 위험해요.', '정찰병은 아직 소식이 없대요.', '할머니가 그러는데, 초원 밑에 옛 왕국이 잠들어 있대요. 다 옛날이야기지만요.', '순찰대장님이 요즘 잠을 못 주무세요.', '상인한테 물약은 넉넉히 사 두세요.'];
+const VILLAGER = ['불 곁을 떠나지 마세요. 해가 지면 초원도 위험해요.', '정찰병은 아직 소식이 없대요.', '할머니가 그러는데, 초원 밑에 옛 왕국이 잠들어 있대요. 다 옛날이야기지만요.', '순찰대장님이 요즘 잠을 못 주무세요.', '상인한테 물약은 넉넉히 사 두세요.', '{name}님 이야기가 야영지에 자자해요. 다들 든든하대요.'];
 const MURMUR = '요즘 밤마다 땅 밑에서 웅얼거리는 소리가 나요. 꼭 누가 기도하는 것 같아요.';
 const chat = () => { const lines = relicCount(relics) >= 2 ? [...VILLAGER, MURMUR] : VILLAGER; return lines[chatter++ % lines.length]; };
 let chatter = 0;
@@ -316,7 +317,7 @@ function talkTo(t: NonNullable<World['talk']>) {
 function askerTalk() {
   const q = STORY[stage].quest;
   if (!q.ask || markCount(marks) === 3) return say(chat());
-  if (took) return showTalk('주민', `${q.name} ${markCount(marks)}/3 — 잘 부탁해요.`);
+  if (took) return showTalk('주민', `${q.name} ${markCount(marks)}/3 — {name}님, 잘 부탁해요.`);
   took = true;
   showTalk('주민', q.ask);
   changed();
@@ -690,6 +691,7 @@ try {
 const pickClass = (cls: HeroClass, id: string, n: number) => {
   useSlot(n);
   name = id;
+  setHeroName(name);
   stats = newStats();
   [cycle, stage, land, from, marks, news, took, beat, marksBy, relics, relicMiss, stash, act2, signal1, fieldSeed] = [0, 0, 'camp', 'w', 0, true, false, 0, [0, 0, 0, 0], 0, [0, 0, 0, 0], [], 0, false, 0];
   begin(0, startOf(cls));
@@ -719,6 +721,7 @@ initHud({
     if (!saved) return;
     useSlot(n);
     name = saved.name;
+    setHeroName(name);
     stats = { ...saved.stats };
     ({ cycle, stage, land, from, marks, news, took, beat, relics, act2 } = saved);
     signal1 = !!saved.heard;
