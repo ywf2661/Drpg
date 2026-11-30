@@ -459,6 +459,9 @@ export type World = {
   grappleSpare: boolean; // 갈고리 5단계: 한 번 더 쓸 여분이 있다
   grappleRefill: number; // 여분이 다시 차기까지(초)
   kick: number | null; // 갈고리로 날아가 걷어찰 큰 적 id(구르기가 끝나면 찬다)
+  slowT: number; // 숨 멈춤(곡예 궁극) 남은 시간: 세상이 BREATH.scale배로 흐르고 주인공만 제 속도
+  slowAcc: number; // 숨 멈춤 중 세상 차례 누적(1을 넘으면 세상이 한 틱 돈다)
+  breathFlash: number; // 숨 멈춤이 풀린 하얀 번쩍임 남은 시간(그림)
   momentumT: number; // 기세(곡예 패시브) 남은 시간: 화살이 반드시 치명, 빠르게
   flipFrom: [number, number] | null; // 공중제비 5단계: 착지하며 이 자리(떠난 자리)로 관통 화살
   rollSpeed: number; // 0 = ROLL.speed, 아니면 이 속도로 구른다(갈고리로 끌려가기). 구르기가 끝나면 0

@@ -1,7 +1,7 @@
 // 궁수 스킬: 화살(평타), 사격(관통 사격·세 갈래·치명·집중), 곡예(갈고리 화살·공중제비 사격·기세·숨 멈춤), 하늘(화살비·불화살·폭우·화살 폭풍). 스페이스는 기사 구르기.
 // 스킬은 쓰이면 재사용 대기(초)를, 쓰지 못했으면 0을 돌려준다. 명사수는 core의 hurt. 떨어지는 화살비·운석(tickVolleys)은 직업과 무관하게 돈다
 import { seeThrough, walkable } from './path';
-import { AXE, FLIP, GRAPPLE, MOMENTUM, KEY_CD, LEGEND2, STORM_BOW, ARROW_STORM, CRIT, DOWNPOUR, DT, FIRE_RAIN, FOCUS, KNOCK, PIERCE, RAIN, RANGER, SPREAD, TRAIL, type Entity, type Shot, type World } from './rules';
+import { AXE, BREATH, FLIP, GRAPPLE, MOMENTUM, KEY_CD, LEGEND2, STORM_BOW, ARROW_STORM, CRIT, DOWNPOUR, DT, FIRE_RAIN, FOCUS, KNOCK, PIERCE, RAIN, RANGER, SPREAD, TRAIL, type Entity, type Shot, type SkillName, type World } from './rules';
 import { attackInterval, hasUnique, cdExt, ext, heavy, hurt, keyOf, knock, mastered, rand, rank, roll, skillHit, syn } from './core';
 import { aimDir, blast, foes, spot, stun } from './wizard';
 import { openGate } from './abilities'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
@@ -15,6 +15,7 @@ export const focusStat = (w: World) => ({ cd: FOCUS.cd - cdExt(w, 'focus'), time
 export const grappleStat = (w: World) => ({ cd: GRAPPLE.cd - 0.3 * cdExt(w, 'grapple'), mult: (GRAPPLE.mult + 0.2 * ext(w, 'grapple')) * syn(w, 'grapple') });
 export const flipStat = (w: World) => ({ cd: FLIP.cd - 0.3 * cdExt(w, 'flip'), mult: (FLIP.mult + 0.2 * ext(w, 'flip')) * syn(w, 'flip') });
 export const momentumStat = (w: World) => ({ time: MOMENTUM.time + MOMENTUM.step * ext(w, 'momentum') });
+export const breathStat = (w: World) => ({ cd: BREATH.cd - cdExt(w, 'breath'), time: BREATH.time + (mastered(w, 'breath') ? BREATH.master : 0) });
 export const rainStat = (w: World) => ({
   cd: RAIN.cd - 0.5 * cdExt(w, 'rain'),
   radius: (RAIN.radius + 0.15 * ext(w, 'rain')) * (mastered(w, 'rain') ? RAIN.big : 1),
@@ -216,6 +217,20 @@ export function landed(w: World, hero: Entity) {
     w.flipFrom = null;
     if (Math.hypot(fx - hero.x, fz - hero.z) > 0.3) volley(w, hero, pierceStat(w).mult, [0], {}, fx, fz); // 벽에 막혀 제자리였으면 쏠 쪽이 없다
   }
+}
+
+// 숨 멈춤(곡예 궁극): 세상이 거의 멈추고 주인공만 제 속도(world의 step이 세상 차례를 건너뛴다). 다시 누르면 releaseBreath
+export function breath(w: World, hero: Entity): number {
+  const st = breathStat(w);
+  [w.slowT, w.slowAcc] = [st.time, 0];
+  blast(w, 'frost', hero.x, hero.z);
+  w.casts++;
+  return st.cd;
+}
+// 숨 멈춤을 일찍 푼다: 남은 시간만큼 그 칸의 재사용 대기가 준다
+export function releaseBreath(w: World, key: SkillName) {
+  w[KEY_CD[key]] = Math.max(0, w[KEY_CD[key]] - w.slowT);
+  [w.slowT, w.breathFlash] = [0, 0.3];
 }
 
 // 화살비·불화살: 지점(사거리로 당김), 없으면 가까운 적에게 RAIN.delay초 뒤 떨어진다. 폭우(하늘 패시브)면 몇 번 더 약하게
