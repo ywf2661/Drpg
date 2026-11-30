@@ -1,6 +1,6 @@
 // 발도 탭(기사 넷째): 바닥에 칼선을 긋고, 1초 뒤 한꺼번에 베인다. 설계: docs/superpowers/specs/2026-11-18-iaido-cutline-design.md
-import { cleaveStart } from './abilities';
-import { clearLine, cutCd, dist, echoStat, flashStat, grazeStat, markStat, mastered, pathTo, rank, roll, skillHit, hurt } from './core';
+import { swingCleave } from './abilities';
+import { clearLine, cutCd, dist, echoStat, flashStat, grazeStat, markStat, mastered, rank, roll, skillHit, hurt } from './core';
 import { walkable } from './path';
 import { temper } from './temper';
 import { RIFT, CUT, DT, ECHO, FLASH, GRAZE, SKILL, type Cut, type Entity, type Point, type SkillId, type World } from './rules';
@@ -75,7 +75,7 @@ export function tickCuts(w: World, hero: Entity): void {
 
 // 그어두기
 export function markStart(w: World, hero: Entity, x?: number, z?: number): number {
-  cleaveStart(w, hero, x, z);
+  swingCleave(w, hero, x, z); // 사슬 도끼를 배워도 그어두기는 사슬이 아니라 휘두르기
   w.slash = 'mark';
   return markStat(w).cd;
 }
@@ -110,7 +110,7 @@ export function graze(w: World, hero: Entity, x?: number, z?: number): number {
   const [tx, tz] = x !== undefined && z !== undefined ? [x, z] : near ? [near.x, near.z] : [hero.x + dx, hero.z + dz];
   const d = Math.hypot(tx - hero.x, tz - hero.z);
   if (d > 1e-6) [dx, dz] = [(tx - hero.x) / d, (tz - hero.z) / d];
-  Object.assign(hero, { phase: 'graze', phaseT: GRAZE.dist, dx, dz, state: 'idle', attackT: 0, skill: false, facing: Math.atan2(dx, dz), path: hero.path.slice(-1) });
+  Object.assign(hero, { phase: 'graze', phaseT: GRAZE.dist, dx, dz, state: 'idle', attackT: 0, skill: false, facing: Math.atan2(dx, dz), path: [] });
   Object.assign(w, { grazeFrom: [hero.x, hero.z], grazeHit: [], opening: null, toStairs: false });
   return grazeStat(w).cd;
 }
@@ -127,8 +127,7 @@ export function grazeStep(w: World, hero: Entity): void {
     w.grazeHit.push(...hit.map((e) => e.id));
   }
   if ((hero.phaseT -= step) > 0) return;
-  const to = hero.path[0]; // 가던 목적지: 멈춘 자리에서 길을 다시 잡는다
-  Object.assign(hero, { phase: 'none', path: (to && pathTo(w, hero, to[0], to[1])) ?? [] });
+  Object.assign(hero, { phase: 'none', path: [] });
   addCut(w, [[w.grazeFrom[0], w.grazeFrom[1], hero.x, hero.z]], grazeStat(w).cut, w.entities.filter((e) => w.grazeHit.includes(e.id)), 'graze');
 }
 
@@ -167,7 +166,7 @@ export function flash(w: World, hero: Entity): number {
   Object.assign(w, { flashQ: ids, flashPath: [[hero.x, hero.z]], flashHits: [] });
   Object.assign(hero, { state: 'idle', attackT: 0, skill: false });
   if (!hop(w, hero)) return 0;
-  hero.path = hero.path.slice(-1); // 가던 목적지만 남긴다
+  hero.path = []; // 이동 스킬을 쓰면 가던 길은 버린다
   return st.cd;
 }
 
@@ -200,8 +199,7 @@ export function flashStep(w: World, hero: Entity): void {
   w.flashQ.shift();
   w.flashPath.push([hero.x, hero.z]);
   if (hop(w, hero)) return;
-  const to = hero.path[0]; // 가던 목적지: 일섬이 끝난 자리에서 길을 다시 잡는다
-  Object.assign(hero, { phase: 'none', path: (to && pathTo(w, hero, to[0], to[1])) ?? [] });
+  Object.assign(hero, { phase: 'none', path: [] });
   addCut(w, polySegs(w.flashPath), flashStat(w).cut, w.entities.filter((e) => w.flashHits.includes(e.id)), 'flash');
   const all = w.cuts;
   w.cuts = [];

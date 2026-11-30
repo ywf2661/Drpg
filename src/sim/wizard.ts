@@ -306,7 +306,7 @@ export function blink(w: World, hero: Entity, x?: number, z?: number) {
   const id = emberLine(w, hero.x, hero.z); // 불꽃 걸음: 순간이동한 길
   const ember = w.fires.find((f) => f.id === id);
   if (ember) [ember.x1, ember.z1] = [hero.x + dx * k, hero.z + dz * k];
-  Object.assign(hero, { x: hero.x + dx * k, z: hero.z + dz * k, phase: 'roll', phaseT: BLINK.guard * ROLL.speed, dx: 0, dz: 0, state: 'idle', path: hero.path.slice(-1), attackT: 0, skill: false, repathT: 0, facing: Math.atan2(dx, dz) });
+  Object.assign(hero, { x: hero.x + dx * k, z: hero.z + dz * k, phase: 'roll', phaseT: BLINK.guard * ROLL.speed, dx: 0, dz: 0, state: 'idle', path: [], attackT: 0, skill: false, repathT: 0, facing: Math.atan2(dx, dz) });
   blast(w, 'blink', hero.x, hero.z);
   w.rollCd = BLINK.cd;
 }

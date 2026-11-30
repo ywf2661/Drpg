@@ -3,7 +3,7 @@
 // 매는 하늘을 난다: 벽을 무시하고 곧장 가고, 적이 노리지 않는다. 피해는 매가 대상에 닿는 순간 들어간다(화면은 이 자리를 따라 그린다)
 import { walkable } from './path';
 import { DT, HAWK, ROLL, type Entity, type Hawk, type World } from './rules';
-import { dist, cdExt, ext, hurt, mastered, pathTo, rank, roll, skillHit, syn } from './core';
+import { dist, cdExt, ext, hurt, mastered, rank, roll, skillHit, syn } from './core';
 import { foes, stun } from './wizard';
 
 export const swoopStat = (w: World) => ({ cd: HAWK.cd - 0.3 * cdExt(w, 'swoop'), mult: (HAWK.mult + 0.25 * ext(w, 'swoop')) * syn(w, 'swoop') });
@@ -136,7 +136,7 @@ export function ride(w: World, hero: Entity, x?: number, z?: number): number {
   const max = aimed ? Math.min(HAWK.dist, d) : HAWK.dist;
   let k = 0;
   while (k + 0.1 <= max && walkable(w.grid, Math.floor(hero.x + ux * (k + 0.1)), Math.floor(hero.z + uz * (k + 0.1)))) k += 0.1;
-  Object.assign(hero, { phase: 'ride', phaseT: HAWK.time, dx: (ux * k) / HAWK.time, dz: (uz * k) / HAWK.time, state: 'idle', attackT: 0, skill: false, repathT: 0, facing: Math.atan2(ux, uz), path: hero.path.slice(-1) });
+  Object.assign(hero, { phase: 'ride', phaseT: HAWK.time, dx: (ux * k) / HAWK.time, dz: (uz * k) / HAWK.time, state: 'idle', attackT: 0, skill: false, repathT: 0, facing: Math.atan2(ux, uz), path: [] });
   Object.assign(h, { mode: 'carry', target: -1 });
   w.rideHit = [];
   w.casts++;
@@ -154,8 +154,7 @@ export function rideStep(w: World, hero: Entity) {
       skillHit(w, e, Math.round(roll(w, hero) * mult));
     }
   if ((hero.phaseT -= DT) > 0) return;
-  const to = hero.path[0]; // 가던 목적지: 내려앉은 자리에서 길을 다시 잡는다
-  Object.assign(hero, { phase: 'none', state: 'idle', dx: 0, dz: 0, path: (to && pathTo(w, hero, to[0], to[1])) ?? [] });
+  Object.assign(hero, { phase: 'none', state: 'idle', dx: 0, dz: 0, path: [] });
   const h = hawkOf(w, hero);
   if (!h) return;
   h.mode = 'orbit';

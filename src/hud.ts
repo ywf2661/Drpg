@@ -23,14 +23,14 @@ import necroPortrait from './assets/sprites/portrait_necromancer.png';
 import { renderer } from './render/render';
 import { edgeLeft } from './render/edge';
 import { prayer } from './render/prayer';
-import { drawHeroPortrait, drawSavedPortrait, looksOf, paintPortrait, PORTRAIT, setHeroGear } from './render/sprites';
+import { drawHeroPortrait, looksOf, paintPortrait, PORTRAIT, setHeroGear } from './render/sprites';
 import type { SoundSettings } from './audio/sound';
 import { formatTime, type Run, type Stats } from './save';
 import { offers, sellPrice, type ShopItem, type Wallet } from './shop';
 import { gearName, setRuneNamer } from './render/labels';
 import { FLOORS } from './sim/dungeon';
 import { RELIC_FROM, RELIC_TEXT, RELICS, SANCTUM, type Line } from './sim/sanctum';
-import { greatswordStat, GREATSWORD, downcutStat, isHub, FINALE, GRAVE_KING, finaleStat, graveKingStat, GEAR_SKILLS, GEAR_SKILL_LIST, runeIcon, STAT_RUNES, GEAR_SIZE, RUNE_COLOR, runeAffix, runeGrade, plainAffixes, socketsOf, runesIn, type Rune, type RuneTarget, BUFFS, TREASURE, TRIAL, quality, setCount, SET_HUNTER, UNIQUES, uniqueOf, gearBonus, rank, canAfford, RESOURCE, resMax, skillCost, swoopStat, rideStat, assistStat, flockStat, HAWK, afterimageStat, swapStat, lingerStat, retraceStat, AFTERIMAGE, arrowStormStat, markStat, grazeStat, echoStat, flashStat, flameEdgeStat, frostEdgeStat, reforgeStat, unleashStat, TEMPER, CUT, GRAZE, FLASH, axeStat, AXES, CHAIN_AXE, BAG, STASH, bagBlocked, bagFits, BLINK, blizzardStat, BOLT, BONE_ARMOR, BONE_MASTERY, boneArmorStat, bonesStat, boltStat, bossName, bounceStat, BURST, burstStat, CHAIN, chainStat, CLASSES, cleaveStat, COMBO, COMET, cometStat, CORPSE, corpseStat, CRIT, critStat, CURSE_MASTERY, curseStat, dashStat, DOWNPOUR, downpourStat, DRAIN, ELITE_KINDS, EMBERS, embersStat, FIREFIELD, firefieldStat, fireRainStat, fireStat, FOCUS, focusStat, FROST_ARMOR, frostArmorStat, frostStat, gearDiff, gearSize, giantStat, huntStat, isPassive, KEY_CD, KEY_LABEL, KEYS, LANDS, LEAP, leapStat, learnBlock, LORD, lordStat, mastered, monsterName, outcome, pierceStat, PLAGUE, plagueStat, POTION, PRISON, prisonStat, PUSH, pushStat, RANGER, RAIN, rainStat, RANK_MAX, RESPEC, ROLL, shoutStat, SKILLS, SLOTS, snareStat, spearStat, spreadStat, staticStat, tempestStat, TRAP, trapStat, trailStat, TREES, WARD, wardStat, xpToNext, MAX_LEVEL, type Affix, type BagItem, type GearItem, type HeroClass, type Land, type SkillId, type SkillName, type Slot, type World, LEGEND2, RIFT, type SetId, FORGE, type Awake, heroMax } from './sim/world';
+import { greatswordStat, GREATSWORD, downcutStat, isHub, FINALE, GRAVE_KING, finaleStat, graveKingStat, GEAR_SKILLS, GEAR_SKILL_LIST, runeIcon, STAT_RUNES, GEAR_SIZE, RUNE_COLOR, runeAffix, runeGrade, plainAffixes, socketsOf, runesIn, type Rune, type RuneTarget, BUFFS, TREASURE, TRIAL, quality, setCount, SET_HUNTER, UNIQUES, uniqueOf, gearBonus, rank, canAfford, RESOURCE, resMax, skillCost, swoopStat, rideStat, assistStat, flockStat, HAWK, afterimageStat, swapStat, lingerStat, retraceStat, AFTERIMAGE, arrowStormStat, markStat, grazeStat, echoStat, flashStat, flameEdgeStat, frostEdgeStat, reforgeStat, unleashStat, TEMPER, CUT, GRAZE, FLASH, axeStat, AXES, CHAIN_AXE, BAG, STASH, bagBlocked, bagFits, BLINK, blizzardStat, BOLT, BONE_ARMOR, BONE_MASTERY, boneArmorStat, bonesStat, boltStat, bossName, bounceStat, BURST, burstStat, CHAIN, chainStat, CLASSES, cleaveStat, COMBO, COMET, cometStat, CORPSE, corpseStat, CRIT, critStat, CURSE_MASTERY, curseStat, dashStat, DOWNPOUR, downpourStat, DRAIN, ELITE_KINDS, EMBERS, embersStat, FIREFIELD, firefieldStat, fireRainStat, fireStat, FOCUS, focusStat, FROST_ARMOR, frostArmorStat, frostStat, gearDiff, gearSize, giantStat, huntStat, isPassive, KEY_CD, KEY_LABEL, KEYS, LANDS, LEAP, leapStat, learnBlock, LORD, lordStat, mastered, monsterName, outcome, pierceStat, PLAGUE, plagueStat, POTION, PRISON, prisonStat, PUSH, pushStat, RANGER, RAIN, rainStat, RANK_MAX, RESPEC, ROLL, shoutStat, SKILLS, SLOTS, snareStat, spearStat, spreadStat, staticStat, tempestStat, TRAP, trapStat, trailStat, TREES, WARD, wardStat, xpToNext, MAX_LEVEL, type Affix, type BagItem, type GearItem, type HeroClass, type Land, type SkillId, type SkillName, type Slot, type World, LEGEND2, RIFT, type SetId, FORGE, type Awake, heroMax, hookStuck } from './sim/world';
 import { awakeChoices, forgeCost, starOf } from './sim/forge';
 
 export const $ = (sel: string) => document.querySelector<HTMLElement>(sel)!;
@@ -145,15 +145,18 @@ export function initHud(h: Handlers) {
   $('#title-new').addEventListener('click', through('new'));
   $('#slots-back').addEventListener('click', () => showScreen('main'));
   $('#title-slots').addEventListener('keydown', (e) => e.key === 'Escape' && showScreen('main'));
-  $('#slot-go').addEventListener('click', () => {
-    const n = chosenSlot;
+  $('#slot-list').addEventListener('click', (e) => {
+    const btn = (e.target as Element).closest<HTMLButtonElement>('button');
+    if (!btn) return;
+    const n = +btn.dataset.slot!;
     const s = slotList[n];
     if (slotMode === 'load') return s && h.resume(n);
     if (s && !confirm(`슬롯 ${n + 1}의 「${s.name}」 기록을 지우고 새로 시작할까요?`)) return;
+    chosenSlot = n;
     nameInput.value = '';
     showScreen('pick');
   });
-  nameInput.addEventListener('keydown', (e) => e.key === 'Enter' && $('#pick-go').click());
+  nameInput.addEventListener('keydown', (e) => e.key === 'Enter' && title.querySelector<HTMLElement>(`.class-card[data-cls="${picked}"]`)!.focus());
   $('#title-sound').addEventListener('click', () => soundBtn.click());
   $('#title-help').addEventListener('click', () => $('#help-btn').click());
   $('#pick-back').addEventListener('click', () => showSlots('new'));
@@ -163,7 +166,9 @@ export function initHud(h: Handlers) {
     if (nameInput.reportValidity()) h.pick(picked, nameInput.value, chosenSlot);
   });
   for (const card of classCards()) {
-    card.addEventListener('click', () => selectClass(card.dataset.cls as HeroClass));
+    const c = card.dataset.cls as HeroClass;
+    card.querySelector('img')!.src = PORTRAITS[c];
+    card.addEventListener('click', () => selectClass(c));
   }
   selectClass(picked);
   const smart = $('#smart-key') as HTMLInputElement;
@@ -225,7 +230,7 @@ export function showLoadError(err: unknown) {
 }
 
 const PORTRAITS: Record<HeroClass, string> = { knight: knightPortrait, wizard: wizardPortrait, ranger: rangerPortrait, necromancer: necroPortrait };
-const classCards = () => title.querySelectorAll<HTMLElement>('.class-icon');
+const classCards = () => title.querySelectorAll<HTMLElement>('.class-card');
 let picked: HeroClass = 'knight';
 const nameInput = $('#pick-name') as HTMLInputElement;
 let slotList: (Run | null)[] = [];
@@ -233,18 +238,10 @@ let slotMode: 'new' | 'load' = 'new';
 let chosenSlot = 0;
 let scene: ReturnType<typeof prayer> | null = null;
 
-// 직업 선택: 왼쪽 작은 아이콘을 고르면 가운데 캐릭터와 설명(아이콘의 data-role·data-desc)이 바뀐다
+// 직업 선택: 고른 판이 넓어지며 설명이 나오고, 아래 버튼으로 시작한다
 function selectClass(c: HeroClass) {
   picked = c;
-  for (const card of classCards()) {
-    card.setAttribute('aria-pressed', String(card.dataset.cls === c));
-    if (card.dataset.cls !== c) continue;
-    $('#pick-role').textContent = card.dataset.role!;
-    $('#pick-desc').textContent = card.dataset.desc!;
-  }
-  $('#pick-stage').dataset.cls = c;
-  ($('#pick-hero') as HTMLImageElement).src = PORTRAITS[c];
-  $('#pick-cls').textContent = CLASSES[c].name;
+  for (const card of classCards()) card.setAttribute('aria-pressed', String(card.dataset.cls === c));
   $('#pick-go').textContent = `${CLASSES[c].name}로 시작`; // 네 직업 이름이 모두 받침 없음
 }
 
@@ -252,52 +249,27 @@ function selectClass(c: HeroClass) {
 function showScreen(which: 'main' | 'slots' | 'pick', focus = true) {
   for (const s of ['main', 'slots', 'pick']) $(`#title-${s}`).hidden = s !== which;
   if (!focus) return;
-  const first = { main: () => $('#title-new'), slots: () => $('#slot-go'), pick: () => nameInput }[which]();
+  const first = { main: () => $('#title-new'), slots: () => title.querySelector<HTMLElement>('#slot-list button:not(:disabled)')!, pick: () => nameInput }[which]();
   first.focus();
 }
 
 const placeOf = (r: Run) => (isHub(r.land) ? LANDS[r.land].name : `${LANDS[r.land].name} ${r.floor}${LANDS[r.land].unit}`);
 
-// 저장 슬롯: 왼쪽 작은 칸을 고르면 가운데에 그 판의 캐릭터(입은 장비 그대로)와 아래 정보. 이어하기면 빈 슬롯은 못 고르고, 새 게임이면 찬 슬롯은 덮어쓸지 묻는다
+// 저장 슬롯: 이어하기면 빈 슬롯은 못 고르고, 새 게임이면 찬 슬롯은 덮어쓸지 묻는다
 function showSlots(mode: 'new' | 'load') {
   slotMode = mode;
   $('#slots-mode').textContent = mode === 'new' ? '새 게임' : '이어하기';
   $('#slot-list').replaceChildren(
     ...slotList.map((r, i) => {
-      const b = Object.assign(document.createElement('button'), { className: r ? 'slot-pick' : 'slot-pick empty', disabled: mode === 'load' && !r, ariaLabel: `슬롯 ${i + 1}${r ? ` ${r.name}` : ' 비어 있음'}` });
-      if (r) {
-        const c = b.appendChild(document.createElement('canvas'));
-        void drawSavedPortrait(c, r.gear, r.cls, looksOf({ mods: r.mods }), 1);
-      }
-      b.append(Object.assign(document.createElement('span'), { textContent: r ? r.name : '비어 있음' }));
-      b.addEventListener('click', () => selectSlot(i));
+      const b = document.createElement('button');
+      b.dataset.slot = String(i);
+      b.disabled = mode === 'load' && !r;
+      b.append(Object.assign(document.createElement('b'), { textContent: r ? r.name : `슬롯 ${i + 1}` }));
+      b.append(Object.assign(document.createElement('span'), { textContent: r ? `슬롯 ${i + 1} · ${CLASSES[r.cls].name} Lv ${r.level} · ${placeOf(r)}` : '비어 있음' }));
       return b;
     }),
   );
-  const first = mode === 'load' ? slotList.findIndex(Boolean) : Math.max(0, slotList.findIndex((r) => !r));
-  selectSlot(first);
   showScreen('slots');
-}
-
-let slotDrawn = 0; // 늦게 끝난 미리보기가 나중에 고른 슬롯 그림을 덮지 않게
-function selectSlot(n: number) {
-  chosenSlot = n;
-  const r = slotList[n];
-  $('#slot-list').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
-  $('#slot-stage').dataset.cls = r?.cls ?? '';
-  $('#slot-no').textContent = `슬롯 ${n + 1}`;
-  $('#slot-name').textContent = r ? r.name : '비어 있음';
-  $('#slot-desc').textContent = r ? `${CLASSES[r.cls].name} · Lv ${r.level}\n${placeOf(r)}\n${gearName('weapon', r.gear.weapon, r.mods.weapon, r.cls)}` : '새 기록을 시작할 수 있다.';
-  $('#slot-go').textContent = slotMode === 'load' ? '이어하기' : r ? '덮어쓰고 새로 시작' : '여기서 새로 시작';
-  const c = $('#slot-hero') as HTMLCanvasElement;
-  const ticket = ++slotDrawn;
-  if (!r) return void Object.assign(c, { width: 0, height: 0 });
-  const off = document.createElement('canvas');
-  void drawSavedPortrait(off, r.gear, r.cls, looksOf({ mods: r.mods }), 8).then(() => {
-    if (ticket !== slotDrawn) return;
-    Object.assign(c, { width: off.width, height: off.height });
-    c.getContext('2d')!.drawImage(off, 0, 0);
-  });
 }
 
 // 첫 화면: 제목·메뉴와 기도하는 자. 저장이 있으면 이어하기를 맨 위에
@@ -328,7 +300,7 @@ const SKILL_TEXT: Record<SkillId, SkillText> = {
   // 기사
   cleave: {
     get name() { return learned.chainAxe ? '사슬 가르기' : '가르기'; },
-    get desc() { return learned.chainAxe ? '사슬 도끼를 던져 처음 맞은 적을 끌어온 뒤 앞쪽을 벤다. 보스처럼 무거운 적에게는 도끼가 박혔다가 1초 뒤 빠지면서 가르기만큼 피해를 준다. Q는 가까운 적 쪽으로, 우클릭은 커서 쪽으로 던진다' : '앞쪽의 적을 한꺼번에 벤다. Q는 가까운 적 쪽으로, 우클릭은 커서 쪽으로 벤다'; },
+    get desc() { return learned.chainAxe ? '사슬 도끼를 던져 처음 맞은 적을 끌어온 뒤 앞쪽을 벤다. 보스처럼 무거운 적에게는 도끼가 1.5초 동안 박혀 있다가 빠지면서 가르기만큼 피해를 준다. 박혀 있는 동안 가르기 칸이 빛나고, 다시 누르면 사슬을 당겨 그 적에게 날아가 벤다. 날아가는 동안은 피해를 받지 않는다. Q는 가까운 적 쪽으로, 우클릭은 커서 쪽으로 던진다' : '앞쪽의 적을 한꺼번에 벤다. Q는 가까운 적 쪽으로, 우클릭은 커서 쪽으로 벤다'; },
     cap: '앞쪽 반원이 아니라 주위를 한 바퀴 벤다',
     stat: (w) => { const s = cleaveStat(w); return `${mastered(w, 'cleave') ? '주위' : '앞쪽 반원'} ${m(s.radius)} 안의 적 모두에게 ${wd(s.mult)}${cd(s.cd)}`; },
   },
@@ -1397,9 +1369,13 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
   if (shownLevel && world.level > shownLevel) say(`레벨 업! Lv ${world.level}` + (world.points ? ' — 스킬 포인트를 얻었습니다' : ''));
   shownLevel = world.level;
   // 재사용 대기 남은 비율(칸마다 마지막으로 건 대기 기준)
+  const pull = !!hookStuck(world); // 거대적에 사슬이 박혀 있다: 가르기 칸이 빛나고 대기와 상관없이 쓸 수 있다
   for (const [btn, k] of SKILL_BUTTONS()) {
-    (btn.querySelector('i') as HTMLElement).style.height = `${Math.min(1, world[KEY_CD[k]] / world.cdFull[k]) * 100}%`;
     const id = world.keys[k];
+    const pulling = pull && id === 'cleave';
+    (btn.querySelector('i') as HTMLElement).style.height = pulling ? '0%' : `${Math.min(1, world[KEY_CD[k]] / world.cdFull[k]) * 100}%`;
+    btn.style.boxShadow = pulling ? '0 0 10px 3px #ffd36a, inset 0 0 8px #ffd36a' : '';
+    btn.style.borderColor = pulling ? '#ffd36a' : '';
     btn.classList.toggle('short', !!id && (!canAfford(world, id) || (world.edge.kind === 'both' && (id === 'flameEdge' || id === 'frostEdge')))); // 기력·마나 부족, 해방 중의 벼림(어둡게)
     btn.querySelector<HTMLElement>('.charges')!.textContent = String(edgeLeft(world, k) ?? '');
   }

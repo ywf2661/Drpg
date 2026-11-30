@@ -1,6 +1,9 @@
 // 스킬 트리: 배우기 규칙(레벨·아래 단계·포인트), 칸 끼우기, 되돌리기, 시너지, 그리고 트리의 새 스킬·패시브
 import { expect, test } from 'vitest';
 import { shaft } from './ranger';
+import { hookStuck } from './abilities';
+import { hurt } from './core';
+import { CHAIN_AXE } from './rules';
 import { axeStat, BASIC, BOUNCE, bind, bonesStat, cleaveStat, createWorld, critStat, DT, HUNT, isPassive, KEY_CD, KEYS, LEAP, learn, learnBlock, newSkills, RESPEC, respec, setLevel, SPREAD, step, TIER_LEVEL, TRAP, TREES, useClass, type Command, type HeroClass, type SkillId, type World } from './world';
 
 const run = (w: World, sec: number, cmds: Command[] = []) => {
@@ -170,8 +173,8 @@ test('사슬 도끼(패시브): 가르기가 처음 맞은 적을 끌어와 벤�
   run(boss, 0.5, [{ type: 'skill' }]);
   expect([boss.entities[0].x, boss.entities[1].x], '보스도 주인공도 끌려가지 않는다').toEqual([0.5, 4.5]);
   expect([lost(boss), boss.shots.length], '도끼가 박혀 있다').toEqual([0, 1]);
-  run(boss, 1);
-  expect([lost(boss) > 0, boss.shots.length, boss.cleaves], '1초 뒤 빠지며 피해, 가르기는 안 한다').toEqual([true, 0, 0]);
+  run(boss, 1.2);
+  expect([lost(boss) > 0, boss.shots.length, boss.cleaves], '1.5초 뒤 빠지며 피해, 가르기는 안 한다').toEqual([true, 0, 0]);
 
   const miss = make(['H......'], 'knight', { chainAxe: 1 });
   run(miss, 1, [{ type: 'skill' }]);
@@ -185,6 +188,28 @@ test('사슬 도끼(패시브): 가르기가 처음 맞은 적을 끌어와 벤�
   };
   expect(stunned(1)).toBe(0);
   expect(stunned(5)).toBeGreaterThan(0.5);
+});
+
+test('사슬 가르기: 거대적에 박혀 있을 때 가르기를 다시 누르면 재사용 대기·기력과 상관없이 날아가 베고(무적), 대기가 새로 돈다', () => {
+  const w = make(['H....M'], 'knight', { chainAxe: 1 });
+  const [hero, boss] = w.entities;
+  run(w, 0.5, [{ type: 'skill' }]);
+  expect([hookStuck(w) !== undefined, w.skillCd > 0]).toEqual([true, true]);
+  w.res = 0;
+  step(w, [{ type: 'skill' }]);
+  expect(hero.phase).toBe('pull');
+  expect(w.res, '기력이 안 든다(틱마다 차는 것만)').toBeLessThan(1);
+  const hp = hero.hp;
+  hurt(w, hero, 50);
+  expect(hero.hp, '날아가는 동안 무적').toBe(hp);
+  let t = 0;
+  while (hero.phase === 'pull' && t++ < 200) step(w, []);
+  expect(hero.phase).toBe('none');
+  expect(boss.x - hero.x, '보스 앞에 내렸다').toBeLessThan(CHAIN_AXE.hold + 0.6);
+  expect(hero.state, '내리자마자 가른다').toBe('attack');
+  run(w, 0.6);
+  expect([w.cleaves, w.shots.length, hookStuck(w), lost(w) > 0]).toEqual([1, 0, undefined, true]);
+  expect(w.skillCd, '대기가 새로').toBeGreaterThan(cleaveStat(w).cd - 1);
 });
 
 test('마법사: 불바다는 지점을 태우고, 잔불은 화염구 자리를 태우고, 운석은 잠시 뒤 떨어진다', () => {

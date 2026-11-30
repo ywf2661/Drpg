@@ -50,6 +50,13 @@ test('그어두기: 바로는 약하게 베고, 1초 뒤 칼선이 베인다', (
   expect(w.cuts).toHaveLength(0); expect(1e5 - e.hp).toBeGreaterThan(first);
   expect(w.markSlashes).toBe(1); expect(w.cleaves).toBe(1);
 });
+test('사슬 도끼를 배워도 그어두기는 사슬이 아니라 휘두르기로 나간다', () => {
+  const w = arena(['Hm...'], { mark: 1, chainAxe: 1 });
+  runFor(w, 0.6, [{ type: 'skill' }]);
+  expect(w.shots.filter((s) => s.kind === 'hook')).toHaveLength(0);
+  expect(w.cuts).toHaveLength(1);
+});
+
 test('그어두기 5단계: 앞뒤 모두 베고 둥근 칼선', () => {
   const w = arena(['mHm'], { mark: 5 }); runFor(w, 0.6, [{ type: 'skill' }]);
   expect(w.entities[1].hp).toBeLessThan(1e5); expect(w.entities[2].hp).toBeLessThan(1e5);
@@ -146,15 +153,14 @@ test('일섬: 적을 밀지도 밀리지도 않고 뚫고 지나간다(대상 1m
   expect(h.phase).toBe('none'); expect([e.x, e.z]).toEqual([ex, ez]);
   expect(h.x - ex).toBeGreaterThan(0.8); expect(h.x - ex).toBeLessThan(1.5);
 });
-test('일섬: 걷는 중에 써도 끝난 뒤 옛 중간 지점이 아니라 목적지로 간다', () => {
+test('일섬: 걷는 중에 쓰면 가던 길은 버리고 끝난 자리에 선다', () => {
   const w = arena(['H.m.#...', '....#...', '........'], { mark: 1, flash: 1 }); const h = w.entities[0];
   step(w, [{ type: 'move', x: 7.5, z: 0.5 }]);
   for (let i = 0; i < 5; i++) step(w, []);
   expect(h.path.length).toBeGreaterThan(1);
-  const dest = h.path[h.path.length - 1];
   w.res = 100; step(w, [{ type: 'shout' }]);
-  expect(h.phase).toBe('flash'); expect(h.path).toEqual([dest]);
+  expect(h.phase).toBe('flash'); expect(h.path).toEqual([]);
   for (let i = 0; i < 90 && h.phase === 'flash'; i++) step(w, []);
-  expect(h.phase).toBe('none'); expect(h.path[h.path.length - 1]).toEqual(dest);
+  expect(h.phase).toBe('none'); expect(h.path).toEqual([]);
 });
 

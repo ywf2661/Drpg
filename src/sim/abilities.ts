@@ -14,11 +14,13 @@ import { decoy } from './necro'; // 함수만 쓰니 서로 부르는 import라�
 
 // 가르기 시작: 조준점(없으면 가까운 적, 그것도 없으면 지금 방향)을 보고 휘두르기. 가던 길은 휘두른 뒤에 이어 간다
 export function cleaveStart(w: World, hero: Entity, x?: number, z?: number): number {
-  if (rank(w, 'chainAxe')) hookStart(w, hero, x, z);
+  const stuck = hookStuck(w);
+  if (stuck) hookPull(hero, stuck);
+  else if (rank(w, 'chainAxe')) hookStart(w, hero, x, z);
   else swingCleave(w, hero, x, z);
   return cleaveStat(w).cd;
 }
-function swingCleave(w: World, hero: Entity, x?: number, z?: number) {
+export function swingCleave(w: World, hero: Entity, x?: number, z?: number) {
   if (x !== undefined && z !== undefined) hero.facing = Math.atan2(x - hero.x, z - hero.z);
   else {
     const near = w.entities
@@ -31,7 +33,7 @@ function swingCleave(w: World, hero: Entity, x?: number, z?: number) {
 }
 
 // 사슬 가르기(사슬 도끼를 배우면 가르기가 이것으로): 조준점(없으면 사거리 안의 가까운 적, 그것도 없으면 바라보는 방향)으로
-// 사슬 도끼를 던진다. 처음 맞은 적을 끌고 와 앞에 놓고 가르기. 빗나가면 가르지 않고, 거대적(무거운 적)에는 박혔다가 1초 뒤 빠지며 가르기 피해. 날기·끌기는 hookFly
+// 사슬 도끼를 던진다. 처음 맞은 적을 끌고 와 앞에 놓고 가르기. 빗나가면 가르지 않고, 거대적(무거운 적)에는 박혔다가 1.5초 뒤 빠지며 가르기 피해 — 그 사이 가르기를 다시 누르면 당겨 날아가 벤다(hookPull). 날기·끌기는 hookFly
 const hookRange = (w: World) => CHAIN_AXE.range + CHAIN_AXE.grow * Math.max(0, rank(w, 'chainAxe') - 1);
 function hookStart(w: World, hero: Entity, x?: number, z?: number) {
   const range = hookRange(w);
@@ -41,12 +43,39 @@ function hookStart(w: World, hero: Entity, x?: number, z?: number) {
   if (d > 1e-6) hero.facing = Math.atan2(tx - hero.x, tz - hero.z);
   w.shots.push({ id: w.nextItem++, x: hero.x, z: hero.z, dx: Math.sin(hero.facing), dz: Math.cos(hero.facing), dmg: 0, left: range, kind: 'hook' });
 }
+// 거대적에 박혀 있는 사슬(당기는 중이 아닌 것): 있으면 가르기 칸이 빛나고, 재사용 대기·기력과 상관없이 당겨 날아갈 수 있다
+export const hookStuck = (w: World) => w.shots.find((s) => s.kind === 'hook' && s.stuck !== undefined && !s.pull);
+function hookPull(hero: Entity, s: Shot) {
+  s.pull = true;
+  Object.assign(hero, { phase: 'pull', phaseT: CHAIN_AXE.pullMax, dx: 0, dz: 0, state: 'move', path: [], attackT: 0, skill: false, repathT: 0 });
+}
+// 당겨 날아가기 한 틱: 박힌 적 쪽으로 곧장. 앞 CHAIN_AXE.hold에 닿거나 막히거나 시간이 다 되면 그 적 쪽으로 가르기
+function pullStep(w: World, hero: Entity, t: Entity): boolean {
+  const d = dist(hero, t);
+  const step = CHAIN_AXE.pull * DT;
+  const [ux, uz] = [(t.x - hero.x) / (d || 1), (t.z - hero.z) / (d || 1)];
+  hero.facing = Math.atan2(ux, uz);
+  const [nx, nz] = [hero.x + ux * step, hero.z + uz * step];
+  const done = d - step <= CHAIN_AXE.hold || (hero.phaseT -= DT) <= 0 || !walkable(w.grid, Math.floor(nx), Math.floor(nz));
+  if (!done) {
+    [hero.x, hero.z] = [nx, nz];
+    return true;
+  }
+  if (d - step <= CHAIN_AXE.hold) [hero.x, hero.z] = [t.x - ux * CHAIN_AXE.hold, t.z - uz * CHAIN_AXE.hold];
+  Object.assign(hero, { phase: 'none', state: 'idle' });
+  swingCleave(w, hero, t.x, t.z);
+  return false;
+}
 function hookFly(w: World, hero: Entity, s: Shot): boolean {
   const t = s.drag !== undefined ? w.entities[s.drag] : undefined;
   if (s.stuck !== undefined) {
     // 거대적에 박혀 있다: 적을 따라다니다 빠지면서 가르기 피해
-    if (!t || t.state === 'dead') return false;
+    if (!t || t.state === 'dead') {
+      if (s.pull) Object.assign(hero, { phase: 'none', state: 'idle' });
+      return false;
+    }
     [s.x, s.z] = [t.x, t.z];
+    if (s.pull) return pullStep(w, hero, t);
     if ((s.stuck -= DT) > 0) return true;
     skillHit(w, t, Math.round(roll(w, hero) * cleaveStat(w).mult));
     return false;
@@ -362,7 +391,7 @@ export function rollStart(w: World, hero: Entity, x?: number, z?: number) {
   const d = Math.hypot(tx - hero.x, tz - hero.z);
   if (d > 1e-6) [dx, dz] = [(tx - hero.x) / d, (tz - hero.z) / d];
   if (hasUnique(w, 'runnerBoots')) decoy(w, hero.x, hero.z); // 도망자의 장화: 구른 자리에 허수아비
-  Object.assign(hero, { phase: 'roll', phaseT: hasUnique(w, 'flowWings') ? GLIDE.dist : ROLL.dist, dx, dz, state: 'move', path: hero.path.slice(-1), attackT: 0, skill: false, repathT: 0, facing: Math.atan2(dx, dz) });
+  Object.assign(hero, { phase: 'roll', phaseT: hasUnique(w, 'flowWings') ? GLIDE.dist : ROLL.dist, dx, dz, state: 'move', path: [], attackT: 0, skill: false, repathT: 0, facing: Math.atan2(dx, dz) });
   w.rollCd = ROLL.cd;
   w.trail = emberLine(w, hero.x, hero.z); // 불꽃 걸음: 구르며 늘어나는 불길
 }
@@ -405,8 +434,7 @@ export function rollStep(w: World, hero: Entity) {
   if (ember) [ember.x1, ember.z1] = [hero.x, hero.z];
   if ((hero.phaseT -= step) > 0) return;
   if (glide) land(w, hero);
-  const to = hero.path[0]; // 가던 목적지: 구른 자리에서 길을 다시 잡는다
-  Object.assign(hero, { phase: 'none', state: 'idle', path: (to && pathTo(w, hero, to[0], to[1])) ?? [] });
+  Object.assign(hero, { phase: 'none', state: 'idle', path: [] });
 }
 
 // 돌진 한 틱: 지나가는 길 DASH.hit 안의, 이번 돌진에서 아직 안 맞은 적에게 피해. 불길(돌격 패시브)은 길을 따라 늘어난다

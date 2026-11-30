@@ -73,14 +73,17 @@ test('가르기를 써도 가던 곳으로 계속 간다', () => {
   expect(hero).toMatchObject({ x: 12.5, z: 2.5, state: 'idle' });
 });
 
-test('구르기를 써도 가던 곳으로 계속 간다', () => {
+test('구르기를 쓰면 가던 길은 버리고 구른 자리에 선다', () => {
   const w = createWorld(1, ROOM);
   const hero = w.entities[0];
   run(w, 10, [{ type: 'move', x: 12.5, z: 2.5 }]);
   step(w, [{ type: 'roll', x: hero.x, z: hero.z + 5 }]); // 옆으로 구른다
   expect(hero.phase).toBe('roll');
-  run(w, 600);
-  expect(hero).toMatchObject({ x: 12.5, z: 2.5, phase: 'none' });
+  run(w, 100);
+  const [x, z] = [hero.x, hero.z];
+  run(w, 300);
+  expect(hero).toMatchObject({ x, z, phase: 'none', state: 'idle', path: [] });
+  expect(hero.x).toBeLessThan(6);
 });
 
 test('구르는 중에 누른 이동은 구르기가 끝나면 따른다', () => {

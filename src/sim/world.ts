@@ -6,7 +6,7 @@ import { mastered, keyOf, downcutStat, gearKeys, keyCut, recordPast, rollUnique,
 import { arrowStorm, fireRain, focus, hunt, pierce, pushShot, rain, shaft, spreadShot, tickTraps, tickVolleys, trap, tickGales, tickTwin } from './ranger';
 import { graveKing, boneArmor, bones, corpseBlast, curse, giant, lord, plague, prison, spear, tickAllies, bindLife, tickCurses, banner, march, casterHunter } from './necro';
 import { blink, blizzard, bolt, chainLightning, comet, fireball, firefield, frost, lightning, tempest, tickAura, tickStorm, tickWard, ward } from './wizard';
-import { downcut, finale, bounceAxe, charge, cleave, cleaveStart, dashStart, dashStep, greatsword, bigSweep, bigFinale, flee, fly, leap, leapStep, meteor, openGate, rollStart, rollStep, scare, shoot, shout, slam, summon, throwAxe, tickFires, tickZones } from './abilities';
+import { hookStuck, downcut, finale, bounceAxe, charge, cleave, cleaveStart, dashStart, dashStep, greatsword, bigSweep, bigFinale, flee, fly, leap, leapStep, meteor, openGate, rollStart, rollStep, scare, shoot, shout, slam, summon, throwAxe, tickFires, tickZones } from './abilities';
 import { echoCast, flash, flashStep, graze, grazeStep, markSlash, markStart, tickCuts } from './iaido';
 import { clearEdge, flameEdge, frostEdge, temper, tickEdge, unleash } from './temper';
 import { flock, ride, rideStep, swoop, tickHawks } from './hawk';
@@ -28,6 +28,7 @@ import { paladin } from './paladin';
 import { BLINK, DOWNCUT, FINALE, GEAR_SKILLS, FIERCE, XP_CAP, GRAVE, ICICLE, type Point, type Skin, CAMP, REST, LEGEND_DROP, AGGRO, AMOVE, CAST, CHEST, COMBO, DT, ELITE_KIND_LIST, GOLD_CHEST, HIT_AT, isPassive, KEY_CD, KEYS, MAGE, POTION, RADIUS, RANK_MAX, REPATH, RESPEC, SEAL, SKILLS, TELL, TEMPER, TIER_LEVEL, TREES, startSkill, type Chest, type Ferry, type Keg, type Gate, type HeroClass, type SkillId, type SkillName, type Command, type Entity, type Exit, type Item, type Kind, type Prop, type World, LEGEND2 } from './rules';
 
 export * from './rules';
+export { hookStuck } from './abilities';
 export { afterimageStat, lingerStat, retraceStat, swapStat } from './afterimage';
 export { assistStat, flockStat, rideStat, swoopStat } from './hawk';
 export { blizzardStat, boltStat, chainStat, cometStat, embersStat, fireStat, firefieldStat, frostArmorStat, frostStat, staticStat, tempestStat, wardStat } from './wizard';
@@ -505,14 +506,15 @@ function cast(w: World, hero: Entity, c: Command) {
   }
   const key = CMD_KEY[c.type];
   const id = key && w.keys[key];
-  const striking = id === 'downcut' && w.cut >= 0; // 모으던 내리베기를 벤다: 칸의 재사용 대기·기력과 상관없이
+  const pulling = id === 'cleave' && !!hookStuck(w); // 거대적에 박힌 사슬을 당겨 날아간다: 재사용 대기·기력과 상관없이, 기력도 안 든다
+  const striking = (id === 'downcut' && w.cut >= 0) || pulling; // 모으던 내리베기를 벤다: 칸의 재사용 대기·기력과 상관없이
   if (!key || !id || !rank(w, id) || (w[KEY_CD[key]] > 0 && !striking)) return; // 빈 칸·재사용 대기 중
   if (!canAfford(w, id) && !striking) return; // 기력·마나 부족(모으던 내리베기는 그래도 벤다, 비용은 벨 때)
   const [x, z] = ['x' in c ? c.x : undefined, 'z' in c ? c.z : undefined];
   const cd = echoCast(w, id, () => CASTS[id]?.(w, hero, x, z) ?? 0);
   if (cd > 0) {
     w[KEY_CD[key]] = w.cdFull[key] = cd * keyCut(w, key); // 칸 룬
-    pay(w, id); // 나갔을 때만 비용
+    if (!pulling) pay(w, id); // 나갔을 때만 비용
     if (w.cls === 'wizard') w.elem = SKILLS[id].tab; // 엘리멘탈 스태프의 색·추가 피해 속성
     if (w.ghosts.length) copyCast(w, hero, id, x, z, recast); // 잔상이 따라 쓴다
     if (w.riftPrev && w.riftPrev !== id && setCount(w, 'rift') >= 4) riftEcho(w, hero, w.riftPrev, x, z, recast); // 틈에서 나온 자 4부위: 직전 스킬도 함께
@@ -666,6 +668,10 @@ function act(w: World, e: Entity) {
   if (e.kind === 'boss' && charge(w, e, t)) return;
   if (e.kind === 'hero' && e.phase === 'charge') return dashStep(w, e);
   if (e.kind === 'hero' && e.phase === 'roll') return rollStep(w, e);
+  if (e.kind === 'hero' && e.phase === 'pull') {
+    if (!w.shots.some((s) => s.pull)) Object.assign(e, { phase: 'none', state: 'idle' }); // 사슬이 사라졌다(층 이동 등)
+    return; // 날아가기는 fly(hookFly)가 한다
+  }
   if (e.kind === 'hero' && e.phase === 'leap') return leapStep(w, e);
   if (e.kind === 'hero' && e.phase === 'graze') return grazeStep(w, e);
   if (e.kind === 'hero' && e.phase === 'ride') return rideStep(w, e);
