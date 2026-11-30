@@ -33,8 +33,6 @@ import gateInfo from '../assets/sprites/gate.json';
 import gateUrl from '../assets/sprites/gate.png';
 import flameInfo from '../assets/sprites/flame.json';
 import flameUrl from '../assets/sprites/flame.png';
-import trapInfo from '../assets/sprites/trap.json';
-import trapUrl from '../assets/sprites/trap.png';
 import stuckInfo from '../assets/sprites/stuck.json';
 import stuckUrl from '../assets/sprites/stuck.png';
 import ruinInfo from '../assets/sprites/ruin_props.json';
@@ -108,7 +106,6 @@ const axeFx: Sheet = { info: axeInfo as SheetInfo, url: axeUrl };
 const quakeFx: Sheet = { info: quakeInfo as SheetInfo, url: quakeUrl };
 const gateFx: Sheet = { info: gateInfo as SheetInfo, url: gateUrl };
 const flameFx: Sheet = { info: flameInfo as SheetInfo, url: flameUrl };
-const trapFx: Sheet = { info: trapInfo as SheetInfo, url: trapUrl };
 const stuckFx: Sheet = { info: stuckInfo as SheetInfo, url: stuckUrl };
 const tents: Sheet = { info: tentsInfo as SheetInfo, url: tentsUrl };
 const raidSheet: Sheet = { info: raidInfo as SheetInfo, url: raidUrl }; // 약탈자 진지 소품(tools/raid.py)
@@ -168,7 +165,6 @@ const KEEPER_GOLD = new THREE.Color(2.2, 1.7, 0.7); // 의뢰 잠긴 궤: 금빛
 const FORGE_TINT = { ore: new THREE.Color(1.6, 0.7, 2.4), heart: new THREE.Color(2.6, 0.5, 0.4) }; // 담금질 재료: 보랏빛 광석·붉은 심장 조각(금화 그림에 물들인다)
 const SPIKE_WARN = new THREE.Color(2.2, 0.5, 0.4);
 const gateCards = new Map<number, Card>(); // 닫힌 사슬 문 id → 판자(열리면 치운다)
-const trapCards = new Map<number, Card>(); // 놓인 덫 id → 판자(벌린 그림으로 멈춰 있다)
 let effects: Card[] = []; // 한 번 재생하고 사라지는 효과(가르기)
 let cleavesSeen = 0;
 let markSeen = 0;
@@ -453,7 +449,7 @@ export function wallVariant(x: number, z: number, n: number): number {
 }
 
 export async function loadProps() {
-  for (const s of [...Object.values(npcs), ruin, tents, raidSheet, lakeTrees, lakePlants, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, trapFx, stuckFx, ...Object.values(wiz)]) {
+  for (const s of [...Object.values(npcs), ruin, tents, raidSheet, lakeTrees, lakePlants, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
     s.tex = await loadSheet(s.url);
     s.geo = cardGeometry(s.info);
   }
@@ -630,9 +626,7 @@ export function syncEffects(world: World) {
       ? card(quakeFx, 'quake', b.x, b.z, true)
       : b.kind === 'fire' || b.kind === 'nova'
         ? card(blastFx, 'blast', b.x, b.z, false)
-        : b.kind === 'trap'
-          ? card(trapFx, 'trap', b.x, b.z, false) // 덫이 닫힌다
-          : card(wiz[b.kind as 'thunder' | 'spark' | 'ice' | 'blink' | 'heal'], b.kind, b.x, b.z, false);
+        : card(wiz[b.kind as 'thunder' | 'spark' | 'ice' | 'blink' | 'heal'], b.kind, b.x, b.z, false);
     Object.assign(c, { t: 0, glow: 1 });
     if (b.kind === 'thunder') c.mesh.scale.setScalar(1.5); // 벼락 줄기를 굵고 길게
     if (b.kind === 'slam' || b.kind === 'thunder') rumble(b.kind === 'slam' ? 0.2 : 0.12);
@@ -642,7 +636,6 @@ export function syncEffects(world: World) {
     group.add(c.mesh);
   }
   impact(slashes); // 터진 적 수만큼 멈춤·흔들림
-  syncTraps(world);
   syncWard(world); // 마나 방패(ward.ts)
   effects = effects.filter((c) => {
     if (c.t * 1000 < c.clip.ms) return true;
@@ -651,27 +644,6 @@ export function syncEffects(world: World) {
     cards.splice(cards.indexOf(c), 1);
     return false;
   });
-}
-
-// 놓인 덫: 벌린 그림(첫 프레임)으로 세워 두고, 밟혀 사라지면 치운다(닫히는 모습은 'trap' 폭발 기록으로)
-function syncTraps(world: World) {
-  const live = new Set(world.traps.map((t) => t.id));
-  for (const [id, c] of trapCards) {
-    if (live.has(id)) continue;
-    c.mesh.removeFromParent();
-    free(c);
-    trapCards.delete(id);
-    cards.splice(cards.indexOf(c), 1);
-  }
-  for (const t of world.traps) {
-    if (trapCards.has(t.id)) continue;
-    const c = card(trapFx, 'trap', t.x, t.z, false);
-    c.clip = { ...c.clip, ms: 1e9 }; // 첫 프레임에서 멈춘다
-    c.t = 0;
-    trapCards.set(t.id, c);
-    cards.push(c);
-    group.add(c.mesh);
-  }
 }
 
 // 운석(마법사): 떨어지기까지 하늘에서 거의 곧장(조금 화면 왼쪽 위 -x에서) 내려오는 큰 화염구 + 떨어질 자리의 주황 원(차오르면 떨어진다).
@@ -1062,7 +1034,6 @@ export function buildProps(world: World): THREE.Group {
   spikeCards = world.spikes.map(([x, z]) => card(ruin, 'spikes', x, z, true));
   cards.push(...spikeCards, ...world.portals.map(([x, z]) => Object.assign(card(ruin, 'portal', x - 1, z - 1, true), { glow: 1 })));
   gateCards.clear();
-  trapCards.clear();
   flames.clear();
   for (const g of world.gates) if (!g.open) gateCards.set(g.id, card(gateFx, `gate_${g.axis}`, g.x + 0.5, g.z + 0.5, false));
   cards.push(...gateCards.values());

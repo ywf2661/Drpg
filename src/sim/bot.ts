@@ -17,7 +17,7 @@ const TEMPER: SkillId[] = ['cleave', 'thrust', 'shout', 'flameEdge'];
 // 잔상 빌드: 마법사 기본 빌드의 서리 고리(dash 칸)를 잔상 남기기로. 잔상 밸런스 측정용
 const AFTER: SkillId[] = ['fireball', 'afterimage', 'lightning', 'ward'];
 // 매 빌드: 궁수 기본 빌드의 집중(throw 칸)을 덮쳐라로(봇은 throw 칸을 적이 보이면 쓴다 → 가까운 적). 매 밸런스 측정용
-const HAWK_BUILD: SkillId[] = ['pierce', 'trap', 'rain', 'swoop'];
+const HAWK_BUILD: SkillId[] = ['pierce', 'grapple', 'rain', 'swoop'];
 export type Build = 'basic' | 'iaido' | 'sword' | 'temper' | 'afterimage' | 'hawk';
 const SLOTS: Record<Build, SkillId[] | null> = { basic: null, iaido: IAIDO, sword: SWORD, temper: TEMPER, afterimage: AFTER, hawk: HAWK_BUILD };
 const LEARN = (cls: HeroClass, build: Build = 'basic'): SkillId[] => (build === 'iaido' ? IAIDO_LEARN : SLOTS[build] ?? BASIC[cls]).flatMap((id) => { const t = TREES[cls].find((t) => t.skills.includes(id))!; return t.skills.slice(0, t.skills.indexOf(id) + 1); });

@@ -4,7 +4,7 @@ import { shaft } from './ranger';
 import { hookStuck } from './abilities';
 import { hurt } from './core';
 import { CHAIN_AXE } from './rules';
-import { axeStat, BASIC, BOUNCE, bind, bonesStat, cleaveStat, createWorld, critStat, DT, HUNT, isPassive, KEY_CD, KEYS, LEAP, learn, learnBlock, newSkills, RESPEC, respec, setLevel, SPREAD, step, TIER_LEVEL, TRAP, TREES, useClass, type Command, type HeroClass, type SkillId, type World } from './world';
+import { axeStat, BASIC, BOUNCE, bind, bonesStat, cleaveStat, createWorld, critStat, DT, isPassive, KEY_CD, KEYS, LEAP, learn, learnBlock, newSkills, RESPEC, respec, setLevel, SPREAD, step, TIER_LEVEL, TREES, useClass, type Command, type HeroClass, type SkillId, type World } from './world';
 
 const run = (w: World, sec: number, cmds: Command[] = []) => {
   step(w, cmds);
@@ -249,17 +249,13 @@ test('마법사: 연쇄 번개는 이어서 튀고, 정전기는 마력탄을 �
   expect(lost(t)).toBeGreaterThan(0);
 });
 
-test('궁수: 세 갈래는 셋(5단계 다섯), 밀쳐내기 사격은 벽에 박아 기절, 치명은 화살을 2배로', () => {
+test('궁수: 세 갈래는 셋(5단계 다섯), 치명은 화살을 2배로', () => {
   const s = make(['H....'], 'ranger', { spread: 1 }, 'spread');
   step(s, [{ type: 'skill', x: 4, z: 0.5 }]);
   expect(s.shots).toHaveLength(3);
   const s5 = make(['H....'], 'ranger', { spread: 5 }, 'spread');
   step(s5, [{ type: 'skill', x: 4, z: 0.5 }]);
   expect(s5.shots).toHaveLength(SPREAD.max);
-  const p = make(['H.a.#'], 'ranger', { push: 1 }, 'push');
-  p.entities[1].stunT = 0;
-  run(p, 0.5, [{ type: 'skill', x: 4, z: 0.5 }]);
-  expect(p.entities[1].stunT).toBeGreaterThan(0.5);
   const c = make(['H...m'], 'ranger', { crit: 5 });
   expect(critStat(c).chance).toBeCloseTo(0.3);
   for (let i = 0; i < 100; i++) shaft(c, c.entities[0], c.entities[1]);
@@ -273,19 +269,7 @@ test('궁수: 세 갈래는 셋(5단계 다섯), 밀쳐내기 사격은 벽에 �
   expect(rng).not.toBe(plain.rng);
 });
 
-test('궁수: 덫 숙련은 하나 더·주변 피해, 사냥터는 개수 제한 없이 둥글게, 불화살은 불, 폭우는 더 내리고, 화살 폭풍은 여러 곳', () => {
-  const t = make(['H.......'], 'ranger', { snare: 1 });
-  for (let i = 0; i < 4; i++) {
-    t.dashCd = 0;
-    step(t, [{ type: 'dash', x: 1.5 + i, z: 0.5 }]);
-  }
-  expect(t.traps).toHaveLength(TRAP.max + 1);
-  const h = make(['.........', '.........', '....H....', '.........', '.........'], 'ranger', { hunt: 1 }, 'hunt');
-  step(h, [{ type: 'skill' }]);
-  expect(h.traps.filter((x) => x.keep)).toHaveLength(HUNT.count);
-  h.dashCd = 0;
-  for (let i = 0; i < 3; i++) (h.dashCd = 0), step(h, [{ type: 'dash', x: 4.5, z: 2.5 }]);
-  expect(h.traps.filter((x) => x.keep)).toHaveLength(HUNT.count); // 덫 개수 제한이 사냥터 덫을 지우지 않는다
+test('궁수: 불화살은 불, 폭우는 더 내리고, 화살 폭풍은 여러 곳', () => {
   const f = make(['H...m'], 'ranger', { fireRain: 1 }, 'fireRain');
   run(f, 1, [{ type: 'skill', x: 4.5, z: 0.5 }]);
   expect(f.fires).toHaveLength(1);

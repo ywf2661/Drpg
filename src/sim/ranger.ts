@@ -1,9 +1,9 @@
-// 궁수 스킬: 화살(평타), 사격(관통 사격·세 갈래·치명·집중), 사냥(덫·밀쳐내기 사격·덫 숙련·사냥터), 하늘(화살비·불화살·폭우·화살 폭풍). 스페이스는 기사 구르기.
+// 궁수 스킬: 화살(평타), 사격(관통 사격·세 갈래·치명·집중), 곡예(갈고리 화살·공중제비 사격·기세·숨 멈춤), 하늘(화살비·불화살·폭우·화살 폭풍). 스페이스는 기사 구르기.
 // 스킬은 쓰이면 재사용 대기(초)를, 쓰지 못했으면 0을 돌려준다. 명사수는 core의 hurt. 떨어지는 화살비·운석(tickVolleys)은 직업과 무관하게 돈다
 import { walkable } from './path';
-import { LEGEND2, STORM_BOW, ARROW_STORM, CRIT, DOWNPOUR, DT, FIRE_RAIN, FOCUS, HUNT, KNOCK, PIERCE, PUSH, RAIN, RANGER, SNARE, SPREAD, TRAIL, TRAP, type Entity, type Shot, type World } from './rules';
+import { LEGEND2, STORM_BOW, ARROW_STORM, CRIT, DOWNPOUR, DT, FIRE_RAIN, FOCUS, KNOCK, PIERCE, RAIN, RANGER, SPREAD, TRAIL, type Entity, type Shot, type World } from './rules';
 import { attackInterval, hasUnique, cdExt, ext, hurt, knock, mastered, rand, rank, roll, skillHit, syn } from './core';
-import { aimDir, blast, foes, nearest, spot, stun } from './wizard';
+import { aimDir, blast, foes, spot } from './wizard';
 import { assist } from './hawk';
 
 // 스킬 단계별 수치(1단계 = 기본값). 피해 배율에는 시너지가 붙는다
@@ -11,15 +11,6 @@ export const pierceStat = (w: World) => ({ cd: PIERCE.cd - 0.3 * cdExt(w, 'pierc
 export const spreadStat = (w: World) => ({ cd: SPREAD.cd - 0.3 * cdExt(w, 'spread'), count: mastered(w, 'spread') ? SPREAD.max : 3, mult: (SPREAD.mult + 0.2 * ext(w, 'spread')) * syn(w, 'spread') });
 export const critStat = (w: World) => ({ chance: CRIT.chance * rank(w, 'crit') });
 export const focusStat = (w: World) => ({ cd: FOCUS.cd - cdExt(w, 'focus'), time: FOCUS.time + 0.5 * ext(w, 'focus') });
-export const trapStat = (w: World) => ({
-  cd: TRAP.cd - 0.5 * cdExt(w, 'trap'),
-  hold: (TRAP.hold + 0.2 * ext(w, 'trap')) * (1 + SNARE.hold * rank(w, 'snare')),
-  max: TRAP.max + (rank(w, 'snare') ? 1 : 0),
-  mult: TRAP.mult * syn(w, 'trap'),
-});
-export const pushStat = (w: World) => ({ cd: PUSH.cd - 0.3 * cdExt(w, 'push'), mult: (PUSH.mult + 0.2 * ext(w, 'push')) * syn(w, 'push') });
-export const snareStat = (w: World) => ({ blast: SNARE.blast + 0.1 * ext(w, 'snare') });
-export const huntStat = (w: World) => ({ cd: HUNT.cd - 0.5 * cdExt(w, 'hunt'), count: HUNT.count + ext(w, 'hunt'), mult: (HUNT.mult + 0.2 * ext(w, 'hunt')) * syn(w, 'hunt') });
 export const rainStat = (w: World) => ({
   cd: RAIN.cd - 0.5 * cdExt(w, 'rain'),
   radius: (RAIN.radius + 0.15 * ext(w, 'rain')) * (mastered(w, 'rain') ? RAIN.big : 1),
@@ -83,7 +74,7 @@ function storm(w: World, hero: Entity, t: Entity, dmg: number) {
 }
 
 // 비행 중인 화살(fly가 부른다): 처음 닿는 몬스터에게 피해. 계속 날아가면 true
-// 관통 사격·뼈 창은 맞은 적마다 한 번씩 피해·밀어냄을 주며 꿰뚫고 지나간다(밀쳐내기 사격: 멀리 밀고, 벽에 닿으면 기절)
+// 관통 사격·뼈 창은 맞은 적마다 한 번씩 피해·밀어냄을 주며 꿰뚫고 지나간다
 export function arrowHit(w: World, hero: Entity, s: Shot): boolean {
   const hit = (s.hit ??= []);
   const t = foes(w, hero).find((e) => !hit.includes(e.id) && Math.hypot(e.x - s.x, e.z - s.z) <= (s.kind === 'pierce' ? PIERCE.hit : RANGER.hit));
@@ -97,8 +88,7 @@ export function arrowHit(w: World, hero: Entity, s: Shot): boolean {
   skillHit(w, t, s.dmg);
   storm(w, hero, t, s.dmg);
   assist(w, t); // 협공(매)
-  knock(w, t, s.dx, s.dz, s.push ? PUSH.dist : KNOCK.axe);
-  if (s.push && !walkable(w.grid, Math.floor(t.x + s.dx * 0.5), Math.floor(t.z + s.dz * 0.5))) stun(t, PUSH.stun);
+  knock(w, t, s.dx, s.dz, KNOCK.axe);
   return true;
 }
 
@@ -126,61 +116,6 @@ export function spreadShot(w: World, hero: Entity, x?: number, z?: number): numb
   const st = spreadStat(w);
   volley(w, hero, st.mult, Array.from({ length: st.count }, (_, k) => (k - (st.count - 1) / 2) * SPREAD.angle), {}, x, z);
   return st.cd;
-}
-
-// 밀쳐내기 사격: 맞은 적을 멀리 밀어내는 꿰뚫는 화살. 벽에 부딪히면 기절
-export function pushShot(w: World, hero: Entity, x?: number, z?: number): number {
-  const st = pushStat(w);
-  volley(w, hero, st.mult, [0], { push: true }, x, z);
-  return st.cd;
-}
-
-// 덫: 조준점(사거리로 당김) → 가까운 적 → 발밑에 놓는다. 걸을 수 없는 곳이면 발밑. 최대 개수를 넘으면 오래된 것부터 없앤다(사냥터 덫은 세지 않는다)
-export function trap(w: World, hero: Entity, x?: number, z?: number): number {
-  const st = trapStat(w);
-  const near = nearest(w, hero, TRAP.range);
-  let [tx, tz] = x !== undefined && z !== undefined ? [x, z] : near ? [near.x, near.z] : [hero.x, hero.z];
-  const d = Math.hypot(tx - hero.x, tz - hero.z);
-  if (d > TRAP.range) [tx, tz] = [hero.x + ((tx - hero.x) * TRAP.range) / d, hero.z + ((tz - hero.z) * TRAP.range) / d];
-  if (!walkable(w.grid, Math.floor(tx), Math.floor(tz))) [tx, tz] = [hero.x, hero.z];
-  w.traps.push({ id: w.nextItem++, x: tx, z: tz, mult: st.mult });
-  const old = w.traps.filter((t) => !t.keep).slice(0, -st.max);
-  w.traps = w.traps.filter((t) => !old.includes(t));
-  w.casts++;
-  return st.cd;
-}
-
-// 사냥터: 지점(없으면 발밑) 둘레에 덫을 둥글게 한꺼번에 깐다
-export function hunt(w: World, hero: Entity, x?: number, z?: number): number {
-  const [cx, cz] = spot(w, hero, HUNT.range, x, z) ?? [hero.x, hero.z];
-  const st = huntStat(w);
-  for (let k = 0; k < st.count; k++) {
-    const a = (k / st.count) * Math.PI * 2;
-    const [tx, tz] = [cx + Math.sin(a) * HUNT.ring, cz + Math.cos(a) * HUNT.ring];
-    if (walkable(w.grid, Math.floor(tx), Math.floor(tz))) w.traps.push({ id: w.nextItem++, x: tx, z: tz, mult: st.mult, keep: true });
-  }
-  w.casts++;
-  return st.cd;
-}
-
-// 덫 한 틱: 적이 밟으면 피해 + 묶임(보스·해골 왕은 피해만). 덫 숙련(사냥 패시브)은 주변 적도 피해, 덫 5단계는 주변 적도 묶는다
-export function tickTraps(w: World, hero: Entity) {
-  w.traps = w.traps.filter((t) => {
-    const prey = foes(w, hero).find((e) => Math.hypot(e.x - t.x, e.z - t.z) <= TRAP.trigger);
-    if (!prey) return true;
-    const st = trapStat(w);
-    const dmg = Math.round(roll(w, hero) * t.mult);
-    const around = rank(w, 'snare') ? Math.round(dmg * snareStat(w).blast) : 0;
-    blast(w, 'trap', t.x, t.z);
-    for (const e of foes(w, hero)) {
-      const near = e !== prey && Math.hypot(e.x - t.x, e.z - t.z) <= TRAP.radius;
-      if (e === prey) skillHit(w, e, dmg);
-      else if (near && around) skillHit(w, e, around);
-      const big = e.kind === 'boss' || e.kind === 'king'; // 보스·해골 왕은 덫을 부수고 지나간다(묶이지 않는다)
-      if (!big && (e === prey || (near && mastered(w, 'trap')))) stun(e, st.hold);
-    }
-    return false;
-  });
 }
 
 // 화살비·불화살: 지점(사거리로 당김), 없으면 가까운 적에게 RAIN.delay초 뒤 떨어진다. 폭우(하늘 패시브)면 몇 번 더 약하게

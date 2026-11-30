@@ -1,4 +1,4 @@
-// 궁수: 화살(원거리 평타), 명사수, 관통 사격·덫·화살비·집중, 구르기
+// 궁수: 화살(원거리 평타), 명사수, 관통 사격·화살비·집중, 구르기
 import { expect, test } from 'vitest';
 import { gearName } from '../render/labels';
 import { attackInterval, createWorld, DT, FOCUS, heroMax, RAIN, RANGER, setLevel, step, useClass, type Command, type World } from './world';
@@ -52,15 +52,6 @@ test('관통 사격: 일렬의 적 셋을 모두 맞히고 재사용 대기가 �
   expect(w.skillCd).toBeGreaterThan(0);
 });
 
-test('밀쳐내기 사격: 벽에 밀어붙인 적은 기절한다', () => {
-  const w = ranger(['H..m#', '.....']);
-  const m = w.entities[1];
-  Object.assign(w, { ranks: { ...w.ranks, push: 3 }, keys: { ...w.keys, cleave: 'push' } });
-  m.hp = m.maxHp = 1000;
-  run(w, 20, [{ type: 'skill', x: 4.5, z: 0.5 }]);
-  expect(m.stunT).toBeGreaterThan(1);
-});
-
 test('세 갈래', () => {
   const w = ranger(['H.......']);
   Object.assign(w, { ranks: { ...w.ranks, spread: 3 }, keys: { ...w.keys, cleave: 'spread' } });
@@ -81,59 +72,6 @@ test('관통 사격이 사슬 문을 연다', () => {
   const w = ranger(['H..D..', '######']);
   run(w, 30, [{ type: 'skill', x: 5.5, z: 0.5 }]);
   expect(w.gates[0].open).toBe(true);
-});
-
-test('덫: 밟은 적이 피해를 입고 묶이고, 덫은 사라진다', () => {
-  const w = ranger(['H......m', '........']);
-  const m = w.entities[1];
-  run(w, 1, [{ type: 'dash', x: 3.5, z: 0.5 }]);
-  expect(w.traps.length).toBe(1);
-  expect(w.dashCd).toBeGreaterThan(0);
-  let caught = false;
-  for (let i = 0; i < 200 && !caught; i++) {
-    step(w, []);
-    caught = m.stunT > 0;
-  }
-  expect(caught).toBe(true);
-  expect(m.hp).toBeLessThan(m.maxHp);
-  expect(w.traps.length).toBe(0);
-});
-
-test('덫은 최대 2개, 넘으면 오래된 것부터 사라진다', () => {
-  const w = ranger(['H.......']);
-  for (const x of [2.5, 3.5, 4.5]) {
-    w.dashCd = 0;
-    step(w, [{ type: 'dash', x, z: 0.5 }]);
-  }
-  expect(w.traps.map((t) => t.x)).toEqual([3.5, 4.5]);
-});
-
-test('덫 5단계: 밟은 적 주변의 적도 묶인다(1단계는 밟은 적만)', () => {
-  for (const rank of [1, 5]) {
-    const w = ranger(['H...mm..', '........']);
-    const [, a, b] = w.entities;
-    w.ranks.trap = rank;
-    run(w, 2, [{ type: 'dash', x: a.x, z: a.z }]);
-    expect(a.stunT).toBeGreaterThan(0);
-    expect(b.stunT > 0).toBe(rank === 5);
-  }
-});
-
-test('덫 숙련(패시브): 주변 적도 피해를 입는다', () => {
-  const w = ranger(['H...mm..', '........']);
-  const [, a, b] = w.entities;
-  Object.assign(w, { ranks: { ...w.ranks, trap: 3, snare: 1 } });
-  run(w, 2, [{ type: 'dash', x: a.x, z: a.z }]);
-  expect(b.hp).toBeLessThan(b.maxHp);
-});
-
-test('덫은 주인공을 묶지 않는다, 새 층에는 덫이 없다', () => {
-  const w = ranger(['H.......']);
-  const hero = w.entities[0];
-  run(w, 5, [{ type: 'dash', x: hero.x, z: hero.z }]);
-  expect(hero.stunT).toBe(0);
-  expect(w.traps.length).toBe(1);
-  expect(ranger(['H']).traps).toEqual([]);
 });
 
 test('화살비: 조준한 원 안의 적만, delay 뒤에 맞는다', () => {
@@ -218,13 +156,3 @@ test('궁수의 스페이스는 구르기', () => {
   expect(w.rollCd).toBeGreaterThan(0);
 });
 
-test('보스·해골 왕은 덫에 묶이지 않고 피해만 입는다(5단계 주변 묶기도)', () => {
-  for (const map of [['H...M...', '........'], ['H...K...', '........']]) {
-    const w = ranger(map);
-    const big = w.entities[1];
-    w.ranks.trap = 5;
-    run(w, 2, [{ type: 'dash', x: big.x, z: big.z }]);
-    expect(big.hp).toBeLessThan(big.maxHp);
-    expect(big.stunT).toBe(0);
-  }
-});

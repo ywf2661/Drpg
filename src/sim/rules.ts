@@ -10,7 +10,7 @@ export type HeroClass = 'knight' | 'wizard' | 'ranger' | 'necromancer';
 export type SkillId =
   | 'cleave' | 'thrust' | 'form' | 'resolve' | 'greatsword' | 'dash' | 'shout' | 'trail' | 'leap' | 'throw' | 'bounce' | 'axes' | 'chainAxe'
   | 'fireball' | 'firefield' | 'embers' | 'comet' | 'frost' | 'ward' | 'frostArmor' | 'blizzard' | 'lightning' | 'chain' | 'static' | 'tempest'
-  | 'pierce' | 'spread' | 'crit' | 'focus' | 'trap' | 'push' | 'snare' | 'hunt' | 'rain' | 'fireRain' | 'downpour' | 'arrowStorm'
+  | 'pierce' | 'spread' | 'crit' | 'focus' | 'grapple' | 'flip' | 'momentum' | 'breath' | 'rain' | 'fireRain' | 'downpour' | 'arrowStorm'
   | 'bones' | 'giant' | 'boneMastery' | 'lord' | 'curse' | 'plague' | 'curseMastery' | 'corpseBlast' | 'spear' | 'boneArmor' | 'drain' | 'prison'
   | 'mark' | 'graze' | 'echo' | 'flash'
   | 'flameEdge' | 'frostEdge' | 'reforge' | 'unleash'
@@ -34,7 +34,7 @@ export const TREES: Record<HeroClass, Tab[]> = {
   ],
   ranger: [
     { name: '사격', skills: ['pierce', 'spread', 'crit', 'focus'] },
-    { name: '사냥', skills: ['trap', 'push', 'snare', 'hunt'] },
+    { name: '곡예', skills: ['grapple', 'flip', 'momentum', 'breath'] },
     { name: '하늘', skills: ['rain', 'fireRain', 'downpour', 'arrowStorm'] },
     { name: '매', skills: ['swoop', 'ride', 'assist', 'flock'] },
   ],
@@ -299,7 +299,7 @@ export const SPIKE = { period: 3, warn: 1, up: 0.8, dmg: 5 };
 // 날아가는 화살. (dx, dz) 단위 방향, dmg는 쏠 때 굴린 값, left는 남은 비행 거리(m)
 // hit: 관통 도끼(5단계)·관통 화염구가 이미 맞힌 적 id
 // 주인공 것(몬스터만 맞음): axe = 도끼, bolt = 마법사 마력탄(평타), fireball = 마법사 화염구
-export type Shot = { id: number; x: number; z: number; dx: number; dz: number; dmg: number; left: number; kind: 'arrow' | 'fire' | 'axe' | 'bolt' | 'fireball' | 'shaft' | 'pierce' | 'hook'; drag?: number; stuck?: number; hit?: number[]; bounce?: number; through?: boolean; push?: boolean; wait?: number; back?: boolean; pull?: boolean; small?: boolean; ricochet?: boolean; scale?: number }; // back: 돌아오는 도끼날로 되돌아오는 중, small: 쪼개진 작은 화염구, scale: 잔상이 쏜 것(터지며 생기는 잔불에 곱한다), ricochet: 매의 눈 두건으로 이미 튕김 // bounce: 남은 튕김(튕기는 도끼), through: 맞혀도 계속 난다(도끼 5단계), push: 밀쳐내기 사격, wait: 이 시간(초) 동안 주인공 자리에서 기다렸다 난다. shaft = 궁수 화살, pierce = 관통 사격·뼈 창, hook = 사슬 가르기의 사슬 도끼(drag: 끌고 오는 적 id, back: 되감는 중, stuck: 거대적에 박혀 빠지기까지 남은 초, pull: 주인공이 사슬을 당겨 그 적에게 날아가는 중)
+export type Shot = { id: number; x: number; z: number; dx: number; dz: number; dmg: number; left: number; kind: 'arrow' | 'fire' | 'axe' | 'bolt' | 'fireball' | 'shaft' | 'pierce' | 'hook'; drag?: number; stuck?: number; hit?: number[]; bounce?: number; through?: boolean; wait?: number; back?: boolean; pull?: boolean; small?: boolean; ricochet?: boolean; scale?: number }; // back: 돌아오는 도끼날로 되돌아오는 중, small: 쪼개진 작은 화염구, scale: 잔상이 쏜 것(터지며 생기는 잔불에 곱한다), ricochet: 매의 눈 두건으로 이미 튕김 // bounce: 남은 튕김(튕기는 도끼), through: 맞혀도 계속 난다(도끼 5단계), wait: 이 시간(초) 동안 주인공 자리에서 기다렸다 난다. shaft = 궁수 화살, pierce = 관통 사격·뼈 창, hook = 사슬 가르기의 사슬 도끼(drag: 끌고 오는 적 id, back: 되감는 중, stuck: 거대적에 박혀 빠지기까지 남은 초, pull: 주인공이 사슬을 당겨 그 적에게 날아가는 중)
 
 // 스킬 연계 기록(렌더용 글자). counter = 받아치기, stunned = 약점, reset = 돌진 → 가르기 준비. age초 뒤 지운다
 export type Combo = { id: number; x: number; z: number; kind: 'counter' | 'stunned' | 'back' | 'reset' | 'dodge' | 'ward'; age: number }; // ward = 빛 고리에 막힘(성기사) // back = 공포로 도망치는 적
@@ -312,7 +312,7 @@ export type Fire = { id: number; x0: number; z0: number; x1: number; z1: number;
 // slam = 전사 내려찍기가 떨어진 자리, 나머지는 마법사: thunder 낙뢰, spark 연쇄 번개, frost 서리 고리(시전자), ice 얼어붙은 적, blink 순간이동, heal 치유, nova 방패 폭발
 // 벼림 강화 효과를 받은 적 하나(연출용, 저장하지 않는다). dmg = 불로 실제 줄어든 체력, freeze = 이번에 얼었는지
 export type EdgeHit = { id: number; ent: number; x: number; z: number; kind: 'flame' | 'frost' | 'both'; dmg: number; freeze: boolean; age: number };
-export type Blast = { id: number; x: number; z: number; r?: number; age: number; n?: number; fx?: number; fz?: number; kind: 'slash' | 'fire' | 'slam' | 'thunder' | 'spark' | 'frost' | 'ice' | 'blink' | 'heal' | 'nova' | 'trap' | 'rain' | 'curse' | 'feather' }; // feather = 매가 덮친 자리(깃털 조각). fx·fz: 번개가 튀어 온 자리(천둥새의 장궁, 렌더가 줄기를 그린다)
+export type Blast = { id: number; x: number; z: number; r?: number; age: number; n?: number; fx?: number; fz?: number; kind: 'slash' | 'fire' | 'slam' | 'thunder' | 'spark' | 'frost' | 'ice' | 'blink' | 'heal' | 'nova' | 'rain' | 'curse' | 'feather' }; // feather = 매가 덮친 자리(깃털 조각). fx·fz: 번개가 튀어 온 자리(천둥새의 장궁, 렌더가 줄기를 그린다)
 
 // 바닥의 위험 구역(예고 공격). t초 뒤 반경 r 안의 주인공에게 dmg. total = 처음의 t(렌더 진행도).
 // owner: 예고 자세를 유지해야 하는 몬스터 id(끊기면 구역도 사라진다), -1 = 이미 떨어지는 중(못 끊음)
@@ -454,7 +454,6 @@ export type World = {
   wardT: number; // 마나 방패 남은 시간(초)
   wardBroke: boolean; // 이번 틱에 방패가 깨졌다(5단계 폭발)
   storm: { x: number; z: number; t: number; r: number; mult: number }[]; // 천둥 폭풍: t초 뒤 떨어질 벼락(반경 r 안 적에게 굴림 × mult, 잠깐 기절)
-  traps: { id: number; x: number; z: number; mult: number; keep?: boolean }[]; // 궁수가 놓은 덫(오래된 것부터). keep = 사냥터 덫(개수 제한에 세지 않는다)
   focusT: number; // 궁수 집중 남은 시간(초)
   allies: Ally[]; // 강령술사의 해골 병사(entities 밖, id는 음수. 몬스터가 노리고 때린다)
   curses: { id: number; x: number; z: number; r: number; t: number; acc: number; amp: number; plague: number }[]; // 표식·역병 구역(t초 남음). amp = 받는 피해 증가(0 = 역병, 소환수가 노리지 않는다), plague = 0.5초마다 피해 배율, acc = 그 누적
@@ -1019,16 +1018,17 @@ export type Memo = { id: SkillId; x: number; z: number; ax?: number; az?: number
 export const RANGER = { range: 7.5, speed: 14, flight: 9, hit: 0.4, far: 5, farMult: 1.25 };
 // 관통 사격(사격 1): 재사용, 배율, 속도, 비행 거리, 맞는 반경, 5단계 두 번째 화살 대기(초), 자동 조준 거리. 뼈 창도 같은 화살로 난다
 export const PIERCE = { cd: 5, mult: 1.8, speed: 16, flight: 10, hit: 0.5, wait: 0.15, aim: 9 };
-// 세 갈래(사격 2): 재사용, 배율, 벌어지는 각도(라디안), 5단계 화살 수. 밀쳐내기 사격(사냥 2): 재사용, 배율, 미는 거리, 벽에 부딪힌 기절
+// 세 갈래(사격 2): 재사용, 배율, 벌어지는 각도(라디안), 5단계 화살 수
 export const SPREAD = { cd: 6, mult: 1.2, angle: 0.25, max: 5 };
-export const PUSH = { cd: 6, mult: 1, dist: 1.2, stun: 1.5 };
 export const CRIT = { chance: 0.06 }; // 치명(사격 패시브): 단계마다 화살이 2배 피해일 확률
-// 덫(사냥 1): 재사용, 놓는 사거리, 밟는 반경, 묶는 시간, 배율, 최대 개수, 5단계(주변도 묶음)·덫 숙련 폭발 범위
-export const TRAP = { cd: 6, range: 6, trigger: 0.6, hold: 1.5, mult: 1.2, max: 2, radius: 1.8 };
-// 덫 숙련(사냥 패시브): 덫 하나 더, 묶는 시간 단계마다 +10%, 닫힐 때 TRAP.radius 안 적에게 덫 피해 × (blast + 0.1 × (단계 − 1))
-export const SNARE = { hold: 0.1, blast: 0.5 };
-// 사냥터(사냥 궁극): 재사용, 사거리, 덫 수, 둥글게 까는 반경, 덫 배율
-export const HUNT = { cd: 14, range: 6, count: 6, ring: 2, mult: 1.2 };
+// 갈고리 화살(곡예 1): 재사용, 사거리, 갈고리 속도, 끌려가는 속도, 작은 적 되감는 속도, 앞에 놓는 거리(m), 걷어차기 배율, 기절(초), 걷어찬 뒤 튕겨 나오는 거리
+export const GRAPPLE = { cd: 5, range: 9, hook: 32, speed: 18, back: 24, hold: 1, mult: 1.2, stun: 1, bounce: 1.5 };
+// 공중제비 사격(곡예 2): 재사용, 물러나는 거리, 떠난 자리 반경, 배율, 화살 수(그림), 떨어지기까지(초)
+export const FLIP = { cd: 6, dist: 3, radius: 1.8, mult: 1, arrows: 5, delay: 0.15 };
+// 기세(곡예 패시브): 착지 뒤 time + step × (단계 − 1)초 동안 화살이 반드시 치명, speed배 빠르게
+export const MOMENTUM = { time: 0.8, step: 0.1, speed: 1.3 };
+// 숨 멈춤(곡예 궁극): 재사용, 시간, 5단계 더하는 시간, 세상이 흐르는 배율
+export const BREATH = { cd: 18, time: 3, master: 0.5, scale: 0.04 };
 // 화살비(하늘 1): 재사용, 사거리, 반경, 떨어지기까지(초), 배율, 5단계 반경 배수
 export const RAIN = { cd: 8, range: 8, radius: 1.8, delay: 0.6, mult: 1.6, big: 1.3 };
 // 불화살(하늘 2): 재사용, 배율. 폭우(하늘 패시브): 화살비가 ceil(단계 / 2)번 더 every초마다, 한 번에 mult배

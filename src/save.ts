@@ -131,8 +131,8 @@ export function decodeSave(text: string | null): Run | null {
   let d: Record<string, unknown>;
   try {
     // 고쳐 짜며 바뀐 스킬 이름(단계·칸·장비 옵션·룬 어디에 있든): 납도 → 스쳐 베기, 검의 기억 → 칼의 여운, 회오리·내리베기 → 찌르기, 시체 폭발 → 기사의 검식,
-    // 처형·거인의 칼(검술 궁극) → 결단의 일격. 거인의 칼은 이제 전설 스킬이라 칸에 끼운 이름("shout":"greatsword")은 그대로 둔다(전설 칸은 읽을 때 비운다)
-    d = JSON.parse(text.replace(/"sheathe"/g, '"graze"').replace(/"memory"/g, '"echo"').replace(/"(whirl|downcut)(?=["+])/g, '"thrust').replace(/"burst(?=["+])/g, '"form').replace(/"execute(?=["+])/g, '"resolve').replace(/"greatsword(?=":|\+)/g, '"resolve').replace(/"skill":"greatsword"/g, '"skill":"resolve"'));
+    // 처형·거인의 칼(검술 궁극) → 결단의 일격. 궁수 사냥 탭 → 곡예 탭: 덫 → 갈고리 화살, 밀쳐내기 사격 → 공중제비 사격, 덫 숙련 → 기세, 사냥터 → 숨 멈춤. 거인의 칼은 이제 전설 스킬이라 칸에 끼운 이름("shout":"greatsword")은 그대로 둔다(전설 칸은 읽을 때 비운다)
+    d = JSON.parse(text.replace(/"sheathe"/g, '"graze"').replace(/"memory"/g, '"echo"').replace(/"(whirl|downcut)(?=["+])/g, '"thrust').replace(/"burst(?=["+])/g, '"form').replace(/"trap(?=["+])/g, '"grapple').replace(/"push(?=["+])/g, '"flip').replace(/"snare(?=["+])/g, '"momentum').replace(/"hunt(?=["+])/g, '"breath').replace(/"execute(?=["+])/g, '"resolve').replace(/"greatsword(?=":|\+)/g, '"resolve').replace(/"skill":"greatsword"/g, '"skill":"resolve"'));
   } catch {
     return null;
   }

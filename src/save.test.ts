@@ -113,9 +113,21 @@ test('도끼 폭풍 저장: 단계는 사슬 도끼로 옮기고, 끼워 둔 칸
 });
 
 test('궁수 저장도 직업을 그대로 되읽고, 다른 직업의 스킬이 든 저장은 버린다', () => {
-  const ranger = { ...run, runes: { gale: 1 }, cls: 'ranger' as const, ranks: { pierce: 2, trap: 1 }, keys: { cleave: 'pierce' as const, dash: 'trap' as const, shout: null, throw: null } };
+  const ranger = { ...run, runes: { gale: 1 }, cls: 'ranger' as const, ranks: { pierce: 2, grapple: 1 }, keys: { cleave: 'pierce' as const, dash: 'grapple' as const, shout: null, throw: null } };
   expect(decodeSave(encodeSave(ranger))?.cls).toBe('ranger');
   expect(decodeSave(encodeSave({ ...run, cls: 'ranger' }))).toBeNull(); // 마법사 스킬
+});
+
+test('사냥 탭을 배운 옛 저장은 곡예 탭으로 옮겨진다', () => {
+  const old = { ...run, runes: {}, cls: 'ranger' as const, ranks: { pierce: 2, trap: 3, push: 1, snare: 2, hunt: 1 }, keys: { cleave: 'pierce', dash: 'trap', shout: 'push', throw: 'hunt' } };
+  const got = decodeSave(encodeSave(old as never));
+  expect(got?.ranks).toEqual({ pierce: 2, grapple: 3, flip: 1, momentum: 2, breath: 1 });
+  expect(got?.keys).toEqual({ cleave: 'pierce', dash: 'grapple', shout: 'flip', throw: 'breath' });
+});
+
+test('곡예 이름 바꾸기가 정예 사냥꾼(hunter…) 장비 이름을 건드리지 않는다', () => {
+  const old = { ...run, runes: {}, cls: 'ranger' as const, ranks: { pierce: 1 }, keys: { cleave: 'pierce', dash: null, shout: null, throw: null }, mods: { ...run.mods, boots: [{ kind: 'unique', value: 0, u: 'hunterBoots' }] } };
+  expect(decodeSave(encodeSave(old as never))?.mods.boots).toEqual([{ kind: 'unique', value: 0, u: 'hunterBoots' }]);
 });
 
 test('지역·들어온 가장자리: 이상하면 무시', () => {
