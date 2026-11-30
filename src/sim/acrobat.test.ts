@@ -347,3 +347,12 @@ test('봇(궁수 기본): 붙은 적이 있으면 그 반대쪽으로, 보스에
   const go = think(b, true, false).find((c) => c.type === 'dash');
   expect(go && 'x' in go && go.x! > hero(b).x).toBe(true);
 });
+
+test('갈고리: 물 건너 큰 적에게 날아가다 물 앞에서 막히면 걷어차지 못한다', () => {
+  const w = ranger(['H..uuuu.M..']);
+  const boss = w.entities[1];
+  still(w);
+  run(w, 1, [{ type: 'dash', x: boss.x, z: boss.z }]);
+  run(w, 90);
+  expect(boss.hp).toBe(boss.maxHp);
+});

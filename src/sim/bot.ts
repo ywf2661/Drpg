@@ -111,8 +111,9 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
     const big = foes.find((e) => (e.kind === 'boss' || e.kind === 'king') && d(e.x, e.z) < 8);
     const close = foes.find((e) => d(e.x, e.z) < 4);
     if (skills && t && ready('cleave')) cmds.push({ type: 'skill', x: t.x, z: t.z });
-    if (skills && big && ready('dash') && d(big.x, big.z) > 3) cmds.push({ type: 'dash', x: big.x, z: big.z }); // 갈고리 화살: 보스에겐 날아가 걷어차 기절
-    else if (skills && close && ready('dash')) {
+    const hook = skills && ready('dash');
+    if (hook && !w.fm && big && d(big.x, big.z) > 3) cmds.push({ type: 'dash', x: big.x, z: big.z }); // 갈고리 화살: 보스에겐 날아가 걷어차 기절(물 위 결전에선 안 한다 — 배로 날아가 물가에 막힌다)
+    else if (hook && close) {
       // 갈고리 화살: 붙은 적의 반대쪽으로 쏴 벽·기둥까지 날아가 거리를 벌린다
       const dd = d(close.x, close.z) || 1;
       cmds.push({ type: 'dash', x: hero.x + ((hero.x - close.x) / dd) * GRAPPLE.range, z: hero.z + ((hero.z - close.z) / dd) * GRAPPLE.range });

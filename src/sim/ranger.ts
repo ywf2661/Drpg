@@ -206,7 +206,7 @@ export function landed(w: World, hero: Entity) {
   }
   const t = w.kick !== null ? w.entities[w.kick] : undefined;
   w.kick = null;
-  if (t && t.state !== 'dead') {
+  if (t && t.state !== 'dead' && Math.hypot(t.x - hero.x, t.z - hero.z) <= GRAPPLE.hold + 0.6) { // 물·벽에 막혀 못 닿았으면 차지 못한다
     skillHit(w, t, Math.round(roll(w, hero) * grappleStat(w).mult));
     stun(t, GRAPPLE.stun);
     const d = Math.hypot(hero.x - t.x, hero.z - t.z) || 1;
