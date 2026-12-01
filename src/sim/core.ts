@@ -1,7 +1,7 @@
 // 공용 전투·이동 도구: 난수, 거리·시야, 데미지·피해·드롭, 레벨, 걷기. world·abilities가 함께 쓴다.
 import { SMITH, smithTake } from './blacksmith';
 import { findPath, seeThrough, walkable, type Cell, type Grid } from './path';
-import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BONES, BOUNCE,  DRAIN, FOCUS, FROST_ARMOR, KEY_CD, KEYS, PLATE, UNBOWED, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WARD, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
+import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BONES, BOUNCE,  DRAIN, FOCUS, FROST_ARMOR, KEY_CD, KEYS, PLATE, UNBOWED, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WARD, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, act3Land, LEGEND3, RAID_OWNER, LANTERN_SKINS, type RaidOwner, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
 import { HORSE, warded } from './sanctum';
 import { MINE } from './rules';
 import { edgeFall } from './mine';
@@ -422,8 +422,9 @@ export function quality(it: { affixes: Affix[] }): number {
 export function rollUnique(w: World, x: number, z: number, tier: number): Item {
   const pick = <T>(list: T[]) => list[Math.floor(rand(w) * list.length)];
   let u: UniqueId;
+  if (act3Land(w.land)) return rollAct3(w, null, x, z, tier); // 왕도: 3막 풀만(세트 없음)
   const act2 = act2Land(w.land);
-  const pool = UNIQUE_LIST.filter((id) => !UNIQUES[id].only && !!UNIQUES[id].act2 === act2); // 정해진 보스만 떨구는 것은 빼고, 그 막의 것만
+  const pool = UNIQUE_LIST.filter((id) => !UNIQUES[id].only && !UNIQUES[id].act3 && !!UNIQUES[id].act2 === act2); // 정해진 보스만 떨구는 것은 빼고, 그 막의 것만
   const sets = pool.filter((id) => UNIQUES[id].set);
   if (sets.length && rand(w) < LEGEND_DROP.set) {
     const owned = new Set([...SLOTS.map((s) => uniqueOf({ affixes: w.mods[s] })), ...w.bag.map((it) => uniqueOf(it))]);
@@ -432,13 +433,21 @@ export function rollUnique(w: World, x: number, z: number, tier: number): Item {
   } else u = pick(pool.filter((id) => !UNIQUES[id].set && (!UNIQUES[id].cls || UNIQUES[id].cls === w.cls)));
   return makeUnique(w, u, x, z, tier);
 }
+// 3막 전설 하나: owner(레이드 보스)가 있으면 LEGEND3.own 확률로 그 보스 몫에서, 아니면 3막 풀 전체에서. 지금 직업 것만
+export function rollAct3(w: World, owner: RaidOwner | null, x: number, z: number, tier = w.maxTier): Item {
+  const pool = UNIQUE_LIST.filter((id) => UNIQUES[id].act3 && (!UNIQUES[id].cls || UNIQUES[id].cls === w.cls));
+  const own = owner ? pool.filter((id) => UNIQUES[id].boss === owner) : [];
+  const from = own.length && rand(w) < LEGEND3.own ? own : pool;
+  return makeUnique(w, from[Math.floor(rand(w) * from.length)], x, z, tier);
+}
 // 고유 장비 u 하나를 만든다
 export function makeUnique(w: World, u: UniqueId, x: number, z: number, tier: number): Item {
   const pick = <T>(list: T[]) => list[Math.floor(rand(w) * list.length)];
   const def = UNIQUES[u];
   const fixed = def.fixed.map((f): Affix => (f === 'tab' ? { kind: 'tab', value: 1, tab: Math.floor(rand(w) * TREES[w.cls].length) } : f === 'tier1' ? { kind: 'skill', value: 1, skill: pick(TREES[w.cls]).skills[0] } : { ...f }));
   const n = rand(w) < 0.5 ? 1 : 2;
-  const affixes: Affix[] = [{ kind: 'unique', value: 0, u }, ...fixed, ...rollAffixes(w, def.slot, n, fixed.map((a) => a.kind))];
+  const look = u === 'lantern' ? Math.floor(rand(w) * LANTERN_SKINS) : 0; // 「피난민의 등불」: 따라다니는 시민 그림 번호(고유 표식 값에 적는다)
+  const affixes: Affix[] = [{ kind: 'unique', value: look, u }, ...fixed, ...rollAffixes(w, def.slot, n, fixed.map((a) => a.kind))];
   return { id: w.nextItem++, x, z, kind: def.slot, tier, affixes: [...affixes, rollSocket(w)] };
 }
 
@@ -655,6 +664,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
   if (t.skin === 'raider_chief' && w.cls === 'knight' && rand(w) < LEGEND_DROP.boss) toBagOrFloor(w, makeUnique(w, 'powderHammer', t.x + 0.6, t.z + 0.3, w.maxTier)); // 따로 굴려 화약 망치(기사만)
   if (t.kind === 'boss' && w.haloDrop > 0 && rand(w) < LEGEND_DROP.prayer) prize(makeUnique(w, PRAYER_WEAPON[w.cls], t.x + 0.6, t.z + 0.3, w.maxTier)); // 따로 굴려 전설 무기(그가 지키던 무기)
   if (t.kind === 'boss' && w.haloDrop > 0 && rand(w) < w.haloDrop) prize(makeUnique(w, 'crackedHalo', t.x, t.z - 0.6, w.maxTier));
+  else if (t.kind === 'boss' && t.skin && RAID_OWNER[t.skin]) prize(rollAct3(w, RAID_OWNER[t.skin]!, t.x, t.z)); // 레이드 보스: 3막 전설 확정
   else if (t.kind === 'boss') dropUnique(w, t, w.sureLegend ? 1 : LEGEND_DROP.boss, true);
   // 기도하는 자가 쓰러지면 그가 일으킨 해골 기사·졸개도 함께 무너진다(드롭·경험치 없이)
   if (t.kind === 'boss' && w.land === 'sanctum')

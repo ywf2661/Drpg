@@ -152,12 +152,15 @@ export type Affix = { kind: AffixKind; value: number; skill?: SkillId; tab?: num
 // 고유 장비(전설·세트). 설계: docs/superpowers/specs/2026-11-16-legendary-design.md
 export type UniqueId = 'crackedHalo' | 'boomerang' | 'splitOrb' | 'hawkHood' | 'boneShroud' | 'duelist' | 'emberStep' | 'berserker' | 'crownless' | 'hunterWeapon' | 'hunterArmor' | 'hunterHelm' | 'hunterBoots' | 'caliburx' | 'elemStaff' | 'graveSkull' | 'stormBow' | 'giantBlade'
   | 'powderHammer' | 'bannerSpear' | 'wellScepter' | 'plagueStaff' | 'boneFlute' | 'galeBow' | 'twinBows' | 'collectorCrown' | 'runnerBoots' | 'lootSack' | 'flowWings' // 2막 전설(act2), flowWings = 2막 엔딩 보상
-  | 'riftWeapon' | 'riftArmor' | 'riftHelm' | 'riftBoots'; // 2막 세트 「틈에서 나온 자」
+  | 'riftWeapon' | 'riftArmor' | 'riftHelm' | 'riftBoots' // 2막 세트 「틈에서 나온 자」
+  | 'rack' | 'moltenMail' | 'wallBow' | 'lantern' | 'loyalFlag' | 'sheath' | 'fireworks' | 'blackThread' | 'kingRobe'; // 3막 전설(act3, boss = 주인 레이드 보스)
 // name의 %는 그 단계의 기본 이름. cls: 그 직업일 때만 떨어진다. fixed: 고정 옵션(tab = 탭 하나 +1, tier1 = 1단계 스킬 하나 +1을 드롭 때 굴림).
 // look: 입으면 그 부위 레이어를 이 원색으로. desc: 고유 효과(세트 조각은 비움 — 세트 효과는 SET_HUNTER). only: 무작위 전설에 안 나온다(정해진 보스만)
-// act2: 2막 땅에서만 나온다(1막 땅은 act2 없는 것만 — rollUnique)
+// act2: 2막 땅에서만 나온다(1막 땅은 act2 없는 것만 — rollUnique). act3: 3막 땅(왕도)에서만, boss: 그 레이드 보스에게서 더 잘 나온다(LEGEND3.own)
+// 설계: docs/superpowers/specs/2026-12-01-act3-legends-design.md
 export type SetId = 'hunter' | 'rift';
-export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroClass; set?: SetId; only?: true; act2?: true; fixed: (Affix | 'tab' | 'tier1')[]; look?: string; desc: string }> = {
+export type RaidOwner = 'smith' | 'guard' | 'king'; // 대장장이·근위대장·국왕
+export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroClass; set?: SetId; only?: true; act2?: true; act3?: true; boss?: RaidOwner; fixed: (Affix | 'tab' | 'tier1')[]; look?: string; desc: string }> = {
   crackedHalo: { name: '금 간 빛 고리', slot: 'helm', only: true, fixed: [{ kind: 'life', value: 20 }], desc: '쓰러질 만큼 맞으면 3초 전의 자리와 체력으로 되감긴다(120초에 한 번)' }, // 기도하는 자만
   boomerang: { name: '돌아오는 도끼날', slot: 'weapon', cls: 'knight', fixed: [{ kind: 'skill', value: 2, skill: 'throw' }], desc: '도끼 던지기의 도끼가 끝에서 돌아오며 한 번 더 맞힌다' },
   splitOrb: { name: '쪼개지는 구슬', slot: 'weapon', cls: 'wizard', fixed: [{ kind: 'skill', value: 2, skill: 'fireball' }], look: '#e8261c', desc: '화염구가 터지면 작은 화염구 3개가 사방으로 퍼진다' },
@@ -193,6 +196,16 @@ export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroCla
   riftArmor: { name: '틈에서 나온 자의 갑주', slot: 'armor', set: 'rift', act2: true, fixed: [{ kind: 'life', value: 25 }], look: '#9fdcff', desc: '' },
   riftHelm: { name: '틈에서 나온 자의 투구', slot: 'helm', set: 'rift', act2: true, fixed: ['tab'], look: '#9fdcff', desc: '' },
   riftBoots: { name: '틈에서 나온 자의 장화', slot: 'boots', set: 'rift', act2: true, fixed: [{ kind: 'move', value: 8 }], look: '#9fdcff', desc: '' },
+  // 3막 전설. 수치는 LEGEND3
+  rack: { name: '대장간 진열대', slot: 'weapon', cls: 'knight', act3: true, boss: 'smith', fixed: [{ kind: 'speed', value: 10 }], desc: '평타와 가르기가 5초마다 대검·창·도끼·쇠망치 중 하나로 바뀐다. 바뀌기 전 머리 위에 무기 룰렛이 돈다' },
+  moltenMail: { name: '달아오르는 쇳물 갑옷', slot: 'armor', act3: true, boss: 'smith', fixed: [{ kind: 'life', value: 25 }], look: '#e0561c', desc: '맞을수록 몸이 달아오른다. 가득 차면 터져 둘레 적을 날려 버린다(주인공은 다치지 않는다)' },
+  wallBow: { name: '성벽 사수의 석궁', slot: 'weapon', cls: 'ranger', act3: true, boss: 'guard', fixed: [{ kind: 'tab', value: 1, tab: 0 }], desc: '2초 동안 서 있으면 자리를 잡는다. 자리 잡은 동안 화살이 관통하고 피해 +30%' },
+  lantern: { name: '피난민의 등불', slot: 'helm', act3: true, boss: 'guard', fixed: [{ kind: 'life', value: 20 }], look: '#ffcf6a', desc: '등불을 든 시민 하나가 따라다니며 물약·금화·룬을 주워다 준다. 시민은 맞지 않는다' },
+  loyalFlag: { name: '충성의 깃발', slot: 'helm', act3: true, boss: 'guard', fixed: ['tab'], look: '#8fa4c0', desc: '적을 셋 잡을 때마다 근위병 유령 하나가 일어나 함께 싸운다(최대 셋, 20초)' },
+  sheath: { name: '베지 못한 칼집', slot: 'armor', act3: true, boss: 'guard', fixed: [{ kind: 'life', value: 25 }], look: '#6c7890', desc: '공격하지 않은 시간이 쌓인다(최대 5초). 다음 공격·스킬 한 번의 피해가 1초마다 +40%' },
+  fireworks: { name: '잔치의 불꽃 지팡이', slot: 'weapon', cls: 'wizard', act3: true, boss: 'king', fixed: [{ kind: 'skill', value: 2, skill: 'fireball' }], desc: '스킬로 잡은 적이 하늘로 솟아 불꽃놀이처럼 터지며 둘레에 피해를 준다' },
+  blackThread: { name: '검은 실타래', slot: 'weapon', cls: 'necromancer', act3: true, boss: 'king', fixed: [{ kind: 'skill', value: 2, skill: 'curse' }], desc: '저주 구역 안에서 적이 죽으면 가까운 적 둘의 발밑으로 저주가 옮는다. 옮은 저주도 또 번진다' },
+  kingRobe: { name: '무너진 왕의 예복', slot: 'armor', act3: true, boss: 'king', fixed: [{ kind: 'life', value: 20 }], look: '#d8b040', desc: '쓰러질 만큼 맞으면 검은 실이 몸을 붙잡아 5초 동안 쓰러지지 않고 흡혈 +20%(90초에 한 번)' },
 };
 export const UNIQUE_LIST = Object.keys(UNIQUES) as UniqueId[];
 // 등급 색(index.html의 --legend·--set과 같다): 빛기둥·지도 점
@@ -201,6 +214,23 @@ export const GRADE_COLOR = { magic: '#7d9bff', rare: '#ffe94a' }; // 바닥 고�
 // 고유 장비 드롭: 정예(+ 운 보정, 실패마다 pity만큼 쌓임), 해골 왕·보스, 상자. 성공하면 세트 조각 set 확률, 세트는 없는 부위 missing 확률
 // prayer: 기도하는 자를 쓰러뜨리면 평소 드롭과 따로 이 확률로 지금 직업의 전설 무기(PRAYER_WEAPON)
 export const LEGEND2 = { kegMult: 3, kegRoll: 3, bannerCd: 30, bannerLife: 15, bannerHp: 1.5, bannerMult: 1, poolR: 1.5, poolT: 4, plagueLife: 10, marchCd: 12, marchSpeed: 9, marchMult: 1.5, marchDist: 8, galeR: 3, galePull: 4, galeT: 1.5, twinMult: 0.5, crownPer: 4, crownMax: 60, decoyT: 2, decoyR: 6, sackMax: 25, sackSpill: 1 / 3 }; // 2막 전설 수치
+// 3막 전설 수치(설계 2026-12-01-act3-legends-design.md). own = 레이드 보스가 자기 몫에서 고를 확률
+export const LEGEND3 = {
+  own: 0.5,
+  rack: { swap: 5, spin: 0.8, gsSweep: 2.5, gsMult: 1.3, gsSpeed: 0.8, spearLen: 3, spearW: 1, spearMult: 1, axeR: 1.8, axeArc: 150, axeCrit: 25, hamR: 1.5, hamMult: 1.6, hamSpeed: 0.7, hamStun: 0.5,
+    cleaveGsR: 1.4, cleaveGsKnock: 2, cleaveSpearStep: 1, cleaveAxeMult: 0.6, cleaveAxeGap: 0.15, cleaveHamMult: 1.3, cleaveHamStun: 1, cleaveHamMaster: 1.3 },
+  molten: { heatFull: 0.5, cool: 0.05, fuse: 1, boomR: 3, boomMult: 4 },
+  wallBow: { plant: 2, dmg: 0.3 },
+  lantern: { follow: 1.2, reach: 5, warp: 10, speed: 5 },
+  flag: { per: 3, max: 3, life: 20 },
+  sheath: { hold: 5, perSec: 0.4 },
+  fireworks: { rise: 0.6, r: 2.5, mult: 0.5 },
+  thread: { r: 4, n: 2, zoneR: 1.5 },
+  robe: { hold: 5, leech: 0.2, cd: 90 },
+};
+// 레이드 보스 스킨 → 주인(근위대장·국왕은 그 보스를 만들 때 넣는다)
+export const LANTERN_SKINS = 5; // 왕도 시민 그림 벌 수(render/props.ts citizen_*)
+export const RAID_OWNER: Partial<Record<Skin, RaidOwner>> = { raid_smith: 'smith' };
 export const LEGEND_DROP = { elite: 0.06, pity: 0.01, boss: 0.25, chest: 0.01, set: 0.4, missing: 0.7, price: 100, prayer: 0.4 };
 export const PRAYER_WEAPON: Record<HeroClass, UniqueId> = { knight: 'caliburx', wizard: 'elemStaff', necromancer: 'graveSkull', ranger: 'stormBow' };
 // 정예 사냥꾼 세트: 2부위 = 정예·보스 피해 배율·정예 처치 시 자원, 4부위 = 정예를 잡으면 그 특성을 time초(흡혈 leech, 폭발 반경·배율, 통솔 배율, 분열 해골 수명·최대)
@@ -716,6 +746,7 @@ export function afterClear(stage: number, cycle: number, land: Land, beat = 0): 
 }
 // 이야기 깊이: 이야기 순서 k(초원 0 … 폐허 3)의 n구역 = 5k + n. 몬스터 세기·장비 상한이 지역을 넘어 이어진다(야영지는 0)
 export const markGold = (land: Land, n: number) => 10 * depthOf(land, n); // 금화 의뢰의 조각 하나 보상
+export const act3Land = (land: Land) => land === 'capital'; // 3막 땅(왕도). 전설 풀만 가른다 — 왕도도 act2Land라 광석은 그대로 떨어진다
 export const act2Land = (land: Land) => depthOf(land, 1) >= 5 * STORY.length + 6; // 2막 땅(호숫가부터). 거점은 아니다
 export const depthOf = (land: Land, n: number) => (isHub(land) ? 0 : land === 'lake' ? 5 * STORY.length + 5 + n : land === 'raid' ? 5 * STORY.length + 10 + n : land === 'mine' ? 5 * STORY.length + 15 + n : land === 'temple' ? 5 * STORY.length + 20 + n : land === 'warp' ? 5 * STORY.length + 25 + n : land === 'capital' ? 5 * STORY.length + 31 : land === 'sanctum' ? 5 * STORY.length + n : 5 * Math.max(0, STORY.findIndex((s) => s.land === land)) + n); // 성소는 폐허 다음(21~25), 호숫가는 성소 다음(26~30), 약탈자 진지는 그다음(31~35), 광산은 그다음(36~40)
 // 장비 최고 단계는 지역마다 하나씩 열린다: 초원 2, 설원 3, 그다음부터 4(정예·상자·시련은 +1). 깊이 0(야영지)은 초원과 같다

@@ -6,7 +6,7 @@ import { ACT2_MAX } from './sim/act2';
 import { ACT3_MAX } from './sim/act3';
 import { CROWD } from './sim/parade';
 import { awakeOf } from './sim/forge';
-import { FORGE, isHub, GEAR_SKILLS, runeAffix, type Rune, LAND_LIST, STORY, TREES, type Land, UNIQUES, type UniqueId, AFFIXES, BAG, STASH, bagFits, bagSpot, isPassive, KEYS, newSkills, POTION, RANK_MAX, SKILLS, SLOTS, type Affix, type AffixKind, type BagItem, type Gear, type HeroClass, type SkillId, type Slot, type World } from './sim/world';
+import { FORGE, isHub, GEAR_SKILLS, runeAffix, type Rune, LAND_LIST, STORY, TREES, type Land, UNIQUES, LANTERN_SKINS, type UniqueId, AFFIXES, BAG, STASH, bagFits, bagSpot, isPassive, KEYS, newSkills, POTION, RANK_MAX, SKILLS, SLOTS, type Affix, type AffixKind, type BagItem, type Gear, type HeroClass, type SkillId, type Slot, type World } from './sim/world';
 
 export type Stats = { time: number; kills: number; deaths: number }; // 이번 판 기록(초, 처치, 사망)
 export type Mods = Record<Slot, Affix[]>;
@@ -69,10 +69,10 @@ function forgeLines(v: any[], slot: Slot, cls: HeroClass): Affix[] | null {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 검증 전의 저장 데이터
 function plain(v: any[], slot: Slot, cls: HeroClass): Affix[] | null {
   const def0 = v[0]?.kind === 'unique' ? UNIQUES[v[0].u as UniqueId] : undefined;
-  if (v[0]?.kind === 'unique' && (!def0 || !Object.hasOwn(UNIQUES, v[0].u) || def0.slot !== slot || (def0.cls && def0.cls !== cls) || v[0].value !== 0)) return null;
+  if (v[0]?.kind === 'unique' && (!def0 || !Object.hasOwn(UNIQUES, v[0].u) || def0.slot !== slot || (def0.cls && def0.cls !== cls) || (v[0].u === 'lantern' ? !int(v[0].value, 0, LANTERN_SKINS - 1) : v[0].value !== 0))) return null; // 등불은 시민 그림 번호
   if (v.length > (def0 ? 1 + def0.fixed.length + 2 : 2)) return null; // 고유 표식 + 고정 옵션 + 굴린 옵션 둘까지
   const fixedOk = (a: Affix) => !!def0?.fixed.some((f) => typeof f === 'object' && f.kind === a.kind && f.value === a.value); // 고정 옵션은 평소 부위·범위를 벗어나도 된다(흐르는 깃의 갑옷의 '날랜')
-  const out: Affix[] = def0 ? [{ kind: 'unique', value: 0, u: v[0].u }] : [];
+  const out: Affix[] = def0 ? [{ kind: 'unique', value: v[0].value, u: v[0].u }] : [];
   for (const a of def0 ? v.slice(1) : v) {
     const def = a && AFFIXES[a.kind as AffixKind];
     if (!def || ((!def.slots.includes(slot) || !int(a.value, def.lo, def.hi)) && !fixedOk(a)) || out.some((o) => o.kind === a.kind)) return null;
