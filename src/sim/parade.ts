@@ -116,7 +116,7 @@ export const addHosts = (w: World) => FEAST_HOSTS.forEach(({ kind, at: [x, z] })
 export const FEAST_TALK = ['blacksmith', 'herbalist', 'bellringer', 'guard'] as const;
 export const talkedCount = (w: World) => w.chests.filter((c) => (FEAST_TALK as readonly string[]).includes(c.kind ?? '') && c.wave).length;
 
-// ── 감염: 사람들이 흩어지고(flee초), 손잡은 시민이 잡은 순서대로(아무도 안 잡았으면 성당 문에 가까운 셋) 쓰러졌다 검게 일어난다
+// ── 감염: 사람들이 흩어지고(flee초), 손잡은 시민이 잡은 순서대로(아무도 안 잡았으면 성당 문에 가까운 셋) 쓰러졌다가 감염자로 다시 일어난다
 export const INFECT = { flee: 1.2, first: 1.8, gap: 0.9, tail: 1.2, fallback: 3 };
 export type Infection = { t: number; spots: Cell[]; risen: number };
 export function startInfection(w: World) {
@@ -142,7 +142,7 @@ export function tickInfection(w: World) {
     const [x, z] = inf.spots[inf.risen++];
     const c = w.chests.find((c) => c.kind === 'citizen' && c.x === x && c.z === z);
     if (c) (c.open = true), (w.grid.blocked[z * w.grid.w + x] = 0);
-    spawnNear(w, 'minion', x + 0.5, z + 0.5, 0.4); // 쓰러진 자리에서 검게 일어난다(검은 연기 — spawnNear의 blast)
+    spawnNear(w, 'minion', x + 0.5, z + 0.5, 0.4); // 쓰러진 자리에서 검은 딱지가 번진 채 다시 일어난다(검은 연기 — spawnNear의 blast)
   }
   if (inf.risen === inf.spots.length && inf.t >= infectionEnd(inf)) inf.risen++; // 끝(연출을 걷는다)
 }

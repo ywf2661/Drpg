@@ -12,16 +12,16 @@ export const ACT3 = [
   { goal: '국왕의 초대를 받아 왕도로 간다', again: '왕도는 천막 동북쪽 길 끝일세. 국왕을 너무 기다리게 하지 말게.' },
   { goal: '왕도의 잔치에 간다', again: '잔치라니, 부럽구먼. 우리 몫까지 즐기고 오게, {name}.' },
   { goal: '봉화에 불을 붙이고 성당 문을 지킨다', again: '왕도에 검은 딱지가 돌았다고? …그 병은 틈이 닫히면서 끝난 줄 알았네. 몸조심하게, {name}.' },
-  { goal: '성당 문을 지켜 냈다 — 다음 물결은 아직 오지 않았다', again: '왕도에 검은 딱지가 돌았다고? …그 병은 틈이 닫히면서 끝난 줄 알았네. 몸조심하게, {name}.' },
+  { goal: '성당 문을 지켜 냈다 — 다음 습격을 기다린다', again: '왕도에 검은 딱지가 돌았다고? …그 병은 틈이 닫히면서 끝난 줄 알았네. 몸조심하게, {name}.' },
 ];
 export const act3Step = (act3: number) => ACT3[Math.min(Math.max(act3, 1), ACT3.length) - 1];
 
 // 퍼레이드·수여식(parade.ts). 시민·국왕은 '틈'을 모른다 — 그들에겐 주인공이 '역병을 멈춘' 사람이다
-export const PARADE_GOAL = '시민들의 환영을 받으며 성당 앞 국왕에게 간다';
+export const PARADE_GOAL = '가마를 타고 성당 앞 국왕에게 간다';
 export const PARADE_ARRIVE = '성문이 열리자 함성이 터진다. 큰길 양옆으로 시민들이 꽃잎을 뿌리며 손을 내민다.';
 export const ALIGHT = '가마가 멈췄다. 성당 앞에서 국왕이 기다린다. 다가가 인사를 드리자.';
 export const HAND_HINT = '가마 곁으로 시민들이 손을 뻗는다. 손이 닿을 때 눌러서 잡아 줄 수 있다.';
-export const CHEERS = ['역병을 멈춘 분이다! 손 한 번만 잡아 주세요!', '우리 아이가 커서 꼭 당신처럼 될 거래요!', '고맙습니다… 정말 고맙습니다.', '이 손, 평생 안 씻을 거예요!', '{name}님 만세! 왕국 만세!', '이거라도 받아 주세요. 약소하지만요.'];
+export const CHEERS = ['역병을 멈춘 분이다! 손 한 번만 잡아 주세요!', '우리 애가 커서 꼭 기사님처럼 될 거래요!', '고맙습니다… 정말 고맙습니다.', '이 손, 평생 안 씻을 거예요!', '{name}님 만세! 왕국 만세!', '이거라도 받아 주세요. 약소하지만요.'];
 export const CEREMONY: [string, string][] = [
   ['국왕', '그대가 {name:이로구려/로구려}. 역병을 멈춰 이 나라를 살렸다지. 먼 길 오느라 고생 많았소.'],
   ['국왕', '오늘부터 {name}, 그대를 왕국 수호 기사로 삼겠소. 이 도성은 {name:이라는/라는} 이름을 오래 기억할 것이오.'],
@@ -57,8 +57,8 @@ export const GUARD_FEAST: [string, string][] = [
 ];
 export const MIDNIGHT = '자정이다. 종탑에서 종소리가 울린다. 사람들이 잔을 든다.';
 export const BELL_STOP = '…종소리가 뚝 끊겼다. 광장 어딘가에서 잔이 깨지는 소리가 난다.';
-export const INFECTED_HELD = '손을 잡아 주었던 사람들이… 검게 일어섰다! 봉화에 불을 붙여 사람들을 성당으로 피신시켜야 한다!';
-export const INFECTED_NONE = '광장 한가운데서 사람들이 쓰러졌다가 검게 일어섰다! 봉화에 불을 붙여 사람들을 성당으로 피신시켜야 한다!';
+export const INFECTED_HELD = '손을 잡아 주었던 사람들이 쓰러지더니… 온몸에 검은 딱지가 번진 채 다시 몸을 일으킨다! 어서 봉화를 올려 사람들을 성당으로 피하게 해야 한다!';
+export const INFECTED_NONE = '광장 한가운데서 사람들이 하나둘 쓰러지더니… 검은 딱지가 번진 채 다시 몸을 일으킨다! 어서 봉화를 올려 사람들을 성당으로 피하게 해야 한다!';
 export const PYRE_FESTIVE = '봉화에 꽃 장식이 걸려 있다. 오늘은 불을 붙일 날이 아니다.';
 
 export const ARRIVE = '성문을 넘자 비명이 들린다. 잔치 깃발 아래로 검은 딱지가 번진 사람들이 비틀거린다. 성당 앞 봉화가 꺼져 있다.';
@@ -66,4 +66,4 @@ export const WAVE_START = '봉화가 타오른다. 골목마다 검은 그림자
 export const WAVE_WON = '마지막 감염자가 쓰러졌다. 성당 안에서 숨죽인 울음소리가 새어 나온다.';
 export const WAVE_LOST = '성당 문이 부서졌다! 봉화에 다시 불을 붙여 처음부터 막아야 한다.';
 export const PYRE_BUSY = '봉화는 이미 타오르고 있다.';
-export const PYRE_LATER = '봉화의 불씨가 식었다. 다음 물결은 아직 오지 않았다.'; // ponytail: 웨이브 2부터 만들면 지운다
+export const PYRE_LATER = '봉화의 불씨가 식었다. 아직은 골목이 조용하다.'; // ponytail: 웨이브 2부터 만들면 지운다
