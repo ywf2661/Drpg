@@ -88,6 +88,7 @@ export const crumbleHoles = (holes: [number, number][]) => holes.map((h, i) => [
 
 export function tickStitch(w: World) {
   const s = state.get(w);
+  if (s?.phase === 'closed' && w.warp) w.warp.echo = null; // 메아리는 틈과 함께 스며들었다 — 다시 따라오지 않는다(warp.ts가 매 틱 기록해도 지운다)
   if (!s || s.phase === 'closed') return;
   s.t += DT;
   const hero = w.entities[0];

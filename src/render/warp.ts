@@ -489,13 +489,14 @@ export function tickWarpArt(time: number, dt: number, world: World) {
     echo.s.mat.color.setHex(ECHO_COLOR).multiplyScalar(1.8);
     echo.s.mat.opacity = 0.8 + 0.1 * Math.sin(time * 14);
   }
-  // 발자취: 고리 버퍼에서 오래된 쪽부터 고르게(쌓인 만큼만)
+  // 발자취: 고리 버퍼에서 오래된 쪽부터 고르게(쌓인 만큼만). 엔딩에서 메아리가 틈으로 스며든 뒤엔 발자취도 없다
+  const gone = !!stitchState(world) && !wp.echo;
   const n = wp.trail.length / 2;
   steps.forEach((s, k) => {
     const back = Math.floor(((k + 0.5) / STEPS) * wp.filled); // 0 = 가장 최근
     const j = (wp.head - 1 - back + n * 2) % n;
     s.position.x = wp.trail[j * 2];
     s.position.z = wp.trail[j * 2 + 1];
-    (s.material as THREE.MeshBasicMaterial).opacity = wp.filled < n / 8 ? 0 : 0.18 + 0.3 * (1 - k / STEPS);
+    (s.material as THREE.MeshBasicMaterial).opacity = gone || wp.filled < n / 8 ? 0 : 0.18 + 0.3 * (1 - k / STEPS);
   });
 }

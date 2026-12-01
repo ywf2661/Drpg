@@ -93,6 +93,9 @@ const focus = new THREE.Vector3();
 // 연출 중 카메라가 바라볼 곳(null = 주인공)
 let gaze: { x: number; z: number } | null = null;
 export const setGaze = (g: typeof gaze) => (gaze = g);
+// 연출 전경: 카메라를 이만큼 멀리 뺀다(줌 < 1, 천천히). null = 평소
+let overview: number | null = null;
+export const setOverview = (z: number | null) => (overview = z);
 const tmp = new THREE.Vector3();
 const right = new THREE.Vector3();
 const up = new THREE.Vector3();
@@ -434,8 +437,9 @@ export function draw(world: World, dt: number) {
   focus.lerp(tmp.set(gaze?.x ?? hero.x, 0, gaze?.z ?? hero.z), 1 - Math.exp((gaze ? -2 : -8) * dt));
   camera.position.copy(focus).add(CAM_OFFSET);
   camera.lookAt(focus);
-  const zoom = raid?.zoom ?? 1;
-  if (camera.zoom !== zoom) (camera.zoom = zoom), camera.updateProjectionMatrix();
+  const zoom = raid?.zoom ?? overview ?? 1;
+  const nz = overview !== null ? camera.zoom + (zoom - camera.zoom) * (1 - Math.exp(-0.28 * dt)) : zoom; // 전경은 천천히 멀어진다(7초쯤에 거의 다)
+  if (camera.zoom !== nz) (camera.zoom = Math.abs(nz - zoom) < 1e-3 ? zoom : nz), camera.updateProjectionMatrix();
   updateFeel(dt, camera);
   impact(hits);
   snapToPixel();

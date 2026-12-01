@@ -153,7 +153,12 @@ let at: { x: number; z: number } | null = null;
 let shownAt = -1;
 let yaw = 0;
 let look = 0;
-export const setPatrol = (p: { x: number; z: number } | null) => (at = p);
+export const setPatrol = (p: { x: number; z: number } | null) => ((at = p), (leave = -1));
+// 작별: 오른손을 들어 인사하고(BYE.wave초) 위에서부터 흩어지듯 사라진다(BYE.fade초). 다 사라지면 at = null
+const BYE = { wave: 1.1, fade: 1.0 };
+let leave = -1; // 작별을 시작한 뒤 흐른 초(-1 = 아님)
+export const dismissPatrol = () => void (at && leave < 0 && (leave = 0));
+export const patrolGone = () => !at;
 
 const CAM_YAW = Math.PI / 4; // 카메라가 있는 쪽(+x +z): 몸을 조금 이쪽으로 틀어 3/4로 보이게
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -171,7 +176,10 @@ export function patrolFx(hx: number, hz: number, time: number, dt: number) {
   const k = Math.floor(time * 10);
   const glitch = t > 1.5 && Math.sin(k * 91.7) > 0.93 ? 1 : 0;
   uni.uTime.value = time;
-  uni.uReveal.value = Math.min(1, t / H.revealTime) ** 1.5 * H.top + (t > H.revealTime ? 1 : 0);
+  if (leave >= 0) leave += dt;
+  const out = leave < 0 ? 0 : Math.min(1, Math.max(0, leave - BYE.wave) / BYE.fade); // 0 → 1: 흩어진다
+  if (out >= 1) return void ((at = null), (leave = -1), (patrolGroup.visible = false));
+  uni.uReveal.value = out > 0 ? (1 - out) ** 1.5 * H.top : Math.min(1, t / H.revealTime) ** 1.5 * H.top + (t > H.revealTime ? 1 : 0);
   uni.uGlitch.value = glitch;
   const jx = glitch * 0.12 * Math.sin(k * 13.3);
   root.position.set(at.x + jx, 0, at.z - jx);
@@ -199,8 +207,9 @@ export function patrolFx(hx: number, hz: number, time: number, dt: number) {
   // 왼팔: 장치를 찬 팔목을 가슴 앞에 들고 있다(내려다볼 땐 조금 더 든다). 오른팔: 늘어뜨림
   arms[0].top.rotation.set(-0.35 - 0.15 * peek, 0, 0.12);
   arms[0].low.rotation.set(-1.25 - 0.25 * peek + 0.05 * Math.sin(time * 0.9), 0, -0.5);
-  arms[1].top.rotation.set(0.05 * Math.sin(time * 0.7 + 1), 0, -0.1 - 0.01 * breath);
-  arms[1].low.rotation.set(-0.3, 0, 0);
+  const salute = leave < 0 ? 0 : THREE.MathUtils.smoothstep(leave, 0, 0.35); // 작별 인사: 오른손을 이마께로 들었다가 가볍게 흔든다
+  arms[1].top.rotation.set(0.05 * Math.sin(time * 0.7 + 1) - 2.4 * salute, 0, -0.1 - 0.01 * breath - 0.35 * salute);
+  arms[1].low.rotation.set(-0.3 - 1.1 * salute + 0.25 * salute * Math.sin(leave * 9), 0, 0);
   arms.forEach((a) => (a.top.position.y = 0.42 + 0.006 * breath));
   ring.rotation.y = time * 0.8;
 }

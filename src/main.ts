@@ -15,7 +15,8 @@ import { rumble } from './render/feel';
 import { setIntroGhost, setWardenHold } from './render/wardenfx';
 import { setWarpFrozen } from './render/warp';
 import { RAID_KINDS, RAID_NAME, raidShown, showRaid } from './render/raidfx';
-import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setPatrol, setWorld } from './render/render';
+import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setOverview, setPatrol, setWorld } from './render/render';
+import { dismissPatrol, patrolGone } from './render/patrol';
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
 import { POTION, SKINS, type Entity, type Skin } from './sim/rules';
@@ -93,6 +94,9 @@ let fieldSeed = 0; // 초원 1구역 맵의 시드(0 = 아직 안 만듦). 처�
 let came: Land = 'camp'; // 이 구역에 오기 전의 땅(고정된 초원 1구역에서 주인공을 그 땅 출구 앞에 세운다)
 let signal2 = false; // 타임패트롤 신호 2(사암 신전 문지기 사제를 쓰러뜨린 뒤)를 들었다
 let demoT = -1; // 첫 무늬 시범 경과(초), -1 = 아님
+let riftEnd: { phase: 'walk' | 'talk' | 'bye' | 'muse' | 'pan'; t: number } | null = null; // 2막 엔딩 뒤풀이(틈이 닫힌 뒤)
+const RIFT_SPOT: [number, number] = [STITCH.center + 0.5, STITCH.center + 1.2]; // 틈이 있던 자리(가운데에서 카메라 쪽으로 조금)
+const RIFT_END = { walk: 8, dot: 0.9, muse: 3.4, pan: 7.5, zoom: 0.45 }; // 걷기 상한·말없음표 한 마디·말없음표 전체·전경(초), 전경 줌
 let skipStitch = false; // 테스트 「2막 엔딩」: 꿰매기가 시작되면 다 꿰맨 순간으로 건너뛴다
 let [stitchGuide, riftDone, riftTalk] = [false, false, false]; // riftTalk = 틈이 벌어지고 신호를 띄울 차례 // 꿰매기 안내를 띄울 차례, 닫혀서 마지막 신호를 닫으면 후일담
 let patrolOn = false; // 신호 형상이 서 있다(대화창이 닫히면 끊긴다)
@@ -268,6 +272,9 @@ function enterFloor(n: number, carry: Carry) {
   riftCine = false;
   letterbox(false);
   setGaze(null);
+  setOverview(null);
+  if (riftEnd || renderer.domElement.style.filter.startsWith('brightness(1.45')) Object.assign(renderer.domElement.style, { transition: '', filter: '' }); // 2막 엔딩 뒤풀이의 밝기를 걷는다
+  riftEnd = null;
   sound.playMusic(sound.musicFor(n));
   questText = '';
   if (land === 'capital' && act3 <= ACT3_WAVE0 + 1) say(act3 === 1 ? GATE_ARRIVE : act3 === 2 ? FEAST_ARRIVE : ARRIVE);
@@ -1277,6 +1284,37 @@ requestAnimationFrame(function frame(now) {
     riftGaze();
     riftTalk = true;
   }
+  // 2막 엔딩 뒤풀이: 틈 자리로 걷기 → 패트롤과 대화 → 패트롤이 인사하고 사라진다 → 주인공의 말없음표 → 전경으로 멀어지며 어두워진다 → 후일담
+  if (riftEnd) {
+    const r = riftEnd;
+    r.t += dt;
+    const hero = world.entities[0];
+    if (r.phase === 'walk' && (Math.hypot(hero.x - RIFT_SPOT[0], hero.z - RIFT_SPOT[1]) < 1 || r.t > RIFT_END.walk)) {
+      if (r.t > RIFT_END.walk) Object.assign(hero, { x: RIFT_SPOT[0], z: RIFT_SPOT[1], path: [] }); // 못 닿았으면 그 자리로
+      Object.assign(hero, { path: [], state: 'idle', facing: Math.atan2(1.3, -1.3) });
+      Object.assign(r, { phase: 'talk', t: 0 });
+      setPatrol({ x: hero.x + 1.3, z: hero.z - 1.3 }); // patrolOn을 켜지 않는다: 대화가 끝나도 바로 끊기지 않고 작별 인사를 한다
+      showTalks(RIFT_CLOSED.map((l): [string, string] => ['???', l]));
+    } else if (r.phase === 'talk' && !talking()) {
+      dismissPatrol();
+      Object.assign(r, { phase: 'bye', t: 0 });
+    } else if (r.phase === 'bye' && (patrolGone() || r.t > 4)) {
+      Object.assign(r, { phase: 'muse', t: 0 });
+      showTalk(name, '…');
+    } else if (r.phase === 'muse') {
+      const dots = r.t < RIFT_END.dot ? '…' : r.t < RIFT_END.dot * 2 ? '…  …' : '…  …  …';
+      if ($('#talk-text').textContent !== dots) $('#talk-text').textContent = dots;
+      if (r.t >= RIFT_END.muse || !talking()) {
+        ($('#talk') as HTMLDialogElement).close();
+        Object.assign(r, { phase: 'pan', t: 0 });
+        setGaze({ x: STITCH.center, z: STITCH.center }); // 뒤틀린 차원 전경
+        setOverview(RIFT_END.zoom);
+      }
+    } else if (r.phase === 'pan' && r.t >= RIFT_END.pan) {
+      riftEnd = null;
+      riftDone = true; // 아래: 엔딩 보상 → 어두워지며 후일담(epilogue)
+    }
+  }
   const sw = stitchState(world);
   if (sw && skipStitch) {
     // 테스트 「2막 엔딩」: 벌어지는 연출·신호·시범을 건너뛰고 다 꿰맨 순간으로(sim의 마지막 무늬 끝과 같게)
@@ -1304,7 +1342,13 @@ requestAnimationFrame(function frame(now) {
       else if (ev === 'hint') hint(STITCH_HINT);
       else if (ev === 'pulled') hint(STITCH_PULLED);
       else if (ev === 'crumble') hint(STITCH_CRUMBLE);
-      else if (ev === 'closed') patrolTalk(RIFT_CLOSED), (riftDone = true);
+      else if (ev === 'closed') {
+        // 닫혔다: 주인공이 틈이 있던 자리로 걸어가서(riftEnd) 패트롤과 이야기한다
+        riftEnd = { phase: 'walk', t: 0 };
+        setGaze({ x: RIFT_SPOT[0], z: RIFT_SPOT[1] }); // 카메라는 틈 자리에 둔 채, 주인공이 그 안으로 걸어 들어온다
+        Object.assign(renderer.domElement.style, { transition: 'filter 2.5s ease-out', filter: 'brightness(1.45)' }); // 틈이 닫혀 시간이 다시 흐른다: 짙은 남색 허공이 서서히 밝아진다
+        commands.push({ type: 'move', x: RIFT_SPOT[0], z: RIFT_SPOT[1] });
+      }
     }
     // 신호가 끝나면 띠 속에서 바늘이 첫 무늬를 한붓으로 그려 보이고(STITCH_DEMO초) → 띠가 걷히고 퍼즐
     if (stitchGuide && !riftTalk && !talking()) {
@@ -1327,10 +1371,16 @@ requestAnimationFrame(function frame(now) {
       const g = { kind: it.kind as Slot, tier: it.tier, affixes: it.affixes! };
       const inBag = bagSpot(world.bag, g);
       const inStash = inBag ? null : bagSpot(stash, g, STASH);
-      if (inBag) world.bag.push({ ...g, x: inBag[0], y: inBag[1] });
-      else if (inStash) stash.push({ ...g, x: inStash[0], y: inStash[1] });
+      // 넣는 것은 검은 화면 뒤 천막으로 옮겨 간 뒤(엔딩 멘트 전에 '보관함으로' 알림이 뜨지 않게). 천막에 들어서며 저장했으니 넣고 다시 저장한다
+      const go = () => {
+        goCamp();
+        if (inBag) world.bag.push({ ...g, x: inBag[0], y: inBag[1] });
+        else if (inStash) stash.push({ ...g, x: inStash[0], y: inStash[1] });
+        entry = carryOf(world);
+        saveRun(progress());
+      };
       // 크레딧이 끝나 천막으로 돌아오면 알린다(창고로 가면 모르고 지나가니까): 줍기 카드 + 어디에 넣었는지 한 줄
-      void epilogue(goCamp, EPILOGUE2).then(() => {
+      void epilogue(go, EPILOGUE2).then(() => {
         const hero = world.entities[0]; // 천막의 새 world
         if (!inBag && !inStash) world.items.push({ ...it, id: world.nextItem++, x: hero.x, z: hero.z }); // 주인공이 선 칸은 늘 걸을 수 있는 바닥
         if (inBag || inStash) showPick({ ...g, up: gearGain(world, g), worn: false }, () => {
