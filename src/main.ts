@@ -93,6 +93,7 @@ let fieldSeed = 0; // 초원 1구역 맵의 시드(0 = 아직 안 만듦). 처�
 let came: Land = 'camp'; // 이 구역에 오기 전의 땅(고정된 초원 1구역에서 주인공을 그 땅 출구 앞에 세운다)
 let signal2 = false; // 타임패트롤 신호 2(사암 신전 문지기 사제를 쓰러뜨린 뒤)를 들었다
 let demoT = -1; // 첫 무늬 시범 경과(초), -1 = 아님
+let skipStitch = false; // 테스트 「2막 엔딩」: 꿰매기가 시작되면 다 꿰맨 순간으로 건너뛴다
 let [stitchGuide, riftDone, riftTalk] = [false, false, false]; // riftTalk = 틈이 벌어지고 신호를 띄울 차례 // 꿰매기 안내를 띄울 차례, 닫혀서 마지막 신호를 닫으면 후일담
 let patrolOn = false; // 신호 형상이 서 있다(대화창이 닫히면 끊긴다)
 // 죽거나 보스를 깨면 돌아오는 거점: 2막 땅(지금은 천막뿐)에서는 원정대 천막, 그 밖은 야영지
@@ -991,7 +992,18 @@ if (new URLSearchParams(location.search).has('test')) {
     (e.currentTarget as HTMLElement).textContent = next ? `레이드: ${RAID_NAME[next]}` : '레이드 보스';
   });
   // 엔딩 보기: 결전 준비 → 첫 만남 연출을 건너뛰고 성소를 끈 채 기도하는 자를 한 번에 쓰러뜨린다. 목마가 있어도 "처음 쓰러뜨리는 판"으로
-  $('#test-ending').addEventListener('click', () => {
+  // 엔딩 보기: 1막·2막 엔딩 목록
+  const endings = $('#test-endings');
+  $('#test-ending').addEventListener('click', () => void (endings.hidden = !endings.hidden));
+  // 2막 엔딩: 틈 꿰매기 결전으로 간 뒤(파수꾼을 바로 쓰러뜨린다), 꿰매기가 시작되면 넷째 무늬까지 다 꿰맨 순간으로 건너뛴다(frame의 skipStitch)
+  $('#test-ending2').addEventListener('click', () => {
+    endings.hidden = true;
+    if (!playing()) return;
+    $('#test-rift').click();
+    skipStitch = true;
+  });
+  $('#test-ending1').addEventListener('click', () => {
+    endings.hidden = true;
     if (!playing()) return;
     readyPrayer();
     Object.assign(world, { horseDrop: true, haloDrop: 1 });
@@ -1266,6 +1278,15 @@ requestAnimationFrame(function frame(now) {
     riftTalk = true;
   }
   const sw = stitchState(world);
+  if (sw && skipStitch) {
+    // 테스트 「2막 엔딩」: 벌어지는 연출·신호·시범을 건너뛰고 다 꿰맨 순간으로(sim의 마지막 무늬 끝과 같게)
+    skipStitch = false;
+    [riftTalk, stitchGuide, demoT] = [false, false, -1];
+    Object.assign(sw, { k: 4, phase: 'closing', closeT: 0 });
+    sw.events.splice(0);
+    sw.events.push('done');
+    setStitchDemo(null);
+  }
   if (sw) {
     if (riftTalk && sw.t >= 2) (riftTalk = false), patrolTalk(RIFT_OPEN); // 틈이 커지는 걸 잠깐 보여 준 뒤 신호
     for (const ev of sw.events.splice(0)) {
