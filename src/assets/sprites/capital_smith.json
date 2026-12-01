@@ -1,0 +1,39 @@
+{
+  "cell": [
+    255,
+    244
+  ],
+  "anchor": [
+    128,
+    180
+  ],
+  "ppm": 30,
+  "cols": 1,
+  "rows": 4,
+  "anims": {
+    "d0": {
+      "row": 0,
+      "frames": 1,
+      "ms": 1000,
+      "loop": "play_once"
+    },
+    "d1": {
+      "row": 1,
+      "frames": 1,
+      "ms": 1000,
+      "loop": "play_once"
+    },
+    "d2": {
+      "row": 2,
+      "frames": 1,
+      "ms": 1000,
+      "loop": "play_once"
+    },
+    "d3": {
+      "row": 3,
+      "frames": 1,
+      "ms": 1000,
+      "loop": "play_once"
+    }
+  }
+}

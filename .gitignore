@@ -2,3 +2,6 @@ node_modules
 dist
 tools/.cache
 __pycache__
+
+# 왕도 건물 원본 .blend(수십 MB) — tools/capital.py import가 ~/Downloads에서 다시 꺼낸다
+tools/art/capital/*.blend

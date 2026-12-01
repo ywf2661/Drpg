@@ -183,7 +183,7 @@ function replay(el: HTMLElement) {
 let shownCycle = 0;
 export function showFloor(n: number, cycle: number, land: Land = 'dungeon', goal = '') {
   shownCycle = cycle;
-  const place = isHub(land) ? LANDS[land].name : `${LANDS[land].name} ${n}${LANDS[land].unit}`;
+  const place = isHub(land) || !LANDS[land].unit ? LANDS[land].name : `${LANDS[land].name} ${n}${LANDS[land].unit}`;
   floorLabel.textContent = `${place} · ${cycle + 1}회차`;
   floorTitle.textContent = !isHub(land) && n === FLOORS ? `${place} — ${bossName(LANDS[land].skins)}` : floorLabel.textContent;
   $('#quest').textContent = goal && `임무: ${goal}`;

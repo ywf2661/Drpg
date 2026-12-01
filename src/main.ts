@@ -14,10 +14,11 @@ import { setStitchDemo, STITCH_DEMO } from './render/stitchfx';
 import { rumble } from './render/feel';
 import { setIntroGhost, setWardenHold } from './render/wardenfx';
 import { setWarpFrozen } from './render/warp';
+import { RAID_KINDS, RAID_NAME, raidShown, showRaid } from './render/raidfx';
 import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setPatrol, setWorld } from './render/render';
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
-import { SKINS, type Entity, type Skin } from './sim/rules';
+import { POTION, SKINS, type Entity, type Skin } from './sim/rules';
 import { startHoles, startStitch, stitchState, STITCH } from './sim/stitch';
 import { setHideBeams, setHoldHalo } from './render/props';
 import { walkable } from './sim/path';
@@ -29,6 +30,8 @@ import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear,
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, RIFT_CLOSED, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
+import { ACT3_MAX, act3Step, ARRIVE, CAPITAL_GOAL, INVITE, PYRE_BUSY, PYRE_LATER, WAVE_LOST, WAVE_START, WAVE_WON } from './sim/act3';
+import { siegeLeft, startWave } from './sim/siege';
 import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerFall, prayerMeet, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
 
 const credits = document.querySelector<HTMLDialogElement>('#credits')!;
@@ -68,6 +71,7 @@ let relicMiss = [0, 0, 0, 0];
 let stash: BagItem[] = [];
 let stashOpen = false;
 let act2 = 0; // 2막 진행(0 = 아직 안 열림, sim/act2.ts). 기도하는 자를 처음 쓰러뜨리고 야영지에 오면 1
+let act3 = 0; // 3막 진행(0 = 아직 안 열림, sim/act3.ts). 틈을 꿰매고 천막에 오면 1
 let signal1 = false; // 타임패트롤 신호 1(광산 4구역 출구 섬)을 들었다
 let smithMet = false; // 대장장이와 처음 이야기를 나눴다(그 전엔 이름표에 느낌표)
 let fieldSeed = 0; // 초원 1구역 맵의 시드(0 = 아직 안 만듦). 처음 들어갈 때 정하고 저장해서 그 뒤로는 늘 같은 맵
@@ -78,7 +82,7 @@ let [stitchGuide, riftDone, riftTalk] = [false, false, false]; // riftTalk = 틈
 let patrolOn = false; // 신호 형상이 서 있다(대화창이 닫히면 끊긴다)
 // 죽거나 보스를 깨면 돌아오는 거점: 2막 땅(지금은 천막뿐)에서는 원정대 천막, 그 밖은 야영지
 // ponytail: 2막 땅이 생기면 여기에 더한다(지금은 호숫가)
-const hubOf = (l: Land): Land => (l === 'tent' || l === 'lake' || l === 'raid' || l === 'mine' || l === 'temple' || l === 'warp' ? 'tent' : 'camp');
+const hubOf = (l: Land): Land => (l === 'capital' ? 'capital' : l === 'tent' || l === 'lake' || l === 'raid' || l === 'mine' || l === 'temple' || l === 'warp' ? 'tent' : 'camp');
 // ponytail: 성소가 열렸을 때·성기사를 쓰러뜨렸을 때의 순찰대장 말은 저장하지 않는다(새로고침하면 늘 하던 말). 남겨야 하면 Run에 한 줄
 let captainLine: string[] | null = null;
 // 성소 5층: risen = 체력 절반 한 줄을 했다, fell = 쓰러진 뒤 대화를 했다(층마다 처음부터)
@@ -111,7 +115,7 @@ const questHere = () => STORY[stage].land === land;
 const markLetter = () => (land === 'sanctum' ? (floor < FLOORS ? 'L' : undefined) : questHere() && questOn(stage, took) && markBit(floor) && !(marks & markBit(floor)) ? MARK_LETTER[STORY[stage].quest.kind] : undefined);
 // 성물이 다 모였고 아직 기도하는 자를 쓰러뜨리지 않았다: 성소로 안내한다
 const sanctumNext = () => cycle > 0 && hasAllRelics(relics) && !hasHorse(relics);
-const goalLine = () => hubOf(land) === 'tent' ? act2Step(act2).goal : sanctumNext() ? RELICS_GOAL : (cycle ? `${FREE_GOAL} ${beatCount(beat)}/${STORY.length}` : STORY[stage].goal) + (questOn(stage, took) ? ` · ${STORY[stage].quest.name} ${markCount(marks)}/3` : '');
+const goalLine = () => land === 'capital' ? (act3 >= 2 ? act3Step(act3).goal : CAPITAL_GOAL) : hubOf(land) === 'tent' ? (act3 ? act3Step(act3).goal : act2Step(act2).goal) : sanctumNext() ? RELICS_GOAL : (cycle ? `${FREE_GOAL} ${beatCount(beat)}/${STORY.length}` : STORY[stage].goal) + (questOn(stage, took) ? ` · ${STORY[stage].quest.name} ${markCount(marks)}/3` : '');
 let world = makeFloor(floor, entry);
 let lostGold: number | null = null; // 이번 죽음에서 잃은 금화(null = 아직 안 죽음)
 let clearT = 0; // 보스를 쓰러뜨린 뒤 흐른 초. LOOT_TIME 전에는 결과 버튼이 없다(공격하던 연타가 버튼을 누르지 않게)
@@ -131,16 +135,16 @@ const SMITH_INTRO = [
   '다섯째 별은 광석만으론 안 되고, 우두머리 놈들한테서 나오는 심장 조각이 하나 있어야 하네.',
   '그래, 이름이 뭐라고? …{name:이라고/라고}. 기억해 두지. 다음에 오면 바로 모루를 데워 두겠네.',
 ];
-const CHEST_SIGN: Partial<Record<string, string>> = { elder: '순찰대장', merchant: '상인', asker: '주민', stash: '창고', smith: '대장장이', priest: '사제', sick: '앓는 주민', keg: '화약통', crystal: '보랏빛 결정', handle: '자칼 손잡이', wheel: '수문 핸들' };
+const CHEST_SIGN: Partial<Record<string, string>> = { elder: '순찰대장', merchant: '상인', asker: '주민', stash: '창고', smith: '대장장이', priest: '사제', sick: '앓는 주민', keg: '화약통', crystal: '보랏빛 결정', handle: '자칼 손잡이', wheel: '수문 핸들', pyre: '봉화' };
 // 머리 위 !: 순찰대장은 새 이야기가 있을 때, 의뢰인은 아직 안 맡긴 부탁이 있을 때
 const alertOf = (kind?: string) => (kind === 'elder' ? news : kind === 'priest' ? act2 < 2 : kind === 'smith' ? !smithMet : kind === 'asker' && !questOn(stage, took));
 const QUEST_CHESTS = ['clue', 'beacon', 'keeper', 'seal'];
 function signsOf(w: World): Sign[] & { chests?: number } {
   const out: Sign[] & { chests?: number } = Object.assign([], { chests: w.chests.length });
-  for (const to of ['field', 'snow', 'ruins', 'sanctum', 'tent', 'camp', 'lake', 'raid', 'mine', 'temple', 'warp'] as const) {
+  for (const to of ['field', 'snow', 'ruins', 'sanctum', 'tent', 'camp', 'lake', 'raid', 'mine', 'temple', 'warp', 'capital'] as const) {
     const cells = w.exits.filter((e) => e.to === to);
     const mark = to === 'sanctum' || (to === 'temple' && land === 'temple') ? '▼' : '▶'; // 신전 봉인은 가운데에서 아래로
-    if (cells.length) out.push({ ...middle(cells), text: isHub(to) ? `${mark} ${LANDS[to].name}` : `${mark} ${LANDS[to].name} ${nextFloor(to)}${LANDS[to].unit}` });
+    if (cells.length) out.push({ ...middle(cells), text: isHub(to) || !LANDS[to].unit ? `${mark} ${LANDS[to].name}` : `${mark} ${LANDS[to].name} ${nextFloor(to)}${LANDS[to].unit}` });
     const shut = w.locked.filter((e) => e.to === to);
     if (shut.length && to !== 'sanctum') out.push({ ...middle(shut), text: `▶ ${LANDS[to].name} (길이 막혔다)` }); // 성소 입구 자리는 이름표 없이 땅만 갈라진다
   }
@@ -151,7 +155,7 @@ function signsOf(w: World): Sign[] & { chests?: number } {
   if (land !== 'dungeon' && land !== 'sanctum' && w.stairs) out.push({ x: w.stairs[0] + 0.5, z: w.stairs[1] + 0.5, text: `▼ ${LANDS.dungeon.name} ${nextFloor('dungeon')}${LANDS.dungeon.unit}` });
   return out;
 }
-const progress = () => ({ name, floor, ...entry, cycle, stats, land, from, stage, marks, news, took, beat, marksBy: [...marksBy], relics, relicMiss: [...relicMiss], stash, act2, heard: signal1, heard2: signal2, smith: smithMet, fieldSeed }); // 저장할 진행
+const progress = () => ({ name, floor, ...entry, cycle, stats, land, from, stage, marks, news, took, beat, marksBy: [...marksBy], relics, relicMiss: [...relicMiss], stash, act2, act3, heard: signal1, heard2: signal2, smith: smithMet, fieldSeed }); // 저장할 진행
 
 // 층마다 새 시드(sim 밖이라 Math.random 사용). 몬스터 세기·떨어지는 장비 상한은 이야기 깊이(5k + n)로 — 지역을 넘어 이어진다
 function makeFloor(n: number, carry: Carry): World {
@@ -159,12 +163,12 @@ function makeFloor(n: number, carry: Carry): World {
   const depth = depthOf(land, n);
   const fixed = land === 'field' && n === 1; // 초원 1구역: 맵은 늘 같은 시드·야영지 쪽(서)에서 들어온 모양
   if (fixed && !fieldSeed) fieldSeed = seed || 1;
-  const map = makeMap(fixed ? fieldSeed : seed, n, land, fixed ? 'w' : from, [...openLands(stage, cycle), ...(hasAllRelics(relics) ? (['sanctum'] as const) : []), ...(act2 ? (['tent'] as const) : []), ...(act2 >= 3 ? (['raid'] as const) : []), ...(act2 >= 4 ? (['mine'] as const) : []), ...(act2 >= 5 ? (['temple'] as const) : []), ...(act2 >= 6 ? (['warp'] as const) : [])], markLetter());
+  const map = makeMap(fixed ? fieldSeed : seed, n, land, fixed ? 'w' : from, [...openLands(stage, cycle), ...(hasAllRelics(relics) ? (['sanctum'] as const) : []), ...(act2 ? (['tent'] as const) : []), ...(act2 >= 3 ? (['raid'] as const) : []), ...(act2 >= 4 ? (['mine'] as const) : []), ...(act2 >= 5 ? (['temple'] as const) : []), ...(act2 >= 6 ? (['warp'] as const) : []), ...(act3 ? (['capital'] as const) : [])], markLetter());
   const w = createWorld(seed, fixed && (came === 'snow' || came === 'ruins') ? arriveAt(map, came === 'snow' ? 'S' : 'R') : map, floorPower(depth, cycle), cyclePower(cycle), LANDS[land].skins, depth > FLOORS);
   w.cls = carry.cls;
   w.stashLegends = stash.map(uniqueOf).filter((u) => u !== undefined); // 수집가의 왕관
   w.hitScale = hitScale(depth, cycle); // 2막·1막 2회차 이상: 몬스터 한 방을 기준 체력의 %로
-  w.rest = land === 'field' || land === 'lake' || land === 'raid' || isHub(land); // 초원·호숫가·거점 모닥불에서 쉴 수 있다
+  w.rest = land === 'field' || land === 'lake' || land === 'raid' || land === 'capital' || isHub(land); // 초원·호숫가·거점 모닥불에서 쉴 수 있다
   w.land = land;
   w.potions = carry.potions;
   w.gear = { ...carry.gear };
@@ -234,13 +238,15 @@ function enterFloor(n: number, carry: Carry) {
   letterbox(false);
   setGaze(null);
   sound.playMusic(sound.musicFor(n));
+  questText = '';
+  if (land === 'capital' && act3 < 2) say(ARRIVE);
 }
 
 // 거점으로(죽었을 때·보스를 깼을 때): 그 땅의 거점(hubOf). fresh = 순찰대장에게 새 이야기가 생겼다(바로 말을 걸지 않고 머리 위 !, 누르면 한다)
 function toCamp(carry: Carry, fresh = false) {
   [land, from] = [hubOf(land), 'w'];
   if (fresh) news = true;
-  enterFloor(0, carry);
+  enterFloor(isHub(land) ? 0 : 1, carry); // 왕도는 거점이 아니라 1(저장 검사: 거점 밖은 1층부터)
 }
 
 // 출구·계단에 들어서면: 야영지 출구는 바로 초원 1구역, 그 밖은 떠돌이 상인을 거쳐 다음 구역
@@ -267,6 +273,7 @@ const VILLAGER = ['불 곁을 떠나지 마세요. 해가 지면 초원도 위�
 const MURMUR = '요즘 밤마다 땅 밑에서 웅얼거리는 소리가 나요. 꼭 누가 기도하는 것 같아요.';
 const chat = () => { const lines = relicCount(relics) >= 2 ? [...VILLAGER, MURMUR] : VILLAGER; return lines[chatter++ % lines.length]; };
 let chatter = 0;
+let questText = ''; // 왕도: 임무 줄에 쓴 글(바뀔 때만 다시 쓴다)
 let kegsBlown = 0; // 이 맵에서 터진 화약통 수(이름표를 다시 달 때)
 let kegHint = false;
 let crystalHint = false; // 광산: 결정 안내 한 줄을 보였다(판마다 한 번)
@@ -289,6 +296,11 @@ function talkTo(t: NonNullable<World['talk']>) {
     return showTalks(SMITH_INTRO.map((l): [string, string] => ['대장장이', l]));
   }
   if (t === 'villager') return say(chat());
+  if (t === 'pyre') {
+    if (world.siege?.on) return say(PYRE_BUSY);
+    if (!startWave(world, act3)) return say(PYRE_LATER);
+    return hint(WAVE_START);
+  }
   if (t === 'clue' && land === 'sanctum' && TRACES[floor - 1]) {
     signs = signsOf(world); // 읽은 흔적은 이름표를 뗀다
     return showTalk(TRACES[floor - 1].name, TRACES[floor - 1].text);
@@ -303,7 +315,7 @@ function talkTo(t: NonNullable<World['talk']>) {
     return changed();
   }
   if (t === 'elder') {
-    if (!news) return showTalk('순찰대장', land === 'tent' ? act2Step(act2).again : sanctumNext() ? RELICS_AGAIN : cycle ? FREE_AGAIN : STORY[stage].again);
+    if (!news) return showTalk('순찰대장', land === 'tent' ? (act3 ? act3Step(act3).again : act2Step(act2).again) : sanctumNext() ? RELICS_AGAIN : cycle ? FREE_AGAIN : STORY[stage].again);
     news = false;
     const line = stage === 0 && cycle === 1 && hasAllRelics(relics) && !hasHorse(relics) ? RELICS_READY : captainNews(stage, cycle); // 1회차를 막 끝냈다: 성소가 열렸다
     showTalks((captainLine ?? [line]).map((t): [string, string] => ['순찰대장', t]));
@@ -489,7 +501,7 @@ function goCamp() {
   if (land === 'lake') [act2, news, captainLine] = [Math.max(act2, 3), true, [LAKE_DONE]];
   if (land === 'raid') [act2, news, captainLine] = [Math.max(act2, 4), true, [RAID_DONE]];
   if (land === 'temple') [act2, news, captainLine] = [Math.max(act2, 6), true, [TEMPLE_DONE]]; // 문지기 사제: 틈 너머 이야기
-  if (land === 'warp' && act2 >= 7 && stitchState(world)) [news, captainLine] = [true, [WARP_DONE]]; // 틈을 꿰맸다
+  if (land === 'warp' && act2 >= 7 && stitchState(world)) [act3, news, captainLine] = [Math.max(act3, 1), true, act3 ? [WARP_DONE] : [WARP_DONE, INVITE]]; // 틈을 꿰맸다: 처음이면 국왕의 초대장(3막)
   if (land === 'mine') [act2, news, captainLine] = [Math.max(act2, 5), true, [MINE_DONE]]; // 광산 감독관: 다음 곳(신전) 이야기 // 약탈자 우두머리: 다음 곳(광산) 이야기 // 뱃사공: 원정대 천막의 순찰대장이 다음 길 이야기
   if (land === 'sanctum' && world.horseDrop) act2 = Math.max(act2, 1); // 처음 쓰러뜨렸다: 2막이 열린다(야영지 북쪽 원정길)
   toCamp(carryOf(world), after.advanced && (!was || after.newCycle)); // 2회차부터 순찰대장은 회차가 넘어갈 때만 새로 말한다
@@ -724,11 +736,13 @@ initHud({
     setHeroName(name);
     stats = { ...saved.stats };
     ({ cycle, stage, land, from, marks, news, took, beat, relics, act2 } = saved);
+    act3 = saved.act3 ?? 0;
     signal1 = !!saved.heard;
     signal2 = !!saved.heard2;
     smithMet = !!saved.smith;
     fieldSeed = saved.fieldSeed ?? 0;
     if (hasHorse(relics) && !act2) [act2, news, captainLine] = [1, true, [ACT2_OPEN]]; // 2막이 생기기 전에 기도하는 자를 쓰러뜨린 판
+    if (act2 >= 7 && !act3) [act3, news, captainLine] = [1, true, [INVITE]]; // 3막이 생기기 전에 틈을 꿰맨 판
     marksBy = [...saved.marksBy];
     relicMiss = [...saved.relicMiss];
     stash = [...saved.stash];
@@ -824,6 +838,13 @@ if (new URLSearchParams(location.search).has('test')) {
     const boss = world.entities.find((e) => e.skin === 'time_warden');
     if (boss) Object.assign(boss, { hp: 0, state: 'dead' });
   });
+  // 왕도: 2막을 마친 것으로 치고 3막 왕도 성문 앞(웨이브 1 전)
+  $('#test-capital').addEventListener('click', () => {
+    if (!playing()) return;
+    for (let i = 0; i < 40 && world.level < 40; i++) gainXp(world, xpToNext(world.level) - world.xp);
+    [act2, act3, land] = [7, 1, 'capital'];
+    enterFloor(1, carryOf(world));
+  });
   // 숨기기: 테스트 버튼을 모두 접고 접기 버튼만 남긴다
   $('#test-hide').addEventListener('click', (e) => {
     const folded = $('#tester').classList.toggle('folded');
@@ -878,6 +899,13 @@ if (new URLSearchParams(location.search).has('test')) {
   }
   // 결전 준비: 레벨 40(스킬 포인트 포함) + 정예 사냥꾼 세트 4부위(4단계, 입던 것은 사라진다) → 성소 5층
   $('#test-prayer').addEventListener('click', () => playing() && readyPrayer());
+  // 3막 레이드 보스 그림 미리보기: 누를 때마다 다음 보스(마지막 다음은 끔)
+  $('#test-raid').addEventListener('click', (e) => {
+    const next = RAID_KINDS[RAID_KINDS.indexOf(raidShown()!) + 1] ?? null;
+    const hero = world.entities[0];
+    showRaid(next, hero.x, hero.z);
+    (e.currentTarget as HTMLElement).textContent = next ? `레이드: ${RAID_NAME[next]}` : '레이드 보스';
+  });
   // 엔딩 보기: 결전 준비 → 첫 만남 연출을 건너뛰고 성소를 끈 채 기도하는 자를 한 번에 쓰러뜨린다. 목마가 있어도 "처음 쓰러뜨리는 판"으로
   $('#test-ending').addEventListener('click', () => {
     if (!playing()) return;
@@ -1072,6 +1100,21 @@ requestAnimationFrame(function frame(now) {
   const events = soundEvents(heard, world);
   sound.play(events, world.entities[0].x, world.entities[0].z);
   stats.kills += events.filter((e) => e.name === 'skel_die' || e.name === 'boss_die').length;
+  // 왕도: 웨이브 진행을 임무 줄에, 끝나면 한 줄(이기면 체력·물약을 채우고 저장)
+  const sg = world.siege;
+  if (sg) {
+    const line = sg.on ? `성당 문 ${Math.ceil(sg.door.hp)}/${sg.door.max} · 남은 감염자 ${siegeLeft(world)}` : goalLine();
+    if (questText !== line) $('#quest').textContent = `임무: ${(questText = line)}`;
+    if (sg.result === 'won') {
+      const hero = world.entities[0];
+      [hero.hp, world.potions] = [hero.maxHp, Math.max(world.potions, POTION.max)];
+      act3 = Math.min(ACT3_MAX, Math.max(act3, sg.cleared + 1)); // 웨이브 n을 막으면 n + 1
+      entry = carryOf(world);
+      saveRun(progress());
+      say(WAVE_WON);
+    } else if (sg.result === 'lost') say(WAVE_LOST);
+    sg.result = null;
+  }
   const o = outcome(world);
   if (!paused && !o) stats.time += dt;
   if (o === 'dead' && lostGold === null) {
@@ -1079,7 +1122,7 @@ requestAnimationFrame(function frame(now) {
     lostGold = entry.gold - deathGold(entry.gold);
     // 레벨·경험치는 지금 값으로 남긴다. 그 구역에서 오른 레벨만큼 스킬 포인트도(찍은 스킬은 구역에 들어설 때로 돌아가므로 이 셈이 맞다)
     entry = { ...entry, gold: deathGold(entry.gold), level: world.level, xp: world.xp, points: entry.points + world.level - entry.level };
-    saveRun({ ...progress(), land: hubOf(land), floor: 0, from: 'w' });
+    saveRun({ ...progress(), land: hubOf(land), floor: isHub(hubOf(land)) ? 0 : 1, from: 'w' });
   }
   // 사암 신전 결전: 문지기 사제를 처음 쓰러뜨리면 타임패트롤 신호 2(저장에 한 번). 대화가 끝나야 전리품 시간이 흐른다
   if (o === 'clear' && land === 'temple' && floor === FLOORS && !signal2 && clearT >= 1) {

@@ -11,6 +11,7 @@ import fieldWallUrl from '../assets/tiles/wall_field.png';
 import snowFloorUrl from '../assets/tiles/floor_snow.png';
 import snowWallUrl from '../assets/tiles/wall_snow.png';
 import ruinsFloorUrl from '../assets/tiles/floor_ruins.png';
+import capitalFloorUrl from '../assets/tiles/floor_capital.png';
 import plankUrl from '../assets/tiles/plank.png';
 import logUrl from '../assets/tiles/wall_log.png';
 import { buildWater, tickWater } from './water';
@@ -39,6 +40,7 @@ import { ghostFx, ghostGroup, resetGhosts } from './ghost';
 import { hawkFx, hawkGroup, resetHawk, rideLift } from './hawk';
 import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
+import { raidFx, raidGroup, raidView } from './raidfx';
 import { EDGE_COLOR, splitLost } from './edge';
 import type { EdgeHit } from '../sim/rules';
 import { edgeColor, mixColor } from './edge';
@@ -65,6 +67,7 @@ const MOOD: Record<Theme, typeof DARK> = {
   raid: { torch: 0xffc890, range: 12, tint: [1.05, 0.9, 0.76], sky: 1.9, sun: 3.0, bg: 0x2a1a10 }, // 약탈자 진지: 먼지 낀 붉은 해
   mine: { torch: 0xffc890, range: 12, tint: [0.98, 0.9, 1.08], sky: 1.1, sun: 1.0, bg: 0x0d0618 }, // 보랏빛 광산: 어둡고, 허공 밑에서 보랏빛이 올라온다
   warp: { torch: 0xb0d8ff, range: 12, tint: [0.92, 0.96, 1.1], sky: 0.9, sun: 0.9, bg: 0x070a16 }, // 뒤틀린 차원(깊은 남색 허공): 어둡고 푸르스름하다(메아리·발판이 가장 밝게)
+  capital: { torch: 0xffa868, range: 12, tint: [1.02, 0.9, 0.78], sky: 1.4, sun: 2.0, bg: 0x1c140e }, // 왕도: 해 질 녘(잔치 불빛)
   temple: { torch: 0xffd8a0, range: 12, tint: [1.04, 0.94, 0.8], sky: 1.0, sun: 1.5, bg: 0x2a1c10 }, // 사암 신전: 해가 기운 모래 빛(햇빛 줄기가 도드라지게 너무 밝지 않게)
 };
 const sky = new THREE.HemisphereLight(0x3a4a66, 0x000000, 0.1); // 시야 밖이 완전한 검정은 아니게
@@ -212,16 +215,17 @@ export async function initRender(world: World, theme: Theme) {
   sun.shadow.bias = -0.002;
   Object.assign(sun.shadow.camera, { left: -SUN_BOX, right: SUN_BOX, top: SUN_BOX, bottom: -SUN_BOX, near: 1, far: 40 });
   scene.add(sun, sun.target);
-  scene.add(rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, hawkGroup, acroGroup, legendGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
+  scene.add(rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, hawkGroup, acroGroup, legendGroup, raidGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
   addEventListener('resize', resize);
   resize();
-  const [f, w, cf, cw, ff, fw, sf, sw, rf, rw, pk, lg] = await Promise.all([loadSheet(floorUrl), loadSheet(wallUrl), loadSheet(caveFloorUrl), loadSheet(caveWallUrl), loadSheet(fieldFloorUrl), loadSheet(fieldWallUrl), loadSheet(snowFloorUrl), loadSheet(snowWallUrl), loadSheet(ruinsFloorUrl), loadSheet(ruinsWallUrl), loadSheet(plankUrl), loadSheet(logUrl), loadSprites(), loadProps(), setHeroGear(world.gear, world.cls, looksOf(world))]);
+  const [f, w, cf, cw, ff, fw, sf, sw, rf, rw, pk, lg, kf] = await Promise.all([loadSheet(floorUrl), loadSheet(wallUrl), loadSheet(caveFloorUrl), loadSheet(caveWallUrl), loadSheet(fieldFloorUrl), loadSheet(fieldWallUrl), loadSheet(snowFloorUrl), loadSheet(snowWallUrl), loadSheet(ruinsFloorUrl), loadSheet(ruinsWallUrl), loadSheet(plankUrl), loadSheet(logUrl), loadSheet(capitalFloorUrl), loadSprites(), loadProps(), setHeroGear(world.gear, world.cls, looksOf(world))]);
   tex.dungeon = { floor: f, wall: w };
   tex.cave = { floor: cf, wall: cw };
   tex.field = { floor: ff, wall: fw };
   tex.snow = { floor: sf, wall: sw };
   tex.ruins = { floor: rf, wall: rw };
   tex.sanctum = tex.ruins;
+  tex.capital = { floor: kf, wall: rw }; // 왕도: 돌바닥(tools/capital.py — 2칸 주기로 이어진다), 성벽은 폐허 돌
   tex.raid = { floor: ff, wall: fw }; // 약탈자 진지: 초원 그림을 메마른 흙·붉은 바위로 물들인다(buildMap)
   tex.mine = { floor: cf, wall: cw };
   tex.temple = { floor: rf, wall: rw }; // 사암 신전: 폐허 돌을 사암빛으로(buildMap), 바닥은 셰이더(모래·판석) // 보랏빛 광산: 동굴 바위(buildMap이 잿빛 보라로 물들인다)
@@ -410,6 +414,7 @@ export function draw(world: World, dt: number) {
   hawkFx(world, sprites[0].mesh.position, time, frozen ? 0 : dt * timeScale(world)); // 궁수의 매
   acroFx(world, sprites[0].mesh.position); // 곡예: 갈고리 줄·기세 고리·숨 멈춤 막
   legendFx(world, frozen ? 0 : dt, time); // 전설 무기: 무덤 왕·종언 검기·천둥새
+  raidFx(frozen ? 0 : dt); // 3막 레이드 보스(지금은 테스트 미리보기만)
   syncChests(world);
   const altars = world.chests.filter((c) => c.kind === 'altar');
   setHaloGoal(!altars.length ? 1 : warded(world) ? altars.filter((c) => !c.open).length / altars.length : 0);
@@ -418,9 +423,12 @@ export function draw(world: World, dt: number) {
   syncGates(world);
   syncRain(world, frozen ? 0 : dt, stickArrow);
   updateProps(dt, light);
+  const raid = raidView(); // 레이드 보스: 카메라는 주인공을 따라가고 멀리만 뺀다
   focus.lerp(tmp.set(gaze?.x ?? hero.x, 0, gaze?.z ?? hero.z), 1 - Math.exp((gaze ? -2 : -8) * dt));
   camera.position.copy(focus).add(CAM_OFFSET);
   camera.lookAt(focus);
+  const zoom = raid?.zoom ?? 1;
+  if (camera.zoom !== zoom) (camera.zoom = zoom), camera.updateProjectionMatrix();
   updateFeel(dt, camera);
   impact(hits);
   snapToPixel();
@@ -433,7 +441,7 @@ function snapToPixel() {
   camera.updateMatrixWorld();
   right.setFromMatrixColumn(camera.matrixWorld, 0);
   up.setFromMatrixColumn(camera.matrixWorld, 1);
-  const px = (camera.top - camera.bottom) / bufH; // 렌더 픽셀 1개의 월드 크기
+  const px = (camera.top - camera.bottom) / camera.zoom / bufH; // 렌더 픽셀 1개의 월드 크기
   const x = camera.position.dot(right);
   const y = camera.position.dot(up);
   camera.position.addScaledVector(right, Math.round(x / px) * px - x).addScaledVector(up, Math.round(y / px) * px - y);
@@ -468,7 +476,7 @@ function buildMap(world: World, theme: Theme) {
   const { w, h, blocked } = world.grid;
   // 바닥은 걸을 수 있는 칸과 소품 칸에, 벽은 바닥과 맞닿은 테두리만 그린다. 그 밖은 칠흑(디아블로처럼)
   const open = (x: number, z: number) => x >= 0 && z >= 0 && x < w && z < h && !blocked[z * w + x];
-  const prop = new Set([...world.props, ...world.gates, ...world.chests, ...world.stakes.map(([x, z]) => ({ x, z }))].map((p) => p.z * w + p.x)); // 말뚝 방책도 소품(바닥 위에 말뚝 그림) // 소품·문·상자 칸: 벽 상자 대신 바닥을 깐다
+  const prop = new Set([...world.props, ...world.gates, ...world.chests, ...world.stakes.map(([x, z]) => ({ x, z })), ...(world.siege?.door.cells.map(([x, z]) => ({ x, z })) ?? [])].map((p) => p.z * w + p.x)); // 말뚝 방책도 소품(바닥 위에 말뚝 그림) // 소품·문·상자 칸: 벽 상자 대신 바닥을 깐다
   const road = new Set(world.roads.map(([x, z]) => z * w + x));
   const sand = new Set(world.sand.map(([x, z]) => z * w + x));
   const floorCells: [number, number][][] = Array.from({ length: 3 * FLOOR_VARIANTS }, () => []); // 변형 × [바닥, 길(흙빛), 개미지옥 모래]
@@ -497,15 +505,16 @@ function buildMap(world: World, theme: Theme) {
         if (near(x, z, 1, (j) => !blocked[j])) undergrowth.push([x, z]);
       } else if (forest && blocked[i] === 1 && !logs.has(i) && !prop.has(i)) {
         if (near(x, z, 2, (j) => !blocked[j])) undergrowth.push([x, z]);
-      } else if (open(x, z) || prop.has(i)) floorCells[floorVariant(x, z) + (sand.has(i) ? 2 * FLOOR_VARIANTS : road.has(i) ? FLOOR_VARIANTS : 0)].push([x, z]);
+      } else if (open(x, z) || prop.has(i)) floorCells[theme === 'capital' ? (x & 3) + 4 * (z & 3) : floorVariant(x, z) + (sand.has(i) ? 2 * FLOOR_VARIANTS : road.has(i) ? FLOOR_VARIANTS : 0)].push([x, z]);
       else if ([-1, 0, 1].some((dz) => [-1, 0, 1].some((dx) => open(x + dx, z + dz)))) wallCells.push([x, z]);
     }
   }
   const m = new THREE.Matrix4();
   const floorGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); // 질감 열 = +x, 행 = +z
   floorCells.forEach((cells, i) => {
-    const mat = stone(floorTex, i % FLOOR_VARIANTS, FLOOR_VARIANTS);
+    const mat = theme === 'capital' ? stone(floorTex, i, 16) : stone(floorTex, i % FLOOR_VARIANTS, FLOOR_VARIANTS); // 왕도: 4×4칸 주기로 이어지는 돌바닥 16조각
     if (i >= 2 * FLOOR_VARIANTS) mat.color.setRGB(1.25, 1, 0.55); // 모래: 누렇게
+    else if (theme === 'capital') mat.color.setRGB(0.78, 0.74, 0.7); // 왕도 돌바닥: 누런 빛을 조금 죽인다
     else if (i >= FLOOR_VARIANTS) mat.color.setRGB(...(weather.on ? [0.78, 0.8, 0.84] : [0.78, 0.62, 0.44]) as [number, number, number]); // 길: 밟아 다진 흙(설원은 다져진 회색 눈)
     const floor = new THREE.InstancedMesh(floorGeo.clone(), mat, cells.length);
     cells.forEach(([x, z], k) => floor.setMatrixAt(k, m.makeTranslation(x + 0.5, 0, z + 0.5)));

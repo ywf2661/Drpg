@@ -56,6 +56,11 @@ import villager2Url from '../assets/sprites/npc_villager2.png';
 import { walkable } from '../sim/path';
 import { resetWard, syncWard, updateWard, wardFx } from './ward';
 import { cardGeometry, dirIndex, frameAt, loadSheet, type Clip, type SheetInfo } from './sprites';
+import { BUILDINGS, BUILDING_SIZE } from '../sim/capitalmap';
+// 3막 왕도 건물(tools/capital.py): 건물마다 시트 하나, 동작 d0~d3 = 그림 방향
+const CAP_URL = import.meta.glob('../assets/sprites/capital_*.png', { eager: true, import: 'default', query: '?url' }) as Record<string, string>;
+const CAP_INFO = import.meta.glob('../assets/sprites/capital_*.json', { eager: true, import: 'default' }) as Record<string, SheetInfo>;
+const capital = Object.fromEntries(Object.keys(BUILDING_SIZE).map((k) => [k, { info: CAP_INFO[`../assets/sprites/capital_${k}.json`], url: CAP_URL[`../assets/sprites/capital_${k}.png`] } as Sheet]));
 // 마법사 효과: 그림 이름 = 동작 이름
 const FX = import.meta.glob('../assets/sprites/{ember,thunder,spark,ice,frost,blink,heal}.png', { eager: true, import: 'default', query: '?url' }) as Record<string, string>;
 const FX_INFO = import.meta.glob('../assets/sprites/{ember,thunder,spark,ice,frost,blink,heal}.json', { eager: true, import: 'default' }) as Record<string, SheetInfo>;
@@ -116,6 +121,21 @@ const wiz = { ember: fx('ember'), thunder: fx('thunder'), spark: fx('spark'), ic
 const FLAME_GAP = 0.55; // 불길 위 불꽃 간격(m)
 const flames = new Map<number, Card[]>(); // 불길 id → 그 길 위의 불꽃들
 let cards: Card[] = [];
+// 왕도 성당 문 앞 바리케이드: 문 칸마다 상자(안쪽)·가시 방책·말뚝(바깥) 세 겹. 문 체력이 줄면 바깥 조각부터 무너진다(at = 남아 있으려면 필요한 체력 몫)
+let barricade: { c: Card; at: number; door: { hp: number; max: number } }[] = [];
+const DOOR_PILE = [['crate0', 'crate2', 'crate1'], ['cheval0', 'cheval2', 'cheval4'], ['stake1', 'stake3', 'stake5']]; // 안 → 밖
+function barricadeOf(world: World) {
+  const door = world.siege?.door;
+  if (!door) return [];
+  const n = DOOR_PILE.length * door.cells.length;
+  return DOOR_PILE.flatMap((row, k) =>
+    door.cells.map(([x, z], i) => {
+      const c = card(raidSheet, row[i % row.length], x + 0.5, z + 0.25 + k * 0.35, false); // 문 칸 남쪽(광장 쪽)으로 겹겹이
+      c.mesh.scale.setScalar(1.5); // 11칸 성당 앞이라 소품 크기보다 크게
+      return { c, at: (k * door.cells.length + i) / n, door };
+    }),
+  );
+}
 let trees: { c: Card; x: number; z: number }[] = [];
 // 약탈자 진지: 말뚝(칸 번호), 화약통(world.kegs 차례), 도화선 바닥 무늬, 도화선을 기어가는 불꽃
 let stakeCards: { c: Card; i: number }[] = [];
@@ -449,7 +469,7 @@ export function wallVariant(x: number, z: number, n: number): number {
 }
 
 export async function loadProps() {
-  for (const s of [...Object.values(npcs), ruin, tents, raidSheet, lakeTrees, lakePlants, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
+  for (const s of [...Object.values(npcs), ruin, tents, raidSheet, lakeTrees, lakePlants, ...Object.values(capital), props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
     s.tex = await loadSheet(s.url);
     s.geo = cardGeometry(s.info);
   }
@@ -487,6 +507,7 @@ export function syncChests(world: World) {
     const c = chestCards[i];
     if (ch.open && c) c.card.clip = c.open;
     if (ch.open && c && ch.kind === 'beacon') Object.assign(c.card, { glow: 1, tint: undefined }); // 켜진 봉화
+    if (c && ch.kind === 'pyre') Object.assign(c.card, ch.open ? { clip: c.open, glow: 1, tint: undefined } : { clip: { ...c.open, ms: 1e9 }, glow: 0, tint: BEACON_COLD }); // 왕도 봉화: 웨이브 동안만 탄다
     if (c && ch.kind === 'sick') c.card.mesh.scale.y = ch.open ? 1 : 0.62; // 앓는 주민: 웅크려 있다가 정화하면 일어선다
     if (c && ch.kind === 'sick' && ch.open) c.card.tint = undefined;
     if (c) c.card.dim = ch.guards?.some((id) => world.entities[id].state !== 'dead') ? 0.4 : 1; // 야영지 무리가 살아 있으면 어둡게(잠김)
@@ -1012,8 +1033,8 @@ export function buildProps(world: World): THREE.Group {
       c.mesh.visible = false; // 3D 모형(water.ts)·화약통(raidDeco)·광산 결정(abyss.ts)
       return { card: c, open: c.clip };
     }
-    if (ch.kind === 'beacon') {
-      // 봉화 = 화로 그림. 꺼진 동안은 불꽃이 멈춘 채 얼음빛, 켜지면 원래 불(syncChests)
+    if (ch.kind === 'beacon' || ch.kind === 'pyre') {
+      // 봉화 = 화로 그림(왕도 봉화 pyre도). 꺼진 동안은 불꽃이 멈춘 채 얼음빛, 켜지면 원래 불(syncChests)
       const c = card(props, 'brazier', ch.x + 0.5, ch.z + 0.5, false);
       const lit = c.clip;
       if (!ch.open) Object.assign(c, { clip: { ...lit, ms: 1e9 }, glow: 0, tint: BEACON_COLD });
@@ -1040,6 +1061,9 @@ export function buildProps(world: World): THREE.Group {
   if (world.stairs) cards.push(card(stairs, 'stairs', world.stairs[0] + STAIRS_AT[0], world.stairs[1] + STAIRS_AT[1], true));
   trees = [];
   if (world.land === 'lake') cards.push(...lakeDeco(world));
+  if (world.land === 'capital') cards.push(...BUILDINGS.map((b) => card(capital[b.kind], `d${b.dir}`, b.x + BUILDING_SIZE[b.kind] / 2, b.z + BUILDING_SIZE[b.kind] / 2, false))); // 건물 칸들의 가운데
+  barricade = barricadeOf(world);
+  cards.push(...barricade.map((b) => b.c));
   const raidExtra = raidDeco(world);
   // 무너진 성소 입구 자리: 성물이 모일수록 땅이 갈라지고(1~3: 금만, 밟고 지나간다), 넷이면 꺼져서 계단 구덩이·석상·화로(화로·뼈는 맵 글자로 그때만 생긴다)
   const gate = [...world.exits, ...world.locked].filter((e) => e.to === 'sanctum');
@@ -1135,6 +1159,7 @@ export function updateProps(dt: number, light: (x: number, z: number) => number)
     }
     if (a) a.needsUpdate = true;
   }
+  for (const b of barricade) b.c.mesh.visible = b.door.hp / b.door.max > b.at;
   for (const b of beams) (b.line.material as THREE.LineBasicMaterial).opacity = 0.45 + 0.3 * Math.sin(time * 9 + b.id);
   for (const c of cards) {
     c.t += dt;

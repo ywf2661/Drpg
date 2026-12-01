@@ -12,6 +12,7 @@ import { pressCrystal, tickMine } from './mine';
 import { pressHandle, tickTemple } from './temple';
 import { tickWarp } from './warp';
 import { tickStitch } from './stitch';
+import { tickSiege } from './siege';
 import { bossScale, cyclePower, FLOORS } from './dungeon';
 import { isHub, depthOf, FIERCE, AGGRO, CHEST, BUFF_LIST, DMG_SCALE, DT, FERRY, LURK, PUDDLE, GOLD_CHEST, GRAVE, ICICLE, MAGE, MONSTER_DMG, HIT, hitBase, PIT, SHRINE, SLEEP, SPIKE, TREASURE, TRIAL, QUEST, type Chest, type Entity, type Kind, type Skin, type World } from './rules';
 
@@ -51,7 +52,7 @@ export const canSummonKnight = (w: World) => !isHub(w.land) && (!!w.stairs || w.
 
 // 특별한 상자를 눌렀다. true = 처리했다(평소처럼 열지 않는다)
 export function touchChest(w: World, ch: Chest): boolean {
-  if (ch.kind === 'elder' || ch.kind === 'merchant' || ch.kind === 'villager' || ch.kind === 'asker' || ch.kind === 'clue' || ch.kind === 'stash' || ch.kind === 'smith') {
+  if (ch.kind === 'elder' || ch.kind === 'merchant' || ch.kind === 'villager' || ch.kind === 'asker' || ch.kind === 'clue' || ch.kind === 'stash' || ch.kind === 'smith' || ch.kind === 'pyre') {
     // NPC는 몇 번이든 다시 말을 건다. 흔적은 읽으면 끝(의뢰 하나)
     if (ch.kind === 'clue') {
       ch.open = true;
@@ -155,6 +156,7 @@ export function tickGimmicks(w: World, hero: Entity) {
   tickMine(w);
   tickTemple(w);
   tickWarp(w);
+  tickSiege(w); // 3막 왕도 웨이브
   tickStitch(w); // 2막 엔딩: 틈을 꿰맨다(startStitch 뒤에만)
   // 역병 마을 사람이 쓰러진 자리: 검은 웅덩이(밟은 주인공은 느려진다 — core 걸음)
   w.puddles = w.puddles.filter((p) => (p.t -= DT) > 0);
