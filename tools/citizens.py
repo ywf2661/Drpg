@@ -33,6 +33,12 @@ S.RECOLOR.update({k: dye(k) for k in DYES})
 # 이름: (몸, {슬롯: 원본[@색]}). 슬롯 = feet legs hands chest head(tools/sprites.py LAYER_ORDER)
 PEOPLE = {
     # Flare 아바타의 '서기'는 전투 자세라 서 있는 구경꾼은 Flare NPC(편한 자세)로 — main()의 npc_*. 아바타는 걷는 사람만
+    # 성당으로 피신하는 주민(웨이브 시작 장면 — 달리기 동작만 쓴다)
+    'farmer': ('male', {'head': 'head_short', 'chest': 'cloth_shirt@cream', 'legs': 'cloth_pants@ochre', 'hands': 'default_hands', 'feet': 'cloth_sandals'}),
+    'baker': ('male', {'head': 'head_bald', 'chest': 'leather_chest', 'legs': 'leather_pants', 'hands': 'default_hands', 'feet': 'leather_boots'}),
+    'maid': ('female', {'head': 'head_long', 'chest': 'cloth_shirt@teal', 'legs': 'mage_skirt@sky', 'hands': 'default_hands', 'feet': 'cloth_sandals'}),
+    'lady_rose': ('female', {'head': 'head_long', 'chest': 'mage_vest@rose', 'legs': 'mage_skirt@rose', 'hands': 'mage_sleeves@cream', 'feet': 'mage_boots'}),
+    'widow': ('female', {'head': 'mage_hood@plum', 'chest': 'mage_vest@plum', 'legs': 'mage_skirt@plum', 'hands': 'mage_sleeves@plum', 'feet': 'mage_boots'}),
     'porter': ('male', {'head': 'head_short', 'chest': 'default_chest', 'legs': 'cloth_pants@umber', 'hands': 'default_hands', 'feet': 'cloth_sandals'}),  # 가마꾼
     'bandsman': ('male', {'head': 'plate_helm', 'chest': 'cloth_shirt@crimson', 'legs': 'cloth_pants@navy', 'hands': 'cloth_gloves@cream', 'feet': 'leather_boots'}),  # 군악대
 }

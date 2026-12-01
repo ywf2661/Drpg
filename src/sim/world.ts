@@ -463,7 +463,7 @@ export function outcome(w: World): 'dead' | 'descend' | 'clear' | null {
 }
 
 function command(w: World, hero: Entity, c: Command) {
-  if (w.palanquin && !w.palanquin.done) return void (c.type === 'open' && reachHand(w, c.chestId)); // 가마 위: 손이 닿는 시민만 잡는다(그 밖의 명령은 무시)
+  if (w.palanquin && !w.palanquin.done && !w.palanquin.wait) return void (c.type === 'open' && reachHand(w, c.chestId)); // 가마 위: 손이 닿는 시민만 잡는다(그 밖의 명령은 무시)
   if (c.type === 'drink') return drink(w, hero);
   if (c.type === 'learn') return learn(w, c.skill);
   if (c.type === 'bind') return bind(w, c.key, c.skill);

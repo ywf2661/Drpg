@@ -74,6 +74,7 @@ test('웨이브 2: 대장장이가 남쪽 골목에서 나와 주인공을 쫓�
   w.land = 'capital';
   w.entities[0].maxHp = w.entities[0].hp = 1e9;
   startWave(w, 2);
+  w.siege!.flee = 0; // 피신 장면은 건너뛴다
   run(w, 5);
   const boss = w.entities.find((e) => e.skin === 'raid_smith')!;
   expect(boss).toBeDefined();

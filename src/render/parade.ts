@@ -85,7 +85,7 @@ export function updateParade(world: World, dt: number) {
   time += dt;
   const festive = !!world.siege?.festive;
   const r = world.palanquin;
-  const moving = !!r && !r.done;
+  const moving = !!r && !r.done && !r.wait;
   setHeroLift(moving && festive ? LITTER_SEAT : 0);
   bandSpots(r).forEach((s, i) => {
     const m = instruments[i];

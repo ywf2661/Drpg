@@ -19,6 +19,8 @@ export const act3Step = (act3: number) => ACT3[Math.min(Math.max(act3, 1), ACT3.
 
 // 퍼레이드·수여식(parade.ts). 시민·국왕은 '틈'을 모른다 — 그들에겐 주인공이 '역병을 멈춘' 사람이다
 export const PARADE_GOAL = '가마를 타고 성당 앞 국왕에게 간다';
+export const GATE_ARRIVE = '왕도 성문 앞이다. 해자 다리 건너편에서 군악대와 가마꾼들이 가마를 내려놓고 기다린다.';
+export const BOARD_GOAL = '다리를 건너 가마에 오른다';
 export const PARADE_ARRIVE = '성문이 열리자 함성이 터진다. 큰길 양옆으로 시민들이 꽃잎을 뿌리며 손을 내민다.';
 export const ALIGHT = '가마가 멈췄다. 성당 앞에서 국왕이 기다린다. 다가가 인사를 드리자.';
 export const HAND_HINT = '가마 곁으로 시민들이 손을 뻗는다. 손이 닿을 때 눌러서 잡아 줄 수 있다.';

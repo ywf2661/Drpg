@@ -12,17 +12,32 @@ export const PARADE = { gold: [8, 14], king: [33, 16] as Cell, guard: [35, 16] a
 // 누르면 손이 닿는(reach m 안, 아직 지나치지 않은) 앞줄 시민의 손만 잡는다 — 지나간 사람은 다시 못 잡는다.
 // 서면 주인공이 국왕 쪽(alight)으로 내린다. 수여식은 국왕에게 말을 걸어야 시작된다
 export const PALANQUIN = { path: [[7.5, 21.5], [33.5, 21.5]] as [number, number][], speed: 1.1, reach: 3.2, behind: 1, alight: [33.5, 19.6] as [number, number] };
-export type Ride = { d: number; x: number; z: number; dx: number; dz: number; done: boolean }; // d = 출발점에서 온 거리(m), (dx, dz) = 가는 방향
+export type Ride = { d: number; x: number; z: number; dx: number; dz: number; done: boolean; wait: boolean }; // wait = 다리 건너편에서 주인공이 오르기를 기다린다 // d = 출발점에서 온 거리(m), (dx, dz) = 가는 방향
 
+// 왕도에 오면: 주인공은 성문 밖(해자 건너편)에서 걸어 들어오고, 가마는 다리 건너편에 내려앉아 기다린다(가마를 누르면 board)
+export const GATE: [number, number] = [2.5, 21.5];
+export const LITTER_CELL: [number, number] = [8, 22]; // 기다리는 가마를 누르는 칸(가마 그림 곁)
 export function startRide(w: World) {
   const [[x, z]] = PALANQUIN.path;
-  w.palanquin = { d: 0, x, z, dx: 1, dz: 0, done: false };
-  Object.assign(w.entities[0], { x, z, path: [], state: 'idle', target: null });
+  w.palanquin = { d: 0, x, z, dx: 1, dz: 0, done: false, wait: true };
+  Object.assign(w.entities[0], { x: GATE[0], z: GATE[1], path: [], state: 'idle', target: null, facing: Math.PI / 2 });
+  const [cx, cz] = LITTER_CELL;
+  w.chests.push({ id: w.chests.length, x: cx, z: cz, open: false, kind: 'litter' });
+  w.grid.blocked[cz * w.grid.w + cx] = 1;
+}
+// 가마에 오른다: 행진이 시작된다
+export function board(w: World) {
+  const r = w.palanquin;
+  if (!r?.wait) return;
+  r.wait = false;
+  const ch = w.chests.find((c) => c.kind === 'litter');
+  if (ch) (ch.open = true), (w.grid.blocked[ch.z * w.grid.w + ch.x] = 0);
+  Object.assign(w.entities[0], { x: r.x, z: r.z, path: [], state: 'idle' });
 }
 
 export function tickRide(w: World) {
   const r = w.palanquin;
-  if (!r || r.done) return;
+  if (!r || r.done || r.wait) return;
   r.d += PALANQUIN.speed * DT;
   let left = r.d;
   const p = PALANQUIN.path;
@@ -46,7 +61,7 @@ export function tickRide(w: World) {
 // 가마에서 이 시민의 손이 닿는가: 가까이 있고, 이미 지나치지 않았다(가는 방향으로 behind m보다 뒤면 지나쳤다)
 export function inReach(w: World, ch: Chest): boolean {
   const r = w.palanquin;
-  if (!r || r.done || ch.kind !== 'citizen' || ch.open) return false;
+  if (!r || r.done || r.wait || ch.kind !== 'citizen' || ch.open) return false;
   const [ox, oz] = [ch.x + 0.5 - r.x, ch.z + 0.5 - r.z];
   return Math.hypot(ox, oz) <= PALANQUIN.reach && ox * r.dx + oz * r.dz >= -PALANQUIN.behind;
 }

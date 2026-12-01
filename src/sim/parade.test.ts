@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import { createWorld, step } from './world';
 import { generateCapital } from './capitalmap';
-import { addCrowd, addHosts, CROWD, disperse, handsOf, INFECT, infectionEnd, inReach, PALANQUIN, startInfection, startRide } from './parade';
+import { addCrowd, addHosts, board, CROWD, GATE, disperse, handsOf, INFECT, infectionEnd, inReach, PALANQUIN, startInfection, startRide } from './parade';
 import { startWave } from './siege';
 import { walkable } from './path';
 
@@ -45,6 +45,7 @@ test('웨이브 1: 시민은 흩어지고, 손잡은 시민 자리에서 잡은 
   for (const [x, z] of CROWD) expect(walkable(w.grid, x, z)).toBe(true);
   const before = w.entities.length;
   startWave(w, 1, spots);
+  w.siege!.flee = 0; // 피신 장면은 건너뛴다
   step(w, []);
   const first = w.entities[before];
   expect(Math.hypot(first.x - CROWD[32][0] - 0.5, first.z - CROWD[32][1] - 0.5)).toBeLessThan(1.5);
@@ -57,6 +58,16 @@ test('가마: 성문에서 국왕 앞까지 저절로 가고, 손이 닿는 앞�
   const w = capital();
   startRide(w);
   const hero = w.entities[0];
+  expect(Math.hypot(hero.x - GATE[0], hero.z - GATE[1])).toBeLessThan(0.1); // 성문 밖에서 걸어 들어온다
+  for (let i = 0; i < 120; i++) step(w, []);
+  expect(w.palanquin!.d).toBe(0); // 오르기 전엔 기다린다
+  const litter = w.chests.find((c) => c.kind === 'litter')!;
+  let k = 0;
+  step(w, [{ type: 'open', chestId: litter.id }]); // 걸어가서 누른다
+  while (w.talk !== 'litter' && k++ < 60 * 10) step(w, []);
+  expect(w.talk).toBe('litter');
+  board(w);
+  w.talk = null;
   const north = (x: number) => w.chests.find((c) => c.kind === 'citizen' && c.x === x && c.z === 19)!;
   step(w, [{ type: 'move', x: 2, z: 2 }]); // 가마 위에선 걷지 못한다
   expect(hero.z).toBeCloseTo(21.5);

@@ -59,6 +59,11 @@ import villager4Info from '../assets/sprites/npc_villager4.json';
 import villager4Url from '../assets/sprites/npc_villager4.png';
 import guildInfo from '../assets/sprites/npc_guild.json';
 import guildUrl from '../assets/sprites/npc_guild.png';
+import { SIEGE } from '../sim/siege';
+// 웨이브 시작에 성당으로 뛰어드는 주민(달리기 동작이 있는 아바타 시민, tools/citizens.py)
+const RUN_URL = import.meta.glob('../assets/sprites/citizen_{farmer,baker,maid,lady_rose,widow}.png', { eager: true, import: 'default', query: '?url' }) as Record<string, string>;
+const RUN_INFO = import.meta.glob('../assets/sprites/citizen_{farmer,baker,maid,lady_rose,widow}.json', { eager: true, import: 'default' }) as Record<string, SheetInfo>;
+const runners = Object.keys(RUN_URL).sort().map((k) => ({ info: RUN_INFO[k.replace('.png', '.json')], url: RUN_URL[k] }) as Sheet);
 import porterInfo from '../assets/sprites/citizen_porter.json';
 import porterUrl from '../assets/sprites/citizen_porter.png';
 import bandInfo from '../assets/sprites/citizen_bandsman.json';
@@ -174,7 +179,7 @@ function updateParadeCards() {
   if (!w) return;
   const festive = !!w.siege?.festive;
   const r = w.palanquin;
-  const moving = !!r && !r.done;
+  const moving = !!r && !r.done && !r.wait;
   const band = bandSpots(r);
   const bearers = r ? bearerSpots(r) : [];
   for (const { c, role, i } of parade.cards) {
@@ -195,6 +200,27 @@ function updateParadeCards() {
     c.mesh.position.set(s.x, 0, s.z);
     c.dir = dirIndex(s.face);
     c.clip = c.info.anims[moving ? 'move' : 'stance']; // 걷다가 가마가 서면 선다
+  }
+}
+// 웨이브 시작 피신: 광장·큰길 곳곳에서 성당 문으로 뛰어들어 사라진다(siege.flee초 동안). 자리, 늦게 출발하는 초
+let refugees: { c: Card; from: [number, number]; delay: number }[] = [];
+let refugeeWorld: World | null = null;
+const REFUGE_FROM: [number, number][] = [[26, 29], [28.5, 30.5], [31, 28], [37, 29.5], [39.5, 30.5], [41.5, 27], [20, 20.5], [22.5, 22.5], [24.5, 19.5], [44, 20.6], [46, 22], [36, 26], [29, 22.5], [41, 18], [27, 17.5], [17, 21.5]];
+const REFUGE_DOOR: [number, number] = [33.5, 14.6];
+function refugeesOf(world: World) {
+  refugeeWorld = world.land === 'capital' && world.siege ? world : null;
+  if (!refugeeWorld) return [];
+  return REFUGE_FROM.map((from, i) => ({ c: Object.assign(card(runners[i % runners.length], 'move', from[0], from[1], false), { t: i * 0.13 }), from, delay: (i * 0.37) % 1.2 }));
+}
+function updateRefugees() {
+  const s = refugeeWorld?.siege;
+  for (const r of refugees) {
+    const k = s && s.flee > 0 ? (SIEGE.flee - s.flee - r.delay) / (SIEGE.flee - 1.3) : -1; // 0 → 1: 자리에서 문까지
+    r.c.mesh.visible = k >= 0 && k < 1;
+    if (!r.c.mesh.visible) continue;
+    const [x, z] = [r.from[0] + (REFUGE_DOOR[0] - r.from[0]) * k, r.from[1] + (REFUGE_DOOR[1] - r.from[1]) * k];
+    r.c.mesh.position.set(x, 0, z);
+    r.c.dir = dirIndex(Math.atan2(REFUGE_DOOR[0] - r.from[0], REFUGE_DOOR[1] - r.from[1]));
   }
 }
 let barricade: { c: Card; at: number; door: { hp: number; max: number }; festive: () => boolean }[] = [];
@@ -544,7 +570,7 @@ export function wallVariant(x: number, z: number, n: number): number {
 }
 
 export async function loadProps() {
-  for (const s of [...Object.values(npcs), ruin, tents, raidSheet, lakeTrees, lakePlants, ...Object.values(capital), props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
+  for (const s of [...Object.values(npcs), ruin, tents, raidSheet, lakeTrees, lakePlants, ...Object.values(capital), ...runners, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
     s.tex = await loadSheet(s.url);
     s.geo = cardGeometry(s.info);
   }
@@ -1113,6 +1139,11 @@ export function buildProps(world: World): THREE.Group {
       }
       return { card: c, open: c.clip };
     }
+    if (ch.kind === 'litter') {
+      const c = card(props, 'barrel', ch.x + 0.5, ch.z + 0.5, false);
+      c.mesh.visible = false; // 가마 그림은 퍼레이드 카드(이 칸은 누르는 자리만)
+      return { card: c, open: c.clip };
+    }
     if (ch.kind === 'wheel' || ch.kind === 'well' || ch.kind === 'keg' || ch.kind === 'crystal') {
       const c = card(props, 'barrel', ch.x + 0.5, ch.z + 0.5, false);
       c.mesh.visible = false; // 3D 모형(water.ts)·화약통(raidDeco)·광산 결정(abyss.ts)
@@ -1151,6 +1182,8 @@ export function buildProps(world: World): THREE.Group {
   cards.push(...barricade.map((b) => b.c));
   parade = paradeOf(world);
   cards.push(...parade.cards.map((p) => p.c));
+  refugees = refugeesOf(world);
+  cards.push(...refugees.map((r) => r.c));
   const raidExtra = raidDeco(world);
   // 무너진 성소 입구 자리: 성물이 모일수록 땅이 갈라지고(1~3: 금만, 밟고 지나간다), 넷이면 꺼져서 계단 구덩이·석상·화로(화로·뼈는 맵 글자로 그때만 생긴다)
   const gate = [...world.exits, ...world.locked].filter((e) => e.to === 'sanctum');
@@ -1248,6 +1281,7 @@ export function updateProps(dt: number, light: (x: number, z: number) => number)
   }
   for (const b of barricade) b.c.mesh.visible = !b.festive() && b.door.hp / b.door.max > b.at;
   updateParadeCards();
+  updateRefugees();
   for (const b of beams) (b.line.material as THREE.LineBasicMaterial).opacity = 0.45 + 0.3 * Math.sin(time * 9 + b.id);
   for (const c of cards) {
     c.t += dt;

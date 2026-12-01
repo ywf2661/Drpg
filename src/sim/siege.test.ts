@@ -56,3 +56,25 @@ test('웨이브 1: 나오는 대로 다 쓰러뜨리면 막아 낸다. 웨이브
   expect(w.siege!.door.hp).toBe(SIEGE.door);
   expect(startWave(w, 3)).toBe(false); // 웨이브 2(대장장이)까지 있다
 });
+
+test('골목 입구에서 서로 밀어내며 버티지 않는다: 웨이브 1의 앞 무리는 다음 무리가 나오기 전에 모두 입구를 떠난다', () => {
+  const w = capital();
+  Object.assign(w.entities[0], { x: 3, z: 21.5 }); // 멀리(아무도 주인공을 노리지 않는다)
+  startWave(w, 1);
+  const s = w.siege!;
+  while (s.t < 29.5) step(w, []); // 18초 무리까지 나왔고, 30초 무리는 아직
+  const nearMouth = s.ids.map((id) => w.entities[id]).filter((e) => e.state !== 'dead' && s.mouths.some(([x, z]) => Math.hypot(e.x - x - 0.5, e.z - z - 0.5) < 3));
+  expect(nearMouth).toHaveLength(0);
+});
+
+test('봉화를 올리면 먼저 주민들이 성당으로 피신하고(그동안 아무도 나오지 않는다), 그다음 습격이 시작된다', () => {
+  const w = capital();
+  const before = w.entities.length;
+  startWave(w, 1);
+  for (let i = 0; i < 60 * (SIEGE.flee - 0.1); i++) step(w, []);
+  expect(w.siege!.flee).toBeGreaterThan(0);
+  expect(w.entities.length).toBe(before);
+  for (let i = 0; i < 60 * 0.3; i++) step(w, []);
+  expect(w.siege!.flee).toBe(0);
+  expect(w.entities.length).toBeGreaterThan(before); // 첫 무리(t = 0)
+});
