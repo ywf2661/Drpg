@@ -27,7 +27,7 @@ import { loadSlots, saveRun, useSlot, type Keys, type Mods, type Ranks, type Sta
 import { buy, deathGold, sell } from './shop';
 import { bossScale, cyclePower, FLOORS, floorPower, hitScale } from './sim/dungeon';
 import { arriveAt, makeMap, opposite, themeOf, type Side } from './sim/wilds';
-import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear, makeUnique, hurt, bagSpot, type Slot, FREE_AGAIN, FREE_GOAL, beatCount, runeRow, socketRune, unsocketRune, afterClear, bossHpScale, bossName, MARK_LETTER, markBit, markCount, markGold, captainNews, questOn, depthOf, tierOf, openLands, STORY, canAfford, LANDS, LAND_LIST, type Land, BLINK, ROLL, SKILL, CURSE, curseStat, AXE, BOLT, boltStat, PIERCE, RAIN, rainStat, bind, chainStat, COMET, cometStat, copyMods, CORPSE, createWorld, exitAt, sideOf, DASH, GRAZE, dashStat, discardFromBag, DT, equipFromBag, moveGear, BAG, STASH, FIREBALL, FIREFIELD, firefieldStat, fireRainStat, gainXp, KEY_CD, RESOLVE, resolveStat, learn as learnNow, newSkills, PLAGUE, plagueStat, PRISON, prisonStat, respec, TEMPEST, xpToNext, moveInBag, outcome, setLevel, step, type BagItem, type Gear, type HeroClass, type SkillId, type SkillName, type World } from './sim/world';
+import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear, makeUnique, hurt, bagSpot, type Slot, FREE_AGAIN, FREE_GOAL, beatCount, runeRow, socketRune, unsocketRune, afterClear, bossHpScale, bossName, MARK_LETTER, markBit, markCount, markGold, captainNews, PROLOGUE, questOn, depthOf, tierOf, openLands, STORY, canAfford, LANDS, LAND_LIST, type Land, BLINK, ROLL, SKILL, CURSE, curseStat, AXE, BOLT, boltStat, PIERCE, RAIN, rainStat, bind, chainStat, COMET, cometStat, copyMods, CORPSE, createWorld, exitAt, sideOf, DASH, GRAZE, dashStat, discardFromBag, DT, equipFromBag, moveGear, BAG, STASH, FIREBALL, FIREFIELD, firefieldStat, fireRainStat, gainXp, KEY_CD, RESOLVE, resolveStat, learn as learnNow, newSkills, PLAGUE, plagueStat, PRISON, prisonStat, respec, TEMPEST, xpToNext, moveInBag, outcome, setLevel, step, type BagItem, type Gear, type HeroClass, type SkillId, type SkillName, type World } from './sim/world';
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, RIFT_CLOSED, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
@@ -509,7 +509,8 @@ function backToCamp() {
 }
 
 // 엔딩 2: 화면이 어두워지면 go(야영지로) → 후일담 한 줄씩 → 크레딧이 올라간다(아무 키나 누르면 건너뜀) → 밝아진다
-async function epilogue(go: () => void, lines: string[] = EPILOGUE) {
+// 새 게임 머리말도 이것으로(credits = false: 크레딧 없이 바로 밝아진다)
+async function epilogue(go: () => void, lines: string[] = EPILOGUE, credits = true) {
   const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
   const [box, line, roll] = [$('#ending'), $('#ending-line'), $('#ending-roll')];
   ending = true;
@@ -519,10 +520,11 @@ async function epilogue(go: () => void, lines: string[] = EPILOGUE) {
   for (const text of lines) {
     line.textContent = text;
     line.classList.add('show');
-    await wait(2.4);
+    await wait(Math.max(2.4, text.length * 0.08)); // 긴 장은 오래(후일담 한 줄은 2.4초 그대로)
     line.classList.remove('show');
     await wait(0.9);
   }
+  if (!credits) return void (box.classList.remove('on'), await wait(1), (ending = false));
   roll.innerHTML = `<h2>The Prayer</h2>${[...$('#credits').querySelectorAll('p')].map((p) => p.outerHTML).join('')}`;
   roll.classList.add('go');
   await Promise.race([
@@ -774,8 +776,13 @@ const pickClass = (cls: HeroClass, id: string, n: number) => {
   setHeroName(name);
   stats = newStats();
   [cycle, stage, land, from, marks, news, took, beat, marksBy, relics, relicMiss, stash, act2, signal1, fieldSeed] = [0, 0, 'camp', 'w', 0, true, false, 0, [0, 0, 0, 0], 0, [0, 0, 0, 0], [], 0, false, 0];
-  begin(0, startOf(cls));
-  if (!slots.some(Boolean)) help.showModal();
+  // 검은 화면에 1막 머리말 → 그 아래에서 야영지를 열고 밝아진다(건너뛸 수 없다). 처음 하는 사람에게는 그 뒤 조작법
+  (document.activeElement as HTMLElement | null)?.blur(); // 이름 칸에 남은 Enter로 한 번 더 시작되지 않게
+  let first = false;
+  void epilogue(() => {
+    begin(0, startOf(cls));
+    first = !slots.some(Boolean);
+  }, PROLOGUE, false).then(() => first && help.showModal());
 };
 showTitle(true, slots);
 $('#help-btn').addEventListener('click', () => help.showModal());

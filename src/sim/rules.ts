@@ -609,6 +609,8 @@ export type QuestKind = 'note' | 'beacon' | 'keeper' | 'seal';
 // ask = 야영지 의뢰인(주민)의 부탁. 있으면 부탁을 들어야 시작(없으면 처음부터 켜져 있다). reward = 조각마다 금화(gold) 또는 이 지역 보스 약화(weaken, 셋이면 전설 확정)
 export type Quest = { kind: QuestKind; name: string; sign: string; ask?: string; reward: 'gold' | 'weaken'; marks: { name: string; text: string }[] };
 export type Story = { land: Land; goal: string; again: string; quest: Quest; done: string };
+// 새 게임 첫머리: 검은 화면에 한 장씩(main.ts epilogue, 건너뛸 수 없음)
+export const PROLOGUE = ['1막\n기도하는 자', '백 년 전, 한 왕국이 땅 밑으로 가라앉았다.', '역병 때문이라는 사람도 있었고,\n마녀가 왕국의 시간을 멈춰 버렸다는 사람도 있었다.', '이제는 아무도 믿지 않는 옛날이야기다.', '요즘 들판에 사람 아닌 것들이 부쩍 늘었다.\n고블린 떼가 마을을 하나씩 삼키고, 사람이 살 땅은 해마다 줄어든다.', '왕도는 조사대를 꾸려 초원으로 보냈다.\n무엇이 저것들을 불러내는지 알아 오라는 명이었다.'];
 export const OPENING = "왔군, {name}. 왕도에서 우리를 보낸 까닭이 있네. 요즘 초원이 수상하네. 고블린 떼가 부쩍 늘더니, 동쪽으로 정찰 나간 아이들이 돌아오질 않아. 마지막으로 들어온 전갈에는 '초원 가장 깊은 곳, 모래가 꺼진 자리'라는 말뿐이었지. 거기 무엇이 있는지 알아봐 주게.";
 export const STORY: Story[] = [
   {
