@@ -198,3 +198,18 @@ test('정예 사냥꾼의 가면: 외형에 붉은 투구 색 + 뿔, 뿔 자리�
   expect(headEdge(px, 6, 5, 9)).toEqual([1, 4, 1]); // 넘으면 맨 아랫줄
   expect(headEdge(new Uint8ClampedArray(16), 2, 2, 3)).toBeNull();
 });
+
+test('대장간 진열대: 손에 든 무기 그림이 지금 무기를 따른다(대검·창·도끼·쇠망치)', () => {
+  const w = createWorld(1, ['H....']);
+  w.cls = 'knight';
+  w.mods.weapon = [{ kind: 'unique', value: 0, u: 'rack' }];
+  const main = (weapon: typeof w.rack.weapon) => { w.rack.weapon = weapon; return looksOf(w).layers; };
+  expect(main('greatsword')).toEqual({ main: 'hero_main_4', off: null });
+  expect(main('spear')).toEqual({ main: 'hero_main_spear', off: null });
+  expect(main('axe')).toEqual({ main: 'hero_main_axe' });
+  expect(main('hammer')).toEqual({ main: 'hero_main_hammer', off: null });
+  w.rack.weapon = 'axe';
+  const a = heroKey(w.gear, w.cls, looksOf(w));
+  w.rack.weapon = 'hammer';
+  expect(heroKey(w.gear, w.cls, looksOf(w))).not.toBe(a); // 바뀌면 다시 그린다
+});

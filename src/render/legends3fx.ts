@@ -1,5 +1,5 @@
 // 3막 전설 연출(설계: docs/superpowers/specs/2026-12-01-act3-legends-design.md 2·3절). sim은 읽기만 한다.
-// - 대장간 진열대: 손에 든 무기(대검·창·도끼·쇠망치) 3D 모형, 바뀔 때 불꽃. 룰렛 동안 머리 위에서 작은 무기 넷이 빠르게 돌다 멈춘다
+// - 대장간 진열대: 바뀔 때 불꽃, 룰렛 동안 머리 위에서 작은 무기 넷이 빠르게 돌다 멈춘다(손에 든 무기는 주인공 그림 레이어 — sprites.ts RACK_LAYERS)
 // - 쇳물 갑옷: 열만큼 몸이 주황으로 달아오르고, 터지기 직전 깜박인다
 // - 성벽 사수의 석궁: 자리 잡은 동안 발밑에 작은 돌 성벽 고리
 // - 베지 못한 칼집: 허리에서 새는 빛(쌓인 만큼)
@@ -82,28 +82,24 @@ function weaponModel(k: RackWeapon, bright = false): THREE.Group {
   return g;
 }
 const KINDS: RackWeapon[] = ['greatsword', 'spear', 'axe', 'hammer'];
-type RackFx = { held: Record<RackWeapon, THREE.Group>; wheel: THREE.Group; icons: Record<RackWeapon, THREE.Group>; shown: RackWeapon; land: number };
+type RackFx = { wheel: THREE.Group; icons: Record<RackWeapon, THREE.Group>; shown: RackWeapon; land: number };
 let rack: RackFx | null = null;
 function makeRack(): RackFx {
-  const held = {} as RackFx['held'];
   const icons = {} as RackFx['icons'];
   const wheel = new THREE.Group();
   for (const k of KINDS) {
-    held[k] = weaponModel(k);
-    held[k].visible = false;
-    legends3Group.add(held[k]);
     icons[k] = weaponModel(k, true);
     icons[k].scale.setScalar(0.32);
     wheel.add(icons[k]);
   }
   legends3Group.add(wheel);
-  return { held, wheel, icons, shown: 'greatsword', land: 0 };
+  return { wheel, icons, shown: 'greatsword', land: 0 };
 }
 function syncRack(world: World, dt: number, time: number) {
   const hero = world.entities[0];
   const on = world.cls === 'knight' && hasUnique(world, 'rack') && hero.state !== 'dead';
   if (!on) {
-    if (rack) for (const g of [...Object.values(rack.held), rack.wheel]) g.removeFromParent();
+    rack?.wheel.removeFromParent();
     return void (rack = null);
   }
   rack ??= makeRack();
@@ -111,15 +107,6 @@ function syncRack(world: World, dt: number, time: number) {
   if (k.weapon !== rack.shown) {
     burst(hero.x, 1.1, hero.z, [C.hot, 0xffd27a], 14, 3, 0.05, 0.4); // 바뀌는 순간 불꽃
     Object.assign(rack, { shown: k.weapon, land: 0.5 });
-  }
-  const [fx, fz] = [Math.sin(hero.facing), Math.cos(hero.facing)];
-  const swing = hero.state === 'attack' ? Math.sin(Math.min(1, hero.attackT * 3) * Math.PI) : 0;
-  for (const w of KINDS) {
-    const g = rack.held[w];
-    g.visible = w === k.weapon;
-    if (!g.visible) continue;
-    g.position.set(hero.x + fz * 0.32 + fx * 0.1, 0.62, hero.z - fx * 0.32 + fz * 0.1); // 오른손 쪽
-    g.rotation.set(0.35 + swing * 1.4, hero.facing, 0, 'YXZ');
   }
   // 룰렛: 머리 위에서 돌다가(spin) 바뀐 무기를 잠깐 보여 준다(land)
   rack.land = Math.max(0, rack.land - dt);
@@ -259,7 +246,7 @@ export function legends3Fx(world: World, dt: number, time: number) {
 }
 
 export function resetLegends3Fx() {
-  if (rack) for (const g of [...Object.values(rack.held), rack.wheel]) g.removeFromParent();
+  rack?.wheel.removeFromParent();
   rack = null;
   for (const m of rockets.values()) (m.removeFromParent(), m.material.dispose());
   rockets.clear();

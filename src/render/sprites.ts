@@ -1,7 +1,7 @@
 // FLARE 8방향 도트 스프라이트로 캐릭터를 그린다. 캐릭터마다 카메라를 향한 세로 판자(빌보드) 1장.
 import { EDGE_COLOR } from './edge';
 import * as THREE from 'three';
-import { ELITE_KINDS, SLOTS, STATS, UNIQUES, uniqueOf, type Entity, type Gear, type HeroClass, type Kind, type Skin, type Slot, type UniqueId, type World } from '../sim/world';
+import { ELITE_KINDS, SLOTS, STATS, UNIQUES, uniqueOf, type Entity, type Gear, type HeroClass, type Kind, type RackWeapon, type Skin, type Slot, type UniqueId, type World } from '../sim/world';
 import heroInfo from '../assets/sprites/hero.json';
 import heroOrder from '../assets/sprites/hero_layers.json';
 import minionInfo from '../assets/sprites/minion.json';
@@ -228,7 +228,9 @@ function pixelated<T extends THREE.Texture>(tex: T): T {
 export type Looks = Partial<Record<Slot, string>> & { layers?: Record<string, string | null>; big?: true; horns?: true }; // big: 거인의 칼(무기 레이어를 키운다), horns: 정예 사냥꾼의 가면(투구 양옆에 뿔)
 const ELEM_SHEET = ['fire', 'frost', 'bolt', 'void']; // 마법사 탭 0~3 → wizard_main_elem<색>(tools/sprites.py LEGEND_LAYERS)
 // 전설 무기의 레이어(설계 2026-11-20): 칼리버X = 츠바이헨더·방패 없음, 엘리멘탈 스태프 = 마지막 속성 색, 두개골 = 4단계 로드 + 해골 구슬, 천둥새 = 번개 장궁
-const LEGEND_LAYERS: Partial<Record<UniqueId, (elem: number) => Record<string, string | null>>> = {
+const RACK_LAYERS: Record<RackWeapon, Record<string, string | null>> = { greatsword: { main: 'hero_main_4', off: null }, spear: { main: 'hero_main_spear', off: null }, axe: { main: 'hero_main_axe' }, hammer: { main: 'hero_main_hammer', off: null } }; // 대장간 진열대: 지금 든 무기(대검·창·쇠망치는 두 손, 도끼는 방패와)
+const LEGEND_LAYERS: Partial<Record<UniqueId, (elem: number, rack: RackWeapon) => Record<string, string | null>>> = {
+  rack: (_e, k) => RACK_LAYERS[k],
   caliburx: () => ({ main: 'hero_main_caliburx', off: null }),
   powderHammer: () => ({ main: 'hero_main_hammer', off: null }),
   boomerang: () => ({ main: 'hero_main_axe' }), // 한손 도끼(FLARE hand_axe), 방패는 그대로
@@ -242,12 +244,12 @@ const LEGEND_LAYERS: Partial<Record<UniqueId, (elem: number) => Record<string, s
   hunterWeapon: () => ({ main: '%_main_hunter' }), // 정예 사냥꾼의 무기: 직업별 검붉은 무기 + 뼈 발톱(%는 heroSheet가 직업 접두어로)
 };
 // 벼림으로 칼을 강화한 동안은 무기 색이 강화 색(전설 원색보다 먼저)
-export function looksOf(w: Pick<World, 'mods'> & Partial<Pick<World, 'edge' | 'elem' | 'bigT'>>): Looks {
+export function looksOf(w: Pick<World, 'mods'> & Partial<Pick<World, 'edge' | 'elem' | 'bigT' | 'rack'>>): Looks {
   const out: Looks = {};
   for (const s of SLOTS) {
     const u = uniqueOf({ affixes: w.mods[s] });
     if (u && UNIQUES[u].look && u !== 'hunterWeapon') out[s] = UNIQUES[u].look; // 사냥꾼 무기는 색까지 구운 그림(물들이면 뼈 발톱도 붉어진다)
-    if (u && LEGEND_LAYERS[u]) out.layers = { ...out.layers, ...LEGEND_LAYERS[u]!(w.elem ?? -1) };
+    if (u && LEGEND_LAYERS[u]) out.layers = { ...out.layers, ...LEGEND_LAYERS[u]!(w.elem ?? -1, w.rack?.weapon ?? 'greatsword') };
     if (u === 'hunterHelm') out.horns = true;
   }
   if (w.edge?.kind) out.weapon = EDGE_COLOR[w.edge.kind];
