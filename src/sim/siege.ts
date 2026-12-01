@@ -5,9 +5,9 @@
 import { pathTo } from './core';
 import { spawnNear } from './gimmicks';
 import { walkable, type Cell } from './path';
-import { DT, type Kind, type World } from './rules';
+import { DT, type Kind, type Skin, type World } from './rules';
 
-type Group = { at: number; mouth: number; n: number; kind?: Kind; spot?: Cell }; // at = 웨이브 시작 뒤 초, mouth = 골목 번호(북·동·남 순 — 맵 글자 순서), spot = 골목 대신 이 칸에서(손잡은 시민)
+type Group = { at: number; mouth: number; n: number; kind?: Kind; skin?: Skin; spot?: Cell }; // at = 웨이브 시작 뒤 초, mouth = 골목 번호(북·동·남 순 — 맵 글자 순서), spot = 골목 대신 이 칸에서(손잡은 시민)
 export type Siege = { door: { cells: Cell[]; front: Cell; hp: number; max: number }; mouths: Cell[]; on: number; t: number; queue: Group[]; ids: number[]; cleared: number; result: 'won' | 'lost' | null; festive?: boolean; night?: boolean }; // festive = 감염 전(퍼레이드·잔치 — 바리케이드를 그리지 않는다), night = 잔치 밤(어둡게·꽃잎 없음), cleared = 이 판에서 막아 낸 마지막 웨이브, on = 진행 중인 웨이브 번호(0 = 쉬는 시간)
 
 export const SIEGE = {
@@ -20,6 +20,8 @@ export const SIEGE = {
   waves: [
     // 1: 큰길·광장, 보스 없음(규칙 익히기). 골목 0 북 · 1 동 · 2 남
     [{ at: 0, mouth: 1, n: 4 }, { at: 8, mouth: 2, n: 4 }, { at: 18, mouth: 0, n: 5 }, { at: 30, mouth: 1, n: 5 }, { at: 30, mouth: 2, n: 5 }, { at: 46, mouth: 0, n: 6 }, { at: 46, mouth: 1, n: 4, kind: 'warrior' }],
+    // 2: 대장장이(레이드 보스, 남쪽 골목 — 대장간 쪽에서) + 문을 갉는 무리
+    [{ at: 0, mouth: 0, n: 4 }, { at: 4, mouth: 2, n: 1, kind: 'boss', skin: 'raid_smith' }, { at: 12, mouth: 1, n: 5 }, { at: 26, mouth: 0, n: 5 }, { at: 40, mouth: 1, n: 5 }, { at: 55, mouth: 0, n: 4, kind: 'warrior' }],
   ] as Group[][],
 };
 
@@ -54,8 +56,9 @@ export function tickSiege(w: World) {
   for (const g of s.queue.filter((g) => g.at <= s.t)) {
     const [mx, mz] = g.spot ?? s.mouths[g.mouth % s.mouths.length];
     for (let i = 0; i < g.n; i++) {
-      const e = spawnNear(w, g.kind ?? 'minion', mx + 0.5, mz + 0.5, g.spot ? 0.6 : SIEGE.spread);
-      if (e) (e.target = null), s.ids.push(e.id); // 주인공이 아니라 문을 노린다(가까이 오면 think가 주인공을 잡는다)
+      const e = spawnNear(w, g.kind ?? 'minion', mx + 0.5, mz + 0.5, g.spot ? 0.6 : SIEGE.spread, -1, g.skin);
+      if (e && e.kind !== 'boss') e.target = null; // 주인공이 아니라 문을 노린다(가까이 오면 think가 주인공을 잡는다). 레이드 보스는 주인공을 쫓는다
+      if (e) s.ids.push(e.id);
     }
   }
   s.queue = s.queue.filter((g) => g.at > s.t);

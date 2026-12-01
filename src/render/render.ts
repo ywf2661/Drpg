@@ -40,7 +40,7 @@ import { ghostFx, ghostGroup, resetGhosts } from './ghost';
 import { hawkFx, hawkGroup, resetHawk, rideLift } from './hawk';
 import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
-import { raidFx, raidGroup, raidView } from './raidfx';
+import { raidBits, raidFx, raidGroup, raidLive, raidView } from './raidfx';
 import { buildParade, paradeGroup, updateParade } from './parade';
 import { EDGE_COLOR, splitLost } from './edge';
 import type { EdgeHit } from '../sim/rules';
@@ -419,6 +419,8 @@ export function draw(world: World, dt: number) {
   acroFx(world, sprites[0].mesh.position); // 곡예: 갈고리 줄·기세 고리·숨 멈춤 막
   legendFx(world, frozen ? 0 : dt, time); // 전설 무기: 무덤 왕·종언 검기·천둥새
   raidFx(frozen ? 0 : dt); // 3막 레이드 보스(지금은 테스트 미리보기만)
+  raidLive(world, frozen ? 0 : dt); // 3막 레이드 보스 실전(sim을 따라 그린다)
+  raidBits(frozen ? 0 : dt);
   updateParade(world, frozen ? 0 : dt); // 3막 퍼레이드: 가마·악기·꽃잎
   syncChests(world);
   const altars = world.chests.filter((c) => c.kind === 'altar');

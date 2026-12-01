@@ -44,7 +44,7 @@ test('웨이브 1: 아무도 막지 않으면 감염자가 성당 문을 갉아 
   expect(w.siege!.door.hp).toBe(SIEGE.door);
 });
 
-test('웨이브 1: 나오는 대로 다 쓰러뜨리면 막아 낸다. 다음 웨이브는 아직 없다', () => {
+test('웨이브 1: 나오는 대로 다 쓰러뜨리면 막아 낸다. 웨이브 3은 아직 없다', () => {
   const w = capital();
   startWave(w, 1);
   for (let i = 0; i < 60 * 120 && w.siege!.on; i++) {
@@ -54,5 +54,5 @@ test('웨이브 1: 나오는 대로 다 쓰러뜨리면 막아 낸다. 다음 �
   expect(w.siege!.result).toBe('won');
   expect(w.siege!.cleared).toBe(1);
   expect(w.siege!.door.hp).toBe(SIEGE.door);
-  expect(startWave(w, 2)).toBe(false);
+  expect(startWave(w, 3)).toBe(false); // 웨이브 2(대장장이)까지 있다
 });

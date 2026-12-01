@@ -118,6 +118,7 @@ const SHEETS: Record<Kind | Skin, { info: SheetInfo; url: string }> = {
   mage: { info: mageInfo as SheetInfo, url: mageUrl },
   king: { info: warriorInfo as SheetInfo, url: warriorUrl }, // 해골 왕 = 전사 그림을 크게·보라색으로
   boss: { info: bossInfo as SheetInfo, url: bossUrl },
+  raid_smith: { info: bossInfo as SheetInfo, url: bossUrl }, // 3막 레이드 보스: 그림은 render/raidfx.ts 실시간 3D — 카드는 자리만 채우고 숨긴다(makeSprite)
   // 초원·설원의 스킨
   goblin: { info: goblinInfo as SheetInfo, url: goblinUrl },
   goblin_elite: { info: goblinEliteInfo as SheetInfo, url: goblinEliteUrl },
@@ -479,6 +480,7 @@ export function makeSprite(e: Entity): Sprite {
     mesh.add(s.ring);
   }
   attachHalo(s, e);
+  if (e.skin === 'raid_smith') mesh.visible = false; // 실시간 3D로 그린다(raidfx.ts)
   if (e.kind === 'hero') heroSprite = s;
   return s;
 }

@@ -550,7 +550,7 @@ export const steady = (e: Entity) => e.eliteKind === 'unyielding'; // 기절·�
 export type Land = 'dungeon' | 'field' | 'snow' | 'ruins' | 'camp' | 'sanctum' | 'tent' | 'lake' | 'raid' | 'mine' | 'temple' | 'warp' | 'capital'; // capital = 3막 왕도(웨이브 디펜스 — siege.ts), camp = 야영지(거점, 몬스터 없음), tent = 2막 원정대 천막(거점), lake = 2막 ① 호숫가
 // 거점: 몬스터 없이 쉬고 사고 맡기는 곳(층 번호 0). 죽거나 보스를 깨면 여기로 온다
 export const isHub = (land: Land) => land === 'camp' || land === 'tent';
-export type Skin = 'mummy' | 'bronze_guard' | 'sand_archer' | 'temple_keeper' | 'goblin' | 'mine_foreman' | 'miner_goblin' | 'crystal_archer' | 'rock_golem' | 'goblin_elite' | 'fire_ant' | 'ice_ant' | 'zombie' | 'antlion' | 'wyvern' | 'treasure' | 'antlion_small' | 'grave' | 'zombie_dark' | 'hobgoblin' | 'hobgoblin_archer' | 'bone_knight' | 'demon' | 'fallen_paladin' | 'time_warden' | 'plague_villager' | 'plague_ferryman' | 'plague_boatman' | 'raider_goblin' | 'raider_chief' | 'raider_orc' | 'swamp_treant';
+export type Skin = 'mummy' | 'bronze_guard' | 'sand_archer' | 'temple_keeper' | 'goblin' | 'mine_foreman' | 'miner_goblin' | 'crystal_archer' | 'rock_golem' | 'goblin_elite' | 'fire_ant' | 'ice_ant' | 'zombie' | 'antlion' | 'wyvern' | 'treasure' | 'antlion_small' | 'grave' | 'zombie_dark' | 'hobgoblin' | 'hobgoblin_archer' | 'bone_knight' | 'demon' | 'fallen_paladin' | 'time_warden' | 'plague_villager' | 'plague_ferryman' | 'plague_boatman' | 'raider_goblin' | 'raider_chief' | 'raider_orc' | 'swamp_treant' | 'raid_smith'; // raid_smith = 3막 레이드 보스 대장장이(blacksmith.ts, 그림은 render/raidfx.ts 실시간 3D)
 export const SKINS: Record<Skin, { name: string; hp: number; speed: number }> = {
   goblin: { name: '고블린', hp: 0.8, speed: 1.25 }, // 약하지만 빠르고 떼로 온다
   goblin_elite: { name: '고블린 전사', hp: 0.9, speed: 1.15 },
@@ -583,7 +583,8 @@ export const SKINS: Record<Skin, { name: string; hp: number; speed: number }> = 
   plague_boatman: { name: '역병 걸린 사공', hp: 1, speed: 1 }, // 호숫가 4구역 웅덩이 섬: 작은 배로 웅덩이를 도는 사공(ferryman.ts POND) — 뱃사공 결전을 작게 미리. 그림은 뱃사공 것
   raider_chief: { name: '약탈자 우두머리', hp: 1.35, speed: 1 }, // 약탈자 진지 보스(chief.ts). 그림: tools/boss3d/raider_chief.js
   plague_ferryman: { name: '역병 걸린 뱃사공', hp: 1.3, speed: 1 }, // 호숫가 보스: 호수 가운데 배 위 — 나루의 바퀴로 물을 빼야 근접이 닿는다(ferryman.ts). 그림: tools/boss3d/plague_ferryman.js
-  time_warden: { name: '시간의 파수꾼', hp: 1.2, speed: 1 }, // 2막 최종 보스: 뒤틀린 차원 결전장(warden.ts). 그림: tools/boss3d/time_warden.js
+  time_warden: { name: '시간의 파수꾼', hp: 1.2, speed: 1 },
+  raid_smith: { name: '대장장이', hp: 5.5, speed: 0.7 }, // 3막 레이드 보스(웨이브 2): 기존 보스의 5.5배(blacksmith.ts SMITH.hp와 같게) // 2막 최종 보스: 뒤틀린 차원 결전장(warden.ts). 그림: tools/boss3d/time_warden.js
 };
 export const LANDS: Record<Land, { name: string; unit: string; skins: Partial<Record<Kind, Skin>> }> = {
   dungeon: { name: '지하', unit: '층', skins: {} },

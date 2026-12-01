@@ -1,7 +1,7 @@
 // 3막 「왕도」(설계: docs/superpowers/specs/2026-11-30-act3-capital-design.md). 글은 번역투 금지.
-// act3 = 3막 진행 번호(0 = 아직 안 열림, 1 = 초대를 받았다(퍼레이드), 2 = 수여식을 마쳤다(잔치, 밤), 3 = 감염(웨이브 1 대기), 4 = 웨이브 1을 막았다 …).
+// act3 = 3막 진행 번호(0 = 아직 안 열림, 1 = 초대를 받았다(퍼레이드), 2 = 수여식을 마쳤다(잔치, 밤), 3 = 감염(웨이브 1 대기), 4 = 웨이브 1을 막았다(웨이브 2 대장장이 대기), 5 = 대장장이를 쓰러뜨렸다 …).
 // act2처럼 따로 저장한다. 웨이브 n은 act3 = n + 2일 때 봉화로 연다(ACT3_WAVE0 = 2).
-export const ACT3_MAX = 4;
+export const ACT3_MAX = 5;
 export const ACT3_WAVE0 = 2;
 
 // 틈을 꿰매고 천막에 왔을 때 순찰대장(WARP_DONE 다음 줄). 3막이 열린다
@@ -12,7 +12,8 @@ export const ACT3 = [
   { goal: '국왕의 초대를 받아 왕도로 간다', again: '왕도는 천막 동북쪽 길 끝일세. 국왕을 너무 기다리게 하지 말게.' },
   { goal: '왕도의 잔치에 간다', again: '잔치라니, 부럽구먼. 우리 몫까지 즐기고 오게, {name}.' },
   { goal: '봉화에 불을 붙이고 성당 문을 지킨다', again: '왕도에 검은 딱지가 돌았다고? …그 병은 틈이 닫히면서 끝난 줄 알았네. 몸조심하게, {name}.' },
-  { goal: '성당 문을 지켜 냈다 — 다음 습격을 기다린다', again: '왕도에 검은 딱지가 돌았다고? …그 병은 틈이 닫히면서 끝난 줄 알았네. 몸조심하게, {name}.' },
+  { goal: '봉화를 올려 다음 습격에 맞선다', again: '왕도에 검은 딱지가 돌았다고? …그 병은 틈이 닫히면서 끝난 줄 알았네. 몸조심하게, {name}.' },
+  { goal: '대장장이를 쓰러뜨렸다 — 다음 습격을 기다린다', again: '대장장이가… 그렇게 됐다고? 자네 칼을 갈아 준 사람이라며. …마음 단단히 먹게, {name}.' },
 ];
 export const act3Step = (act3: number) => ACT3[Math.min(Math.max(act3, 1), ACT3.length) - 1];
 
@@ -63,6 +64,13 @@ export const PYRE_FESTIVE = '봉화에 꽃 장식이 걸려 있다. 오늘은 �
 
 export const ARRIVE = '성문을 넘자 비명이 들린다. 잔치 깃발 아래로 검은 딱지가 번진 사람들이 비틀거린다. 성당 앞 봉화가 꺼져 있다.';
 export const WAVE_START = '봉화가 타오른다. 골목마다 검은 그림자가 몰려온다! 성당 문을 지켜야 한다.';
+// 웨이브 2: 대장장이(blacksmith.ts). 안내는 공략을 다 말하지 않는다 — 판이 튕겨 내는 것, 쇳물이 식어 굳는 것까지만
+export const WAVE2_START = '봉화가 타오른다. …대장간 쪽에서 쇠 두드리는 소리가 울린다. 굴뚝을 등에 진 거인이 골목을 메우며 다가온다!';
+export const SMITH_WARD = '칼이 검은 딱지 판에 튕겨 나온다! 판이 드러나는 때를 노려야 한다.';
+export const SMITH_LINES = '바닥의 쇳물이 식으며 굳어 간다. 저 위를 밟게 만들 수 있다면…';
+export const SMITH_DOWN = '대장장이의 발이 굳은 쇳물에 붙들려 고꾸라졌다! 가슴의 화덕이 드러났다!';
+export const SMITH_ARM = '모루가 땅에 박혔다! 팔뚝의 딱지 판을 노려라!';
+export const SMITH_FELL = '대장장이가 무너진다. 화덕의 불이… 꺼졌다.';
 export const WAVE_WON = '마지막 감염자가 쓰러졌다. 성당 안에서 숨죽인 울음소리가 새어 나온다.';
 export const WAVE_LOST = '성당 문이 부서졌다! 봉화에 다시 불을 붙여 처음부터 막아야 한다.';
 export const PYRE_BUSY = '봉화는 이미 타오르고 있다.';

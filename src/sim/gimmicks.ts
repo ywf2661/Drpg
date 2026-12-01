@@ -13,6 +13,7 @@ import { pressHandle, tickTemple } from './temple';
 import { tickWarp } from './warp';
 import { tickStitch } from './stitch';
 import { tickSiege } from './siege';
+import { tickSmith } from './blacksmith';
 import { holdHand, tickInfection, tickRide } from './parade';
 import { bossScale, cyclePower, FLOORS } from './dungeon';
 import { isHub, depthOf, FIERCE, AGGRO, CHEST, BUFF_LIST, DMG_SCALE, DT, FERRY, LURK, PUDDLE, GOLD_CHEST, GRAVE, ICICLE, MAGE, MONSTER_DMG, HIT, hitBase, PIT, SHRINE, SLEEP, SPIKE, TREASURE, TRIAL, QUEST, type Chest, type Entity, type Kind, type Skin, type World } from './rules';
@@ -159,6 +160,7 @@ export function tickGimmicks(w: World, hero: Entity) {
   tickTemple(w);
   tickWarp(w);
   tickSiege(w); // 3막 왕도 웨이브
+  tickSmith(w); // 3막 레이드 보스 대장장이: 쇳물 줄
   tickRide(w); // 3막 퍼레이드 가마
   tickInfection(w); // 3막 잔치 끝 감염
   tickStitch(w); // 2막 엔딩: 틈을 꿰맨다(startStitch 뒤에만)

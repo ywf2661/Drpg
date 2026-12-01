@@ -19,6 +19,7 @@ import { makeTemple } from './temple';
 import { makeWarp, warpSkins } from './warp';
 import { makeSiege } from './siege';
 import { reachHand } from './parade';
+import { blacksmith } from './blacksmith';
 import { ferryman } from './ferryman';
 import { chief } from './chief';
 import { foreman } from './foreman';
@@ -693,6 +694,9 @@ function act(w: World, e: Entity) {
   } else
   if (e.skin === 'mine_foreman') {
     if (foreman(w, e, t)) return; // 광산 감독관: 내려찍기·결정 조각·다리 바꾸기(돌진은 안 한다 — 허공으로 뛰어들지 않게)
+  } else
+  if (e.skin === 'raid_smith') {
+    if (blacksmith(w, e, t)) return; // 대장장이: 모루 내려치기·망치 휘두르기(돌진은 안 한다). 쫓기는 평소대로
   } else
   if (e.skin === 'time_warden') {
     if (warden(w, e, t)) return; // 시간의 파수꾼: 시계바늘 베기·멈춘 시간·되감기·명멸의 틈, 잔상(돌진은 안 한다)
