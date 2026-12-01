@@ -177,3 +177,123 @@ test('빛 고리와 함께: 고리가 먼저, 고리 쿨이면 예복', () => {
   expect(hero.hp).toBe(1);
   expect(w.robe.t).toBeGreaterThan(0);
 });
+
+// ---- Task 4: 성벽 사수의 석궁 · 충성의 깃발 · 베지 못한 칼집 ----
+import { planted } from './legends3';
+import { shaft } from './ranger';
+import { step, useClass } from './world';
+
+test('석궁: 2초 서 있으면 평타 화살이 관통하고 피해 ×1.3, 움직이면 풀린다', () => {
+  const w = createWorld(3, OPEN);
+  useClass(w, 'ranger');
+  put(w, 'wallBow');
+  const hero = w.entities[0];
+  const t = near(w, 0, 4);
+  tick3(w, LEGEND3.wallBow.plant - 0.1);
+  expect(planted(w)).toBe(false);
+  tick3(w, 0.2);
+  expect(planted(w)).toBe(true);
+  shaft(w, hero, t);
+  expect(w.shots.at(-1)!.thru).toBe(true);
+  hero.x += 0.5;
+  tick3(w, DT);
+  expect(planted(w)).toBe(false);
+  shaft(w, hero, t);
+  expect(w.shots.at(-1)!.thru).toBeUndefined();
+});
+
+test('석궁: 관통 화살은 줄지은 적을 다 맞힌다, 피해 ×1.3', () => {
+  const w = createWorld(3, OPEN);
+  useClass(w, 'ranger');
+  put(w, 'wallBow');
+  w.mods.weapon = w.mods.weapon.filter((a) => a.kind === 'unique' || a.kind === 'tab'); // 굴린 치명 옵션 없이
+  const hero = w.entities[0];
+  const [a, b] = [near(w, 0, 2), near(w, 0, 4)];
+  tick3(w, LEGEND3.wallBow.plant + 0.1);
+  shaft(w, hero, a);
+  const s = w.shots.at(-1)!;
+  for (let i = 0; i < 120 && w.shots.includes(s); i++) step(w, []);
+  expect([a.hp < 1e6, b.hp < 1e6]).toEqual([true, true]);
+});
+
+test('석궁: 구르기도 움직임이다', () => {
+  const w = createWorld(3, OPEN);
+  useClass(w, 'ranger');
+  put(w, 'wallBow');
+  tick3(w, LEGEND3.wallBow.plant + 0.1);
+  w.entities[0].phase = 'roll';
+  tick3(w, DT);
+  expect(planted(w)).toBe(false);
+});
+
+test('깃발: 적 3마리마다 근위병 유령 하나, 최대 3, 넷째는 가장 오래된 것의 수명을 새로', () => {
+  const w = createWorld(3, OPEN);
+  put(w, 'loyalFlag');
+  const hero = w.entities[0];
+  const kill = (n: number) => { for (let i = 0; i < n; i++) { const e = near(w, 0, 2); e.hp = 1; hurt(w, e, 999, hero); } };
+  const ghosts = () => w.allies.filter((a) => a.flag);
+  kill(2);
+  expect(ghosts().length).toBe(0);
+  kill(1);
+  expect(ghosts().length).toBe(1);
+  expect(ghosts()[0].life).toBeCloseTo(LEGEND3.flag.life);
+  kill(6);
+  expect(ghosts().length).toBe(3);
+  ghosts()[0].life = 1;
+  kill(3);
+  expect(ghosts().length).toBe(3);
+  expect(ghosts()[0].life).toBeCloseTo(LEGEND3.flag.life);
+});
+
+test('칼집: 공격 안 한 3초 → 다음 공격 피해 ×(1+0.4×3), 쓰면 0', () => {
+  const w = createWorld(3, OPEN);
+  put(w, 'sheath');
+  const hero = w.entities[0];
+  const e = near(w, 0, 1);
+  tick3(w, 3);
+  expect(w.sheath.t).toBeCloseTo(3, 1);
+  hero.state = 'attack';
+  tick3(w, DT);
+  hurt(w, e, 100, hero);
+  expect(1e6 - e.hp).toBe(Math.round(100 * (1 + LEGEND3.sheath.perSec * 3)));
+  tick3(w, DT);
+  e.hp = 1e6;
+  hurt(w, e, 100, hero);
+  expect(1e6 - e.hp).toBe(100);
+});
+
+test('칼집: 5초 넘게 쉬어도 최대 ×3', () => {
+  const w = createWorld(3, OPEN);
+  put(w, 'sheath');
+  const hero = w.entities[0];
+  const e = near(w, 0, 1);
+  tick3(w, 9);
+  hero.state = 'attack';
+  tick3(w, DT);
+  hurt(w, e, 100, hero);
+  expect(1e6 - e.hp).toBe(300);
+});
+
+test('칼집: 걷기·구르기는 쌓기를 끊지 않는다', () => {
+  const w = createWorld(3, OPEN);
+  put(w, 'sheath');
+  const hero = w.entities[0];
+  hero.state = 'move';
+  tick3(w, 1);
+  hero.phase = 'roll';
+  tick3(w, 1);
+  expect(w.sheath.t).toBeCloseTo(2, 1);
+});
+
+test('칼집: 여러 적을 맞히는 한 번이면 그 틱 맞은 적 모두에 붙는다', () => {
+  const w = createWorld(3, OPEN);
+  put(w, 'sheath');
+  const hero = w.entities[0];
+  const [a, b] = [near(w, 0, 1), near(w, 1, 0)];
+  tick3(w, 2);
+  hero.state = 'attack';
+  tick3(w, DT);
+  hurt(w, a, 100, hero);
+  hurt(w, b, 100, hero);
+  expect([1e6 - a.hp, 1e6 - b.hp]).toEqual([180, 180]);
+});

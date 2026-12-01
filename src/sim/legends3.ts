@@ -1,7 +1,7 @@
 // 3막 전설(진열대 빼고)의 sim. 설계: docs/superpowers/specs/2026-12-01-act3-legends-design.md 2절. 수치는 LEGEND3
 // tickLegends3는 world.step이 틱마다 부르고, core.hurt가 heroHurt3·robeSave를 부른다
-import { DT, LEGEND3, type Entity, type World } from './rules';
-import { hasUnique, heroMax, hurt, knock, roll } from './core';
+import { BONE_KINDS, BONES, DT, LEGEND3, type Entity, type World } from './rules';
+import { hasUnique, heroMax, hurt, knock, makeEntity, roll } from './core';
 
 // 「달아오르는 쇳물 갑옷」: 맞은 피해만큼 달아오른다(최대 체력의 heatFull만큼 맞으면 가득) → fuse초 뒤 터진다
 export function heroHurt3(w: World, _hero: Entity, dealt: number) {
@@ -18,7 +18,40 @@ export function robeSave(w: World, hero: Entity): boolean {
   return true;
 }
 
+// 「성벽 사수의 석궁」: plant초 넘게 같은 자리에 섰다
+export const planted = (w: World) => w.plant.t >= LEGEND3.wallBow.plant - 1e-9;
+
+// 「충성의 깃발」: 주인공 편이 잡을 때마다 센다. per마리마다 근위병 유령(정예 사냥꾼 분열 해골과 같은 장치). 가득이면 가장 오래된 것의 수명을 새로
+export function flagKill(w: World, t: Entity) {
+  if (!hasUnique(w, 'loyalFlag') || ++w.flagKills % LEGEND3.flag.per) return;
+  const ghosts = w.allies.filter((a) => a.flag && a.state !== 'dead' && a.life > 0);
+  if (ghosts.length >= LEGEND3.flag.max) return void (ghosts[0].life = ghosts[0].lifeMax);
+  const b = BONE_KINDS.minion;
+  const hp = Math.round(heroMax(w) * BONES.hp);
+  w.allies.push({ ...makeEntity(-(w.nextItem++) - 1, 'minion', t.x, t.z, 1), life: LEGEND3.flag.life, lifeMax: LEGEND3.flag.life, mult: BONES.mult * b.mult, reach: b.reach, interval: b.interval, hp, maxHp: hp, flag: true });
+}
+
+// 「베지 못한 칼집」: 주인공이 준 피해에 곱할 배율(쌓아 둔 한 번). 쓰면 used — 다음 틱에 비운다(한 번의 휘두름이 여러 적을 맞혀도 그 틱 안은 모두)
+export function sheathMult(w: World): number {
+  if (w.sheath.boost <= 0) return 1;
+  w.sheath.used = true;
+  return 1 + w.sheath.boost;
+}
+// 공격·스킬 중인가(걷기·구르기는 아니다)
+const acting = (w: World, hero: Entity) => hero.state === 'attack' || w.castT > 0 || (hero.phase !== 'none' && hero.phase !== 'roll');
+
 export function tickLegends3(w: World, hero: Entity) {
+  // 석궁: 자리
+  if (hero.phase === 'roll' || Math.hypot(hero.x - w.plant.x, hero.z - w.plant.z) > 0.05) Object.assign(w.plant, { x: hero.x, z: hero.z, t: 0 });
+  else w.plant.t += DT;
+  // 칼집: 쉬면 쌓이고, 공격을 시작하면 쌓인 만큼을 한 번에 건다
+  const sh = w.sheath;
+  if (sh.used) Object.assign(sh, { boost: 0, used: false });
+  if (!hasUnique(w, 'sheath')) Object.assign(sh, { t: 0, boost: 0 });
+  else if (acting(w, hero)) {
+    if (sh.t > 0) sh.boost = Math.min(sh.t, LEGEND3.sheath.hold) * LEGEND3.sheath.perSec;
+    sh.t = 0;
+  } else sh.t += DT;
   const m = w.molten;
   if (m.fuse > 0) {
     if ((m.fuse -= DT) <= 1e-9) {

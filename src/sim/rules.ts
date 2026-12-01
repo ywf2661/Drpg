@@ -131,7 +131,7 @@ export type Entity = {
 };
 
 // 강령술사의 소환수(해골 검사·궁수·법사, 시체 거인, 해골 왕): life초 뒤 사라진다
-export type Ally = Entity & { life: number; lifeMax: number; mult: number; reach: number; interval: number; splash?: number; from?: SkillId; escort?: true; decoy?: true; rush?: { dx: number; dz: number; left: number; hit: number[] } }; // decoy: 「도망자의 장화」 허수아비(치지도 움직이지도 않는다), rush: 「행진」으로 한 줄 돌격 중(남은 m, 이미 친 적) // escort: 적을 쫓지 않고 주인공 곁을 따라다니며 reach 안의 적 모두를 친다(무덤 왕) // mult: 한 대 배율(× 강령술사 굴림), splash: 맞은 적 둘레도 함께, from: 부른 스킬(다시 쓰면 그 스킬의 소환수는 물러난다)
+export type Ally = Entity & { life: number; lifeMax: number; mult: number; reach: number; interval: number; splash?: number; flag?: true; from?: SkillId; escort?: true; decoy?: true; rush?: { dx: number; dz: number; left: number; hit: number[] } }; // decoy: 「도망자의 장화」 허수아비(치지도 움직이지도 않는다), rush: 「행진」으로 한 줄 돌격 중(남은 m, 이미 친 적) // escort: 적을 쫓지 않고 주인공 곁을 따라다니며 reach 안의 적 모두를 친다(무덤 왕) // mult: 한 대 배율(× 강령술사 굴림), splash: 맞은 적 둘레도 함께, from: 부른 스킬(다시 쓰면 그 스킬의 소환수는 물러난다)
 
 // 소품(칸 좌표). 막힘은 grid에 있고, 이것은 렌더용 기록이다
 export type Prop = { kind: 'brazier' | 'prop' | 'debris' | 'tent' | 'tentBig' | 'pad'; x: number; z: number; gone?: boolean }; // gone: 폭발에 쓰러진 천막 // tent·tentBig: 천막(2×2·4×4 칸, 글자는 왼쪽 위 칸), pad: 천막이 덮는 나머지 칸(막고 그림 없음)
@@ -332,7 +332,7 @@ export const SPIKE = { period: 3, warn: 1, up: 0.8, dmg: 5 };
 // 날아가는 화살. (dx, dz) 단위 방향, dmg는 쏠 때 굴린 값, left는 남은 비행 거리(m)
 // hit: 관통 도끼(5단계)·관통 화염구가 이미 맞힌 적 id
 // 주인공 것(몬스터만 맞음): axe = 도끼, bolt = 마법사 마력탄(평타), fireball = 마법사 화염구
-export type Shot = { id: number; x: number; z: number; dx: number; dz: number; dmg: number; left: number; kind: 'arrow' | 'fire' | 'axe' | 'bolt' | 'fireball' | 'shaft' | 'pierce' | 'hook'; drag?: number; stuck?: number; hit?: number[]; bounce?: number; through?: boolean; wait?: number; back?: boolean; pull?: boolean; small?: boolean; ricochet?: boolean; scale?: number; fast?: number }; // fast: 기세로 빠른 화살(속도 배수), back: 돌아오는 도끼날로 되돌아오는 중, small: 쪼개진 작은 화염구, scale: 잔상이 쏜 것(터지며 생기는 잔불에 곱한다), ricochet: 매의 눈 두건으로 이미 튕김 // bounce: 남은 튕김(튕기는 도끼), through: 맞혀도 계속 난다(도끼 5단계), wait: 이 시간(초) 동안 주인공 자리에서 기다렸다 난다. shaft = 궁수 화살, pierce = 관통 사격·뼈 창, hook = 사슬 가르기의 사슬 도끼(drag: 끌고 오는 적 id, back: 되감는 중, stuck: 거대적에 박혀 빠지기까지 남은 초, pull: 주인공이 사슬을 당겨 그 적에게 날아가는 중)
+export type Shot = { id: number; x: number; z: number; dx: number; dz: number; dmg: number; left: number; kind: 'arrow' | 'fire' | 'axe' | 'bolt' | 'fireball' | 'shaft' | 'pierce' | 'hook'; drag?: number; stuck?: number; hit?: number[]; bounce?: number; through?: boolean; thru?: true; wait?: number; back?: boolean; pull?: boolean; small?: boolean; ricochet?: boolean; scale?: number; fast?: number }; // fast: 기세로 빠른 화살(속도 배수), back: 돌아오는 도끼날로 되돌아오는 중, small: 쪼개진 작은 화염구, scale: 잔상이 쏜 것(터지며 생기는 잔불에 곱한다), ricochet: 매의 눈 두건으로 이미 튕김 // bounce: 남은 튕김(튕기는 도끼), through: 맞혀도 계속 난다(도끼 5단계), wait: 이 시간(초) 동안 주인공 자리에서 기다렸다 난다. shaft = 궁수 화살, pierce = 관통 사격·뼈 창, hook = 사슬 가르기의 사슬 도끼(drag: 끌고 오는 적 id, back: 되감는 중, stuck: 거대적에 박혀 빠지기까지 남은 초, pull: 주인공이 사슬을 당겨 그 적에게 날아가는 중)
 
 // 스킬 연계 기록(렌더용 글자). counter = 받아치기, stunned = 약점, reset = 돌진 → 가르기 준비. age초 뒤 지운다
 export type Combo = { id: number; x: number; z: number; kind: 'counter' | 'stunned' | 'back' | 'reset' | 'dodge' | 'ward' | 'momentum'; age: number }; // momentum = 기세(곡예 착지) // ward = 빛 고리에 막힘(성기사) // back = 공포로 도망치는 적
@@ -388,7 +388,10 @@ export type World = {
   infection: import('./parade').Infection | null; // 3막 잔치 끝: 손잡은 시민부터 감염자로 일어나는 연출(parade.ts)
   rack: { weapon: RackWeapon; t: number; spin: number; next: RackWeapon | null; queued: { t: number }[] }; // 「대장간 진열대」: 지금 무기·든 지 몇 초·룰렛 남은 초(next = 룰렛 뒤 무기)·예약된 도끼 베기(rack.ts)
   molten: { heat: number; fuse: number }; // 「달아오르는 쇳물 갑옷」: 열(0~1)·터지기까지 남은 초(legends3.ts)
-  robe: { t: number; cd: number }; // 「무너진 왕의 예복」: 버티는 남은 초·재사용 대기
+  robe: { t: number; cd: number };
+  plant: { x: number; z: number; t: number }; // 「성벽 사수의 석궁」: 같은 자리에 선 초
+  flagKills: number; // 「충성의 깃발」: 잡은 수
+  sheath: { t: number; boost: number; used: boolean }; // 「베지 못한 칼집」: 쉰 초·이번 한 번의 피해 더하기·썼는지 // 「무너진 왕의 예복」: 버티는 남은 초·재사용 대기
   palanquin: import('./parade').Ride | null; // 3막 퍼레이드: 주인공이 탄 가마(아니면 null — parade.ts)
   warp: import('./warp').Warp | null; // 뒤틀린 차원: 메아리·발판·문·불기둥(아니면 null)
   temple: import('./temple').Temple | null; // 사암 신전: 도는 고리·햇빛·봉인(아니면 null)

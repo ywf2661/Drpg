@@ -3,7 +3,7 @@ import { SMITH, smithTake } from './blacksmith';
 import { findPath, seeThrough, walkable, type Cell, type Grid } from './path';
 import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BONES, BOUNCE,  DRAIN, FOCUS, FROST_ARMOR, KEY_CD, KEYS, PLATE, UNBOWED, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WARD, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, act3Land, LEGEND3, RAID_OWNER, LANTERN_SKINS, type RaidOwner, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
 import { rackCrit, rackSlow } from './rack';
-import { heroHurt3, robeSave } from './legends3'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
+import { flagKill, heroHurt3, robeSave, sheathMult } from './legends3'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 import { HORSE, warded } from './sanctum';
 import { MINE } from './rules';
 import { edgeFall } from './mine';
@@ -607,6 +607,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
   // 강령술사의 표식: 구역 안의 적은 모든 피해를 더 받는다(겹치면 가장 센 것. 역병 구역은 0)
   const amp = t.kind !== 'hero' && t.id >= 0 ? Math.max(0, ...w.curses.filter((c) => Math.hypot(t.x - c.x, t.z - c.z) <= c.r).map((c) => c.amp)) : 0;
   if (amp) dmg = Math.round(dmg * (1 + amp));
+  if (from?.kind === 'hero' && t.kind !== 'hero') dmg = Math.round(dmg * sheathMult(w)); // 베지 못한 칼집: 쉰 만큼 한 번
   if (from?.kind === 'hero' && (t.elite || t.kind === 'boss' || t.kind === 'king') && setCount(w) >= 2) dmg = Math.round(dmg * SET_HUNTER.dmg); // 정예 사냥꾼 2부위
   // 주인공: 갑옷(+단단한) 감소, 함성·서리 갑옷 중이면 추가 감소, 마나 방패·뼈 갑옷이 먼저 흡수(마나 방패는 공격자에게 일부 되돌림)
   if (t.kind !== 'hero' && asleep(t)) wake(w, t); // 잠든 몬스터는 맞으면 깬다
@@ -651,6 +652,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
   if (t.kind === 'hero' || t.id < 0) return dealt; // 해골 병사는 경험치도 드롭도 없다(tickAllies가 치운다)
   if (from?.kind === 'hero' && w.focusT > 0 && mastered(w, 'focus')) cutCd(w, 'focus', FOCUS.kill); // 집중 5단계: 처치하면 재사용이 준다
   if (from?.kind === 'hero') trophyKill(w, t);
+  if (from?.kind === 'hero') flagKill(w, t); // 충성의 깃발
   if (hasUnique(w, 'lootSack')) w.sack = Math.min(LEGEND2.sackMax, w.sack + 1); // 전리품 자루가 찬다
   dropRunes(w, t);
   if (t.kind === 'king') {

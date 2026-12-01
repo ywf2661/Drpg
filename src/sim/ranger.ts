@@ -1,11 +1,12 @@
 // 궁수 스킬: 화살(평타), 사격(관통 사격·세 갈래·치명·집중), 곡예(갈고리 화살·공중제비 사격·기세·숨 멈춤), 하늘(화살비·불화살·폭우·화살 폭풍). 스페이스는 기사 구르기.
 // 스킬은 쓰이면 재사용 대기(초)를, 쓰지 못했으면 0을 돌려준다. 명사수는 core의 hurt. 떨어지는 화살비·운석(tickVolleys)은 직업과 무관하게 돈다
 import { seeThrough, walkable } from './path';
-import { AXE, BREATH, FLIP, GRAPPLE, MOMENTUM, KEY_CD, LEGEND2, STORM_BOW, ARROW_STORM, CRIT, DOWNPOUR, DT, FIRE_RAIN, FOCUS, KNOCK, PIERCE, RAIN, RANGER, SPREAD, TRAIL, type Entity, type Shot, type SkillName, type World } from './rules';
+import { AXE, BREATH, FLIP, GRAPPLE, MOMENTUM, KEY_CD, LEGEND2, STORM_BOW, ARROW_STORM, CRIT, DOWNPOUR, DT, FIRE_RAIN, FOCUS, KNOCK, LEGEND3, PIERCE, RAIN, RANGER, SPREAD, TRAIL, type Entity, type Shot, type SkillName, type World } from './rules';
 import { attackInterval, hasUnique, cdExt, ext, heavy, hurt, keyOf, knock, mastered, rand, rank, roll, skillHit, syn } from './core';
 import { aimDir, blast, foes, spot, stun } from './wizard';
 import { openGate } from './abilities'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 import { assist } from './hawk';
+import { planted } from './legends3';
 
 // 스킬 단계별 수치(1단계 = 기본값). 피해 배율에는 시너지가 붙는다
 export const pierceStat = (w: World) => ({ cd: PIERCE.cd - 0.3 * cdExt(w, 'pierce'), mult: (PIERCE.mult + 0.25 * ext(w, 'pierce')) * syn(w, 'pierce') });
@@ -35,7 +36,8 @@ export function shaft(w: World, hero: Entity, t: Entity) {
   const [dx, dz] = [(t.x - hero.x) / d, (t.z - hero.z) / d];
   for (const a of w.focusT > 0 ? [-FOCUS.spread / 2, FOCUS.spread / 2] : [0]) {
     const [c, sn] = [Math.cos(a), Math.sin(a)];
-    w.shots.push({ id: w.nextItem++, x: hero.x, z: hero.z, dx: dx * c + dz * sn, dz: dz * c - dx * sn, dmg: roll(w, hero) * crit(w), left: RANGER.flight, kind: 'shaft', ...fast(w) });
+    const wall = hasUnique(w, 'wallBow') && planted(w); // 「성벽 사수의 석궁」: 자리 잡은 동안 꿰뚫고 더 아프다
+    w.shots.push({ id: w.nextItem++, x: hero.x, z: hero.z, dx: dx * c + dz * sn, dz: dz * c - dx * sn, dmg: Math.round(roll(w, hero) * crit(w) * (wall ? 1 + LEGEND3.wallBow.dmg : 1)), left: RANGER.flight, kind: 'shaft', ...fast(w), ...(wall && { thru: true as const }) });
   }
 }
 
@@ -85,6 +87,12 @@ export function arrowHit(w: World, hero: Entity, s: Shot): boolean {
   const hit = (s.hit ??= []);
   const t = foes(w, hero).find((e) => !hit.includes(e.id) && Math.hypot(e.x - s.x, e.z - s.z) <= (s.kind === 'pierce' ? PIERCE.hit : RANGER.hit));
   if (!t) return true;
+  if (s.kind === 'shaft' && s.thru) { // 석궁의 관통 평타: 맞은 적마다 한 번씩, 계속 날아간다
+    hit.push(t.id);
+    hurt(w, t, s.dmg, hero);
+    storm(w, hero, t, s.dmg);
+    return true;
+  }
   if (s.kind === 'shaft') {
     hurt(w, t, s.dmg, hero);
     storm(w, hero, t, s.dmg);
