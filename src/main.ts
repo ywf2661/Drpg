@@ -884,6 +884,7 @@ addEventListener('keydown', (e) => {
 // ponytail: 진행 저장에도 그대로 남는다(테스트로 올린 레벨·층). 섞이는 게 싫으면 테스터 모드에서는 saveRun을 건너뛸 것
 if (new URLSearchParams(location.search).has('test')) {
   $('#tester').hidden = false;
+  document.body.append($('#test-legends'), $('#test-endings')); // 목록을 버튼 줄(가로 스크롤) 밖으로: iOS 사파리는 스크롤 상자 안의 position: fixed를 상자 크기로 잘라 안 보이게 한다
   // 버튼 줄을 마우스로 끌어 좌우로 넘긴다(터치는 브라우저가 알아서). 5px 넘게 끌었으면 그 클릭은 버튼에 안 보낸다
   {
     const bar = $('#tester');
@@ -944,6 +945,7 @@ if (new URLSearchParams(location.search).has('test')) {
   // 숨기기: 테스트 버튼을 모두 접고 접기 버튼만 남긴다
   $('#test-hide').addEventListener('click', (e) => {
     const folded = $('#tester').classList.toggle('folded');
+    if (folded) $('#test-legends').hidden = $('#test-endings').hidden = true; // 접으면 펼친 목록도 닫는다(이제 버튼 줄 밖에 있다)
     (e.currentTarget as HTMLElement).textContent = folded ? '▶ 테스트' : '◀ 숨기기';
   });
   // 전설 무기: 누르면 지금 직업이 쓸 수 있는 전설 무기 목록이 펼쳐지고, 고른 것을 4단계로 만들어 가방에 넣고 바로 입는다(입던 무기는 가방으로). 가방이 꽉 차면 그냥 입는다(입던 무기는 사라진다)

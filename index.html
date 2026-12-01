@@ -490,8 +490,8 @@
       #tester > button { flex-shrink: 0; white-space: nowrap; } /* 화면보다 길면 좌우로 밀어서 본다 */
       #tester[hidden] { display: none; }
       #tester.folded > :not(#test-hide) { display: none; } /* 숨기기: 접기 버튼만 남긴다 */
-      #test-legends, #test-endings { position: fixed; left: 16px; top: 92px; /* 버튼 줄의 스크롤에 잘리지 않게 화면 기준 */ display: flex; flex-direction: column; gap: 4px; z-index: 50; max-height: calc(100vh - 104px); overflow-y: auto; /* 폰처럼 낮은 화면에서도 끝까지 내려 볼 수 있게, HUD 위에 */ }
-      #tester #test-legends button, #tester #test-endings button { background: #061418f0; flex-shrink: 0; } /* 뒤 HUD 글자와 섞이지 않게 */
+      #test-legends, #test-endings { position: fixed; left: 16px; top: 92px; /* 버튼 줄의 스크롤에 잘리지 않게 화면 기준 */ display: flex; flex-direction: column; gap: 4px; z-index: 50; max-height: calc(100vh - 104px); overflow-y: auto; /* 폰처럼 낮은 화면에서도 끝까지 내려 볼 수 있게, HUD 위에. iOS 사파리는 스크롤되는 버튼 줄 안의 fixed를 줄 크기로 잘라 버려서 main이 body로 꺼낸다 */ }
+      #test-legends button, #test-endings button { font: 12px system-ui, sans-serif; color: #8fe6ff; background: #061418f0; border: 1px dashed #4a8a99; padding: 4px 10px; cursor: pointer; flex-shrink: 0; } /* 목록은 main이 body로 옮긴다(아래). 뒤 HUD 글자와 섞이지 않게 불투명 */
       #test-legends[hidden], #test-endings[hidden] { display: none; }
       #tester button { font: 12px system-ui, sans-serif; color: #8fe6ff; background: #0008; border: 1px dashed #4a8a99; padding: 4px 10px; cursor: pointer; }
       #quest { position: fixed; left: 16px; top: 34px; z-index: 2; font-size: 13px; letter-spacing: 1px; color: var(--ink); opacity: 0.85; text-shadow: 0 1px 2px #000, 0 0 8px #000; pointer-events: none; }
