@@ -387,6 +387,8 @@ export type World = {
   siege: import('./siege').Siege | null; // 3막 왕도: 성당 문·골목·웨이브(아니면 null)
   infection: import('./parade').Infection | null; // 3막 잔치 끝: 손잡은 시민부터 감염자로 일어나는 연출(parade.ts)
   rack: { weapon: RackWeapon; t: number; spin: number; next: RackWeapon | null; queued: { t: number }[] }; // 「대장간 진열대」: 지금 무기·든 지 몇 초·룰렛 남은 초(next = 룰렛 뒤 무기)·예약된 도끼 베기(rack.ts)
+  molten: { heat: number; fuse: number }; // 「달아오르는 쇳물 갑옷」: 열(0~1)·터지기까지 남은 초(legends3.ts)
+  robe: { t: number; cd: number }; // 「무너진 왕의 예복」: 버티는 남은 초·재사용 대기
   palanquin: import('./parade').Ride | null; // 3막 퍼레이드: 주인공이 탄 가마(아니면 null — parade.ts)
   warp: import('./warp').Warp | null; // 뒤틀린 차원: 메아리·발판·문·불기둥(아니면 null)
   temple: import('./temple').Temple | null; // 사암 신전: 도는 고리·햇빛·봉인(아니면 null)

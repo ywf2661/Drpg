@@ -2,7 +2,8 @@
 import { SMITH, smithTake } from './blacksmith';
 import { findPath, seeThrough, walkable, type Cell, type Grid } from './path';
 import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BONES, BOUNCE,  DRAIN, FOCUS, FROST_ARMOR, KEY_CD, KEYS, PLATE, UNBOWED, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WARD, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, act3Land, LEGEND3, RAID_OWNER, LANTERN_SKINS, type RaidOwner, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
-import { rackCrit, rackSlow } from './rack'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
+import { rackCrit, rackSlow } from './rack';
+import { heroHurt3, robeSave } from './legends3'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 import { HORSE, warded } from './sanctum';
 import { MINE } from './rules';
 import { edgeFall } from './mine';
@@ -624,7 +625,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
       if (!w.wardHp) w.wardBroke = true; // 깨짐(5단계 폭발은 wizard.ts가 다음 틱에)
     }
   }
-  if (t.kind === 'hero' && w.unbowed.t > 0) dmg = Math.min(dmg, t.hp - 1); // 불굴: 체력 1은 남는다
+  if (t.kind === 'hero' && (w.unbowed.t > 0 || w.robe.t > 0)) dmg = Math.min(dmg, t.hp - 1); // 불굴·왕의 예복: 체력 1은 남는다
   const dealt = Math.min(t.hp, dmg);
   t.hp = Math.max(0, t.hp - dmg);
   if (from?.kind === 'hero' && t.kind !== 'hero' && dealt > 0) {
@@ -633,9 +634,11 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
     if (rank(w, 'plate') && dist(from, t) <= PLATE.near) Object.assign(w, { wardHp: Math.min(Math.round(heroMax(w) * plateStat(w).max), w.wardHp + Math.round(heroMax(w) * PLATE.gain)), wardT: PLATE.keep }); // 철갑: 붙어 벨수록 쌓인다
   }
   if (t.kind === 'hero' && dealt > 0 && w.sack > 0 && hasUnique(w, 'lootSack')) spill(w, t);
+  if (t.kind === 'hero' && dealt > 0) heroHurt3(w, t, dealt); // 쇳물 갑옷이 달아오른다
   if (t.kind === 'hero' && !t.hp && rewind(w, t)) return dealt; // 「금 간 빛 고리」: 쓰러지는 대신 되감긴다
+  if (t.kind === 'hero' && !t.hp && robeSave(w, t)) return dealt; // 「무너진 왕의 예복」: 고리가 먼저, 그다음 예복
   const hero = w.entities[0];
-  const leech = from?.kind === 'hero' ? Math.round((dealt * worn(w, 'leech')) / 100) + Math.round(dealt * DRAIN.per * rank(w, 'drain')) + (w.trophies.vampiric ? Math.round(dealt * SET_HUNTER.leech) : 0) : 0; // 무기 흡혈 + 생명 흡수(강령술사. 해골이 준 피해도)
+  const leech = from?.kind === 'hero' ? Math.round((dealt * worn(w, 'leech')) / 100) + Math.round(dealt * DRAIN.per * rank(w, 'drain')) + (w.trophies.vampiric ? Math.round(dealt * SET_HUNTER.leech) : 0) + (w.robe.t > 0 ? Math.round(dealt * LEGEND3.robe.leech) : 0) : 0; // 무기 흡혈 + 생명 흡수(강령술사. 해골이 준 피해도)
   if (leech > 0 && hero.state !== 'dead') hero.hp = Math.min(hero.maxHp, hero.hp + leech);
   const thorns = t.kind === 'hero' && from && from.state !== 'dead' ? Math.round((dealt * worn(w, 'thorns')) / 100) : 0;
   if (thorns > 0) hurt(w, from!, thorns);
