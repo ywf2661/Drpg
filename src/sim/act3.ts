@@ -67,11 +67,11 @@ export const PYRE_FESTIVE = '봉화에 꽃 장식이 걸려 있다. 오늘은 �
 export const ARRIVE = '성문을 넘자 비명이 들린다. 잔치 깃발 아래로 검은 딱지가 번진 사람들이 비틀거린다. 성당 앞 봉화가 꺼져 있다.';
 export const WAVE_START = '봉화가 타오른다. 골목마다 검은 그림자가 몰려온다! 성당 문을 지켜야 한다.';
 // 웨이브 2: 대장장이(blacksmith.ts). 안내는 공략을 다 말하지 않는다 — 판이 튕겨 내는 것, 쇳물이 식어 굳는 것까지만
-export const WAVE2_START = '봉화가 타오른다. …대장간 쪽에서 쇠 두드리는 소리가 울린다. 굴뚝을 등에 진 거인이 골목을 메우며 다가온다!';
-export const SMITH_WARD = '칼이 검은 딱지 판에 튕겨 나온다! 판이 드러나는 때를 노려야 한다.';
+export const WAVE2_START = '봉화가 타오른다. …대장간 쪽에서 쇠 두드리는 소리가 울린다. 등에 굴뚝이 박힌 대장장이가 망치를 질질 끌며 골목에서 걸어 나온다!';
+export const SMITH_WARD = '칼이 검은 딱지에 튕겨 나온다! 딱지가 벌어지는 때를 노려야 한다.';
 export const SMITH_LINES = '바닥의 쇳물이 식으며 굳어 간다. 저 위를 밟게 만들 수 있다면…';
-export const SMITH_DOWN = '대장장이의 발이 굳은 쇳물에 붙들려 고꾸라졌다! 가슴의 화덕이 드러났다!';
-export const SMITH_ARM = '모루가 땅에 박혔다! 팔뚝의 딱지 판을 노려라!';
+export const SMITH_DOWN = '굳은 쇳물에 발이 붙들려 대장장이가 고꾸라졌다! 가슴의 화덕이 훤히 드러났다!';
+export const SMITH_ARM = '모루가 땅에 박혀 빠지지 않는다! 몸이 시뻘겋게 달아올랐다. 지금이다!';
 export const SMITH_FELL = '대장장이가 무너진다. 화덕의 불이… 꺼졌다.';
 export const WAVE_WON = '마지막 감염자가 쓰러졌다. 성당 안에서 숨죽인 울음소리가 새어 나온다.';
 export const WAVE_LOST = '성당 문이 부서졌다! 봉화에 다시 불을 붙여 처음부터 막아야 한다.';

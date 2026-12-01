@@ -1,6 +1,6 @@
 // 화면 위 HTML: 체력·경험치·레벨, 물약·스킬·장비 칸, 대상·보스 체력바, 층 제목, 알림, 배너. 게임 상태를 읽어 그리기만 한다.
 import { stitchState } from './sim/stitch';
-import { act2Land } from './sim/rules';
+import { act2Land, SKINS } from './sim/rules';
 import gearIcons from './assets/sprites/gear_icons.png';
 import wizardGearIcons from './assets/sprites/wizard_gear_icons.png';
 import wizardSkillIcons from './assets/sprites/wizard_skill_icons.png';
@@ -51,6 +51,11 @@ const targetNote = $('#target small');
 const bossBar = $('#boss');
 const bossFill = $('#boss i');
 const bossLabel = $('#boss span');
+const bossLines = $('#boss .bar');
+const bossCount = $('#boss .bar b');
+// 레이드 보스 체력 줄 색(마지막 줄부터): 빨강 → 주황 → 노랑 → 초록 → 하늘 → 보라 → … 되풀이
+const BAR_COLORS = ['#c0281c', '#e0701c', '#d8b828', '#58a830', '#2c8cc8', '#8a4ad0'];
+let shownLine = 0;
 const banner = $('#banner');
 const bannerText = $('#banner p');
 const summary = $('#summary');
@@ -1479,7 +1484,19 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
     const ward = !altar ? '' : world.bareT > 0 ? ' — 고리가 깨졌다' : ' — 빛 고리';
     const offer = world.offer ? ` · 성물을 바치는 중 ${Math.min(100, Math.round((world.offer.t / SANCTUM.offer) * 100))}%` : '';
     bossLabel.textContent = monsterName(boss) + ward + offer;
-    bossFill.style.width = `${(boss.hp / boss.maxHp) * 100}%`;
+    // 레이드 보스(skin raid_*): 체력을 기존 보스 한 마리 몫씩 여러 줄로(사용자: 던파 보스처럼 ×n, 줄마다 색). 그 밖의 보스는 한 줄
+    const n = boss.skin?.startsWith('raid_') ? Math.max(1, Math.round(SKINS[boss.skin].hp)) : 1;
+    const left = (boss.hp / boss.maxHp) * n; // 남은 줄(소수)
+    const line = Math.max(1, Math.ceil(left - 1e-9));
+    bossLines.classList.toggle('lines', n > 1);
+    bossCount.textContent = n > 1 ? `×${line}` : '';
+    if (n > 1) {
+      bossLines.style.setProperty('--c', BAR_COLORS[(line - 1) % BAR_COLORS.length]);
+      bossLines.style.setProperty('--under', line > 1 ? BAR_COLORS[(line - 2) % BAR_COLORS.length] : '#1a0806');
+    }
+    bossFill.style.transition = line !== shownLine ? 'none' : ''; // 줄이 넘어갈 때 0 → 가득으로 차오르는 듯 보이지 않게
+    shownLine = line;
+    bossFill.style.width = `${(n > 1 ? left - (line - 1) : boss.hp / boss.maxHp) * 100}%`;
   }
   target.classList.toggle('below', !bossBar.hidden);
   const id = hovered ?? hero.target; // 마우스 오버가 없으면(모바일) 공격 중인 대상
