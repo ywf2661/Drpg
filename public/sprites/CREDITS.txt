@@ -446,5 +446,8 @@ https://github.com/flareteam/flare-game/wiki/Credits
 담금질 소리(src/assets/sounds/anvil.ogg): Flare: Empyrean Campaign anvil_loop.ogg(CC-BY-SA 3.0)에서 한 번 치는 소리만 잘라 끝을 줄인 것(tools/forge_art.py). 가공 결과물도 CC-BY-SA 3.0.
 왕도 성당·대장간·병영(src/assets/sprites/capital_church·smith·barracks.png): "Isometric Building Pack" 렌더(CC-BY-SA 3.0) — 성당: Manthus(unknown-horizons wooden-church)·Daniel Stephens, 대장간: Clint Bellanger·Riidom(medieval-forge, CC-BY 3.0)·Daniel Stephens, 병영: Clement Wu·Botanic·P0ss·Clint Bellanger·Daniel Stephens. 크기 조정·색 수 감소(tools/capital.py). 가공 결과물도 CC-BY-SA 3.0. 원본과 라이선스 글은 tools/art/capital.
 왕도 집 셋(src/assets/sprites/capital_house1~3.png): "isometric_buildings" 렌더(CC-BY-SA 3.0) — angelus_da·dono(blendswap 77511·4500, CC-BY 3.0), yazjack(54598, CC-BY 3.0), OliverMH(83351, CC-BY-SA 3.0), 풀: Spelle(74098, CC-BY 3.0). 크기 조정·색 수 감소(tools/capital.py). 가공 결과물도 CC-BY-SA 3.0.
-왕도 키 큰 집·저택·헛간(src/assets/sprites/capital_tall·manor·shed.png): "building_pack_03" 렌더 — 출처·라이선스 확인 필요. 크기 조정·색 수 감소(tools/capital.py).
-왕도 돌바닥(src/assets/tiles/floor_capital.png): "FLARE_Bridge"의 sf_cleanstone_floor.png를 16조각으로 자르고 줄인 것(tools/capital.py) — 출처·라이선스 확인 필요.
+왕도 키 큰 집·저택·헛간(src/assets/sprites/capital_tall·manor·shed.png): "building_pack_03" 렌더(OpenGameArt, CC0). 크기 조정·색 수 감소(tools/capital.py).
+왕도 돌바닥(src/assets/tiles/floor_capital.png): "FLARE_Bridge"(OpenGameArt, CC0)의 sf_cleanstone_floor.png를 16조각으로 자르고 줄인 것(tools/capital.py).
+왕도 구경꾼(src/assets/sprites/npc_villager3·villager4·guild.png): Flare fantasycore NPC peasant_man2·peasant_woman2·guild_man(CC-BY-SA 3.0)을 줄인 것(tools/citizens.py). 가공 결과물도 CC-BY-SA 3.0.
+가마꾼·군악대(src/assets/sprites/citizen_porter·bandsman.png): Flare 남자 아바타 레이어(CC-BY-SA 3.0)를 조합하고 옷 색을 바꾼 것(tools/citizens.py). 가공 결과물도 CC-BY-SA 3.0.
+퍼레이드 가마(src/assets/sprites/palanquin.png): 스크립트 3D 렌더(tools/boss3d/palanquin.js, three.js 도형). 외부 그림 없음.

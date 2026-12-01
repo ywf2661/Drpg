@@ -53,10 +53,24 @@ import villager1Info from '../assets/sprites/npc_villager1.json';
 import villager1Url from '../assets/sprites/npc_villager1.png';
 import villager2Info from '../assets/sprites/npc_villager2.json';
 import villager2Url from '../assets/sprites/npc_villager2.png';
+import villager3Info from '../assets/sprites/npc_villager3.json';
+import villager3Url from '../assets/sprites/npc_villager3.png';
+import villager4Info from '../assets/sprites/npc_villager4.json';
+import villager4Url from '../assets/sprites/npc_villager4.png';
+import guildInfo from '../assets/sprites/npc_guild.json';
+import guildUrl from '../assets/sprites/npc_guild.png';
+import porterInfo from '../assets/sprites/citizen_porter.json';
+import porterUrl from '../assets/sprites/citizen_porter.png';
+import bandInfo from '../assets/sprites/citizen_bandsman.json';
+import bandUrl from '../assets/sprites/citizen_bandsman.png';
+import palanquinInfo from '../assets/sprites/palanquin.json';
+import palanquinUrl from '../assets/sprites/palanquin.png';
 import { walkable } from '../sim/path';
 import { resetWard, syncWard, updateWard, wardFx } from './ward';
 import { cardGeometry, dirIndex, frameAt, loadSheet, type Clip, type SheetInfo } from './sprites';
 import { BUILDINGS, BUILDING_SIZE } from '../sim/capitalmap';
+import { bandSpots, bearerSpots, litterSpot } from './parade';
+import { inReach } from '../sim/parade';
 // 3막 왕도 건물(tools/capital.py): 건물마다 시트 하나, 동작 d0~d3 = 그림 방향
 const CAP_URL = import.meta.glob('../assets/sprites/capital_*.png', { eager: true, import: 'default', query: '?url' }) as Record<string, string>;
 const CAP_INFO = import.meta.glob('../assets/sprites/capital_*.json', { eager: true, import: 'default' }) as Record<string, SheetInfo>;
@@ -97,7 +111,15 @@ const props: Sheet = { info: propsInfo as SheetInfo, url: propsUrl };
 // 야영지 사람(FLARE npcs, 서 있는 동작 8방향): 순찰대장·상인·주민 둘. 상자 칸에 정면(NPC_DIR)을 보고 선다
 const PRIEST_ROBE = new THREE.Color(0.9, 0.88, 1.15); // 사제: 빛바랜 흰 옷
 const SICK_SKIN = new THREE.Color(0.75, 0.9, 0.62); // 앓는 주민: 핏기 없는 회녹색
-const npcs = { captain: { info: captainInfo as SheetInfo, url: captainUrl }, merchant: { info: merchantInfo as SheetInfo, url: merchantUrl }, villager1: { info: villager1Info as SheetInfo, url: villager1Url }, villager2: { info: villager2Info as SheetInfo, url: villager2Url } } as Record<'captain' | 'merchant' | 'villager1' | 'villager2', Sheet>;
+// 왕도 퍼레이드: 국왕(금빛)·근위대장(강철빛)은 순찰대장 그림, 시민은 주민 그림을 잔치 옷 색으로 번갈아. 손잡은 시민은 살짝 밝게(syncChests)
+const KING_ROBE = new THREE.Color(1.6, 1.2, 0.45);
+const GUARD_STEEL = new THREE.Color(0.78, 0.85, 1.05);
+const FEAST_CLOTHES = [new THREE.Color(1.15, 0.85, 0.8), new THREE.Color(0.85, 1.05, 0.9), new THREE.Color(0.9, 0.9, 1.2), new THREE.Color(1.15, 1.08, 0.8)];
+const HELD_GLOW = 0.75;
+const npcs = { captain: { info: captainInfo as SheetInfo, url: captainUrl }, merchant: { info: merchantInfo as SheetInfo, url: merchantUrl }, villager1: { info: villager1Info as SheetInfo, url: villager1Url }, villager2: { info: villager2Info as SheetInfo, url: villager2Url }, villager3: { info: villager3Info as SheetInfo, url: villager3Url }, villager4: { info: villager4Info as SheetInfo, url: villager4Url }, guild: { info: guildInfo as SheetInfo, url: guildUrl }, porter: { info: porterInfo as SheetInfo, url: porterUrl }, palanquin: { info: palanquinInfo as SheetInfo, url: palanquinUrl }, bandsman: { info: bandInfo as SheetInfo, url: bandUrl } } as Record<'captain' | 'merchant' | 'villager1' | 'villager2' | 'villager3' | 'villager4' | 'guild' | 'porter' | 'bandsman' | 'palanquin', Sheet>;
+// 왕도 구경꾼(서 있는 사람): 생김새 여섯 가지 중 자리마다 하나, 다섯에 하나는 아이(작게)
+const CROWD_LOOKS = ['villager1', 'villager2', 'villager3', 'villager4', 'guild', 'merchant'] as const;
+const CHILD = 0.72;
 const NPC_DIR = 6;
 const stairs: Sheet = { info: stairsInfo as SheetInfo, url: stairsUrl };
 const loot: Sheet = { info: lootInfo as SheetInfo, url: lootUrl };
@@ -122,7 +144,58 @@ const FLAME_GAP = 0.55; // 불길 위 불꽃 간격(m)
 const flames = new Map<number, Card[]>(); // 불길 id → 그 길 위의 불꽃들
 let cards: Card[] = [];
 // 왕도 성당 문 앞 바리케이드: 문 칸마다 상자(안쪽)·가시 방책·말뚝(바깥) 세 겹. 문 체력이 줄면 바깥 조각부터 무너진다(at = 남아 있으려면 필요한 체력 몫)
-let barricade: { c: Card; at: number; door: { hp: number; max: number } }[] = [];
+// 왕도 퍼레이드 사람들(잔치 동안만): 가마꾼 넷·군악대 여덟(가마를 따라 움직인다 — render/parade.ts의 자리), 앞줄 뒤의 구경꾼(누를 수 없다)
+type ParadeCard = { c: Card; role: 'litter' | 'bearer' | 'band' | 'crowd'; i: number };
+let parade: { world: World | null; cards: ParadeCard[] } = { world: null, cards: [] };
+const BACK_ROWS: [number, number, number][] = [ // x, z, 바라보는 방향(+z = 1, −z = −1)
+  ...Array.from({ length: 15 }, (_, i): [number, number, number] => [9 + i + 0.5, 18.5, 1]),
+  ...Array.from({ length: 14 }, (_, i): [number, number, number] => [9.5 + i + 0.5, 17.6, 1]),
+  ...Array.from({ length: 15 }, (_, i): [number, number, number] => [9 + i + 0.5, 24.5, -1]),
+  ...[26, 27, 28, 29, 30, 37, 38, 39, 40].map((x): [number, number, number] => [x + 0.5, 16.4, 1]),
+];
+function paradeOf(world: World): typeof parade {
+  if (world.land !== 'capital' || !world.siege?.festive) return { world: null, cards: [] };
+  const out: ParadeCard[] = [];
+  out.push({ c: card(npcs.palanquin, 'stance', 0, 0, false), role: 'litter', i: 0 });
+  for (let i = 0; i < 4; i++) out.push({ c: card(npcs.porter, 'move', 0, 0, false), role: 'bearer', i });
+  for (let i = 0; i < 8; i++) out.push({ c: card(npcs.bandsman, 'move', 0, 0, false), role: 'band', i });
+  BACK_ROWS.forEach(([x, z, f], i) => {
+    const j = cellHash(Math.floor(x * 7), Math.floor(z * 7)); // 자리마다 고정된 생김새·약간 비켜 선 자리
+    const c = card(npcs[CROWD_LOOKS[j % CROWD_LOOKS.length]], 'stance', x + ((j >>> 3) % 5 - 2) * 0.08, z + ((j >>> 6) % 5 - 2) * 0.06, false);
+    if ((j >>> 12) % 5 === 0) c.mesh.scale.setScalar(CHILD); // 아이
+    out.push({ c: Object.assign(c, { tint: FEAST_CLOTHES[(j >>> 9) % FEAST_CLOTHES.length], dir: dirIndex(Math.atan2(0, f)) }), role: 'crowd', i });
+  });
+  return { world, cards: out };
+}
+function updateParadeCards() {
+  const w = parade.world;
+  if (!w) return;
+  const festive = !!w.siege?.festive;
+  const r = w.palanquin;
+  const moving = !!r && !r.done;
+  const band = bandSpots(r);
+  const bearers = r ? bearerSpots(r) : [];
+  for (const { c, role, i } of parade.cards) {
+    c.mesh.visible = festive && (role !== 'bearer' || !!r);
+    if (role === 'crowd') {
+      const near = r && Math.abs(c.mesh.position.x - r.x) < 4 && moving; // 가마가 지나갈 때 들썩인다
+      c.mesh.position.y = near ? Math.abs(Math.sin(c.t * 9 + i)) * 0.12 : 0;
+      continue;
+    }
+    if (role === 'litter') {
+      const s = litterSpot(r);
+      c.mesh.position.set(s.x - 0.35, moving ? Math.abs(Math.sin(c.t * 5)) * 0.04 : 0, s.z - 0.35); // 걸음마다 출렁. 카메라 반대쪽으로 조금 물려 탄 주인공이 가마 앞에 그려지게
+      c.dir = dirIndex(s.face);
+      continue;
+    }
+    const s = role === 'band' ? band[i] : bearers[i];
+    if (!s) continue;
+    c.mesh.position.set(s.x, 0, s.z);
+    c.dir = dirIndex(s.face);
+    c.clip = c.info.anims[moving ? 'move' : 'stance']; // 걷다가 가마가 서면 선다
+  }
+}
+let barricade: { c: Card; at: number; door: { hp: number; max: number }; festive: () => boolean }[] = [];
 const DOOR_PILE = [['crate0', 'crate2', 'crate1'], ['cheval0', 'cheval2', 'cheval4'], ['stake1', 'stake3', 'stake5']]; // 안 → 밖
 function barricadeOf(world: World) {
   const door = world.siege?.door;
@@ -132,7 +205,7 @@ function barricadeOf(world: World) {
     door.cells.map(([x, z], i) => {
       const c = card(raidSheet, row[i % row.length], x + 0.5, z + 0.25 + k * 0.35, false); // 문 칸 남쪽(광장 쪽)으로 겹겹이
       c.mesh.scale.setScalar(1.5); // 11칸 성당 앞이라 소품 크기보다 크게
-      return { c, at: (k * door.cells.length + i) / n, door };
+      return { c, at: (k * door.cells.length + i) / n, door, festive: () => !!world.siege?.festive }; // 잔치 동안은 없다
     }),
   );
 }
@@ -508,6 +581,8 @@ export function syncChests(world: World) {
     if (ch.open && c) c.card.clip = c.open;
     if (ch.open && c && ch.kind === 'beacon') Object.assign(c.card, { glow: 1, tint: undefined }); // 켜진 봉화
     if (c && ch.kind === 'pyre') Object.assign(c.card, ch.open ? { clip: c.open, glow: 1, tint: undefined } : { clip: { ...c.open, ms: 1e9 }, glow: 0, tint: BEACON_COLD }); // 왕도 봉화: 웨이브 동안만 탄다
+    if (c && (ch.kind === 'citizen' || ch.kind === 'king' || ch.kind === 'guard')) c.card.mesh.visible = !ch.open; // 웨이브가 시작되면 흩어진다
+    if (c && ch.kind === 'citizen') c.card.glow = ch.wave ? HELD_GLOW : inReach(world, ch) ? 0.85 + 0.35 * Math.sin(performance.now() / 120) : 0; // 손잡은 시민은 밝게, 가마에서 손이 닿는 시민은 깜빡인다
     if (c && ch.kind === 'sick') c.card.mesh.scale.y = ch.open ? 1 : 0.62; // 앓는 주민: 웅크려 있다가 정화하면 일어선다
     if (c && ch.kind === 'sick' && ch.open) c.card.tint = undefined;
     if (c) c.card.dim = ch.guards?.some((id) => world.entities[id].state !== 'dead') ? 0.4 : 1; // 야영지 무리가 살아 있으면 어둡게(잠김)
@@ -1021,11 +1096,17 @@ export function buildProps(world: World): THREE.Group {
     return c;
   });
   chestCards = world.chests.map((ch) => {
-    const npc = ch.kind === 'elder' ? npcs.captain : ch.kind === 'merchant' || ch.kind === 'smith' ? npcs.merchant : ch.kind === 'asker' || ch.kind === 'priest' ? npcs.villager1 : ch.kind === 'villager' || ch.kind === 'sick' ? npcs.villager2 : null;
+    const npc = ch.kind === 'elder' || ch.kind === 'king' || ch.kind === 'guard' ? npcs.captain : ch.kind === 'citizen' ? npcs[CROWD_LOOKS[cellHash(ch.x, ch.z) % CROWD_LOOKS.length]] : ch.kind === 'merchant' || ch.kind === 'smith' ? npcs.merchant : ch.kind === 'asker' || ch.kind === 'priest' ? npcs.villager1 : ch.kind === 'villager' || ch.kind === 'sick' ? npcs.villager2 : null;
     if (npc) {
       const c = Object.assign(card(npc, 'stance', ch.x + 0.5, ch.z + 0.5, false), { dir: NPC_DIR });
       if (ch.kind === 'priest') c.tint = PRIEST_ROBE;
       if (ch.kind === 'sick') c.tint = SICK_SKIN; // 낫기 전엔 웅크린다(syncChests)
+      if (ch.kind === 'king') (c.tint = KING_ROBE), c.mesh.scale.setScalar(1.15); // 국왕: 금빛, 조금 크게
+      if (ch.kind === 'guard') c.tint = GUARD_STEEL;
+      if (ch.kind === 'citizen') {
+        Object.assign(c, { tint: FEAST_CLOTHES[(cellHash(ch.x, ch.z) >>> 4) % FEAST_CLOTHES.length], dir: dirIndex(Math.atan2(0, ch.z > 21 ? -1 : 1)) }); // 길 쪽을 본다
+        if ((cellHash(ch.x, ch.z) >>> 8) % 5 === 0) c.mesh.scale.setScalar(CHILD); // 아이
+      }
       return { card: c, open: c.clip };
     }
     if (ch.kind === 'wheel' || ch.kind === 'well' || ch.kind === 'keg' || ch.kind === 'crystal') {
@@ -1064,6 +1145,8 @@ export function buildProps(world: World): THREE.Group {
   if (world.land === 'capital') cards.push(...BUILDINGS.map((b) => card(capital[b.kind], `d${b.dir}`, b.x + BUILDING_SIZE[b.kind] / 2, b.z + BUILDING_SIZE[b.kind] / 2, false))); // 건물 칸들의 가운데
   barricade = barricadeOf(world);
   cards.push(...barricade.map((b) => b.c));
+  parade = paradeOf(world);
+  cards.push(...parade.cards.map((p) => p.c));
   const raidExtra = raidDeco(world);
   // 무너진 성소 입구 자리: 성물이 모일수록 땅이 갈라지고(1~3: 금만, 밟고 지나간다), 넷이면 꺼져서 계단 구덩이·석상·화로(화로·뼈는 맵 글자로 그때만 생긴다)
   const gate = [...world.exits, ...world.locked].filter((e) => e.to === 'sanctum');
@@ -1159,7 +1242,8 @@ export function updateProps(dt: number, light: (x: number, z: number) => number)
     }
     if (a) a.needsUpdate = true;
   }
-  for (const b of barricade) b.c.mesh.visible = b.door.hp / b.door.max > b.at;
+  for (const b of barricade) b.c.mesh.visible = !b.festive() && b.door.hp / b.door.max > b.at;
+  updateParadeCards();
   for (const b of beams) (b.line.material as THREE.LineBasicMaterial).opacity = 0.45 + 0.3 * Math.sin(time * 9 + b.id);
   for (const c of cards) {
     c.t += dt;

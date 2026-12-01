@@ -549,7 +549,7 @@
       #stitch-rule { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); z-index: 2; padding: 6px 16px; background: #000a; border: 1px solid #9fdcff55; border-radius: 4px; color: #dff1ff; font-size: 15px; text-shadow: 0 1px 3px #000; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); text-align: center; line-height: 1.45; } /* 2막 엔딩: 꿰매는 동안 늘 떠 있는 규칙(좁은 화면에선 줄을 바꾼다) */
       @media (max-width: 600px) { #stitch-rule { top: 150px; font-size: 13px; padding: 5px 10px; } }
       #stitch-rule b { color: #fff; } #stitch-rule .gold { color: #ffcf5a; }
-      #toast { position: fixed; left: 0; right: 0; bottom: 84px; z-index: 2; text-align: center; font-size: 19px; letter-spacing: 1px; color: var(--gold-hi); text-shadow: 0 1px 3px #000, 0 0 10px #000; pointer-events: none; opacity: 0; }
+      #toast { position: fixed; left: 0; right: 0; bottom: 148px; z-index: 2; width: fit-content; max-width: calc(100vw - 32px); margin: 0 auto; padding: 6px 14px; text-align: center; font-size: 19px; line-height: 1.4; letter-spacing: 1px; color: var(--gold-hi); text-shadow: 0 1px 3px #000, 0 0 10px #000; background: #000b; border: 1px solid var(--gold-lo); border-radius: 4px; pointer-events: none; opacity: 0; } /* HUD(아래 97px)·스킬 포인트 줄(137px) 위로, 전투 화면 위에서도 읽히게 어두운 바탕 */
       #toast.show { animation: floor-title 2s ease-out; }
       #toast.show.hint { animation: hint 7s ease-out; } /* hud.ts HINT_SHOW */
       @keyframes hint { 0% { opacity: 0; } 5%, 88% { opacity: 1; } 100% { opacity: 0; } }

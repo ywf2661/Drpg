@@ -1,0 +1,78 @@
+// 3막 왕도 퍼레이드(설계: docs/superpowers/specs/2026-11-30-act3-capital-design.md 1·2절): 손잡기 → 금화, 잡은 순서대로 웨이브 1 첫 감염자
+import { expect, test } from 'vitest';
+import { createWorld, step } from './world';
+import { generateCapital } from './capitalmap';
+import { addCrowd, CROWD, disperse, handsOf, inReach, PALANQUIN, startRide } from './parade';
+import { startWave } from './siege';
+import { walkable } from './path';
+
+const capital = (held: number[] = []) => {
+  const w = createWorld(7, generateCapital());
+  w.land = 'capital';
+  w.entities[0].maxHp = w.entities[0].hp = 1e9;
+  addCrowd(w, held, true);
+  return w;
+};
+const hold = (w: ReturnType<typeof capital>, i: number) => {
+  const ch = w.chests.find((c) => c.kind === 'citizen' && c.x === CROWD[i][0] && c.z === CROWD[i][1])!;
+  for (let k = 0; k < 60 * 20 && w.opening !== null || k === 0; k++) step(w, k === 0 ? [{ type: 'open', chestId: ch.id }] : []);
+  w.talk = null;
+};
+
+test('시민 자리는 모두 막히고 길(큰길·광장)은 그대로 이어진다', () => {
+  const w = capital();
+  for (const [x, z] of CROWD) expect(walkable(w.grid, x, z)).toBe(false);
+  expect(w.chests.filter((c) => c.kind === 'citizen')).toHaveLength(CROWD.length);
+  expect(w.chests.some((c) => c.kind === 'king') && w.chests.some((c) => c.kind === 'guard')).toBe(true);
+  for (let x = 1; x < 42; x++) expect(walkable(w.grid, x, 21)).toBe(true); // 성문 → 광장
+});
+
+test('손을 잡으면 금화가 떨어지고 순서가 남는다. 두 번 잡아도 한 번', () => {
+  const w = capital();
+  hold(w, 3);
+  hold(w, 0);
+  hold(w, 3);
+  expect(handsOf(w)).toEqual([3, 0]);
+  expect(w.items.filter((it) => it.kind === 'gold')).toHaveLength(2);
+  expect(handsOf(capital([5, 2]))).toEqual([5, 2]); // 저장에서 되살린 순서
+});
+
+test('웨이브 1: 시민은 흩어지고, 손잡은 시민 자리에서 잡은 순서대로 감염자가 먼저 일어난다', () => {
+  const w = capital([32, 4]); // 광장 시민 하나, 큰길 시민 하나
+  const spots = disperse(w);
+  expect(spots).toEqual([CROWD[32], CROWD[4]]);
+  expect(w.chests.filter((c) => c.kind === 'citizen' || c.kind === 'king').every((c) => c.open)).toBe(true);
+  for (const [x, z] of CROWD) expect(walkable(w.grid, x, z)).toBe(true);
+  const before = w.entities.length;
+  startWave(w, 1, spots);
+  step(w, []);
+  const first = w.entities[before];
+  expect(Math.hypot(first.x - CROWD[32][0] - 0.5, first.z - CROWD[32][1] - 0.5)).toBeLessThan(1.5);
+  for (let i = 0; i < 60; i++) step(w, []);
+  const second = w.entities.slice(before).find((e) => Math.hypot(e.x - CROWD[4][0] - 0.5, e.z - CROWD[4][1] - 0.5) < 2);
+  expect(second).toBeDefined();
+});
+
+test('가마: 성문에서 국왕 앞까지 저절로 가고, 손이 닿는 앞줄 시민만 잡힌다(지나친 사람은 못 잡는다)', () => {
+  const w = capital();
+  startRide(w);
+  const hero = w.entities[0];
+  const north = (x: number) => w.chests.find((c) => c.kind === 'citizen' && c.x === x && c.z === 19)!;
+  step(w, [{ type: 'move', x: 2, z: 2 }]); // 가마 위에선 걷지 못한다
+  expect(hero.z).toBeCloseTo(21.5);
+  expect(inReach(w, north(20))).toBe(false); // 아직 멀다
+  while (w.palanquin!.x < 15) step(w, []);
+  step(w, [{ type: 'open', chestId: north(15).id }]); // 바로 곁
+  step(w, [{ type: 'open', chestId: north(20).id }]); // 앞쪽이지만 손이 안 닿는다
+  expect(handsOf(w)).toEqual([CROWD.findIndex(([x, z]) => x === 15 && z === 19)]);
+  expect(inReach(w, north(12))).toBe(false); // 지나쳤다
+  let t = 0;
+  while (!w.palanquin!.done && t++ < 60 * 60) step(w, []);
+  expect(w.palanquin!.done).toBe(true);
+  expect(w.palanquin!.z).toBeCloseTo(21.5); // 꺾지 않고 곧장
+  expect(Math.hypot(hero.x - PALANQUIN.alight[0], hero.z - PALANQUIN.alight[1])).toBeLessThan(0.1); // 국왕 쪽으로 내렸다
+  step(w, [{ type: 'move', x: 30.5, z: 19.5 }]); // 내린 뒤엔 걷는다
+  for (let i = 0; i < 30; i++) step(w, []);
+  expect(hero.x).toBeLessThan(PALANQUIN.alight[0] - 0.3);
+  expect(t / 60).toBeLessThan(30); // 30초 안에 닿는다
+});

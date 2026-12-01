@@ -78,6 +78,9 @@ import timeWardenUrl from '../assets/sprites/time_warden.png';
 
 export type Anim = 'stance' | 'move' | 'attack' | 'hit' | 'die';
 export type Clip = { row: number; frames: number; ms: number; loop: 'back_forth' | 'looped' | 'play_once' };
+// 주인공을 바닥에서 들어 올리는 높이(m): 3막 퍼레이드에서 가마에 탔을 때(render/parade.ts)
+let heroLift = 0;
+export const setHeroLift = (y: number) => (heroLift = y);
 export type SheetInfo = { cell: number[]; anchor: number[]; ppm: number; cols: number; rows: number; anims: Record<string, Clip> };
 // tint: 불빛에 곱하는 고유 색(정예는 특성 색). ring: 정예의 발밑 고리
 // halo: 기도하는 자(성기사 그림)의 후광(k = 켜짐 정도 0~1, t = 맥동 시간). hero = 주인공의 「금 간 빛 고리」(고리만, 머리 위)
@@ -605,7 +608,7 @@ export function updateSprite(s: Sprite, e: Entity, dt: number, interval: number)
   s.mat.map!.offset.set(f / s.info.cols, 1 - (row + 1) / s.info.rows);
   // 광산: 허공에 떨어진 몬스터는 아래로 떨어지며 사라지고, 매달린 정예·보스는 hangPose
   if (e.fell) s.fall = (s.fall ?? 0) + dt;
-  s.mesh.position.set(e.x, e.fell ? -Math.min(30, 4.9 * s.fall! ** 2) : 0, e.z);
+  s.mesh.position.set(e.x, e.fell ? -Math.min(30, 4.9 * s.fall! ** 2) : e.id === 0 ? heroLift : 0, e.z);
   hangPose(s, e, dt);
   // 시체는 벽보다 뒤, 산 캐릭터보다 먼저 그리고 깊이를 남기지 않는다 → 그 뒤를 지나가는 캐릭터를 가리지 않는다
   const dead = e.state === 'dead';

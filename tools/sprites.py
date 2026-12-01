@@ -78,7 +78,8 @@ KNIGHT = {
 KIND_ANIMS = {'archer':{**ANIMS, 'attack': 'shoot'}, 'mage': {**ANIMS, 'attack': 'cast'}, 'fire_ant': {**ANIMS, 'attack': 'cast'}, 'hobgoblin_archer': {**ANIMS, 'attack': 'shoot'},
               'grave': {**ANIMS, 'move': 'stance', 'attack': 'cast'}}  # 궁수는 활쏘기, 마법사는 시전, 무덤은 걷지 않는다
 # 야영지 사람(FLARE fantasycore npcs): 서 있는 동작만 있다. 순찰대장 = 기사, 상인 = 떠돌이 상인, 주민 둘 = 농부
-NPCS = {'npc_captain': 'npcs/knight', 'npc_merchant': 'npcs/wandering_trader', 'npc_villager1': 'npcs/peasant_man1', 'npc_villager2': 'npcs/peasant_woman1'}
+NPCS = {'npc_captain': 'npcs/knight', 'npc_merchant': 'npcs/wandering_trader', 'npc_villager1': 'npcs/peasant_man1', 'npc_villager2': 'npcs/peasant_woman1',
+        'npc_villager3': 'npcs/peasant_man2', 'npc_villager4': 'npcs/peasant_woman2', 'npc_guild': 'npcs/guild_man'}  # 3·4·길드 = 왕도 구경꾼(tools/citizens.py)
 KIND_SCALE = {'demon': 0.64, 'boss': 0.28,'wyvern': 0.28, 'antlion': 0.36, 'bone_knight': 0.3, 'grave': 0.26, 'hobgoblin': 0.45, 'hobgoblin_archer': 0.45}  # 홉고블린은 원본이 고블린만 하다 — 고블린보다 크게  # 0.32면 시트 세로가 4560px(> 4096)
 # 주인공 = 부위별 레이어 시트(hero_<레이어>_<단계>.png). 게임이 장비에 맞춰 방향마다 LAYER_ORDER대로 겹친다.
 # 모든 레이어가 같은 칸 크기·기준점이라 hero.json 하나를 공유한다. 단계 1~4 순

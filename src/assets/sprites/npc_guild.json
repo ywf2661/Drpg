@@ -1,0 +1,21 @@
+{
+  "cell": [
+    35,
+    53
+  ],
+  "anchor": [
+    11,
+    49
+  ],
+  "ppm": 30,
+  "cols": 12,
+  "rows": 8,
+  "anims": {
+    "stance": {
+      "row": 0,
+      "frames": 12,
+      "ms": 6400,
+      "loop": "looped"
+    }
+  }
+}

@@ -4,6 +4,7 @@ import { sellPrice } from './shop';
 import type { Side } from './sim/wilds';
 import { ACT2_MAX } from './sim/act2';
 import { ACT3_MAX } from './sim/act3';
+import { CROWD } from './sim/parade';
 import { awakeOf } from './sim/forge';
 import { FORGE, isHub, GEAR_SKILLS, runeAffix, type Rune, LAND_LIST, STORY, TREES, type Land, UNIQUES, type UniqueId, AFFIXES, BAG, STASH, bagFits, bagSpot, isPassive, KEYS, newSkills, POTION, RANK_MAX, SKILLS, SLOTS, type Affix, type AffixKind, type BagItem, type Gear, type HeroClass, type SkillId, type Slot, type World } from './sim/world';
 
@@ -11,7 +12,7 @@ export type Stats = { time: number; kills: number; deaths: number }; // 이번 �
 export type Mods = Record<Slot, Affix[]>;
 export type Ranks = World['ranks'];
 export type Keys = World['keys'];
-export type Run = { name: string; pity: number; cls: HeroClass; floor: number; potions: number; gear: Gear; mods: Mods; ranks: Ranks; points: number; keys: Keys; bag: BagItem[]; autoEquip: boolean; level: number; xp: number; gold: number; ore: number; hearts: number; cycle: number; stats: Stats; land: Land; from: Side; stage: number; marks: number; news: boolean; took: boolean; runes: World['runes']; beat: number; marksBy: number[]; relics: number; relicMiss: number[]; stash: BagItem[]; act2: number; act3?: number; heard?: boolean; heard2?: boolean; smith?: boolean; fieldSeed?: number }; // fieldSeed: 초원 1구역 맵의 시드(한 번 정하면 고정) // smith: 대장장이와 처음 이야기를 나눴다 // heard2: 타임패트롤 신호 2(신전 문지기 사제)를 들었다 // heard: 타임패트롤 신호 1(광산 4구역)을 들었다 // act2: 2막 진행(0 = 아직, sim/act2.ts) // stash: 야영지 창고(STASH 격자) // relics·relicMiss: 무너진 성소의 성물(비트 0~3, 4 = 작은 목마 → 0~31)·지역마다 놓친 횟수(0~2) // runes: 룬 주머니, beat·marksBy: 2회차부터 깬 지역 보스(비트 0~15)·지역마다 의뢰 진행 // news: 순찰대장에게 아직 안 들은 이야기가 있다, took: 지금 단계 의뢰의 부탁을 받았다. land·from: 이 구역의 지역과 들어온 가장자리(야영지면 floor 0), stage: 이야기 단계(0~3), marks: 지역 의뢰 진행(비트 0~7)
+export type Run = { name: string; pity: number; cls: HeroClass; floor: number; potions: number; gear: Gear; mods: Mods; ranks: Ranks; points: number; keys: Keys; bag: BagItem[]; autoEquip: boolean; level: number; xp: number; gold: number; ore: number; hearts: number; cycle: number; stats: Stats; land: Land; from: Side; stage: number; marks: number; news: boolean; took: boolean; runes: World['runes']; beat: number; marksBy: number[]; relics: number; relicMiss: number[]; stash: BagItem[]; act2: number; act3?: number; hands?: number[]; heard?: boolean; heard2?: boolean; smith?: boolean; fieldSeed?: number }; // fieldSeed: 초원 1구역 맵의 시드(한 번 정하면 고정) // smith: 대장장이와 처음 이야기를 나눴다 // heard2: 타임패트롤 신호 2(신전 문지기 사제)를 들었다 // heard: 타임패트롤 신호 1(광산 4구역)을 들었다 // act2: 2막 진행(0 = 아직, sim/act2.ts) // stash: 야영지 창고(STASH 격자) // relics·relicMiss: 무너진 성소의 성물(비트 0~3, 4 = 작은 목마 → 0~31)·지역마다 놓친 횟수(0~2) // runes: 룬 주머니, beat·marksBy: 2회차부터 깬 지역 보스(비트 0~15)·지역마다 의뢰 진행 // news: 순찰대장에게 아직 안 들은 이야기가 있다, took: 지금 단계 의뢰의 부탁을 받았다. land·from: 이 구역의 지역과 들어온 가장자리(야영지면 floor 0), stage: 이야기 단계(0~3), marks: 지역 의뢰 진행(비트 0~7)
 const VERSION = 2; // 1 = 야영지 이전(읽으면 야영지·이야기 1단계로)
 const KEY = 'drpg-save'; // 슬롯 이전의 한 칸 저장. 지금은 KEY-0 ~ KEY-2
 export const SLOT_COUNT = 3;
@@ -19,7 +20,7 @@ export const NAME_MAX = 12;
 let slot = 0; // 지금 판이 저장되는 슬롯
 
 export function encodeSave(r: Run): string {
-  return JSON.stringify({ v: VERSION, name: r.name, pity: r.pity, cls: r.cls, floor: r.floor, potions: r.potions, gear: r.gear, level: r.level, xp: r.xp, gold: r.gold, ore: r.ore, hearts: r.hearts, cycle: r.cycle, mods: r.mods, ranks: r.ranks, points: r.points, keys: r.keys, bag: r.bag, autoEquip: r.autoEquip, stats: r.stats, land: r.land, from: r.from, stage: r.stage, marks: r.marks, news: r.news, took: r.took, runes: r.runes, beat: r.beat, marksBy: r.marksBy, relics: r.relics, relicMiss: r.relicMiss, stash: r.stash, act2: r.act2, act3: r.act3, heard: r.heard, heard2: r.heard2, smith: r.smith, fieldSeed: r.fieldSeed });
+  return JSON.stringify({ v: VERSION, name: r.name, pity: r.pity, cls: r.cls, floor: r.floor, potions: r.potions, gear: r.gear, level: r.level, xp: r.xp, gold: r.gold, ore: r.ore, hearts: r.hearts, cycle: r.cycle, mods: r.mods, ranks: r.ranks, points: r.points, keys: r.keys, bag: r.bag, autoEquip: r.autoEquip, stats: r.stats, land: r.land, from: r.from, stage: r.stage, marks: r.marks, news: r.news, took: r.took, runes: r.runes, beat: r.beat, marksBy: r.marksBy, relics: r.relics, relicMiss: r.relicMiss, stash: r.stash, act2: r.act2, act3: r.act3, hands: r.hands, heard: r.heard, heard2: r.heard2, smith: r.smith, fieldSeed: r.fieldSeed });
 }
 
 const int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
@@ -196,6 +197,8 @@ export function decodeSave(text: string | null): Run | null {
   if (!int(act2, 0, ACT2_MAX)) return null;
   const act3 = d.act3 ?? 0; // 3막 이전 저장은 0
   if (!int(act3, 0, ACT3_MAX)) return null;
+  const hands = d.hands ?? []; // 왕도 퍼레이드에서 손잡은 시민(CROWD 번호, 잡은 순서)
+  if (!Array.isArray(hands) || hands.some((n, i) => !int(n, 0, CROWD.length - 1) || hands.indexOf(n) !== i)) return null;
   const camp = old || land === 'camp' || (land === 'tent' && act2 === 0) || (land === 'capital' && act3 === 0); // 2막 전에 천막에 저장된 판(테스트 모드 땅 바꾸기)은 버리지 않고 야영지로
   const name = d.name ?? '모험가'; // 아이디(나중에 생긴 항목)
   if (typeof name !== 'string' || !name.trim() || name.length > NAME_MAX) return null;
@@ -234,6 +237,7 @@ export function decodeSave(text: string | null): Run | null {
     stash: stashed.bag,
     act2: act2 as number,
     ...((act3 as number) > 0 && { act3: act3 as number }), // 3막 진행
+    ...(hands.length > 0 && { hands: [...(hands as number[])] }),
     ...(d.heard === true && { heard: true }), // 타임패트롤 신호 1을 들었다(안 들었으면 칸이 없다)
     ...(d.heard2 === true && { heard2: true }), // 신호 2
     ...(d.smith === true && { smith: true }), // 대장장이와 이야기했다

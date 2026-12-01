@@ -29,6 +29,7 @@ BOSSES = {
     'mine_foreman': {'stance': (12, 2400, 'looped'), 'move': (12, 1100, 'looped'), 'attack': (13, 1300, 'play_once'), 'hit': (2, 200, 'play_once'), 'die': (10, 1400, 'play_once')},
     'temple_keeper': {'stance': (12, 2800, 'looped'), 'move': (12, 1400, 'looped'), 'attack': (13, 1300, 'play_once'), 'hit': (2, 200, 'play_once'), 'die': (10, 1500, 'play_once')},
     'rock_golem': {'stance': (8, 2400, 'looped'), 'move': (10, 1200, 'looped'), 'attack': (11, 1200, 'play_once'), 'hit': (2, 200, 'play_once'), 'die': (8, 1200, 'play_once')},
+    'palanquin': {'stance': (1, 1000, 'looped')},  # 3막 퍼레이드 가마(움직이지 않는 소품, 8방향 한 장씩)
     # 시간의 파수꾼 기술 동작(시트 세로 4096px 한계로 따로): 멈춘 시간·되감기·명멸의 틈
     'time_warden_skill': {'cast': (10, 1000, 'play_once'), 'rewind': (12, 1200, 'play_once'), 'blink': (8, 700, 'play_once')},
 }

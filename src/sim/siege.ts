@@ -7,14 +7,15 @@ import { spawnNear } from './gimmicks';
 import { walkable, type Cell } from './path';
 import { DT, type Kind, type World } from './rules';
 
-type Group = { at: number; mouth: number; n: number; kind?: Kind }; // at = 웨이브 시작 뒤 초, mouth = 골목 번호(북·동·남 순 — 맵 글자 순서)
-export type Siege = { door: { cells: Cell[]; front: Cell; hp: number; max: number }; mouths: Cell[]; on: number; t: number; queue: Group[]; ids: number[]; cleared: number; result: 'won' | 'lost' | null }; // cleared = 이 판에서 막아 낸 마지막 웨이브, on = 진행 중인 웨이브 번호(0 = 쉬는 시간)
+type Group = { at: number; mouth: number; n: number; kind?: Kind; spot?: Cell }; // at = 웨이브 시작 뒤 초, mouth = 골목 번호(북·동·남 순 — 맵 글자 순서), spot = 골목 대신 이 칸에서(손잡은 시민)
+export type Siege = { door: { cells: Cell[]; front: Cell; hp: number; max: number }; mouths: Cell[]; on: number; t: number; queue: Group[]; ids: number[]; cleared: number; result: 'won' | 'lost' | null; festive?: boolean }; // festive = 감염 전(잔치 — 바리케이드를 그리지 않는다), cleared = 이 판에서 막아 낸 마지막 웨이브, on = 진행 중인 웨이브 번호(0 = 쉬는 시간)
 
 export const SIEGE = {
   door: 200, // 성당 문 체력(아무도 안 막으면 웨이브 1은 44초쯤에 무너진다)
   chew: 1, // 문 앞 감염자 하나가 초당 깎는 양
   reach: 1.6, // 문 칸 가운데에서 이만큼 안이면 문을 갉는다(m)
   spread: 1.5, // 골목 입구 둘레 이만큼에 나온다(m)
+  turn: 0.8, // 손잡은 시민이 감염자로 일어나는 간격(초, 잡은 순서대로)
   repath: 1, // 문으로 가는 길을 다시 찾는 간격(초)
   waves: [
     // 1: 큰길·광장, 보스 없음(규칙 익히기). 골목 0 북 · 1 동 · 2 남
@@ -32,12 +33,12 @@ export function makeSiege(map: string[]): Siege | null {
   return { door: { cells, front, hp: SIEGE.door, max: SIEGE.door }, mouths, on: 0, t: 0, queue: [], ids: [], cleared: 0, result: null };
 }
 
-// 웨이브 n(1부터)을 연다. 없는 웨이브거나 이미 진행 중이면 false
-export function startWave(w: World, n: number): boolean {
+// 웨이브 n(1부터)을 연다. spots = 그 자리에서 잡은 순서대로 감염자가 일어날 칸(퍼레이드에서 손잡은 시민). 없는 웨이브거나 이미 진행 중이면 false
+export function startWave(w: World, n: number, spots: Cell[] = []): boolean {
   const s = w.siege;
   const groups = SIEGE.waves[n - 1];
   if (!s || s.on || !groups) return false;
-  Object.assign(s, { on: n, t: 0, queue: groups.map((g) => ({ ...g })), ids: [], result: null });
+  Object.assign(s, { on: n, t: 0, queue: [...spots.map((spot, i): Group => ({ at: i * SIEGE.turn, mouth: 0, n: 1, spot })), ...groups.map((g) => ({ ...g }))], ids: [], result: null });
   s.door.hp = s.door.max;
   lit(w, true);
   return true;
@@ -51,9 +52,9 @@ export function tickSiege(w: World) {
   if (!s?.on) return;
   s.t += DT;
   for (const g of s.queue.filter((g) => g.at <= s.t)) {
-    const [mx, mz] = s.mouths[g.mouth % s.mouths.length];
+    const [mx, mz] = g.spot ?? s.mouths[g.mouth % s.mouths.length];
     for (let i = 0; i < g.n; i++) {
-      const e = spawnNear(w, g.kind ?? 'minion', mx + 0.5, mz + 0.5, SIEGE.spread);
+      const e = spawnNear(w, g.kind ?? 'minion', mx + 0.5, mz + 0.5, g.spot ? 0.6 : SIEGE.spread);
       if (e) (e.target = null), s.ids.push(e.id); // 주인공이 아니라 문을 노린다(가까이 오면 think가 주인공을 잡는다)
     }
   }

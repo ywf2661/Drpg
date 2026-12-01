@@ -1,7 +1,7 @@
 # 3막 왕도 그림: 건물 카드 시트(건물마다 capital_<이름>.png/json, 4방향 = 4줄)와 바닥 돌 질감(tiles/floor_capital.png).
 # 원본은 tools/art/capital/<이름>_<방향 0~3>.png (`python tools/capital.py import`가 ~/Downloads의 받은 묶음에서 꺼내 온다):
 #   Isometric Building Pack(성당·대장간·병영 — CC-BY-SA 3.0, 각 LICENSE), isometric_buildings(집 셋 — CC-BY-SA 3.0, CREDITS),
-#   building_pack_03(키 큰 집·저택·헛간 — 라이선스 확인 필요), FLARE_Bridge(돌바닥 — 라이선스 확인 필요).
+#   building_pack_03(키 큰 집·저택·헛간 — OpenGameArt CC0), FLARE_Bridge(돌바닥 — OpenGameArt CC0).
 # `python tools/capital.py render`: 작은 렌더(128~192px)라 키우면 흐린 성당·대장간·병영을 원본 .blend(tools/art/capital/*.blend)로 4배 다시 렌더해
 #   <이름>_0_hd.png로 둔다(블렌더 필요, capital_blend.py). 색·명암은 원본 그림에서, 잔 디테일만 새 렌더에서 가져와 합친다(Cycles 색이 쨍해서).
 # 크기: 건물이 차지하는 n×n 칸의 마름모 가로(n × 42.43px, tools/sprites.py TILE_SCALE)에 그림 가로를 맞춘다.
