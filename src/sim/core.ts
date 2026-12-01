@@ -138,7 +138,9 @@ export function skillHit(w: World, e: Entity, raw: number) {
   const kind = winding(e) ? 'counter' : e.stunT > 0 ? 'stunned' : e.fearT > 0 ? 'back' : null;
   if (kind) w.combos.push({ id: w.nextItem++, x: e.x, z: e.z, kind, age: 0 });
   const r = 1 + rage(w);
+  const alive = e.state !== 'dead';
   hurt(w, e, kind ? Math.round(raw * r * COMBO[kind]) : r === 1 ? raw : Math.round(raw * r), w.entities[0]);
+  if (alive && e.state === 'dead' && hasUnique(w, 'fireworks')) w.fireworks.push({ id: w.nextItem++, x: e.x, z: e.z, t: LEGEND3.fireworks.rise, dmg: Math.round(raw * LEGEND3.fireworks.mult) }); // 잔치의 불꽃 지팡이
   if (w.elem >= 0 && hasUnique(w, 'elemStaff')) elemHit(w, e, raw);
   if (w.cls === 'wizard' && hasUnique(w, 'wellScepter')) wellHit(w, e, raw);
   if (setCount(w, 'rift') >= 2) iceTrail(w, e);

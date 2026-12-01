@@ -6,6 +6,7 @@ import { LEGEND2, RANGE, STATS, GRAVE_KING, LEGEND_FX, BONE_ARMOR, BONE_KINDS, B
 import { hasUnique, clearLine, dist, cdExt, ext, face, heroMax, hurt, makeEntity, mastered, pathTo, rank, roll, skillHit, syn, walk } from './core';
 import { burst, openGate } from './abilities';
 import { aimDir, blast, foes, spot, stun } from './wizard';
+import { spreadThread } from './legends3';
 
 type BoneKind = keyof typeof BONE_KINDS;
 export function bonesStat(w: World) {
@@ -285,6 +286,7 @@ export function tickCurses(w: World, hero: Entity) {
       const dmg = Math.round(roll(w, hero) * c.plague);
       for (const e of foes(w, hero)) if (inside(e)) hurt(w, e, dmg, hero);
     }
+    if (c.amp > 0 && hasUnique(w, 'blackThread')) for (const e of w.entities) if (e.state === 'dead' && e.kind !== 'hero' && inside(e)) spreadThread(w, c, e); // 검은 실타래
     const doctor = hasUnique(w, 'plagueStaff');
     if (c.amp > 0 && (doctor || mastered(w, 'curse')))
       for (const e of w.entities)

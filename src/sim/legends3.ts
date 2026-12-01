@@ -40,7 +40,32 @@ export function sheathMult(w: World): number {
 // 공격·스킬 중인가(걷기·구르기는 아니다)
 const acting = (w: World, hero: Entity) => hero.state === 'attack' || w.castT > 0 || (hero.phase !== 'none' && hero.phase !== 'roll');
 
+// 「검은 실타래」: 저주 구역(c) 안의 시체 e가 처음 보이면, r m 안 가까운 적 n마리 발밑에 작은 구역(c의 남은 시간·amp). 발밑에 이미 옮은 구역이 있는 적은 건너뛴다
+export function spreadThread(w: World, c: World['curses'][number], e: Entity) {
+  if (w.threaded.includes(e.id)) return;
+  w.threaded.push(e.id);
+  const { r, n, zoneR } = LEGEND3.thread;
+  const under = (x: Entity) => w.curses.some((k) => k.thread && Math.hypot(k.x - x.x, k.z - x.z) <= zoneR);
+  const next = w.entities
+    .filter((x) => x.kind !== 'hero' && x.state !== 'dead' && Math.hypot(x.x - e.x, x.z - e.z) < r && !under(x))
+    .sort((p, q) => Math.hypot(p.x - e.x, p.z - e.z) - Math.hypot(q.x - e.x, q.z - e.z))
+    .slice(0, n);
+  for (const x of next) {
+    w.curses.push({ id: w.nextItem++, x: x.x, z: x.z, r: zoneR, t: c.t, acc: 0, amp: c.amp, plague: 0, thread: true });
+    w.threads.push({ x0: e.x, z0: e.z, x1: x.x, z1: x.z, age: 0 });
+  }
+}
+
 export function tickLegends3(w: World, hero: Entity) {
+  // 불꽃 지팡이: 솟은 불꽃이 터진다(피해는 hurt라 다시 솟지 않는다)
+  for (const f of w.fireworks) {
+    if ((f.t -= DT) > 1e-9) continue;
+    for (const e of w.entities) if (e !== hero && e.state !== 'dead' && Math.hypot(e.x - f.x, e.z - f.z) <= LEGEND3.fireworks.r) hurt(w, e, f.dmg, hero);
+    w.blasts.push({ id: w.nextItem++, x: f.x, z: f.z, age: 0, kind: 'fire' });
+  }
+  w.fireworks = w.fireworks.filter((f) => f.t > 1e-9);
+  for (const t of w.threads) t.age += DT;
+  w.threads = w.threads.filter((t) => t.age < 0.4);
   // 석궁: 자리
   if (hero.phase === 'roll' || Math.hypot(hero.x - w.plant.x, hero.z - w.plant.z) > 0.05) Object.assign(w.plant, { x: hero.x, z: hero.z, t: 0 });
   else w.plant.t += DT;

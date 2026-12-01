@@ -390,7 +390,10 @@ export type World = {
   molten: { heat: number; fuse: number }; // 「달아오르는 쇳물 갑옷」: 열(0~1)·터지기까지 남은 초(legends3.ts)
   robe: { t: number; cd: number };
   plant: { x: number; z: number; t: number }; // 「성벽 사수의 석궁」: 같은 자리에 선 초
-  flagKills: number; // 「충성의 깃발」: 잡은 수
+  flagKills: number;
+  fireworks: { id: number; x: number; z: number; t: number; dmg: number }[]; // 「잔치의 불꽃 지팡이」: 솟는 불꽃(t = 터지기까지 남은 초)
+  threaded: number[]; // 「검은 실타래」: 이미 번진 시체 id
+  threads: { x0: number; z0: number; x1: number; z1: number; age: number }[]; // 그림용 검은 실 // 「충성의 깃발」: 잡은 수
   sheath: { t: number; boost: number; used: boolean }; // 「베지 못한 칼집」: 쉰 초·이번 한 번의 피해 더하기·썼는지 // 「무너진 왕의 예복」: 버티는 남은 초·재사용 대기
   palanquin: import('./parade').Ride | null; // 3막 퍼레이드: 주인공이 탄 가마(아니면 null — parade.ts)
   warp: import('./warp').Warp | null; // 뒤틀린 차원: 메아리·발판·문·불기둥(아니면 null)
@@ -508,7 +511,7 @@ export type World = {
   flipFrom: [number, number] | null; // 공중제비 5단계: 착지하며 이 자리(떠난 자리)로 관통 화살
   rollSpeed: number; // 0 = ROLL.speed, 아니면 이 속도로 구른다(갈고리로 끌려가기). 구르기가 끝나면 0
   allies: Ally[]; // 강령술사의 해골 병사(entities 밖, id는 음수. 몬스터가 노리고 때린다)
-  curses: { id: number; x: number; z: number; r: number; t: number; acc: number; amp: number; plague: number }[]; // 표식·역병 구역(t초 남음). amp = 받는 피해 증가(0 = 역병, 소환수가 노리지 않는다), plague = 0.5초마다 피해 배율, acc = 그 누적
+  curses: { id: number; x: number; z: number; r: number; t: number; acc: number; amp: number; plague: number; thread?: true }[]; // thread = 「검은 실타래」로 옮은 구역 // 표식·역병 구역(t초 남음). amp = 받는 피해 증가(0 = 역병, 소환수가 노리지 않는다), plague = 0.5초마다 피해 배율, acc = 그 누적
   raised: number[]; // 저주(5단계)로 이미 일으킨 시체 id
   volleys: { x: number; z: number; r: number; t: number; left: number; mult: number; later: number; blast: 'rain' | 'fire'; burn?: number; scale?: number }[]; // 떨어질 화살비·운석(t초 뒤, left번 남음, 처음엔 굴림 × mult, 그 뒤로는 × later). burn: 떨어진 자리가 이 반경으로 불탄다, scale: 잔상이 쓴 것(그 불에 곱한다)
   shouts: number; // 함성 횟수(렌더·소리용)

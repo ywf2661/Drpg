@@ -297,3 +297,111 @@ test('칼집: 여러 적을 맞히는 한 번이면 그 틱 맞은 적 모두에
   hurt(w, b, 100, hero);
   expect([1e6 - a.hp, 1e6 - b.hp]).toEqual([180, 180]);
 });
+
+// ---- Task 5: 잔치의 불꽃 지팡이 · 검은 실타래 ----
+import { skillHit } from './core';
+import { tickCurses } from './necro';
+
+test('불꽃: 스킬로 잡은 적이 0.6초 뒤 2.5m 안에 그 스킬 피해 ×0.5', () => {
+  const w = createWorld(3, OPEN);
+  useClass(w, 'wizard');
+  put(w, 'fireworks');
+  const [a, b, c] = [near(w, 0, 2), near(w, 0, 4), near(w, 0, 6)];
+  a.hp = 1;
+  skillHit(w, a, 200);
+  expect(w.fireworks.length).toBe(1);
+  tick3(w, LEGEND3.fireworks.rise - 0.1);
+  expect(b.hp).toBe(1e6);
+  tick3(w, 0.2);
+  expect(1e6 - b.hp).toBe(Math.round(200 * LEGEND3.fireworks.mult));
+  expect(c.hp).toBe(1e6);
+  expect(w.fireworks.length).toBe(0);
+});
+
+test('불꽃: 평타로 잡은 적은 안 솟는다, 불꽃으로 죽은 적도 안 솟는다', () => {
+  const w = createWorld(3, OPEN);
+  useClass(w, 'wizard');
+  put(w, 'fireworks');
+  const hero = w.entities[0];
+  const a = near(w, 0, 2);
+  a.hp = 1;
+  hurt(w, a, 50, hero);
+  expect(w.fireworks.length).toBe(0);
+  const [b, c] = [near(w, 0, 3), near(w, 0, 4)];
+  b.hp = 1;
+  c.hp = 1;
+  skillHit(w, b, 200);
+  tick3(w, LEGEND3.fireworks.rise + 0.1);
+  expect(c.hp).toBe(0);
+  expect(w.fireworks.length).toBe(0);
+});
+
+const curseAt = (w: World, x: number, z: number, r: number, t = 10) => w.curses.push({ id: w.nextItem++, x, z, r, t, acc: 0, amp: 0.2, plague: 0 });
+
+test('실타래: 저주 구역에서 죽으면 4m 안 가까운 적 둘 발밑에 반경 1.5m 구역(남은 시간·amp 그대로)', () => {
+  const w = createWorld(3, OPEN);
+  useClass(w, 'necromancer');
+  put(w, 'blackThread');
+  const hero = w.entities[0];
+  const d = near(w, 0, 2);
+  const [a, b, c, far] = [near(w, 1, 2), near(w, -1.5, 2), near(w, 0, 5.5), near(w, 0, 7)];
+  curseAt(w, d.x, d.z, 0.5, 7);
+  d.hp = 1;
+  hurt(w, d, 99, hero);
+  tickCurses(w, hero);
+  const made = w.curses.filter((k) => k.thread);
+  expect(made.length).toBe(2);
+  for (const e of [a, b]) expect(made.some((k) => Math.hypot(k.x - e.x, k.z - e.z) < 0.01)).toBe(true);
+  expect(made.every((k) => k.r === LEGEND3.thread.zoneR && k.amp === 0.2 && Math.abs(k.t - 7) < 0.1)).toBe(true);
+  expect(made.some((k) => Math.hypot(k.x - c.x, k.z - c.z) < 0.01 || Math.hypot(k.x - far.x, k.z - far.z) < 0.01)).toBe(false);
+  expect(w.threads.length).toBe(2);
+});
+
+test('실타래: 옮은 구역에서 죽어도 또 번진다, 한 시체는 한 번만', () => {
+  const w = createWorld(3, OPEN);
+  useClass(w, 'necromancer');
+  put(w, 'blackThread');
+  const hero = w.entities[0];
+  const d = near(w, 0, 2);
+  const a = near(w, 0, 4);
+  const b = near(w, 0, 6);
+  curseAt(w, d.x, d.z, 0.5);
+  d.hp = 1;
+  hurt(w, d, 99, hero);
+  tickCurses(w, hero);
+  tickCurses(w, hero);
+  expect(w.curses.filter((k) => k.thread).length).toBe(1); // a에게만(b는 4m 밖), 같은 시체로 두 번 안 번진다
+  a.hp = 1;
+  hurt(w, a, 99, hero);
+  tickCurses(w, hero);
+  expect(w.curses.some((k) => k.thread && Math.hypot(k.x - b.x, k.z - b.z) < 0.01)).toBe(true);
+});
+
+test('실타래: 발밑에 이미 옮은 구역이 있는 적에게는 새로 안 만든다', () => {
+  const w = createWorld(3, OPEN);
+  useClass(w, 'necromancer');
+  put(w, 'blackThread');
+  const hero = w.entities[0];
+  const [d1, d2] = [near(w, 0, 2), near(w, 0.3, 2)];
+  const a = near(w, 0, 4);
+  curseAt(w, d1.x, d1.z, 1);
+  d1.hp = 1;
+  d2.hp = 1;
+  hurt(w, d1, 99, hero);
+  hurt(w, d2, 99, hero);
+  tickCurses(w, hero);
+  expect(w.curses.filter((k) => k.thread && Math.hypot(k.x - a.x, k.z - a.z) < 0.01).length).toBe(1);
+});
+
+test('실타래 없이는 번지지 않는다', () => {
+  const w = createWorld(3, OPEN);
+  useClass(w, 'necromancer');
+  const hero = w.entities[0];
+  const d = near(w, 0, 2);
+  near(w, 0, 4);
+  curseAt(w, d.x, d.z, 0.5);
+  d.hp = 1;
+  hurt(w, d, 99, hero);
+  tickCurses(w, hero);
+  expect(w.curses.length).toBe(1);
+});
