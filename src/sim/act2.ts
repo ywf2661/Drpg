@@ -76,6 +76,8 @@ export const PRIEST_AGAIN = '바퀴를 돌려 검은 물을 늪으로 보내게.
 export const SICK = { ill: '…우물물이… 새까맣게 변했어요… 썩은 내가 나요…', well: '…고맙소. 이제 좀 살 것 같구려. 이거라도 받아 주시오.' };
 export const WELL = { dirty: '검은 물이 우물로 흘러들고 있다. 물길을 다른 데로 돌려야 한다.', clean: '우물 물이 맑다.' };
 export const CLEANSED = '검은 물이 늪으로 빠졌다. 우물이 맑아졌다!';
+// 원정길에 처음 천막으로 넘어갈 때 검은 화면에 띄우는 막 제목
+export const ACT2_TITLE = '2막\n짊어지는 자';
 export const act2Step = (act2: number) => ACT2[Math.min(Math.max(act2, 1), ACT2.length) - 1]; // 0(시험용 바로 가기 등)이면 첫 단계
 // 타임패트롤 신호 1: 광산 4구역 출구 섬에 처음 닿았을 때(저장에 한 번). 말하는 이는 "???". 툴툴대는 반말, 끊김은 마지막 한 번(설계: 2026-11-24-act2-expedition-design.md 4절)
 // 타임패트롤 신호 2: 문지기 사제를 처음 쓰러뜨린 직후(저장에 한 번, 설계: 2026-11-24-act2-expedition-design.md 4절)
