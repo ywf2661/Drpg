@@ -74,7 +74,7 @@ export function buildParade(world: World) {
   paradeGroup.clear();
   [petals, instruments, ashT] = [null, [], 0];
   setHeroLift(0);
-  if (world.land !== 'capital' || !world.siege?.festive) return;
+  if (world.land !== 'capital' || !world.siege?.festive || world.siege.night) return; // 꽃잎·악기는 낮 퍼레이드만
   petals = makePetals();
   instruments = Array.from({ length: BAND_ROWS * 2 }, (_, i) => makeInstrument(Math.floor(i / 2) % 2 === 0));
   paradeGroup.add(petals, ...instruments);

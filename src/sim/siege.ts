@@ -8,7 +8,7 @@ import { walkable, type Cell } from './path';
 import { DT, type Kind, type World } from './rules';
 
 type Group = { at: number; mouth: number; n: number; kind?: Kind; spot?: Cell }; // at = 웨이브 시작 뒤 초, mouth = 골목 번호(북·동·남 순 — 맵 글자 순서), spot = 골목 대신 이 칸에서(손잡은 시민)
-export type Siege = { door: { cells: Cell[]; front: Cell; hp: number; max: number }; mouths: Cell[]; on: number; t: number; queue: Group[]; ids: number[]; cleared: number; result: 'won' | 'lost' | null; festive?: boolean }; // festive = 감염 전(잔치 — 바리케이드를 그리지 않는다), cleared = 이 판에서 막아 낸 마지막 웨이브, on = 진행 중인 웨이브 번호(0 = 쉬는 시간)
+export type Siege = { door: { cells: Cell[]; front: Cell; hp: number; max: number }; mouths: Cell[]; on: number; t: number; queue: Group[]; ids: number[]; cleared: number; result: 'won' | 'lost' | null; festive?: boolean; night?: boolean }; // festive = 감염 전(퍼레이드·잔치 — 바리케이드를 그리지 않는다), night = 잔치 밤(어둡게·꽃잎 없음), cleared = 이 판에서 막아 낸 마지막 웨이브, on = 진행 중인 웨이브 번호(0 = 쉬는 시간)
 
 export const SIEGE = {
   door: 200, // 성당 문 체력(아무도 안 막으면 웨이브 1은 44초쯤에 무너진다)

@@ -30,8 +30,8 @@ import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear,
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, RIFT_CLOSED, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
-import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, CEREMONY, CHEERS, FEAST_CUT, GUARD_LINE, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_BUSY, PYRE_FESTIVE, PYRE_LATER, WAVE_LOST, WAVE_START, WAVE_WON } from './sim/act3';
-import { addCrowd, disperse, handsOf, inReach, PALANQUIN, startRide } from './sim/parade';
+import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_BUSY, PYRE_FESTIVE, PYRE_LATER, WAVE_LOST, WAVE_START, WAVE_WON } from './sim/act3';
+import { addCrowd, addHosts, disperse, FEAST_TALK, handsOf, infectionEnd, inReach, PALANQUIN, startInfection, startRide, talkedCount } from './sim/parade';
 import { siegeLeft, startWave } from './sim/siege';
 import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerFall, prayerMeet, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
 
@@ -78,6 +78,11 @@ let ceremony = false; // 수여식 대화 중(끝나면 act3 = 2)
 let handHint = false; // 손잡기 안내를 보였다(판마다)
 let alighted = false; // 가마에서 내렸다는 안내를 보였다(판마다)
 let marchBeat = -1; // 군악대가 마지막으로 친 박
+let midnight = -1; // 잔치: 넷과 다 이야기한 뒤 흐른 초(-1 = 아직) — 자정 종 세 번 뒤 감염
+let infectSaid = false; // 감염 연출이 끝나고 한 줄을 했다
+const MIDNIGHT_BELLS = [0.6, 1.9, 3.2]; // 자정 종(초)
+const BELL_CUT = 4; // 넷째 종이 울릴 자리에서 끊긴다
+const SHARPEN_TIME = 600; // 대장장이가 갈아 준 칼(분노 버프)이 가는 초
 const MARCH_BEAT = 0.45; // 행진 한 박(초)
 let signal1 = false; // 타임패트롤 신호 1(광산 4구역 출구 섬)을 들었다
 let smithMet = false; // 대장장이와 처음 이야기를 나눴다(그 전엔 이름표에 느낌표)
@@ -114,7 +119,7 @@ let ending = false; // 엔딩 2(검은 화면·후일담·크레딧)를 보는 �
 const letterbox = (on: boolean) => ($('#letterbox').classList.toggle('on', on), document.body.classList.toggle('cine', on)); // 연출: 띠 + UI 숨김
 let riftCine = false; // 틈이 벌어질 때(꿰매기 안내 전까지)·다 꿰맨 뒤 닫히는 연출
 // 지금 연출 중인가: 매 프레임 이것으로 띠를 켜고 끈다(여러 연출이 겹쳐도 하나가 끝났다고 띠가 걷히지 않게). 연출 동안 적은 제자리에 선다(world.hold)
-const cineOn = () => (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine || ceremony;
+const cineOn = () => (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length);
 let entry: Carry = startOf('knight'); // 이 층에 들어올 때의 물약·장비·레벨(사망 후 다시 시작하면 이것으로)
 // 지역 의뢰: 지금 이야기 단계의 지역에서만. 이 구역에 놓을 대상 글자(2·3·4구역, 아직 안 끝낸 구역)
 const questHere = () => STORY[stage].land === land;
@@ -122,7 +127,7 @@ const questHere = () => STORY[stage].land === land;
 const markLetter = () => (land === 'sanctum' ? (floor < FLOORS ? 'L' : undefined) : questHere() && questOn(stage, took) && markBit(floor) && !(marks & markBit(floor)) ? MARK_LETTER[STORY[stage].quest.kind] : undefined);
 // 성물이 다 모였고 아직 기도하는 자를 쓰러뜨리지 않았다: 성소로 안내한다
 const sanctumNext = () => cycle > 0 && hasAllRelics(relics) && !hasHorse(relics);
-const goalLine = () => land === 'capital' ? (act3 === 1 ? PARADE_GOAL + (hands.length ? ` · 잡은 손 ${hands.length}` : '') : act3Step(act3).goal) : hubOf(land) === 'tent' ? (act3 ? act3Step(act3).goal : act2Step(act2).goal) : sanctumNext() ? RELICS_GOAL : (cycle ? `${FREE_GOAL} ${beatCount(beat)}/${STORY.length}` : STORY[stage].goal) + (questOn(stage, took) ? ` · ${STORY[stage].quest.name} ${markCount(marks)}/3` : '');
+const goalLine = () => land === 'capital' ? (act3 === 1 ? PARADE_GOAL + (hands.length ? ` · 잡은 손 ${hands.length}` : '') : act3 === 2 ? `${FEAST_GOAL} ${talkedCount(world)}/${FEAST_TALK.length}` : act3Step(act3).goal) : hubOf(land) === 'tent' ? (act3 ? act3Step(act3).goal : act2Step(act2).goal) : sanctumNext() ? RELICS_GOAL : (cycle ? `${FREE_GOAL} ${beatCount(beat)}/${STORY.length}` : STORY[stage].goal) + (questOn(stage, took) ? ` · ${STORY[stage].quest.name} ${markCount(marks)}/3` : '');
 let world = makeFloor(floor, entry);
 let lostGold: number | null = null; // 이번 죽음에서 잃은 금화(null = 아직 안 죽음)
 let clearT = 0; // 보스를 쓰러뜨린 뒤 흐른 초. LOOT_TIME 전에는 결과 버튼이 없다(공격하던 연타가 버튼을 누르지 않게)
@@ -142,10 +147,11 @@ const SMITH_INTRO = [
   '다섯째 별은 광석만으론 안 되고, 우두머리 놈들한테서 나오는 심장 조각이 하나 있어야 하네.',
   '그래, 이름이 뭐라고? …{name:이라고/라고}. 기억해 두지. 다음에 오면 바로 모루를 데워 두겠네.',
 ];
-const CHEST_SIGN: Partial<Record<string, string>> = { elder: '순찰대장', merchant: '상인', asker: '주민', stash: '창고', smith: '대장장이', priest: '사제', sick: '앓는 주민', keg: '화약통', crystal: '보랏빛 결정', handle: '자칼 손잡이', wheel: '수문 핸들', pyre: '봉화', king: '국왕', guard: '근위대장' };
+const CHEST_SIGN: Partial<Record<string, string>> = { elder: '순찰대장', merchant: '상인', asker: '주민', stash: '창고', smith: '대장장이', priest: '사제', sick: '앓는 주민', keg: '화약통', crystal: '보랏빛 결정', handle: '자칼 손잡이', wheel: '수문 핸들', pyre: '봉화', king: '국왕', guard: '근위대장', blacksmith: '대장장이', bellringer: '종지기', herbalist: '약초방 주인' };
 // 머리 위 !: 순찰대장은 새 이야기가 있을 때, 의뢰인은 아직 안 맡긴 부탁이 있을 때
-const alertOf = (kind?: string) => (kind === 'king' ? act3 === 1 : kind === 'elder' ? news : kind === 'priest' ? act2 < 2 : kind === 'smith' ? !smithMet : kind === 'asker' && !questOn(stage, took));
+const alertOf = (kind?: string) => (kind === 'king' ? act3 === 1 : (FEAST_TALK as readonly string[]).includes(kind ?? '') && act3 === 2 ? !world.chests.find((c) => c.kind === kind)?.wave : kind === 'elder' ? news : kind === 'priest' ? act2 < 2 : kind === 'smith' ? !smithMet : kind === 'asker' && !questOn(stage, took));
 const QUEST_CHESTS = ['clue', 'beacon', 'keeper', 'seal'];
+const GONE = ['citizen', 'king', 'guard', 'blacksmith', 'bellringer', 'herbalist']; // 열림 = 흩어졌다(이름표를 뗀다)
 function signsOf(w: World): Sign[] & { chests?: number } {
   const out: Sign[] & { chests?: number } = Object.assign([], { chests: w.chests.length });
   for (const to of ['field', 'snow', 'ruins', 'sanctum', 'tent', 'camp', 'lake', 'raid', 'mine', 'temple', 'warp', 'capital'] as const) {
@@ -156,6 +162,7 @@ function signsOf(w: World): Sign[] & { chests?: number } {
     if (shut.length && to !== 'sanctum') out.push({ ...middle(shut), text: `▶ ${LANDS[to].name} (길이 막혔다)` }); // 성소 입구 자리는 이름표 없이 땅만 갈라진다
   }
   for (const c of w.chests) {
+    if (c.open && GONE.includes(c.kind ?? '')) continue; // 흩어진 왕도 사람들
     const text = QUEST_CHESTS.includes(c.kind ?? '') ? (c.open ? '' : land === 'sanctum' ? TRACES[floor - 1]?.name : STORY[stage].quest.sign) : c.kind === 'keg' && c.open ? '' : CHEST_SIGN[c.kind ?? '']; // 터진 화약통은 이름표를 뗀다
     if (text) out.push({ x: c.x + 0.5, z: c.z + 0.5, text, alert: alertOf(c.kind) });
   }
@@ -198,11 +205,13 @@ function makeFloor(n: number, carry: Carry): World {
   w.maxTier = tierOf(depth);
   setLevel(w, carry.level, carry.xp);
   toughenBoss(w, bossScale(depth)); // 깊은 지역 보스는 그 구역 몬스터만큼 세다
-  if (land === 'capital' && act3 <= ACT3_WAVE0 + 1) {
-    addCrowd(w, hands, act3 === 1); // 감염 전: 시민(손잡은 순서 그대로), 퍼레이드 땐 국왕·근위대장도
-    if (act3 === 1) startRide(w); // 가마를 타고 성문에서 국왕 앞까지
-    w.siege!.festive = act3 === 1;
+  if (land === 'capital' && act3 <= 2) {
+    addCrowd(w, hands, true); // 감염 전: 시민(손잡은 순서 그대로)·국왕·근위대장
+    if (act3 === 1) startRide(w); // 퍼레이드: 가마를 타고 성문에서 국왕 앞까지
+    if (act3 === 2) addHosts(w), Object.assign(w.entities[0], { x: PALANQUIN.alight[0], z: PALANQUIN.alight[1] }); // 잔치(밤): 대장장이·종지기·약초방 주인, 주인공은 광장(가마에서 내린 자리)에서
+    Object.assign(w.siege!, { festive: true, night: act3 === 2 });
   }
+  if (land === 'capital' && act3 === ACT3_WAVE0 + 1) w.siege!.night = true; // 감염 뒤: 그날 밤 그대로
   // 보스 약화 의뢰: 끝낸 만큼 이 지역 보스가 약하다. 셋 다 끝냈으면 전설 확정
   if (questHere() && n === FLOORS && STORY[stage].quest.reward === 'weaken') {
     const k = markCount(marks);
@@ -257,8 +266,9 @@ function enterFloor(n: number, carry: Carry) {
   setGaze(null);
   sound.playMusic(sound.musicFor(n));
   questText = '';
-  if (land === 'capital' && act3 <= ACT3_WAVE0 + 1) say(act3 === 1 ? PARADE_ARRIVE : ARRIVE);
-  handHint = ceremony = alighted = false;
+  if (land === 'capital' && act3 <= ACT3_WAVE0 + 1) say(act3 === 1 ? PARADE_ARRIVE : act3 === 2 ? FEAST_ARRIVE : ARRIVE);
+  handHint = ceremony = alighted = infectSaid = false;
+  midnight = -1;
 }
 
 // 거점으로(죽었을 때·보스를 깼을 때): 그 땅의 거점(hubOf). fresh = 순찰대장에게 새 이야기가 생겼다(바로 말을 걸지 않고 머리 위 !, 누르면 한다)
@@ -322,9 +332,21 @@ function talkTo(t: NonNullable<World['talk']>) {
     return say(CHEERS[(hands.length + chatter++) % CHEERS.length]);
   }
   if (t === 'king') return act3 === 1 ? startCeremony() : showTalk('국왕', KING_AGAIN);
-  if (t === 'guard') return showTalk('근위대장', GUARD_LINE);
+  if (t === 'guard' || t === 'blacksmith' || t === 'bellringer' || t === 'herbalist') {
+    if (act3 !== 2) return showTalk('근위대장', GUARD_LINE);
+    // 잔치: 넷과 이야기한다(대장장이는 칼을 갈아 주고, 약초방 주인은 물약을 채워 준다). 넷 다 나누면 자정 종(frame의 midnight)
+    const ch = world.chests.find((c) => c.kind === t)!;
+    const first = !ch.wave;
+    ch.wave = 1;
+    if (t === 'blacksmith') world.buff = { kind: 'sharp', t: SHARPEN_TIME }; // HUD가 '벼린 칼 — …' 한 줄을 띄운다
+    if (t === 'herbalist') world.potions = Math.max(world.potions, POTION.max);
+    showTalks(t === 'blacksmith' ? SMITH_FEAST : t === 'herbalist' ? HERB_FEAST : t === 'bellringer' ? BELL_FEAST : GUARD_FEAST);
+    [signs, questText] = [signsOf(world), ''];
+    if (first && talkedCount(world) === FEAST_TALK.length) midnight = 0;
+    return;
+  }
   if (t === 'pyre') {
-    if (act3 === 1) return say(PYRE_FESTIVE);
+    if (act3 <= 2) return say(PYRE_FESTIVE);
     if (world.siege?.on) return say(PYRE_BUSY);
     if (!startWave(world, act3 - ACT3_WAVE0, disperse(world))) return say(PYRE_LATER); // 시민은 흩어지고, 손잡은 시민은 그 자리에서 감염자로
     return hint(WAVE_START);
@@ -830,6 +852,19 @@ addEventListener('keydown', (e) => {
 // ponytail: 진행 저장에도 그대로 남는다(테스트로 올린 레벨·층). 섞이는 게 싫으면 테스터 모드에서는 saveRun을 건너뛸 것
 if (new URLSearchParams(location.search).has('test')) {
   $('#tester').hidden = false;
+  // 버튼 줄을 마우스로 끌어 좌우로 넘긴다(터치는 브라우저가 알아서). 5px 넘게 끌었으면 그 클릭은 버튼에 안 보낸다
+  {
+    const bar = $('#tester');
+    let x0 = 0, s0 = 0, down = false, dragged = false;
+    bar.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') [down, dragged, x0, s0] = [true, false, e.clientX, bar.scrollLeft]; });
+    addEventListener('pointermove', (e) => {
+      if (!down) return;
+      if (Math.abs(e.clientX - x0) > 5) dragged = true;
+      if (dragged) bar.scrollLeft = s0 - (e.clientX - x0);
+    });
+    addEventListener('pointerup', () => { down = false; });
+    bar.addEventListener('click', (e) => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true);
+  }
   const playing = () => !choosing && !shopping && !outcome(world);
   $('#test-level').addEventListener('click', () => {
     if (playing()) for (let i = 0; i < 5; i++) gainXp(world, xpToNext(world.level) - world.xp); // 5레벨씩
@@ -1144,14 +1179,27 @@ requestAnimationFrame(function frame(now) {
     if (!handHint && world.chests.some((c) => inReach(world, c))) (handHint = true), hint(HAND_HINT);
     if (!alighted && world.palanquin?.done) (alighted = true), hint(ALIGHT); // 가마에서 내렸다: 국왕에게 말을 걸 차례
     if (ceremony) {
-      [ceremony, act3] = [false, ACT3_WAVE0 + 1];
-      if (world.siege) world.siege.festive = false;
-      signs = signsOf(world); // 국왕 머리 위 ! 를 뗀다
-      entry = carryOf(world);
-      saveRun(progress());
-      hint(FEAST_CUT);
+      [ceremony, act3] = [false, 2]; // 수여식 끝 → 그날 밤 잔치(같은 광장을 밤으로 다시 깐다)
+      enterFloor(1, carryOf(world));
     }
   }
+  // 잔치: 넷과 다 이야기하면 자정 종 세 번 → 넷째에서 끊기고 감염(act3 = 3). 연출 동안은 띠·멈춤(cineOn)
+  if (land === 'capital' && act3 === 2 && midnight >= 0 && !talking()) {
+    const before = midnight;
+    midnight += dt;
+    if (before === 0) say(MIDNIGHT);
+    for (const b of MIDNIGHT_BELLS) if (before < b && midnight >= b) sound.synth('bell');
+    if (midnight >= BELL_CUT) {
+      [act3, midnight] = [ACT3_WAVE0 + 1, -1];
+      startInfection(world);
+      world.siege!.festive = false; // 바리케이드가 오르고 잔치가 끝난다
+      entry = carryOf(world);
+      saveRun(progress());
+      hint(BELL_STOP);
+    }
+  }
+  const inf = world.infection;
+  if (inf && !infectSaid && inf.t >= infectionEnd(inf)) (infectSaid = true), (questText = ''), (signs = signsOf(world)), hint(hands.length ? INFECTED_HELD : INFECTED_NONE);
   // 왕도: 웨이브 진행을 임무 줄에, 끝나면 한 줄(이기면 체력·물약을 채우고 저장)
   const sg = world.siege;
   if (sg) {

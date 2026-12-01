@@ -116,6 +116,8 @@ const KING_ROBE = new THREE.Color(1.6, 1.2, 0.45);
 const GUARD_STEEL = new THREE.Color(0.78, 0.85, 1.05);
 const FEAST_CLOTHES = [new THREE.Color(1.15, 0.85, 0.8), new THREE.Color(0.85, 1.05, 0.9), new THREE.Color(0.9, 0.9, 1.2), new THREE.Color(1.15, 1.08, 0.8)];
 const HELD_GLOW = 0.75;
+const SMITH_APRON = new THREE.Color(0.95, 0.72, 0.55);
+const HERB_GREEN = new THREE.Color(0.8, 1.1, 0.8);
 const npcs = { captain: { info: captainInfo as SheetInfo, url: captainUrl }, merchant: { info: merchantInfo as SheetInfo, url: merchantUrl }, villager1: { info: villager1Info as SheetInfo, url: villager1Url }, villager2: { info: villager2Info as SheetInfo, url: villager2Url }, villager3: { info: villager3Info as SheetInfo, url: villager3Url }, villager4: { info: villager4Info as SheetInfo, url: villager4Url }, guild: { info: guildInfo as SheetInfo, url: guildUrl }, porter: { info: porterInfo as SheetInfo, url: porterUrl }, palanquin: { info: palanquinInfo as SheetInfo, url: palanquinUrl }, bandsman: { info: bandInfo as SheetInfo, url: bandUrl } } as Record<'captain' | 'merchant' | 'villager1' | 'villager2' | 'villager3' | 'villager4' | 'guild' | 'porter' | 'bandsman' | 'palanquin', Sheet>;
 // 왕도 구경꾼(서 있는 사람): 생김새 여섯 가지 중 자리마다 하나, 다섯에 하나는 아이(작게)
 const CROWD_LOOKS = ['villager1', 'villager2', 'villager3', 'villager4', 'guild', 'merchant'] as const;
@@ -581,7 +583,7 @@ export function syncChests(world: World) {
     if (ch.open && c) c.card.clip = c.open;
     if (ch.open && c && ch.kind === 'beacon') Object.assign(c.card, { glow: 1, tint: undefined }); // 켜진 봉화
     if (c && ch.kind === 'pyre') Object.assign(c.card, ch.open ? { clip: c.open, glow: 1, tint: undefined } : { clip: { ...c.open, ms: 1e9 }, glow: 0, tint: BEACON_COLD }); // 왕도 봉화: 웨이브 동안만 탄다
-    if (c && (ch.kind === 'citizen' || ch.kind === 'king' || ch.kind === 'guard')) c.card.mesh.visible = !ch.open; // 웨이브가 시작되면 흩어진다
+    if (c && ['citizen', 'king', 'guard', 'blacksmith', 'bellringer', 'herbalist'].includes(ch.kind ?? '')) c.card.mesh.visible = !ch.open; // 웨이브가 시작되면 흩어진다
     if (c && ch.kind === 'citizen') c.card.glow = ch.wave ? HELD_GLOW : inReach(world, ch) ? 0.85 + 0.35 * Math.sin(performance.now() / 120) : 0; // 손잡은 시민은 밝게, 가마에서 손이 닿는 시민은 깜빡인다
     if (c && ch.kind === 'sick') c.card.mesh.scale.y = ch.open ? 1 : 0.62; // 앓는 주민: 웅크려 있다가 정화하면 일어선다
     if (c && ch.kind === 'sick' && ch.open) c.card.tint = undefined;
@@ -1096,12 +1098,14 @@ export function buildProps(world: World): THREE.Group {
     return c;
   });
   chestCards = world.chests.map((ch) => {
-    const npc = ch.kind === 'elder' || ch.kind === 'king' || ch.kind === 'guard' ? npcs.captain : ch.kind === 'citizen' ? npcs[CROWD_LOOKS[cellHash(ch.x, ch.z) % CROWD_LOOKS.length]] : ch.kind === 'merchant' || ch.kind === 'smith' ? npcs.merchant : ch.kind === 'asker' || ch.kind === 'priest' ? npcs.villager1 : ch.kind === 'villager' || ch.kind === 'sick' ? npcs.villager2 : null;
+    const npc = ch.kind === 'blacksmith' ? npcs.villager3 : ch.kind === 'bellringer' ? npcs.guild : ch.kind === 'herbalist' ? npcs.villager4 : ch.kind === 'elder' || ch.kind === 'king' || ch.kind === 'guard' ? npcs.captain : ch.kind === 'citizen' ? npcs[CROWD_LOOKS[cellHash(ch.x, ch.z) % CROWD_LOOKS.length]] : ch.kind === 'merchant' || ch.kind === 'smith' ? npcs.merchant : ch.kind === 'asker' || ch.kind === 'priest' ? npcs.villager1 : ch.kind === 'villager' || ch.kind === 'sick' ? npcs.villager2 : null;
     if (npc) {
       const c = Object.assign(card(npc, 'stance', ch.x + 0.5, ch.z + 0.5, false), { dir: NPC_DIR });
       if (ch.kind === 'priest') c.tint = PRIEST_ROBE;
       if (ch.kind === 'sick') c.tint = SICK_SKIN; // 낫기 전엔 웅크린다(syncChests)
       if (ch.kind === 'king') (c.tint = KING_ROBE), c.mesh.scale.setScalar(1.15); // 국왕: 금빛, 조금 크게
+      if (ch.kind === 'blacksmith') (c.tint = SMITH_APRON), c.mesh.scale.setScalar(1.12); // 대장장이: 그을린 가죽 앞치마, 덩치 크게
+      if (ch.kind === 'herbalist') c.tint = HERB_GREEN;
       if (ch.kind === 'guard') c.tint = GUARD_STEEL;
       if (ch.kind === 'citizen') {
         Object.assign(c, { tint: FEAST_CLOTHES[(cellHash(ch.x, ch.z) >>> 4) % FEAST_CLOTHES.length], dir: dirIndex(Math.atan2(0, ch.z > 21 ? -1 : 1)) }); // 길 쪽을 본다

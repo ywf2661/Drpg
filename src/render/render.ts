@@ -71,6 +71,7 @@ const MOOD: Record<Theme, typeof DARK> = {
   capital: { torch: 0xffa868, range: 12, tint: [1.02, 0.9, 0.78], sky: 1.4, sun: 2.0, bg: 0x1c140e }, // 왕도: 해 질 녘(잔치 불빛)
   temple: { torch: 0xffd8a0, range: 12, tint: [1.04, 0.94, 0.8], sky: 1.0, sun: 1.5, bg: 0x2a1c10 }, // 사암 신전: 해가 기운 모래 빛(햇빛 줄기가 도드라지게 너무 밝지 않게)
 };
+const CAPITAL_NIGHT = { torch: 0xffa860, range: 14, tint: [1.05, 0.82, 0.66] as [number, number, number], sky: 0.7, sun: 0.75, bg: 0x0c0b1a }; // 해(달빛)를 남겨 시야는 낮처럼 트이게
 const sky = new THREE.HemisphereLight(0x3a4a66, 0x000000, 0.1); // 시야 밖이 완전한 검정은 아니게
 // 낮의 해: 주인공을 따라다니며 비스듬히 비춘다(그림자는 화면 오른쪽 아래로). 지하에서는 세기 0(빛 개수가 바뀌면 셰이더를 다시 만든다)
 const sun = new THREE.DirectionalLight(0xfff2d8, 0);
@@ -238,7 +239,8 @@ export async function initRender(world: World, theme: Theme) {
 
 export function setWorld(world: World, theme: Theme) {
   ({ floor: floorTex, wall: wallTex } = tex[theme]);
-  const mood = MOOD[theme];
+  const night = theme === 'capital' && !!world.siege?.night; // 왕도 잔치 밤·감염 뒤: 푸른 달빛에 화로 불빛
+  const mood = night ? CAPITAL_NIGHT : MOOD[theme];
   torch.color.set(mood.torch);
   torchBase = mood.torch;
   torch.distance = TORCH_RANGE = mood.range;
@@ -248,6 +250,7 @@ export function setWorld(world: World, theme: Theme) {
   view.sight = SIGHT;
   weather = { on: theme === 'snow', t: 0, seed: world.rng };
   sun.intensity = mood.sun;
+  sun.color.set(night ? 0x8a9cff : 0xfff2d8);
   sky.color.set(view.day ? 0xdfe8ff : 0x3a4a66);
   sky.groundColor.set(view.day ? mood.bg : 0x000000);
   (scene.background as THREE.Color).set(mood.bg);

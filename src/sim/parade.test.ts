@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import { createWorld, step } from './world';
 import { generateCapital } from './capitalmap';
-import { addCrowd, CROWD, disperse, handsOf, inReach, PALANQUIN, startRide } from './parade';
+import { addCrowd, addHosts, CROWD, disperse, handsOf, INFECT, infectionEnd, inReach, PALANQUIN, startInfection, startRide } from './parade';
 import { startWave } from './siege';
 import { walkable } from './path';
 
@@ -75,4 +75,25 @@ test('가마: 성문에서 국왕 앞까지 저절로 가고, 손이 닿는 앞�
   for (let i = 0; i < 30; i++) step(w, []);
   expect(hero.x).toBeLessThan(PALANQUIN.alight[0] - 0.3);
   expect(t / 60).toBeLessThan(30); // 30초 안에 닿는다
+});
+
+test('잔치 끝 감염: 사람들은 흩어지고, 손잡은 시민이 잡은 순서대로 그 자리에서 감염자로 일어난다', () => {
+  const w = capital([20, 3]);
+  addHosts(w);
+  const before = w.entities.length;
+  startInfection(w);
+  const inf = w.infection!;
+  expect(inf.spots).toEqual([CROWD[20], CROWD[3]]);
+  for (let t = 0; t < 60 * (INFECT.flee + 0.1); t++) step(w, []);
+  expect(w.chests.filter((c) => ['king', 'guard', 'blacksmith', 'herbalist', 'bellringer'].includes(c.kind!)).every((c) => c.open)).toBe(true); // 흩어졌다
+  expect(w.chests.find((c) => c.x === CROWD[20][0] && c.z === CROWD[20][1])!.open).toBe(false); // 손잡은 사람은 아직 서 있다
+  expect(w.entities.length).toBe(before);
+  while (w.entities.length === before) step(w, []);
+  expect(Math.hypot(w.entities[before].x - CROWD[20][0] - 0.5, w.entities[before].z - CROWD[20][1] - 0.5)).toBeLessThan(1); // 먼저 잡은 사람이 그 자리에서 먼저
+  for (let t = 0; t < 60 * (infectionEnd(inf) + 0.2); t++) step(w, []);
+  expect(w.entities.slice(before)).toHaveLength(2);
+  expect(inf.risen).toBe(3); // 연출 끝
+  const none = capital();
+  startInfection(none);
+  expect(none.infection!.spots).toHaveLength(INFECT.fallback); // 아무도 안 잡았으면 성당 문에 가까운 셋
 });

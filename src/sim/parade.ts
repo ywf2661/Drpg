@@ -3,6 +3,7 @@
 // 웨이브 1이 시작될 때 잡은 시민이 그 자리에서 잡은 순서대로 감염자로 일어난다(친절이 재앙이 된다 — siege.ts startWave의 spots).
 // 성당 앞에 국왕·근위대장이 서 있고, 가마에서 내린 주인공이 국왕에게 말을 걸면 수여식(main).
 import { dropGold } from './core';
+import { spawnNear } from './gimmicks';
 import type { Cell } from './path';
 import { DT, type Chest, type World } from './rules';
 
@@ -99,4 +100,49 @@ export function disperse(w: World): Cell[] {
       if (c.kind === 'citizen' && c.wave) spots.push([c.wave, [c.x, c.z]]);
     }
   return spots.sort((a, b) => a[0] - b[0]).map(([, s]) => s);
+}
+
+// ── 잔치(밤, act3 = 2): 광장에서 레이드 보스가 될 사람들과 이야기한다. 넷 다 나누면 자정 종 → 감염(startInfection)
+export const FEAST_HOSTS: { kind: 'blacksmith' | 'bellringer' | 'herbalist'; at: Cell }[] = [
+  { kind: 'blacksmith', at: [26, 26] },
+  { kind: 'herbalist', at: [39, 26] },
+  { kind: 'bellringer', at: [30, 15] },
+];
+export const addHosts = (w: World) => FEAST_HOSTS.forEach(({ kind, at: [x, z] }) => {
+  w.chests.push({ id: w.chests.length, x, z, open: false, kind });
+  w.grid.blocked[z * w.grid.w + x] = 1;
+});
+// 이야기를 나눈 사람(chest.wave = 1): 잔치의 셋 + 근위대장
+export const FEAST_TALK = ['blacksmith', 'herbalist', 'bellringer', 'guard'] as const;
+export const talkedCount = (w: World) => w.chests.filter((c) => (FEAST_TALK as readonly string[]).includes(c.kind ?? '') && c.wave).length;
+
+// ── 감염: 사람들이 흩어지고(flee초), 손잡은 시민이 잡은 순서대로(아무도 안 잡았으면 성당 문에 가까운 셋) 쓰러졌다 검게 일어난다
+export const INFECT = { flee: 1.2, first: 1.8, gap: 0.9, tail: 1.2, fallback: 3 };
+export type Infection = { t: number; spots: Cell[]; risen: number };
+export function startInfection(w: World) {
+  const held = w.chests.filter((c) => c.kind === 'citizen' && c.wave && !c.open).sort((a, b) => a.wave! - b.wave!);
+  const [dx, dz] = [33.5, 15];
+  const pick = held.length ? held : w.chests.filter((c) => c.kind === 'citizen' && !c.open).sort((a, b) => Math.hypot(a.x - dx, a.z - dz) - Math.hypot(b.x - dx, b.z - dz)).slice(0, INFECT.fallback);
+  w.infection = { t: 0, spots: pick.map((c): Cell => [c.x, c.z]), risen: 0 };
+}
+export const infectionEnd = (inf: Infection) => INFECT.first + (inf.spots.length - 1) * INFECT.gap + INFECT.tail;
+export function tickInfection(w: World) {
+  const inf = w.infection;
+  if (!inf || inf.risen > inf.spots.length) return;
+  const before = inf.t;
+  inf.t += DT;
+  const isSpot = (c: Chest) => inf.spots.some(([x, z]) => x === c.x && z === c.z);
+  if (before < INFECT.flee && inf.t >= INFECT.flee)
+    for (const c of w.chests)
+      if (['citizen', 'king', 'guard', 'blacksmith', 'herbalist', 'bellringer'].includes(c.kind ?? '') && !c.open && !(c.kind === 'citizen' && isSpot(c))) {
+        c.open = true; // 비명에 흩어진다(성당으로)
+        w.grid.blocked[c.z * w.grid.w + c.x] = 0;
+      }
+  while (inf.risen < inf.spots.length && inf.t >= INFECT.first + inf.risen * INFECT.gap) {
+    const [x, z] = inf.spots[inf.risen++];
+    const c = w.chests.find((c) => c.kind === 'citizen' && c.x === x && c.z === z);
+    if (c) (c.open = true), (w.grid.blocked[z * w.grid.w + x] = 0);
+    spawnNear(w, 'minion', x + 0.5, z + 0.5, 0.4); // 쓰러진 자리에서 검게 일어난다(검은 연기 — spawnNear의 blast)
+  }
+  if (inf.risen === inf.spots.length && inf.t >= infectionEnd(inf)) inf.risen++; // 끝(연출을 걷는다)
 }
