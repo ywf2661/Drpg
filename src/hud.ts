@@ -459,6 +459,7 @@ function skillLines(w: World, id: SkillId): string[] {
 const SKILL_PX = matchMedia('(pointer: coarse)').matches ? 56 : 40; // 터치 화면은 버튼이 크다(index.html의 @media (pointer: coarse))
 let shownKeys = '';
 function showKeys(w: World) {
+  learned = w.ranks; // 되돌리기(respec)는 ranks를 새 객체로 바꾼다
   const key = JSON.stringify([w.ranks, w.points, w.keys, w.level, w.mods]);
   if (key === shownKeys) return;
   shownKeys = key;
@@ -481,6 +482,7 @@ function showKeys(w: World) {
 // 스킬 트리 창: 계열 탭 셋 중 고른 탭의 [1단계, 2단계, 패시브, 궁극기]. 배우기 [+], 칸 끼우기 Q W E R, 모두 되돌리기(금화)
 let treeTab = 0; // 고른 탭(창을 닫았다 열어도 그대로)
 export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: SkillName, id: SkillId): void; respec(): void }) {
+  learned = w.ranks;
   const dlg = document.querySelector<HTMLDialogElement>('#tree')!;
   const el = (tag: string, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
   $('#tree-title').textContent = `스킬 — 포인트 ${w.points}` + (w.points ? ' (+로 배우기)' : '');
