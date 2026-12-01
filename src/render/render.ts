@@ -28,7 +28,7 @@ import ruinsWallUrl from '../assets/tiles/wall_ruins.png';
 import type { Theme } from '../sim/dungeon';
 import { makeCutaway } from './cutaway';
 import { hitstop, impact, popNumber, rumble, updateFeel } from './feel';
-import { BRAZIER_RANGE, braziers, buildProps, floorVariant, stickArrow, wallVariant, loadProps, syncChests, syncEffects, syncFires as syncFlames, syncComets, syncGates, syncItems, syncShots, syncSpikes, updateProps } from './props';
+import { BRAZIER_RANGE, braziers, buildProps, floorVariant, stickArrow, wallVariant, loadProps, syncChests, syncLantern, syncEffects, syncFires as syncFlames, syncComets, syncGates, syncItems, syncShots, syncSpikes, updateProps } from './props';
 import { syncBeams, syncFires, syncJudge, syncSwords, syncZones, zoneGroup } from './zones';
 import { runeTexture } from './ward';
 import { blizzard, fadeOf, SIGHT, view, warnBlizzard } from './sight';
@@ -40,6 +40,7 @@ import { ghostFx, ghostGroup, resetGhosts } from './ghost';
 import { hawkFx, hawkGroup, resetHawk, rideLift } from './hawk';
 import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
+import { legends3Fx, legends3Group, resetLegends3Fx } from './legends3fx';
 import { raidBits, raidFx, raidGroup, raidLive, raidView } from './raidfx';
 import { buildParade, paradeGroup, updateParade } from './parade';
 import { EDGE_COLOR, splitLost } from './edge';
@@ -181,6 +182,7 @@ export function setAim(a: AimGuide | null) {
   aimHead.position.z = a.len - AIM_HEAD;
 }
 let sprites: Sprite[] = [];
+const FLAG_TINT = new THREE.Color(0.8, 0.88, 1.15); // 근위병 유령
 const allySprites = new Map<number, Sprite>(); // 강령술사의 해골 병사(ally id → 판자)
 let mapGroup = new THREE.Group(); // 현재 층의 바닥·벽·계단
 let bufH = 1; // 렌더 버퍼 세로 픽셀 수
@@ -220,7 +222,7 @@ export async function initRender(world: World, theme: Theme) {
   sun.shadow.bias = -0.002;
   Object.assign(sun.shadow.camera, { left: -SUN_BOX, right: SUN_BOX, top: SUN_BOX, bottom: -SUN_BOX, near: 1, far: 40 });
   scene.add(sun, sun.target);
-  scene.add(rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, hawkGroup, acroGroup, legendGroup, raidGroup, paradeGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
+  scene.add(rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, hawkGroup, acroGroup, legendGroup, legends3Group, raidGroup, paradeGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
   addEventListener('resize', resize);
   resize();
   const [f, w, cf, cw, ff, fw, sf, sw, rf, rw, pk, lg, kf] = await Promise.all([loadSheet(floorUrl), loadSheet(wallUrl), loadSheet(caveFloorUrl), loadSheet(caveWallUrl), loadSheet(fieldFloorUrl), loadSheet(fieldWallUrl), loadSheet(snowFloorUrl), loadSheet(snowWallUrl), loadSheet(ruinsFloorUrl), loadSheet(ruinsWallUrl), loadSheet(plankUrl), loadSheet(logUrl), loadSheet(capitalFloorUrl), loadSprites(), loadProps(), setHeroGear(world.gear, world.cls, looksOf(world))]);
@@ -271,6 +273,7 @@ export function setWorld(world: World, theme: Theme) {
   resetGhosts(world);
   resetHawk(world);
   resetLegendFx(world);
+  resetLegends3Fx();
   impactsSeen = world.impacts;
   shoutsSeen = world.shouts;
   castsSeen = world.casts;
@@ -389,8 +392,9 @@ export function draw(world: World, dt: number) {
   for (const a of world.allies) {
     let s = allySprites.get(a.id);
     if (!s) {
-      s = a.from === 'banner' ? soldierSprite(a) : makeSprite(a); // 원정대 병사는 기사 그림
-      if (a.from !== 'banner') s.tint = ALLY_TINT;
+      s = a.from === 'banner' || a.flag ? soldierSprite(a) : makeSprite(a); // 원정대 병사·근위병 유령은 기사 그림
+      if (a.flag) Object.assign(s.mat, { transparent: true, opacity: 0.55, depthWrite: false }), (s.tint = FLAG_TINT); // 충성의 깃발: 강철빛 반투명
+      else if (a.from !== 'banner') s.tint = ALLY_TINT;
       allySprites.set(a.id, s);
       scene.add(s.mesh);
     }
@@ -421,12 +425,14 @@ export function draw(world: World, dt: number) {
   hawkFx(world, sprites[0].mesh.position, time, frozen ? 0 : dt * timeScale(world)); // 궁수의 매
   acroFx(world, sprites[0].mesh.position); // 곡예: 갈고리 줄·기세 고리·숨 멈춤 막
   legendFx(world, frozen ? 0 : dt, time); // 전설 무기: 무덤 왕·종언 검기·천둥새
+  legends3Fx(world, frozen ? 0 : dt, time); // 3막 전설: 진열대·쇳물·성벽·칼집·불꽃·검은 실·예복
   raidFx(frozen ? 0 : dt); // 3막 레이드 보스(지금은 테스트 미리보기만)
   const smith = world.entities.find((e) => e.skin === 'raid_smith');
   raidLive(world, frozen ? 0 : dt, smith ? sprites[smith.id] : null); // 3막 레이드 보스 실전(sim을 따라 그린다)
   raidBits(frozen ? 0 : dt);
   updateParade(world, frozen ? 0 : dt); // 3막 퍼레이드: 가마·악기·꽃잎
   syncChests(world);
+  syncLantern(world); // 피난민의 등불 시민
   const altars = world.chests.filter((c) => c.kind === 'altar');
   setHaloGoal(!altars.length ? 1 : warded(world) ? altars.filter((c) => !c.open).length / altars.length : 0);
   setHeroRing(hasUnique(world, 'crackedHalo') ? heroRingLevel(world.haloCd, REWIND.cd) : 0); // 「금 간 빛 고리」: 머리 위 고리가 되감기 상태

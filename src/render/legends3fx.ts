@@ -1,0 +1,268 @@
+// 3막 전설 연출(설계: docs/superpowers/specs/2026-12-01-act3-legends-design.md 2·3절). sim은 읽기만 한다.
+// - 대장간 진열대: 손에 든 무기(대검·창·도끼·쇠망치) 3D 모형, 바뀔 때 불꽃. 룰렛 동안 머리 위에서 작은 무기 넷이 빠르게 돌다 멈춘다
+// - 쇳물 갑옷: 열만큼 몸이 주황으로 달아오르고, 터지기 직전 깜박인다
+// - 성벽 사수의 석궁: 자리 잡은 동안 발밑에 작은 돌 성벽 고리
+// - 베지 못한 칼집: 허리에서 새는 빛(쌓인 만큼)
+// - 잔치의 불꽃 지팡이: 솟는 불씨 → 터지면 잔치 꽃잎 색 불꽃
+// - 검은 실타래: 옮을 때 검은 실 한 가닥
+// - 무너진 왕의 예복: 버티는 동안 몸에 감기는 검은 실
+// (피난민의 등불 시민은 props.ts, 근위병 유령은 render.ts의 소환수 판자)
+import * as THREE from 'three';
+import { hasUnique, type RackWeapon, type World } from '../sim/world';
+import { LEGEND3 } from '../sim/rules';
+import { planted } from '../sim/legends3';
+
+export const legends3Group = new THREE.Group();
+
+const mats = new Map<string, THREE.MeshLambertMaterial>();
+const mat = (c: number, glow = 0.25) => {
+  const k = `${c}:${glow}`;
+  return mats.get(k) ?? mats.set(k, new THREE.MeshLambertMaterial({ color: new THREE.Color(c).multiplyScalar(0.8), emissive: c, emissiveIntensity: glow, flatShading: true })).get(k)!;
+};
+function box0(w: number, h: number, d: number, c: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, glow?: number) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, glow));
+  m.position.set(x, y, z);
+  m.rotation.set(rx, ry, rz);
+  return m;
+}
+const box = box0;
+const C = { steel: 0xc8ccd4, dark: 0x4a4e58, wood: 0x6a4a2a, hot: 0xff7a1a, gold: 0xd8b040 };
+
+// ---- 작은 입자 ----
+type Bit = { m: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; v: THREE.Vector3; t: number; life: number; fall: number };
+let bits: Bit[] = [];
+const BIT_GEO = new THREE.BoxGeometry(1, 1, 1);
+function spark(p: THREE.Vector3, v: THREE.Vector3, color: number, size: number, life: number, fall = 4) {
+  const m = new THREE.Mesh(BIT_GEO, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+  m.position.copy(p);
+  m.scale.setScalar(size);
+  m.renderOrder = 4;
+  legends3Group.add(m);
+  bits.push({ m, v, t: 0, life, fall });
+}
+function tickBits(dt: number) {
+  bits = bits.filter((b) => {
+    b.t += dt;
+    b.v.y -= b.fall * dt;
+    b.m.position.addScaledVector(b.v, dt);
+    b.m.material.opacity = Math.max(0, 1 - b.t / b.life);
+    if (b.t < b.life) return true;
+    b.m.removeFromParent();
+    b.m.material.dispose();
+    return false;
+  });
+}
+const burst = (x: number, y: number, z: number, colors: number[], n: number, speed: number, size: number, life: number, fall = 4) => {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const up = Math.random() * 2 - 1;
+    const s = speed * (0.5 + Math.random() * 0.5);
+    spark(new THREE.Vector3(x, y, z), new THREE.Vector3(Math.cos(a) * s * Math.sqrt(1 - up * up), up * s, Math.sin(a) * s * Math.sqrt(1 - up * up)), colors[i % colors.length], size, life, fall);
+  }
+};
+
+// ---- 진열대 무기 모형(손잡이 아래 끝이 원점, +y가 날 쪽) ----
+function weaponModel(k: RackWeapon, bright = false): THREE.Group {
+  const g = new THREE.Group();
+  const box = (w: number, h: number, d: number, c: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, glow?: number) => box0(w, h, d, c, x, y, z, rx, ry, rz, bright ? 0.9 : glow); // 룰렛 아이콘은 밝게
+  switch (k) {
+    case 'greatsword':
+      g.add(box(0.05, 0.3, 0.05, C.wood, 0, 0.15), box(0.34, 0.05, 0.07, C.dark, 0, 0.32), box(0.13, 0.95, 0.03, C.steel, 0, 0.82, 0, 0, 0, 0, 0.35));
+      break;
+    case 'spear':
+      g.add(box(0.04, 1.4, 0.04, C.wood, 0, 0.7), box(0.09, 0.26, 0.03, C.steel, 0, 1.52, 0, 0, 0, 0, 0.35));
+      break;
+    case 'axe':
+      g.add(box(0.05, 0.8, 0.05, C.wood, 0, 0.4), box(0.3, 0.24, 0.04, C.steel, 0.14, 0.7, 0, 0, 0, 0, 0.35));
+      break;
+    case 'hammer':
+      g.add(box(0.06, 0.75, 0.06, C.wood, 0, 0.37), box(0.34, 0.2, 0.2, C.dark, 0, 0.8, 0, 0, 0, 0, 0.15), box(0.04, 0.2, 0.2, C.hot, 0.17, 0.8, 0, 0, 0, 0, 0.9));
+      break;
+  }
+  return g;
+}
+const KINDS: RackWeapon[] = ['greatsword', 'spear', 'axe', 'hammer'];
+type RackFx = { held: Record<RackWeapon, THREE.Group>; wheel: THREE.Group; icons: Record<RackWeapon, THREE.Group>; shown: RackWeapon; land: number };
+let rack: RackFx | null = null;
+function makeRack(): RackFx {
+  const held = {} as RackFx['held'];
+  const icons = {} as RackFx['icons'];
+  const wheel = new THREE.Group();
+  for (const k of KINDS) {
+    held[k] = weaponModel(k);
+    held[k].visible = false;
+    legends3Group.add(held[k]);
+    icons[k] = weaponModel(k, true);
+    icons[k].scale.setScalar(0.32);
+    wheel.add(icons[k]);
+  }
+  legends3Group.add(wheel);
+  return { held, wheel, icons, shown: 'greatsword', land: 0 };
+}
+function syncRack(world: World, dt: number, time: number) {
+  const hero = world.entities[0];
+  const on = world.cls === 'knight' && hasUnique(world, 'rack') && hero.state !== 'dead';
+  if (!on) {
+    if (rack) for (const g of [...Object.values(rack.held), rack.wheel]) g.removeFromParent();
+    return void (rack = null);
+  }
+  rack ??= makeRack();
+  const k = world.rack;
+  if (k.weapon !== rack.shown) {
+    burst(hero.x, 1.1, hero.z, [C.hot, 0xffd27a], 14, 3, 0.05, 0.4); // 바뀌는 순간 불꽃
+    Object.assign(rack, { shown: k.weapon, land: 0.5 });
+  }
+  const [fx, fz] = [Math.sin(hero.facing), Math.cos(hero.facing)];
+  const swing = hero.state === 'attack' ? Math.sin(Math.min(1, hero.attackT * 3) * Math.PI) : 0;
+  for (const w of KINDS) {
+    const g = rack.held[w];
+    g.visible = w === k.weapon;
+    if (!g.visible) continue;
+    g.position.set(hero.x + fz * 0.32 + fx * 0.1, 0.62, hero.z - fx * 0.32 + fz * 0.1); // 오른손 쪽
+    g.rotation.set(0.35 + swing * 1.4, hero.facing, 0, 'YXZ');
+  }
+  // 룰렛: 머리 위에서 돌다가(spin) 바뀐 무기를 잠깐 보여 준다(land)
+  rack.land = Math.max(0, rack.land - dt);
+  const spinning = k.spin > 0;
+  rack.wheel.visible = spinning || rack.land > 0;
+  rack.wheel.position.set(hero.x, 2.75, hero.z);
+  KINDS.forEach((w, i) => {
+    const icon = rack!.icons[w];
+    if (spinning) {
+      const a = time * 18 + (i * Math.PI) / 2;
+      icon.visible = true;
+      icon.position.set(Math.sin(a) * 0.45, -0.3, Math.cos(a) * 0.45);
+      icon.rotation.set(0, a, 0.5);
+      icon.scale.setScalar(0.5);
+    } else {
+      icon.visible = w === k.weapon;
+      icon.position.set(0, -0.35 + 0.05 * Math.sin(time * 12), 0);
+      icon.rotation.set(0, time * 2, 0.5);
+      icon.scale.setScalar(0.7);
+    }
+  });
+}
+
+// ---- 몸에 붙는 빛: 쇳물·칼집·예복 ----
+const glowMat = (color: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
+const molten = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), glowMat(0xff5a10));
+molten.scale.set(1, 1.6, 1);
+const sheath = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.08), glowMat(0x9fd8ff));
+const robe = new THREE.Group();
+const ROBE_MAT = new THREE.MeshBasicMaterial({ color: 0x0a0608, transparent: true, opacity: 0.85, depthWrite: false });
+for (let i = 0; i < 3; i++) {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42 - i * 0.05, 0.018, 4, 20), ROBE_MAT);
+  ring.position.y = 0.4 + i * 0.45;
+  robe.add(ring);
+}
+legends3Group.add(molten, sheath, robe);
+function syncBody(world: World, time: number) {
+  const hero = world.entities[0];
+  const alive = hero.state !== 'dead';
+  // 쇳물 갑옷
+  const m = world.molten;
+  const heat = alive && hasUnique(world, 'moltenMail') ? (m.fuse > 0 ? 0.55 + 0.45 * Math.sin(time * 40) : m.heat * 0.45) : 0;
+  molten.visible = heat > 0.01;
+  molten.position.set(hero.x, 0.9, hero.z);
+  molten.material.opacity = heat;
+  if (m.fuse > 0 && Math.random() < 0.5) burst(hero.x, 0.5 + Math.random(), hero.z, [C.hot], 1, 1.5, 0.05, 0.4, -1);
+  // 칼집: 허리(왼쪽)
+  const sh = alive && hasUnique(world, 'sheath') ? Math.min(1, world.sheath.t / LEGEND3.sheath.hold) : 0;
+  sheath.visible = sh > 0.05;
+  const [fx, fz] = [Math.sin(hero.facing), Math.cos(hero.facing)];
+  sheath.position.set(hero.x - fz * 0.28, 0.7, hero.z + fx * 0.28);
+  sheath.rotation.set(0.6, hero.facing, 0);
+  sheath.material.opacity = 0.25 + 0.75 * sh;
+  sheath.scale.setScalar(1 + 0.6 * sh + (sh >= 1 ? 0.15 * Math.sin(time * 14) : 0));
+  // 예복: 검은 실이 몸에 감긴다
+  robe.visible = alive && world.robe.t > 0;
+  robe.position.set(hero.x, 0, hero.z);
+  robe.children.forEach((r, i) => r.rotation.set(Math.PI / 2 + Math.sin(time * 3 + i) * 0.4, 0, time * (2 + i)));
+}
+
+// ---- 등불 시민 손의 등불 ----
+const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd27a, toneMapped: false }));
+const lampHalo = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), glowMat(0xffb040));
+legends3Group.add(lamp, lampHalo);
+function syncLamp(world: World, time: number) {
+  const p = world.lantern;
+  lamp.visible = lampHalo.visible = !!p;
+  if (!p) return;
+  const y = (p.crouch ? 0.6 : 0.85) + 0.03 * Math.sin(time * 5);
+  lamp.position.set(p.x + 0.22, y, p.z + 0.22);
+  lampHalo.position.copy(lamp.position);
+  lampHalo.material.opacity = 0.35 + 0.08 * Math.sin(time * 9);
+}
+
+// ---- 석궁 자리 고리 ----
+const wall = new THREE.Group();
+for (let i = 0; i < 10; i++) {
+  const a = (i / 10) * Math.PI * 2;
+  wall.add(box(0.16, 0.14 + (i % 2) * 0.06, 0.1, 0x8a8478, Math.sin(a) * 0.62, 0.07, Math.cos(a) * 0.62, 0, a, 0, 0.1));
+}
+legends3Group.add(wall);
+function syncWall(world: World) {
+  const hero = world.entities[0];
+  wall.visible = hero.state !== 'dead' && hasUnique(world, 'wallBow') && planted(world);
+  wall.position.set(hero.x, 0, hero.z);
+}
+
+// ---- 불꽃놀이 ----
+const PETALS = [0xff7aa8, 0xffd84a, 0x7ad8ff, 0xb48aff, 0xff9a3a];
+const rockets = new Map<number, THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>>();
+function syncFireworks(world: World, dt: number) {
+  const live = new Set(world.fireworks.map((f) => f.id));
+  for (const [id, m] of rockets) {
+    if (live.has(id)) continue;
+    burst(m.position.x, m.position.y, m.position.z, PETALS, 40, 5, 0.07, 0.9, 3); // 터졌다
+    m.removeFromParent();
+    m.material.dispose();
+    rockets.delete(id);
+  }
+  for (const f of world.fireworks) {
+    let m = rockets.get(f.id);
+    if (!m) {
+      m = new THREE.Mesh(BIT_GEO, new THREE.MeshBasicMaterial({ color: 0xffe08a, toneMapped: false }));
+      m.scale.setScalar(0.1);
+      legends3Group.add(m);
+      rockets.set(f.id, m);
+    }
+    const k = 1 - f.t / LEGEND3.fireworks.rise;
+    m.position.set(f.x, 0.5 + k * 3.5, f.z);
+    if (dt > 0) spark(m.position.clone(), new THREE.Vector3(0, -1, 0), 0xffb040, 0.05, 0.3, 0);
+  }
+}
+
+// ---- 검은 실 ----
+const THREAD_MAT = new THREE.LineBasicMaterial({ color: 0x120810, transparent: true });
+let threadLines: THREE.Line[] = [];
+function syncThreads(world: World) {
+  for (const l of threadLines) (l.removeFromParent(), l.geometry.dispose());
+  threadLines = world.threads.map((t) => {
+    const k = Math.min(1, t.age / 0.15); // 날아가 닿는다
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(t.x0, 0.6, t.z0), new THREE.Vector3(t.x0 + (t.x1 - t.x0) * k, 0.6 + Math.sin(k * Math.PI) * 0.6, t.z0 + (t.z1 - t.z0) * k)]);
+    const l = new THREE.Line(g, THREAD_MAT);
+    legends3Group.add(l);
+    return l;
+  });
+}
+
+// 렌더 프레임마다. dt = 0이면 멈춤(자리만 맞춘다)
+export function legends3Fx(world: World, dt: number, time: number) {
+  syncRack(world, dt, time);
+  syncBody(world, time);
+  syncWall(world);
+  syncLamp(world, time);
+  syncFireworks(world, dt);
+  syncThreads(world);
+  tickBits(dt);
+}
+
+export function resetLegends3Fx() {
+  if (rack) for (const g of [...Object.values(rack.held), rack.wheel]) g.removeFromParent();
+  rack = null;
+  for (const m of rockets.values()) (m.removeFromParent(), m.material.dispose());
+  rockets.clear();
+  for (const b of bits) (b.m.removeFromParent(), b.m.material.dispose());
+  bits = [];
+}

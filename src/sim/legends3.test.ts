@@ -473,3 +473,16 @@ test('등불: 10m 넘게 떨어지면 주인공 곁에 나타난다', () => {
   steps(w, DT);
   expect(Math.hypot(w.lantern!.x - hero.x, w.lantern!.z - hero.z)).toBeLessThan(LEGEND3.lantern.follow + 0.2);
 });
+
+import { raise } from './necro';
+test('깃발 유령은 강령술사 해골 수에 세지 않는다(해골을 불러도 안 밀려난다)', () => {
+  const w = createWorld(3, OPEN);
+  useClass(w, 'necromancer');
+  put(w, 'loyalFlag');
+  w.ranks.bones = 1;
+  const hero = w.entities[0];
+  for (let i = 0; i < 9; i++) { const e = near(w, 0, 2); e.hp = 1; hurt(w, e, 999, hero); }
+  expect(w.allies.filter((a) => a.flag).length).toBe(3);
+  raise(w, hero.x, hero.z, 10);
+  expect(w.allies.filter((a) => a.flag).length).toBe(3);
+});

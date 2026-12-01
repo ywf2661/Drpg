@@ -49,7 +49,7 @@ export const spearStat = (w: World) => ({ cd: SPEAR.cd - 0.1 * cdExt(w, 'spear')
 export const boneArmorStat = (w: World) => ({ cd: BONE_ARMOR.cd - 0.5 * cdExt(w, 'boneArmor'), absorb: BONE_ARMOR.absorb + 0.05 * ext(w, 'boneArmor') });
 export const prisonStat = (w: World) => ({ cd: PRISON.cd - 0.5 * cdExt(w, 'prison'), radius: PRISON.radius + 0.1 * ext(w, 'prison'), time: PRISON.time + 0.25 * ext(w, 'prison'), mult: (PRISON.mult + 0.2 * ext(w, 'prison')) * syn(w, 'prison') });
 
-const isBone = (a: Ally) => a.kind !== 'warrior' && a.kind !== 'king'; // 거인·왕은 해골 수에 세지 않는다
+const isBone = (a: Ally) => a.kind !== 'warrior' && a.kind !== 'king' && !a.flag; // 거인·왕·근위병 유령(충성의 깃발)은 해골 수에 세지 않는다
 // 스킬을 다시 쓰면 그 스킬로 부른 소환수는 물러난다
 function dismiss(w: World, from: SkillId) {
   for (const a of w.allies) if (a.from === from) blast(w, 'blink', a.x, a.z);

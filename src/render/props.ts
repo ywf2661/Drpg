@@ -223,6 +223,32 @@ function updateRefugees() {
     r.c.dir = dirIndex(Math.atan2(REFUGE_DOOR[0] - r.from[0], REFUGE_DOOR[1] - r.from[1]));
   }
 }
+// 「피난민의 등불」: 따라다니는 왕도 시민(world.lantern — sim/legends3.ts). 그림 번호가 바뀌면 다시 만든다
+let lanternCard: { c: Card; skin: number; x: number; z: number } | null = null;
+export function syncLantern(world: World) {
+  const p = world.lantern;
+  if (!p) return void (lanternCard && (lanternCard.c.mesh.visible = false));
+  if (!lanternCard || lanternCard.skin !== p.skin) {
+    if (lanternCard) {
+      lanternCard.c.mesh.removeFromParent();
+      free(lanternCard.c);
+      cards = cards.filter((c) => c !== lanternCard!.c);
+    }
+    const c = card(runners[p.skin % runners.length], 'stance', p.x, p.z, false);
+    c.glow = 1.1; // 등불 빛에 밝다
+    cards.push(c);
+    group.add(c.mesh);
+    lanternCard = { c, skin: p.skin, x: p.x, z: p.z };
+  }
+  const L = lanternCard;
+  const moved = Math.hypot(p.x - L.x, p.z - L.z) > 0.002;
+  L.c.clip = L.c.info.anims[moved ? 'move' : 'stance'];
+  if (moved) L.c.dir = dirIndex(Math.atan2(p.x - L.x, p.z - L.z));
+  L.c.mesh.position.set(p.x, 0, p.z);
+  L.c.mesh.scale.y = p.crouch ? 0.8 : 1; // 적이 곁에 있으면 웅크린다
+  L.c.mesh.visible = true;
+  Object.assign(L, { x: p.x, z: p.z });
+}
 let barricade: { c: Card; at: number; door: { hp: number; max: number }; festive: () => boolean }[] = [];
 const DOOR_PILE = [['crate0', 'crate2', 'crate1'], ['cheval0', 'cheval2', 'cheval4'], ['stake1', 'stake3', 'stake5']]; // 안 → 밖
 function barricadeOf(world: World) {
@@ -1095,6 +1121,7 @@ export function fadeTrees(hx: number, hz: number) {
 
 export function buildProps(world: World): THREE.Group {
   cards.forEach(free);
+  lanternCard = null; // 판자는 위에서 풀렸다
   items.clear();
   comets = []; // 판자는 위에서 풀렸다
   cometsFalling = 0;
