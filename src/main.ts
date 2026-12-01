@@ -951,6 +951,7 @@ if (new URLSearchParams(location.search).has('test')) {
   $('#test-legend').addEventListener('click', () => {
     if (!(legends.hidden = !legends.hidden)) legends.replaceChildren(...UNIQUE_LIST
       .filter((u) => (UNIQUES[u].slot === 'weapon' || UNIQUES[u].act3) && !UNIQUES[u].set && (!UNIQUES[u].cls || UNIQUES[u].cls === world.cls)) // 3막 전설은 갑옷·투구도
+      .sort((a, b) => +!!UNIQUES[b].act3 - +!!UNIQUES[a].act3) // 3막 전설을 맨 위로
       .map((u) => {
         const b = document.createElement('button');
         b.textContent = UNIQUES[u].name;
