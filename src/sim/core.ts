@@ -2,6 +2,7 @@
 import { SMITH, smithTake } from './blacksmith';
 import { findPath, seeThrough, walkable, type Cell, type Grid } from './path';
 import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BONES, BOUNCE,  DRAIN, FOCUS, FROST_ARMOR, KEY_CD, KEYS, PLATE, UNBOWED, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WARD, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, act3Land, LEGEND3, RAID_OWNER, LANTERN_SKINS, type RaidOwner, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
+import { rackCrit, rackSlow } from './rack'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 import { HORSE, warded } from './sanctum';
 import { MINE } from './rules';
 import { edgeFall } from './mine';
@@ -517,7 +518,7 @@ export function dress(e: Entity, skins: World['skins']): Entity {
 
 // 한 번 휘두르는 데 걸리는 시간. 주인공은 장착 무기를 따른다
 export function attackInterval(w: World, e: Entity): number {
-  return e.kind === 'hero' ? CLASSES[w.cls].weapons[w.gear.weapon - 1].interval / (1 + worn(w, 'speed') / 100) / (w.focusT > 0 ? 1 + FOCUS.speed : 1) / (1 + rage(w)) / (w.trophies.swift ? ELITE_FX.swiftAttack : 1) / (w.trophies.frenzied ? SET_HUNTER.frenzy : 1) / (w.buff?.kind === 'haste' ? 1 + SHRINE.haste : 1) * (w.bigT > 0 ? GREATSWORD.slow : 1) : STATS[e.kind].interval / (e.eliteKind === 'swift' ? ELITE_FX.swiftAttack : e.eliteKind === 'frenzied' ? ELITE_FX.frenzy : 1); // 궁수 집중 중엔 빠르게
+  return e.kind === 'hero' ? CLASSES[w.cls].weapons[w.gear.weapon - 1].interval / (1 + worn(w, 'speed') / 100) / (w.focusT > 0 ? 1 + FOCUS.speed : 1) / (1 + rage(w)) / (w.trophies.swift ? ELITE_FX.swiftAttack : 1) / (w.trophies.frenzied ? SET_HUNTER.frenzy : 1) / (w.buff?.kind === 'haste' ? 1 + SHRINE.haste : 1) * (w.bigT > 0 ? GREATSWORD.slow : 1) * rackSlow(w) : STATS[e.kind].interval / (e.eliteKind === 'swift' ? ELITE_FX.swiftAttack : e.eliteKind === 'frenzied' ? ELITE_FX.frenzy : 1); // 궁수 집중 중엔 빠르게
 }
 
 // 공격자 a의 데미지 굴림(무기·레벨·층 배율)
@@ -528,7 +529,7 @@ export function roll(w: World, a: Entity) {
   // 몬스터: hitScale이 있으면 기준 체력 × 종류 비율(굴림은 평균 대비 비율로만 쓴다), 없으면 층 배율 공식
   const mob = w.hitScale > 0 ? (hitBase(w.cls) * HIT[a.kind] * w.hitScale) / ((lo + hi) / 2) : (1 + (a.power - 1) * DMG_SCALE) * MONSTER_DMG;
   const scale = a.kind === 'hero' ? (1 + 0.05 * (w.level - 1) + (w.cls === 'knight' ? KNIGHT_LATE.dmg * Math.max(0, w.level - KNIGHT_LATE.from) : 0)) * (1 + worn(w, 'dmg') / 100) * (w.trophies.warlord ? SET_HUNTER.aura : 1) * (w.buff?.kind === 'fury' ? 1 + SHRINE.fury : w.buff?.kind === 'sharp' ? 1 + SHRINE.sharp : 1) * (1 + crownBonus(w)) * formMult(w) : mob * (a.elite ? ELITE.dmg : 1) * (led(w, a) ? ELITE_FX.auraDmg : 1);
-  const crit = a.kind === 'hero' ? worn(w, 'crit') : 0;
+  const crit = a.kind === 'hero' ? worn(w, 'crit') + rackCrit(w) : 0; // 진열대 도끼: 치명 +
   const twice = crit > 0 && rand(w) < crit / 100 ? 2 : 1;
   return Math.round((lo + Math.floor(rand(w) * (hi - lo + 1))) * scale * (a.kind === 'hero' ? w.ghostScale : 1)) * twice; // 잔상 몫이면 줄인다
 }

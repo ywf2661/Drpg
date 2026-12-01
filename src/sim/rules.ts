@@ -159,7 +159,8 @@ export type UniqueId = 'crackedHalo' | 'boomerang' | 'splitOrb' | 'hawkHood' | '
 // act2: 2막 땅에서만 나온다(1막 땅은 act2 없는 것만 — rollUnique). act3: 3막 땅(왕도)에서만, boss: 그 레이드 보스에게서 더 잘 나온다(LEGEND3.own)
 // 설계: docs/superpowers/specs/2026-12-01-act3-legends-design.md
 export type SetId = 'hunter' | 'rift';
-export type RaidOwner = 'smith' | 'guard' | 'king'; // 대장장이·근위대장·국왕
+export type RaidOwner = 'smith' | 'guard' | 'king';
+export type RackWeapon = 'greatsword' | 'spear' | 'axe' | 'hammer'; // 「대장간 진열대」의 무기 // 대장장이·근위대장·국왕
 export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroClass; set?: SetId; only?: true; act2?: true; act3?: true; boss?: RaidOwner; fixed: (Affix | 'tab' | 'tier1')[]; look?: string; desc: string }> = {
   crackedHalo: { name: '금 간 빛 고리', slot: 'helm', only: true, fixed: [{ kind: 'life', value: 20 }], desc: '쓰러질 만큼 맞으면 3초 전의 자리와 체력으로 되감긴다(120초에 한 번)' }, // 기도하는 자만
   boomerang: { name: '돌아오는 도끼날', slot: 'weapon', cls: 'knight', fixed: [{ kind: 'skill', value: 2, skill: 'throw' }], desc: '도끼 던지기의 도끼가 끝에서 돌아오며 한 번 더 맞힌다' },
@@ -385,6 +386,7 @@ export type World = {
   broken: Set<number>;
   siege: import('./siege').Siege | null; // 3막 왕도: 성당 문·골목·웨이브(아니면 null)
   infection: import('./parade').Infection | null; // 3막 잔치 끝: 손잡은 시민부터 감염자로 일어나는 연출(parade.ts)
+  rack: { weapon: RackWeapon; t: number; spin: number; next: RackWeapon | null; queued: { t: number }[] }; // 「대장간 진열대」: 지금 무기·든 지 몇 초·룰렛 남은 초(next = 룰렛 뒤 무기)·예약된 도끼 베기(rack.ts)
   palanquin: import('./parade').Ride | null; // 3막 퍼레이드: 주인공이 탄 가마(아니면 null — parade.ts)
   warp: import('./warp').Warp | null; // 뒤틀린 차원: 메아리·발판·문·불기둥(아니면 null)
   temple: import('./temple').Temple | null; // 사암 신전: 도는 고리·햇빛·봉인(아니면 null)

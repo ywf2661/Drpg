@@ -8,6 +8,7 @@ import { temper } from './temper';
 import { echoCut, halfSegs, ringSegs, snapAll } from './iaido';
 import { thrustStat, resolveStat, syn, attackInterval, reel, finaleStat, emberLine, hasUnique, axeStat, bounceStat, heavy, canHit, cellOf, cleaveStat, clearLine, cutCd, dashStat, dist, greatswordStat, face, friends, heroMax, hurt, keyOf, knock, unbowedStat, makeEntity, mastered, rank, roll, shoutStat, skillHit, walk, waypoints, hitOf } from './core';
 import { hammerKeg } from './powder';
+import { rackCleave, wearsRack } from './rack';
 import { decoy } from './necro'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 
 // 기사 스킬은 쓰이면 재사용 대기(초)를, 쓰지 못했으면 0을 돌려준다. 칸의 재사용 대기는 world의 cast가 적는다
@@ -272,6 +273,7 @@ export function finale(w: World, hero: Entity, x?: number, z?: number): number {
 
 // 가르기 타격: 바라보는 방향 반원(내적 ≥ 0, 5단계는 한 바퀴)·반경 안, 벽에 막히지 않은 적 모두
 export function cleave(w: World, hero: Entity) {
+  if (wearsRack(w)) return rackCleave(w, hero); // 「대장간 진열대」: 지금 든 무기 모양의 가르기
   const fx = Math.sin(hero.facing);
   const fz = Math.cos(hero.facing);
   const hit: Entity[] = [];

@@ -5,7 +5,7 @@ import { walkable } from './path';
 import { temper } from './temper';
 import { FORM, RIFT, CUT, DT, ECHO, FLASH, GRAZE, SKILL, type Cut, type Entity, type Point, type SkillId, type World } from './rules';
 
-type Seg = Cut['segs'][number];
+export type Seg = Cut['segs'][number];
 
 // 꺾은선 → 선분들
 export function polySegs(pts: Point[]): Seg[] {
