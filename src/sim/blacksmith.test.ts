@@ -19,11 +19,13 @@ const run = (w: ReturnType<typeof arena>['w'], sec: number) => { for (let i = 0;
 
 test('대장장이: 다가오면 모루를 내려치고(쇳물 줄 셋), 박힌 동안만 팔뚝 판이 맞는다. 판이 깨지면 휘청', () => {
   const { w, hero, boss } = arena();
-  hero.z = 26.8; // 8m 앞: 쉬는 동안 다가와도 망치보다 먼 모루 거리
-  run(w, SMITH.rest + 0.1);
+  hero.z = 26.8; // 8m 앞: 다가오다가 모루 거리(망치보다 멀다)에 들면 내려친다
+  step(w, []);
   const s = smithState(w)!;
-  expect(s.phase).toBe('slamWind'); // 6m 앞 주인공 → 모루
-  run(w, SMITH.slam.wind);
+  for (let i = 0; i < 60 * 10 && s.phase === 'idle'; i++) step(w, []);
+  expect(s.phase).toBe('slamWind');
+  expect(Math.hypot(hero.x - boss.x, hero.z - boss.z)).toBeGreaterThan(SMITH.sweep.reach);
+  run(w, SMITH.slam.wind + 0.05);
   expect(s.phase).toBe('slamStuck');
   expect(s.lines).toHaveLength(3);
   expect(s.events).toContain('slam');

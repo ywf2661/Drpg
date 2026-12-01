@@ -8,15 +8,15 @@ import { DT, type Entity, type World } from './rules';
 
 export const SMITH = {
   hp: 5.5, // 기존 보스 체력의 배수(SKINS raid_smith)
-  body: 2, // 몸 반지름(m): 이만큼 더 멀리서도 칼이 닿는다(core canHit)
+  body: 0.6, // 몸 반지름(m): 이만큼 더 멀리서도 칼이 닿는다(core canHit). 사람 크기 덩치(키 약 2.6m, 사용자 2026-12-01 — 범위는 거인 때의 약 0.42배)
   armor: [0.12, 0.4, 1], // 깬 판 수(0·1·2)마다 몸에 들어가는 피해 몫
   weak: 1.5, // 판이 이미 깨진 자리가 열렸을 때(박힌 팔·고꾸라짐) 몸에 들어가는 배율
   plate: { arm: 0.07, furnace: 0.09 }, // 판 체력(보스 최대 체력의 몫)
   stagger: 1.2, // 판이 깨지면 휘청이는 초
   rest: 1.6, // 기술 사이 쉬는 초
-  slam: { cd: 14, wind: 1.6, stuck: 6, pull: 0.6, side: -1.47, from: 2.9, to: 8.5, half: 0.9, hit: 0.55, reach: 8.5 }, // 모루: 왼팔(side m 옆) 앞쪽 띠
-  sweep: { wind: 1.0, swing: 0.5, rec: 0.8, r0: 1, r1: 5, half: 1.3, hit: 0.42, reach: 4.2 }, // 망치: 앞쪽 부채꼴
-  lines: { from: 3.1, len: 6.3, angs: [-0.4, 0, 0.4], hot: 5, cool: 15, w: 0.45, burn: 0.07, every: 0.5, trip: 1.5 }, // 쇳물 줄: hot초까지 뜨겁고(주인공을 지진다), trip초부터 굳어 가며 발을 붙든다
+  slam: { cd: 14, wind: 1.6, stuck: 6, pull: 0.6, side: -0.62, from: 1.2, to: 3.6, half: 0.6, hit: 0.55, reach: 3.6 }, // 모루: 왼팔(side m 옆) 앞쪽 띠
+  sweep: { wind: 1.0, swing: 0.5, rec: 0.8, r0: 0.4, r1: 2.2, half: 1.3, hit: 0.42, reach: 1.9 }, // 망치: 앞쪽 부채꼴
+  lines: { from: 1.3, len: 4, angs: [-0.4, 0, 0.4], hot: 5, cool: 15, w: 0.4, burn: 0.07, every: 0.5, trip: 1.5 }, // 쇳물 줄: hot초까지 뜨겁고(주인공을 지진다), trip초부터 굳어 가며 발을 붙든다
   down: 5.5, // 고꾸라져 있는 초(화덕 판이 열린다)
   rise: 1.2,
 };

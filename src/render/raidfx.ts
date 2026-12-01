@@ -5,6 +5,11 @@
 import * as THREE from 'three';
 import { rumble } from './feel';
 import { SMITH, smithState } from '../sim/blacksmith';
+import { cardGeometry, dirIndex, loadSheet, type SheetInfo, type Sprite } from './sprites';
+import smithInfo from '../assets/sprites/raid_smith.json';
+import smithUrl from '../assets/sprites/raid_smith.png';
+import smithSkillInfo from '../assets/sprites/raid_smith_skill.json';
+import smithSkillUrl from '../assets/sprites/raid_smith_skill.png';
 import type { World } from '../sim/world';
 
 export const raidGroup = new THREE.Group();
@@ -416,7 +421,7 @@ const MAKE: Record<RaidKind, () => Boss> = { smith, bell: bellRinger, guard: gua
 let cur: { kind: RaidKind; b: Boss; t: number } | null = null;
 export const raidShown = () => cur?.kind ?? null;
 // 카메라: 보스가 있으면 줌, 없으면 null
-export const raidView = () => (cur ? { zoom: Math.min(1, cur.b.zoom / (RAID_SCALE * (cur.b.size ?? 1))) } : live ? { zoom: Math.min(1, live.b.zoom / RAID_SCALE) } : null); // 실전도 멀리 뺀다
+export const raidView = () => (cur ? { zoom: Math.min(1, cur.b.zoom / (RAID_SCALE * (cur.b.size ?? 1))) } : null); // 미리보기만 멀리 뺀다(실전 대장장이는 사람 크기라 평소 카메라)
 export function showRaid(kind: RaidKind | null, x = 0, z = 0) {
   if (cur) raidGroup.remove(cur.b.g);
   cur = null;
@@ -455,16 +460,33 @@ export function raidFx(dt: number) {
 }
 
 // ======================= 실전: sim의 레이드 보스를 따라 그린다 =======================
-// 대장장이(sim/blacksmith.ts): 단계를 위 미리보기 시간표의 같은 동작 구간으로 옮겨 pose(t)를 부른다(내려치기 2.6~4.6, 박힘 ~8.8, 뽑기 ~9.4,
-// 휘두르기 9.4~11.4, 걷기 14~15, 고꾸라짐 15.6~16.6 → 버팀 ~20.3, 일어섬 20.4~21.4). 미리보기 전용 예고·쇳물은 숨기고 sim 상태로 따로 그린다.
-type Live = { id: number; b: Boss; phase: string; pt: number; clock: number; hits: { arm: number; furnace: number }; broke: { arm: boolean; furnace: boolean }; seen: number };
+// 대장장이(sim/blacksmith.ts)는 사람 크기 덩치 스프라이트다(사용자 2026-12-01: 거인은 칠 곳이 안 보이고 타격감이 없다 — 국왕만 거인으로).
+// 판자는 sprites.ts가 만들고(맞으면 하얗게 번쩍·밀림), 여기서는 단계마다 시트·동작·프레임을 고르고(기술 시트 raid_smith_skill), 예고·쇳물·불티를 그린다.
+type Live = { id: number; phase: string; pt: number; clock: number; hits: { arm: number; furnace: number }; broke: { arm: boolean; furnace: boolean }; seen: number };
 let live: Live | null = null;
-const fx = new THREE.Group(); // 예고·쇳물 줄·불티·충격파(모형 밖, 월드 좌표)
+type Sheet = { info: SheetInfo; tex: THREE.Texture; geo: THREE.BufferGeometry };
+let sheets: { main: Sheet; skill: Sheet } | null = null;
+void Promise.all([loadSheet(smithUrl), loadSheet(smithSkillUrl)]).then(([a, b]) => {
+  sheets = { main: { info: smithInfo as SheetInfo, tex: a, geo: cardGeometry(smithInfo as SheetInfo) }, skill: { info: smithSkillInfo as SheetInfo, tex: b, geo: cardGeometry(smithSkillInfo as SheetInfo) } };
+});
+// 판자에 시트 한 칸을 건다(필요하면 시트를 바꿔 끼운다). k = 동작 진행도(0~1)
+function show(s: Sprite, sh: Sheet, clip: string, k: number, facing: number) {
+  if (s.mesh.geometry !== sh.geo) s.mesh.geometry = sh.geo;
+  if (s.mat.map?.source !== sh.tex.source) {
+    s.mat.map = sh.tex.clone();
+    s.mat.map.repeat.set(1 / sh.info.cols, 1 / sh.info.rows);
+    s.mat.needsUpdate = true;
+  }
+  const c = sh.info.anims[clip];
+  const f = Math.min(c.frames - 1, Math.floor(clamp(k, 0, 0.999) * c.frames));
+  s.mat.map!.offset.set(f / sh.info.cols, 1 - (c.row + dirIndex(facing) + 1) / sh.info.rows);
+}
+const fx = new THREE.Group(); // 예고·쇳물 줄·불티·충격파(월드 좌표)
 raidGroup.add(fx);
 type Bit = { m: THREE.Mesh; v: V3; life: number; age: number; spin?: V3; grav: number; fade?: boolean };
 let bits: Bit[] = [];
-const BIT_GEO = new THREE.BoxGeometry(0.08, 0.08, 0.08);
-const SHARD_GEO = new THREE.DodecahedronGeometry(0.22, 0);
+const BIT_GEO = new THREE.BoxGeometry(0.06, 0.06, 0.06);
+const SHARD_GEO = new THREE.DodecahedronGeometry(0.12, 0);
 const sparkMat = (c: number) => new THREE.MeshBasicMaterial({ color: c, transparent: true, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false });
 function burst(x: number, y: number, z: number, n: number, speed: number, colors: number[], grav = 9, up = 0.6) {
   for (let i = 0; i < n; i++) {
@@ -475,6 +497,7 @@ function burst(x: number, y: number, z: number, n: number, speed: number, colors
     bits.push({ m, v: V(Math.cos(a) * sp, speed * (up + rnd() * 0.8), Math.sin(a) * sp), life: 0.5 + rnd() * 0.7, age: 0, grav, fade: true });
   }
 }
+// 검은딱지 판이 깨진다: 몸에서 검은 조각이 튀어 바닥에 구른다
 function shards(x: number, y: number, z: number) {
   for (let i = 0; i < 9; i++) {
     const m = new THREE.Mesh(SHARD_GEO, M(0x141016, 0xe0402a, 0.5));
@@ -482,9 +505,9 @@ function shards(x: number, y: number, z: number) {
     m.scale.setScalar(0.5 + rnd());
     const a = rnd() * Math.PI * 2;
     fx.add(m);
-    bits.push({ m, v: V(Math.cos(a) * 3, 3 + rnd() * 3, Math.sin(a) * 3), life: 2.5, age: 0, spin: V(rnd() * 9, rnd() * 9, rnd() * 9), grav: 14 });
+    bits.push({ m, v: V(Math.cos(a) * 2.5, 2.5 + rnd() * 2.5, Math.sin(a) * 2.5), life: 2.5, age: 0, spin: V(rnd() * 9, rnd() * 9, rnd() * 9), grav: 14 });
   }
-  burst(x, y, z, 18, 4, [0xff5a2a, 0xffc060]);
+  burst(x, y, z, 18, 3, [0xff5a2a, 0xffc060]);
 }
 type Wave = { m: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; age: number; life: number; r: number };
 let waves: Wave[] = [];
@@ -493,7 +516,7 @@ function shockwave(x: number, z: number, r: number, color = 0xffa040) {
   m.rotation.x = -Math.PI / 2;
   m.position.set(x, 0.06, z);
   fx.add(m);
-  waves.push({ m, age: 0, life: 0.7, r });
+  waves.push({ m, age: 0, life: 0.6, r });
 }
 // 예고: 모루 띠(왼팔 앞쪽), 망치 부채꼴
 const warnStrip = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowMat(0xff3010, 0.45));
@@ -503,9 +526,8 @@ warnFan.rotation.x = -Math.PI / 2;
 fx.add(warnStrip, warnFan);
 // 쇳물 줄: 줄마다 판 하나(줄 수가 바뀌면 다시 만든다). 뜨거우면 주황, 식으면 검붉게, 굳으면 잿빛 딱지
 let strips: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
-const HOT = new THREE.Color(0xffa030), WARM = new THREE.Color(0xb02810), CRUST = new THREE.Color(0x2a2224);
+const HOT = new THREE.Color(0xffa030), WARM = new THREE.Color(0xb02810), CRUST = new THREE.Color(0x2a2224), OPEN = new THREE.Color(1.8, 0.7, 0.25);
 let embersT = 0; // 화덕 불씨
-const SLAM_SIDE = -1.47; // blacksmith.ts SMITH.slam.side(왼팔 옆)
 
 // 바닥의 부채꼴: 눕힌(x −90°) 원판의 각 θ는 바닥 방향 (cos θ, −sin θ). 앞(sin f, cos f)은 θ = f − 90° → 그 둘레 ±half
 function setFan(x: number, z: number, facing: number, r0: number, r1: number, half: number) {
@@ -515,103 +537,90 @@ function setFan(x: number, z: number, facing: number, r0: number, r1: number, ha
 }
 const at = (x: number, z: number, f: number, fwd: number, side: number): [number, number] => [x + Math.sin(f) * fwd + Math.cos(f) * side, z + Math.cos(f) * fwd - Math.sin(f) * side];
 
-export function raidLive(world: World, dt: number) {
+export function raidLive(world: World, dt: number, sp: Sprite | null) {
   const e = world.entities.find((x) => x.skin === 'raid_smith');
   const s = smithState(world);
-  if (!e || !s) {
-    if (live) raidGroup.remove(live.b.g), (live = null);
+  if (!e || !s || !sp) {
+    live = null;
     warnStrip.visible = warnFan.visible = false;
     return;
   }
-  if (!live || live.id !== e.id) {
-    if (live) raidGroup.remove(live.b.g);
-    const b = smith();
-    b.g.traverse((o) => { if (o instanceof THREE.Mesh && !(o.material as THREE.Material).transparent) o.castShadow = o.receiveShadow = true; });
-    b.g.scale.setScalar(RAID_SCALE);
-    for (const o of b.preview ?? []) o.visible = false;
-    raidGroup.add(b.g);
-    live = { id: e.id, b, phase: '', pt: 0, clock: 0, hits: { arm: 0, furnace: 0 }, broke: { arm: false, furnace: false }, seen: 0 };
-  }
-  const L = live, b = L.b;
+  if (!live || live.id !== e.id) live = { id: e.id, phase: '', pt: 0, clock: 0, hits: { arm: 0, furnace: 0 }, broke: { arm: false, furnace: false }, seen: 0 };
+  const L = live;
   L.clock += dt;
   const dead = e.state === 'dead';
   const phase = dead ? 'dead' : e.stunT > 0 && s.phase !== 'down' ? 'stagger' : s.phase === 'idle' && e.state === 'move' ? 'walk' : s.phase;
   if (phase !== L.phase) [L.phase, L.pt] = [phase, 0];
   L.pt += dt;
-  const k = (a: number, c: number, dur: number) => a + (c - a) * clamp(L.pt / dur);
-  const t =
-    phase === 'slamWind' ? k(2.6, 4.6, SMITH.slam.wind) : phase === 'slamStuck' ? k(4.6, 8.8, SMITH.slam.stuck) : phase === 'slamPull' ? k(8.8, 9.4, SMITH.slam.pull)
-    : phase === 'sweepWind' ? k(9.4, 10.1, 1.0) : phase === 'sweepSwing' ? k(10.1, 10.6, 0.5) : phase === 'sweepRec' ? k(10.6, 11.4, 0.8)
-    : phase === 'down' ? (L.pt < 1 ? k(15.6, 16.6, 1) : Math.min(20.3, 16.6 + (L.pt - 1) * 0.7)) : phase === 'rise' ? k(20.4, 21.4, 1.2)
-    : phase === 'stagger' ? 15.6 + 0.45 * Math.sin(clamp(L.pt / 1.2) * Math.PI) : phase === 'dead' ? k(15.6, 16.6, 1.2)
-    : phase === 'walk' ? 14 + (L.clock % 1) : 1.0;
-  b.pose(t);
-  for (const o of b.preview ?? []) o.visible = false; // pose가 시간표대로 미리보기 쇳물·예고를 다시 켠다 — 실전은 sim 것만
-  b.root!.position.z = 0; // 미리보기는 모형을 앞뒤로 옮긴다 — 실전은 sim 자리 그대로
-  b.g.position.set(e.x, dead ? -Math.min(4, Math.max(0, L.pt - 1.2) * 1.2) : 0, e.z); // 쓰러지면 땅으로 가라앉는다
-  b.g.rotation.y = e.facing;
-  if (dead) b.furnace!.emissiveIntensity = Math.max(0, 1 - L.pt / 2); // 화덕 불이 꺼진다
-  // 판: 맞으면 번쩍, 덜 남을수록 달아오르고, sim이 깨면 몸에서 떨어져 구른다
-  (['arm', 'furnace'] as const).forEach((name, i) => {
-    const p = b.plates[i].p;
-    const flash = s.hits[name] !== L.hits[name];
+  // 그림: 단계 → (시트, 동작, 진행도)
+  if (sheets) {
+    const { main, skill } = sheets;
+    const k = (dur: number) => L.pt / dur;
+    const loop = (clip: string) => (L.clock / (main.info.anims[clip].ms / 1000)) % 1;
+    const stuck = SMITH.slam.stuck + SMITH.slam.pull;
+    if (phase === 'slamWind') show(sp, skill, 'slam', k(SMITH.slam.wind), e.facing);
+    else if (phase === 'slamStuck') show(sp, skill, 'stuck', (L.pt / stuck) * 0.999, e.facing);
+    else if (phase === 'slamPull') show(sp, skill, 'stuck', (SMITH.slam.stuck + L.pt) / stuck, e.facing);
+    else if (phase === 'down') show(sp, skill, 'down', k(0.6), e.facing);
+    else if (phase === 'rise') show(sp, skill, 'down', 1 - k(SMITH.rise), e.facing); // 고꾸라짐을 거꾸로
+    else if (phase === 'sweepWind') show(sp, main, 'attack', k(SMITH.sweep.wind) * 0.35, e.facing);
+    else if (phase === 'sweepSwing') show(sp, main, 'attack', 0.35 + k(SMITH.sweep.swing) * 0.25, e.facing);
+    else if (phase === 'sweepRec') show(sp, main, 'attack', 0.6 + k(SMITH.sweep.rec) * 0.4, e.facing);
+    else if (phase === 'stagger') show(sp, main, 'hit', k(SMITH.stagger), e.facing);
+    else if (phase === 'dead') show(sp, main, 'die', k(1.6), e.facing);
+    else if (phase === 'walk') show(sp, main, 'move', loop('move'), e.facing);
+    else show(sp, main, 'stance', loop('stance'), e.facing);
+  }
+  const open = (phase === 'slamStuck' && s.plates.arm > 0) || (phase === 'down' && s.plates.furnace > 0);
+  if (open) sp.mat.color.lerp(OPEN, 0.45 + 0.25 * Math.sin(L.clock * 10)); // 판이 열렸다: 몸이 달아올라 맥박친다 — 지금 쳐라
+  // 판이 깨지면 몸에서 검은 조각이 튄다
+  (['arm', 'furnace'] as const).forEach((name) => {
     L.hits[name] = s.hits[name];
-    const open = (name === 'arm' ? phase === 'slamStuck' : phase === 'down') && s.plates[name] > 0; // 열린 판: 맥박치듯 번쩍여 노릴 곳을 알린다
-    p.mat.emissiveIntensity = 0.15 + (1 - s.plates[name] / s.max[name]) * 0.8 + (flash ? 1.2 : 0) + (open ? 0.9 + 0.7 * Math.sin(L.clock * 10) : 0);
-    p.glow.opacity = open ? 0.7 + 0.3 * Math.sin(L.clock * 10) : 0.4;
     if (s.plates[name] <= 0 && !L.broke[name]) {
       L.broke[name] = true;
-      const wp = p.g.getWorldPosition(V(0, 0, 0));
-      b.g.attach(p.g);
-      p.off = true;
-      p.v.set((rnd() - 0.5) * 3, 4, 3);
-      p.spin.set(rnd() * 6, rnd() * 6, rnd() * 6);
-      shards(wp.x, wp.y, wp.z);
+      const [x, z] = name === 'arm' ? at(e.x, e.z, e.facing, 0.6, SMITH.slam.side) : at(e.x, e.z, e.facing, 0.4, 0);
+      shards(x, name === 'arm' ? 0.6 : 1.3, z);
       rumble(0.12);
-    }
-    if (p.off) {
-      if (p.g.position.y <= 0.25) p.g.position.y = 0.25;
-      else (p.v.y -= 14 * dt), p.g.position.addScaledVector(p.v, dt), (p.g.rotation.x += p.spin.x * dt), (p.g.rotation.y += p.spin.y * dt);
     }
   });
   // sim 사건: 내려치기 충격파·불티, 휘두르기 불티, 고꾸라짐 쇳물 튐
   for (; L.seen < s.events.length; L.seen++) {
     const ev = s.events[L.seen];
     if (ev === 'slam') {
-      const [x, z] = at(e.x, e.z, e.facing, 3.1, SLAM_SIDE);
-      shockwave(x, z, 6);
-      shockwave(x, z, 3.5, 0xffe0a0);
-      burst(x, 0.3, z, 40, 6, [0xffa030, 0xffd070, 0xff5020]);
+      const [x, z] = at(e.x, e.z, e.facing, SMITH.lines.from, SMITH.slam.side);
+      shockwave(x, z, 3);
+      shockwave(x, z, 1.8, 0xffe0a0);
+      burst(x, 0.2, z, 30, 4, [0xffa030, 0xffd070, 0xff5020]);
       rumble(0.18);
     } else if (ev === 'swing') {
-      const hp = b.hammer!.localToWorld(V(0, -1.9, 2.5));
-      burst(hp.x, hp.y, hp.z, 24, 5, [0xffd070, 0xffffff], 6, 0.2);
+      const [x, z] = at(e.x, e.z, e.facing, 1.3, 0.2);
+      burst(x, 0.6, z, 20, 4, [0xffd070, 0xffffff], 6, 0.2);
       rumble(0.06);
     } else if (ev === 'trip') {
-      burst(e.x, 0.3, e.z, 50, 5, [0xff7a20, 0xff3010, 0xffc060]);
-      shockwave(e.x, e.z, 4, 0xff5020);
+      burst(e.x, 0.2, e.z, 40, 4, [0xff7a20, 0xff3010, 0xffc060]);
+      shockwave(e.x, e.z, 2, 0xff5020);
       rumble(0.15);
     }
   }
   // 예고
   warnStrip.visible = phase === 'slamWind';
   if (warnStrip.visible) {
-    const [x, z] = at(e.x, e.z, e.facing, (2.9 + 8.5) / 2, SLAM_SIDE);
-    warnStrip.scale.set(1.8, 8.5 - 2.9, 1);
+    const [x, z] = at(e.x, e.z, e.facing, (SMITH.slam.from + SMITH.slam.to) / 2, SMITH.slam.side);
+    warnStrip.scale.set(SMITH.slam.half * 2, SMITH.slam.to - SMITH.slam.from, 1);
     warnStrip.position.set(x, 0.05, z);
     warnStrip.rotation.z = e.facing; // 눕힌 판의 z 회전 = 바닥에서의 방향
-    warnStrip.material.opacity = 0.2 + 0.35 * clamp(L.pt / 1.6) + 0.1 * Math.sin(L.clock * 16);
+    warnStrip.material.opacity = 0.2 + 0.35 * clamp(L.pt / SMITH.slam.wind) + 0.1 * Math.sin(L.clock * 16);
   }
   warnFan.visible = phase === 'sweepWind';
   if (warnFan.visible) {
-    setFan(e.x, e.z, e.facing, 1, 5, 1.3);
-    warnFan.material.opacity = 0.2 + 0.35 * clamp(L.pt / 1.0) + 0.1 * Math.sin(L.clock * 16);
+    setFan(e.x, e.z, e.facing, SMITH.sweep.r0, SMITH.sweep.r1, SMITH.sweep.half);
+    warnFan.material.opacity = 0.2 + 0.35 * clamp(L.pt / SMITH.sweep.wind) + 0.1 * Math.sin(L.clock * 16);
   }
   // 쇳물 줄
   if (strips.length !== s.lines.length) {
     for (const m of strips) fx.remove(m);
     strips = s.lines.map(() => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 6.3), new THREE.MeshBasicMaterial({ color: HOT, transparent: true, toneMapped: false, depthWrite: false }));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(SMITH.lines.w * 2, SMITH.lines.len), new THREE.MeshBasicMaterial({ color: HOT, transparent: true, toneMapped: false, depthWrite: false }));
       m.rotation.x = -Math.PI / 2;
       fx.add(m);
       return m;
@@ -621,18 +630,18 @@ export function raidLive(world: World, dt: number) {
     const m = strips[i];
     const grow = clamp(l.age / 0.5); // 흘러 나간다
     m.scale.set(1, grow + 0.001, 1);
-    m.position.set(l.x + l.dx * 3.15 * grow, 0.045, l.z + l.dz * 3.15 * grow);
+    m.position.set(l.x + (l.dx * SMITH.lines.len * grow) / 2, 0.045, l.z + (l.dz * SMITH.lines.len * grow) / 2);
     m.rotation.z = Math.atan2(l.dx, l.dz);
-    const heat = l.age < 5 ? 1 - l.age / 5 : 0;
+    const heat = l.age < SMITH.lines.hot ? 1 - l.age / SMITH.lines.hot : 0;
     m.material.color.copy(CRUST).lerp(WARM, Math.max(0, 1 - Math.max(0, l.age - SMITH.lines.hot) / 6)).lerp(HOT, heat);
     m.material.opacity = (l.age > SMITH.lines.cool - 1 ? SMITH.lines.cool - l.age : 1) * (0.85 + 0.15 * Math.sin(L.clock * 13 + i * 2) * heat); // 뜨거운 동안 일렁인다
-    if (heat > 0.3 && rnd() < dt * 6) burst(l.x + l.dx * rnd() * 6.3 * grow, 0.1, l.z + l.dz * rnd() * 6.3 * grow, 1, 1.2, [0xffb040], 4, 1.2); // 쇳물 불티
+    if (heat > 0.3 && rnd() < dt * 6) burst(l.x + l.dx * rnd() * SMITH.lines.len * grow, 0.1, l.z + l.dz * rnd() * SMITH.lines.len * grow, 1, 1.2, [0xffb040], 4, 1.2); // 쇳물 불티
   });
   // 화덕 불씨(살아 있는 동안 가슴에서 피어오른다)
   if (!dead && (embersT -= dt) <= 0) {
-    embersT = 0.12;
-    const c = b.g.localToWorld(V(0, 4.5, 1.9));
-    burst(c.x, c.y, c.z, 1, 0.8, [0xff8a2a, 0xffc060], -1.2, 1.5);
+    embersT = 0.15;
+    const [x, z] = at(e.x, e.z, e.facing, 0.55, 0);
+    burst(x, 1.3, z, 1, 0.6, [0xff8a2a, 0xffc060], -1.2, 1.5);
   }
 }
 

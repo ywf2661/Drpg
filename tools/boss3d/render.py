@@ -32,8 +32,11 @@ BOSSES = {
     'palanquin': {'stance': (1, 1000, 'looped')},  # 3막 퍼레이드 가마(움직이지 않는 소품, 8방향 한 장씩)
     # 시간의 파수꾼 기술 동작(시트 세로 4096px 한계로 따로): 멈춘 시간·되감기·명멸의 틈
     'time_warden_skill': {'cast': (10, 1000, 'play_once'), 'rewind': (12, 1200, 'play_once'), 'blink': (8, 700, 'play_once')},
+    # 3막 대장장이(사람 크기 덩치): 기본 시트 attack = 망치 휘두르기, hit = 휘청 / 기술 시트 = 모루 내려치기·박힘(→뽑기)·고꾸라짐
+    'raid_smith': {'stance': (10, 2400, 'looped'), 'move': (10, 1000, 'looped'), 'attack': (10, 2000, 'play_once'), 'hit': (4, 1200, 'play_once'), 'die': (10, 1600, 'play_once')},
+    'raid_smith_skill': {'slam': (10, 2000, 'play_once'), 'stuck': (10, 6600, 'play_once'), 'down': (8, 1000, 'play_once')},
 }
-MODEL_OF = {'time_warden_skill': 'time_warden'}  # 시트 이름 → 모형 파일(.js)
+MODEL_OF = {'time_warden_skill': 'time_warden', 'raid_smith': 'blacksmith', 'raid_smith_skill': 'blacksmith'}  # 시트 이름 → 모형 파일(.js)
 # 받은 모델(tools/art/models → blend2glb.py → tools/.cache/models/<glb>.glb): 키 h(m), 앞 방향 yaw, 동작마다 (모델 동작 이름, 프레임 수, ms, 반복, 시작~끝 비율)
 MODELS = {
     'raider_orc': {'glb': 'orc', 'h': 1.8, 'yaw': 0, 'normals': 1, 'anims': {

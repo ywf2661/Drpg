@@ -65,6 +65,8 @@ import bronzeInfo from '../assets/sprites/bronze_guard.json';
 import bronzeUrl from '../assets/sprites/bronze_guard.png';
 import sandArcherInfo from '../assets/sprites/sand_archer.json';
 import sandArcherUrl from '../assets/sprites/sand_archer.png';
+import smithInfo from '../assets/sprites/raid_smith.json';
+import smithUrl from '../assets/sprites/raid_smith.png';
 import foremanInfo from '../assets/sprites/mine_foreman.json';
 import foremanUrl from '../assets/sprites/mine_foreman.png';
 import golemInfo from '../assets/sprites/rock_golem.json';
@@ -98,7 +100,7 @@ const ELITE_SIZE = 1.25;
 const KING_TINT = new THREE.Color(0.95, 0.6, 1.35);
 const KING_SIZE = 1.5;
 // 그림을 키워 그리는 모습: 원본 그림이 작거나(와이번), 시트가 세로 한계에 닿아 더 크게 못 뽑는 보스(약탈자 우두머리)
-const SKIN_SIZE: Partial<Record<Skin, number>> = { wyvern: KING_SIZE, treasure: ELITE_SIZE, raider_chief: 1.3 };
+const SKIN_SIZE: Partial<Record<Skin, number>> = { wyvern: KING_SIZE, treasure: ELITE_SIZE, raider_chief: 1.3, raid_smith: 1.1 }; // 대장장이: 시트 한계로 0.9배로 뽑았다 → 키 약 2.6m(굴뚝 끝 2.9m)
 const GOLD_TINT = new THREE.Color(1.6, 1.25, 0.35); // 보물 고블린
 export const ALLY_TINT = new THREE.Color(0.6, 1.3, 0.75); // 강령술사의 해골 병사: 초록빛
 
@@ -118,7 +120,7 @@ const SHEETS: Record<Kind | Skin, { info: SheetInfo; url: string }> = {
   mage: { info: mageInfo as SheetInfo, url: mageUrl },
   king: { info: warriorInfo as SheetInfo, url: warriorUrl }, // 해골 왕 = 전사 그림을 크게·보라색으로
   boss: { info: bossInfo as SheetInfo, url: bossUrl },
-  raid_smith: { info: bossInfo as SheetInfo, url: bossUrl }, // 3막 레이드 보스: 그림은 render/raidfx.ts 실시간 3D — 카드는 자리만 채우고 숨긴다(makeSprite)
+  raid_smith: { info: smithInfo as SheetInfo, url: smithUrl }, // 3막 레이드 보스 대장장이(tools/boss3d/blacksmith.js). 단계마다 기술 시트로 바꿔 끼우는 것은 render/raidfx.ts
   // 초원·설원의 스킨
   goblin: { info: goblinInfo as SheetInfo, url: goblinUrl },
   goblin_elite: { info: goblinEliteInfo as SheetInfo, url: goblinEliteUrl },
@@ -480,7 +482,6 @@ export function makeSprite(e: Entity): Sprite {
     mesh.add(s.ring);
   }
   attachHalo(s, e);
-  if (e.skin === 'raid_smith') mesh.visible = false; // 실시간 3D로 그린다(raidfx.ts)
   if (e.kind === 'hero') heroSprite = s;
   return s;
 }
