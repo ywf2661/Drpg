@@ -391,6 +391,7 @@ export type World = {
   robe: { t: number; cd: number };
   plant: { x: number; z: number; t: number }; // 「성벽 사수의 석궁」: 같은 자리에 선 초
   flagKills: number;
+  lantern: { x: number; z: number; skin: number; carry: number | null; crouch: boolean } | null; // 「피난민의 등불」: 따라다니는 시민(skin = 왕도 시민 그림 번호, carry = 들고 오는 바닥 아이템 id). 엔티티가 아니라 맞지 않는다
   fireworks: { id: number; x: number; z: number; t: number; dmg: number }[]; // 「잔치의 불꽃 지팡이」: 솟는 불꽃(t = 터지기까지 남은 초)
   threaded: number[]; // 「검은 실타래」: 이미 번진 시체 id
   threads: { x0: number; z0: number; x1: number; z1: number; age: number }[]; // 그림용 검은 실 // 「충성의 깃발」: 잡은 수

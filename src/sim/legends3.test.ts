@@ -405,3 +405,71 @@ test('실타래 없이는 번지지 않는다', () => {
   tickCurses(w, hero);
   expect(w.curses.length).toBe(1);
 });
+
+// ---- Task 6: 피난민의 등불 ----
+import { friends } from './core';
+import { POTION } from './rules';
+
+const lit = (seed = 3) => {
+  const w = createWorld(seed, OPEN);
+  put(w, 'lantern');
+  w.entities[0].facing = 0;
+  return w;
+};
+const steps = (w: World, sec: number) => { for (let i = Math.round(sec / DT); i > 0; i--) step(w, []); };
+
+test('등불: 입으면 시민이 주인공 뒤 1.2m에 선다, 벗으면 사라진다', () => {
+  const w = lit();
+  const hero = w.entities[0];
+  steps(w, 1);
+  expect(w.lantern).not.toBeNull();
+  expect(w.lantern!.skin).toBe(w.mods.helm[0].value);
+  expect(Math.hypot(w.lantern!.x - hero.x, w.lantern!.z - (hero.z - LEGEND3.lantern.follow))).toBeLessThan(0.15);
+  w.mods.helm = [];
+  steps(w, DT);
+  expect(w.lantern).toBeNull();
+});
+
+test('등불: 5m 안 물약·금화·룬을 하나씩 들고 와 주인공이 줍는다', () => {
+  const w = lit();
+  const hero = w.entities[0];
+  w.items.push({ id: w.nextItem++, x: hero.x + 3, z: hero.z, kind: 'potion', tier: 0 });
+  w.items.push({ id: w.nextItem++, x: hero.x - 3, z: hero.z + 2, kind: 'gold', tier: 0, amount: 7 });
+  w.items.push({ id: w.nextItem++, x: hero.x, z: hero.z + 4, kind: 'rune', tier: 0, rune: 'gale' });
+  const [p, g] = [w.potions, w.gold];
+  steps(w, 6);
+  expect(w.potions).toBe(p + 1);
+  expect(w.gold).toBe(g + 7);
+  expect(w.runes.gale).toBe(1);
+  expect(w.items.length).toBe(0);
+});
+
+test('등불: 장비는 안 줍는다, 물약이 가득이면 물약은 안 줍는다, 5m 밖은 안 간다', () => {
+  const w = lit();
+  const hero = w.entities[0];
+  w.potions = POTION.max;
+  const gear = { id: w.nextItem++, x: hero.x + 2, z: hero.z, kind: 'weapon' as const, tier: 1, affixes: [] };
+  const pot = { id: w.nextItem++, x: hero.x - 2, z: hero.z, kind: 'potion' as const, tier: 0 };
+  const far = { id: w.nextItem++, x: hero.x, z: hero.z + 5.8, kind: 'gold' as const, tier: 0, amount: 3 };
+  w.items.push(gear, pot, far);
+  steps(w, 4);
+  expect([gear.x, pot.x, far.z]).toEqual([hero.x + 2, hero.x - 2, hero.z + 5.8]);
+});
+
+test('등불: 적의 대상이 아니고 맞지 않는다', () => {
+  const w = lit();
+  steps(w, 0.5);
+  expect(friends(w).length).toBe(1);
+  expect(w.entities.length).toBe(1);
+});
+
+test('등불: 10m 넘게 떨어지면 주인공 곁에 나타난다', () => {
+  const w = lit();
+  const hero = w.entities[0];
+  steps(w, 0.5);
+  hero.x -= 5.5;
+  hero.z += 5.5; // 7.8m
+  w.lantern!.x += 4;
+  steps(w, DT);
+  expect(Math.hypot(w.lantern!.x - hero.x, w.lantern!.z - hero.z)).toBeLessThan(LEGEND3.lantern.follow + 0.2);
+});

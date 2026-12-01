@@ -1,6 +1,6 @@
 // 3막 전설(진열대 빼고)의 sim. 설계: docs/superpowers/specs/2026-12-01-act3-legends-design.md 2절. 수치는 LEGEND3
 // tickLegends3는 world.step이 틱마다 부르고, core.hurt가 heroHurt3·robeSave를 부른다
-import { BONE_KINDS, BONES, DT, LEGEND3, type Entity, type World } from './rules';
+import { BONE_KINDS, BONES, DT, LEGEND3, POTION, type Entity, type World } from './rules';
 import { hasUnique, heroMax, hurt, knock, makeEntity, roll } from './core';
 
 // 「달아오르는 쇳물 갑옷」: 맞은 피해만큼 달아오른다(최대 체력의 heatFull만큼 맞으면 가득) → fuse초 뒤 터진다
@@ -56,7 +56,41 @@ export function spreadThread(w: World, c: World['curses'][number], e: Entity) {
   }
 }
 
+// 「피난민의 등불」: 시민 하나가 주인공 뒤를 따라다니며 reach m 안의 물약·금화·룬을 하나씩 들고 와 발밑에 놓는다(줍는 건 pickup).
+// 길찾기·충돌 없이 곧장 걷는다(길을 막지 않는다). warp m 넘게 떨어지면 곁에 다시 선다
+function tickLantern(w: World, hero: Entity) {
+  const head = w.mods.helm[0];
+  if (head?.kind !== 'unique' || head.u !== 'lantern' || hero.state === 'dead') return void (w.lantern = null);
+  const L = LEGEND3.lantern;
+  const crouch = w.entities.some((e) => e !== hero && e.state !== 'dead' && Math.hypot(e.x - hero.x, e.z - hero.z) <= 4);
+  const back = L.follow * (crouch ? 1.6 : 1); // 적이 곁에 있으면 조금 더 떨어져 웅크린다
+  const home: [number, number] = [hero.x - Math.sin(hero.facing) * back, hero.z - Math.cos(hero.facing) * back];
+  const p = (w.lantern ??= { x: home[0], z: home[1], skin: head.value, carry: null, crouch: false });
+  Object.assign(p, { skin: head.value, crouch });
+  if (Math.hypot(p.x - hero.x, p.z - hero.z) > L.warp) Object.assign(p, { x: home[0], z: home[1], carry: null });
+  const walkTo = (x: number, z: number) => {
+    const d = Math.hypot(x - p.x, z - p.z);
+    const s = Math.min(d, L.speed * DT);
+    if (d > 1e-6) { p.x += ((x - p.x) / d) * s; p.z += ((z - p.z) / d) * s; }
+    return d - s;
+  };
+  const held = p.carry === null ? undefined : w.items.find((it) => it.id === p.carry);
+  if (held) {
+    const left = walkTo(hero.x, hero.z);
+    if (left <= POTION.pickup * 0.8) Object.assign(held, { x: hero.x, z: hero.z }), (p.carry = null);
+    else Object.assign(held, { x: p.x, z: p.z });
+    return;
+  }
+  p.carry = null;
+  const wanted = w.items
+    .filter((it) => (it.kind === 'gold' || it.kind === 'rune' || (it.kind === 'potion' && w.potions < POTION.max)) && Math.hypot(it.x - hero.x, it.z - hero.z) <= L.reach && Math.hypot(it.x - hero.x, it.z - hero.z) > POTION.pickup)
+    .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+  if (!wanted) return void walkTo(home[0], home[1]);
+  if (walkTo(wanted.x, wanted.z) <= 0.3) p.carry = wanted.id;
+}
+
 export function tickLegends3(w: World, hero: Entity) {
+  tickLantern(w, hero);
   // 불꽃 지팡이: 솟은 불꽃이 터진다(피해는 hurt라 다시 솟지 않는다)
   for (const f of w.fireworks) {
     if ((f.t -= DT) > 1e-9) continue;
