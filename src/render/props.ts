@@ -122,6 +122,7 @@ const GUARD_STEEL = new THREE.Color(0.78, 0.85, 1.05);
 const FEAST_CLOTHES = [new THREE.Color(1.15, 0.85, 0.8), new THREE.Color(0.85, 1.05, 0.9), new THREE.Color(0.9, 0.9, 1.2), new THREE.Color(1.15, 1.08, 0.8)];
 const HELD_GLOW = 0.75;
 const SMITH_APRON = new THREE.Color(0.95, 0.72, 0.55);
+const TUB_WOOD = new THREE.Color(0.8, 0.95, 1.15); // 물통: 물에 젖은 푸르스름한 나무
 const HERB_GREEN = new THREE.Color(0.8, 1.1, 0.8);
 const npcs = { captain: { info: captainInfo as SheetInfo, url: captainUrl }, merchant: { info: merchantInfo as SheetInfo, url: merchantUrl }, villager1: { info: villager1Info as SheetInfo, url: villager1Url }, villager2: { info: villager2Info as SheetInfo, url: villager2Url }, villager3: { info: villager3Info as SheetInfo, url: villager3Url }, villager4: { info: villager4Info as SheetInfo, url: villager4Url }, guild: { info: guildInfo as SheetInfo, url: guildUrl }, porter: { info: porterInfo as SheetInfo, url: porterUrl }, palanquin: { info: palanquinInfo as SheetInfo, url: palanquinUrl }, bandsman: { info: bandInfo as SheetInfo, url: bandUrl } } as Record<'captain' | 'merchant' | 'villager1' | 'villager2' | 'villager3' | 'villager4' | 'guild' | 'porter' | 'bandsman' | 'palanquin', Sheet>;
 // 왕도 구경꾼(서 있는 사람): 생김새 여섯 가지 중 자리마다 하나, 다섯에 하나는 아이(작게)
@@ -249,21 +250,23 @@ export function syncLantern(world: World) {
   L.c.mesh.visible = true;
   Object.assign(L, { x: p.x, z: p.z });
 }
-let barricade: { c: Card; at: number; door: { hp: number; max: number }; festive: () => boolean }[] = [];
+let barricade: { c: Card; festive: () => boolean }[] = [];
 const DOOR_PILE = [['crate0', 'crate2', 'crate1'], ['cheval0', 'cheval2', 'cheval4'], ['stake1', 'stake3', 'stake5']]; // 안 → 밖
 function barricadeOf(world: World) {
   const door = world.siege?.door;
   if (!door) return [];
-  const n = DOOR_PILE.length * door.cells.length;
   return DOOR_PILE.flatMap((row, k) =>
     door.cells.map(([x, z], i) => {
       const c = card(raidSheet, row[i % row.length], x + 0.5, z + 0.25 + k * 0.35, false); // 문 칸 남쪽(광장 쪽)으로 겹겹이
       c.mesh.scale.setScalar(1.5); // 11칸 성당 앞이라 소품 크기보다 크게
-      return { c, at: (k * door.cells.length + i) / n, door, festive: () => !!world.siege?.festive }; // 잔치 동안은 없다
+      return { c, festive: () => !!world.siege?.festive }; // 잔치 동안은 없다(감염 뒤 사람들이 성당 문을 막았다)
     }),
   );
 }
 let trees: { c: Card; x: number; z: number }[] = [];
+// 왕도 건물: 주인공이나 보스가 건물 뒤(카메라 반대쪽)에 서면 그 건물을 흐리게 한다(키가 커서 뒤로 SHADE m까지 가린다)
+let houses: { c: Card; x: number; z: number; r: number }[] = [];
+const HOUSE_SHADE = 10;
 // 약탈자 진지: 말뚝(칸 번호), 화약통(world.kegs 차례), 도화선 바닥 무늬, 도화선을 기어가는 불꽃
 let stakeCards: { c: Card; i: number }[] = [];
 let kegCards: Card[] = [];
@@ -634,6 +637,7 @@ export function syncChests(world: World) {
     const c = chestCards[i];
     if (ch.open && c) c.card.clip = c.open;
     if (ch.open && c && ch.kind === 'beacon') Object.assign(c.card, { glow: 1, tint: undefined }); // 켜진 봉화
+    if (c && ch.kind === 'tub') c.card.mesh.visible = !ch.open; // 왕도 물통: 모루에 깨지면 사라졌다가 다시 채워진다
     if (c && ch.kind === 'pyre') Object.assign(c.card, ch.open ? { clip: c.open, glow: 1, tint: undefined } : { clip: { ...c.open, ms: 1e9 }, glow: 0, tint: BEACON_COLD }); // 왕도 봉화: 웨이브 동안만 탄다
     if (c && ['citizen', 'king', 'guard', 'blacksmith', 'bellringer', 'herbalist'].includes(ch.kind ?? '')) c.card.mesh.visible = !ch.open; // 웨이브가 시작되면 흩어진다
     if (c && ch.kind === 'citizen') c.card.glow = ch.wave ? HELD_GLOW : inReach(world, ch) ? 0.85 + 0.35 * Math.sin(performance.now() / 120) : 0; // 손잡은 시민은 밝게, 가마에서 손이 닿는 시민은 깜빡인다
@@ -1176,6 +1180,10 @@ export function buildProps(world: World): THREE.Group {
       c.mesh.visible = false; // 3D 모형(water.ts)·화약통(raidDeco)·광산 결정(abyss.ts)
       return { card: c, open: c.clip };
     }
+    if (ch.kind === 'tub') {
+      const c = Object.assign(card(props, 'barrel', ch.x + 0.5, ch.z + 0.5, false), { tint: TUB_WOOD }); // 왕도 물통(대장장이 담금질)
+      return { card: c, open: c.clip };
+    }
     if (ch.kind === 'beacon' || ch.kind === 'pyre') {
       // 봉화 = 화로 그림(왕도 봉화 pyre도). 꺼진 동안은 불꽃이 멈춘 채 얼음빛, 켜지면 원래 불(syncChests)
       const c = card(props, 'brazier', ch.x + 0.5, ch.z + 0.5, false);
@@ -1204,7 +1212,13 @@ export function buildProps(world: World): THREE.Group {
   if (world.stairs) cards.push(card(stairs, 'stairs', world.stairs[0] + STAIRS_AT[0], world.stairs[1] + STAIRS_AT[1], true));
   trees = [];
   if (world.land === 'lake') cards.push(...lakeDeco(world));
-  if (world.land === 'capital') cards.push(...BUILDINGS.map((b) => card(capital[b.kind], `d${b.dir}`, b.x + BUILDING_SIZE[b.kind] / 2, b.z + BUILDING_SIZE[b.kind] / 2, false))); // 건물 칸들의 가운데
+  houses = world.land === 'capital' ? BUILDINGS.map((b) => {
+    const r = BUILDING_SIZE[b.kind] / 2;
+    const c = card(capital[b.kind], `d${b.dir}`, b.x + r, b.z + r, false); // 건물 칸들의 가운데
+    Object.assign(c.mat, { transparent: true, alphaTest: 0.02 }); // 뒤에 선 사람이 비쳐 보이게(updateProps)
+    return { c, x: b.x + r, z: b.z + r, r };
+  }) : [];
+  cards.push(...houses.map((h) => h.c));
   barricade = barricadeOf(world);
   cards.push(...barricade.map((b) => b.c));
   parade = paradeOf(world);
@@ -1306,7 +1320,16 @@ export function updateProps(dt: number, light: (x: number, z: number) => number)
     }
     if (a) a.needsUpdate = true;
   }
-  for (const b of barricade) b.c.mesh.visible = !b.festive() && b.door.hp / b.door.max > b.at;
+  for (const b of barricade) b.c.mesh.visible = !b.festive();
+  const seen = houses.length && refugeeWorld ? refugeeWorld.entities.filter((e) => e.kind === 'hero' || (e.kind === 'boss' && e.state !== 'dead')) : [];
+  for (const h of houses) {
+    const behind = seen.some((e) => {
+      const [dx, dz] = [h.x - e.x, h.z - e.z];
+      const a = (dx + dz) / Math.SQRT2; // 카메라(+x+z) 쪽으로 건물이 얼마나 앞에 있나
+      return a > 0 && a < h.r + HOUSE_SHADE && Math.abs(dx - dz) / Math.SQRT2 < h.r * 1.2 + 0.5;
+    });
+    h.c.mat.opacity += ((behind ? 0.3 : 1) - h.c.mat.opacity) * Math.min(1, dt * 8);
+  }
   updateParadeCards();
   updateRefugees();
   for (const b of beams) (b.line.material as THREE.LineBasicMaterial).opacity = 0.45 + 0.3 * Math.sin(time * 9 + b.id);

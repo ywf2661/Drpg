@@ -31,10 +31,10 @@ import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear,
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, RIFT_CLOSED, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
-import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_BUSY, PYRE_FESTIVE, PYRE_LATER, WAVE_LOST, WAVE_START, WAVE_WON, WAVE2_START, SMITH_ARM, SMITH_DOWN, SMITH_FELL, SMITH_LINES, SMITH_WARD } from './sim/act3';
-import { SMITH, smithState } from './sim/blacksmith';
-import { addCrowd, addHosts, board, disperse, FEAST_TALK, handsOf, infectionEnd, inReach, PALANQUIN, startInfection, startRide, talkedCount } from './sim/parade';
-import { siegeLeft, startWave } from './sim/siege';
+import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, WAVE_START, WAVE_WON, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
+import { smithState } from './sim/blacksmith';
+import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, PALANQUIN, startInfection, startRide, talkedCount } from './sim/parade';
+import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerFall, prayerMeet, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
 
 const credits = document.querySelector<HTMLDialogElement>('#credits')!;
@@ -117,7 +117,7 @@ const WI = { tick: 2.5, ghost: 3.5, talk: 5.5, title: 1.6 };
 // 2막 결전장(호숫가·약탈자 진지·광산·신전)에 들어서면: 레터박스 → 카메라가 보스 쪽으로(pan초) → 가운데에 이름 카드(title초) → 돌아온다. 연출 중엔 sim이 서 있고, 누르면 이름 카드로 건너뛴다
 let bIntro: { t: number; boss: Entity } | null = null;
 const BI = { pan: 1.8, title: 2 };
-const BOSS_CARD: Partial<Record<Skin, string>> = { plague_ferryman: '검은 물을 건너는 자', raider_chief: '화약 진지의 주인', mine_foreman: '결정을 두른 자', temple_keeper: '해를 섬기는 자', time_warden: '틈을 지키는 자' };
+const BOSS_CARD: Partial<Record<Skin, string>> = { plague_ferryman: '검은 물을 건너는 자', raider_chief: '화약 진지의 주인', mine_foreman: '결정을 두른 자', temple_keeper: '해를 섬기는 자', time_warden: '틈을 지키는 자', raid_smith: '꺼지지 않는 화덕' };
 const bossCard = (skin: Skin) => $('#boss-title').replaceChildren(Object.assign(document.createElement('b'), { textContent: SKINS[skin].name }), Object.assign(document.createElement('span'), { textContent: BOSS_CARD[skin] ?? '' }));
 let introT = 0;
 const INTRO_LOOK = 1.5; // 바라보는 시간(초)
@@ -220,7 +220,10 @@ function makeFloor(n: number, carry: Carry): World {
     if (act3 === 2) addHosts(w), Object.assign(w.entities[0], { x: PALANQUIN.alight[0], z: PALANQUIN.alight[1] }); // 잔치(밤): 대장장이·종지기·약초방 주인, 주인공은 광장(가마에서 내린 자리)에서
     Object.assign(w.siege!, { festive: true, night: act3 === 2 });
   }
-  if (land === 'capital' && act3 >= ACT3_WAVE0 + 1) w.siege!.night = true; // 감염 뒤: 그날 밤 그대로(웨이브가 이어지는 동안)
+  if (land === 'capital' && act3 >= ACT3_WAVE0 + 1) {
+    w.siege!.night = true; // 감염 뒤: 그날 밤 그대로(웨이브가 이어지는 동안)
+    for (const ch of w.chests) if (ch.kind === 'pyre') ch.open = true; // 봉화는 그 밤 내내 탄다
+  }
   // 보스 약화 의뢰: 끝낸 만큼 이 지역 보스가 약하다. 셋 다 끝냈으면 전설 확정
   if (questHere() && n === FLOORS && STORY[stage].quest.reward === 'weaken') {
     const k = markCount(marks);
@@ -368,12 +371,7 @@ function talkTo(t: NonNullable<World['talk']>) {
     if (first && talkedCount(world) === FEAST_TALK.length) midnight = 0;
     return;
   }
-  if (t === 'pyre') {
-    if (act3 <= 2) return say(PYRE_FESTIVE);
-    if (world.siege?.on) return say(PYRE_BUSY);
-    if (!startWave(world, act3 - ACT3_WAVE0, disperse(world))) return say(PYRE_LATER); // 시민은 흩어지고, 손잡은 시민은 그 자리에서 감염자로
-    return hint(act3 === ACT3_WAVE0 + 2 ? WAVE2_START : WAVE_START); // 웨이브 2: 대장장이
-  }
+  if (t === 'pyre') return say(act3 <= 2 ? PYRE_FESTIVE : PYRE_LIT);
   if (t === 'clue' && land === 'sanctum' && TRACES[floor - 1]) {
     signs = signsOf(world); // 읽은 흔적은 이름표를 뗀다
     return showTalk(TRACES[floor - 1].name, TRACES[floor - 1].text);
@@ -998,15 +996,13 @@ if (new URLSearchParams(location.search).has('test')) {
   }
   // 결전 준비: 레벨 40(스킬 포인트 포함) + 정예 사냥꾼 세트 4부위(4단계, 입던 것은 사라진다) → 성소 5층
   $('#test-prayer').addEventListener('click', () => playing() && readyPrayer());
-  // 대장장이 결전: 웨이브 1을 막은 것으로 치고 왕도 광장에서 웨이브 2를 바로 연다
+  // 대장장이 결전: 웨이브 1까지 마친 것으로 치고 왕도 광장에 선다(웨이브 2가 저절로 열린다)
   $('#test-smith').addEventListener('click', () => {
     if (!playing()) return;
     for (let i = 0; i < 50 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
     [act2, act3, land, hands] = [7, ACT3_WAVE0 + 2, 'capital', []];
     enterFloor(1, carryOf(world));
     Object.assign(world.entities[0], { x: 33.5, z: 22.5 });
-    startWave(world, 2);
-    hint(WAVE2_START);
   });
   // 3막 레이드 보스 그림 미리보기: 누를 때마다 다음 보스(마지막 다음은 끔)
   $('#test-raid').addEventListener('click', (e) => {
@@ -1254,20 +1250,27 @@ requestAnimationFrame(function frame(now) {
       hint(BELL_STOP);
     }
   }
-  // 레이드 보스 대장장이: 공략의 실마리만 한 줄씩(판이 열림·쇳물이 굳음·고꾸라짐·쓰러짐)
-  const ss = smithState(world);
-  if (ss) {
-    for (; smithSeen < ss.events.length; smithSeen++) if (ss.events[smithSeen] === 'trip') hint(SMITH_DOWN);
-    if (ss.phase === 'slamStuck' && !smithSaid.has('arm') && ss.plates.arm > 0) smithSaid.add('arm'), hint(SMITH_ARM);
-    if (ss.lines.some((l) => l.age >= SMITH.lines.trip) && !smithSaid.has('lines') && ss.phase !== 'slamStuck') smithSaid.add('lines'), hint(SMITH_LINES);
-    if (world.entities.some((e) => e.skin === 'raid_smith' && e.state === 'dead') && !smithSaid.has('fell')) smithSaid.add('fell'), hint(SMITH_FELL);
-  }
   const inf = world.infection;
   if (inf && !infectSaid && inf.t >= infectionEnd(inf)) (infectSaid = true), (questText = ''), (signs = signsOf(world)), hint(hands.length ? INFECTED_HELD : INFECTED_NONE);
+  // 웨이브 1·2: 감염 연출이 끝나면 웨이브 1, 그걸 막으면 쉬지 않고 웨이브 2(대장장이). 다시 온 판이면 광장에 들어서면 그 웨이브부터. 대장장이가 나오면 카메라가 그쪽으로(bIntro)
+  const sg0 = world.siege;
+  const wave = act3 - ACT3_WAVE0;
+  if (sg0 && land === 'capital' && wave >= 1 && !sg0.on && sg0.cleared < wave && !cineOn() && !talking() && world.entities[0].x > 24 && startWave(world, wave, wave === 1 ? SIEGE.flee : 0)) {
+    if (wave === 2) hint(WAVE2_START);
+    else if (!inf) hint(WAVE_START); // 감염 연출 바로 뒤면 그 한 줄(INFECTED_*)이 이미 떠 있다
+  }
+  const smith = world.entities.find((e) => e.skin === 'raid_smith' && e.state !== 'dead');
+  if (smith && !smithSaid.has('intro')) smithSaid.add('intro'), (bIntro = { t: 0, boss: smith }), bossCard('raid_smith');
+  // 레이드 보스 대장장이: 공략의 실마리만(처음 식었을 때 한 줄, 쓰러짐)
+  const ss = smithState(world);
+  if (ss) {
+    for (; smithSeen < ss.events.length; smithSeen++) if (ss.events[smithSeen] === 'quench' && !smithSaid.has('quench')) smithSaid.add('quench'), hint(SMITH_QUENCH);
+    if (world.entities.some((e) => e.skin === 'raid_smith' && e.state === 'dead') && !smithSaid.has('fell')) smithSaid.add('fell'), hint(SMITH_FELL);
+  }
   // 왕도: 웨이브 진행을 임무 줄에, 끝나면 한 줄(이기면 체력·물약을 채우고 저장)
   const sg = world.siege;
   if (sg) {
-    const line = sg.on ? `성당 문 ${Math.ceil(sg.door.hp)}/${sg.door.max} · 남은 감염자 ${siegeLeft(world)}` : goalLine();
+    const line = sg.on ? `${act3Step(act3).goal} · 남은 감염자 ${siegeLeft(world)}` : goalLine();
     if (questText !== line) $('#quest').textContent = `임무: ${(questText = line)}`;
     if (sg.result === 'won') {
       const hero = world.entities[0];
@@ -1275,8 +1278,8 @@ requestAnimationFrame(function frame(now) {
       act3 = Math.min(ACT3_MAX, Math.max(act3, sg.cleared + ACT3_WAVE0 + 1)); // 웨이브 n을 막으면 n + 2
       entry = carryOf(world);
       saveRun(progress());
-      say(WAVE_WON);
-    } else if (sg.result === 'lost') say(WAVE_LOST);
+      if (sg.cleared === 2) say(WAVE_WON); // 웨이브 1 뒤에는 곧바로 대장장이(위)
+    }
     sg.result = null;
   }
   const o = outcome(world);

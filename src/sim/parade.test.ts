@@ -2,8 +2,7 @@
 import { expect, test } from 'vitest';
 import { createWorld, step } from './world';
 import { generateCapital } from './capitalmap';
-import { addCrowd, addHosts, board, CROWD, GATE, disperse, handsOf, INFECT, infectionEnd, inReach, PALANQUIN, startInfection, startRide } from './parade';
-import { startWave } from './siege';
+import { addCrowd, addHosts, board, CROWD, GATE, handsOf, INFECT, infectionEnd, inReach, PALANQUIN, startInfection, startRide } from './parade';
 import { walkable } from './path';
 
 const capital = (held: number[] = []) => {
@@ -35,23 +34,6 @@ test('손을 잡으면 금화가 떨어지고 순서가 남는다. 두 번 잡�
   expect(handsOf(w)).toEqual([3, 0]);
   expect(w.items.filter((it) => it.kind === 'gold')).toHaveLength(2);
   expect(handsOf(capital([5, 2]))).toEqual([5, 2]); // 저장에서 되살린 순서
-});
-
-test('웨이브 1: 시민은 흩어지고, 손잡은 시민 자리에서 잡은 순서대로 감염자가 먼저 일어난다', () => {
-  const w = capital([32, 4]); // 광장 시민 하나, 큰길 시민 하나
-  const spots = disperse(w);
-  expect(spots).toEqual([CROWD[32], CROWD[4]]);
-  expect(w.chests.filter((c) => c.kind === 'citizen' || c.kind === 'king').every((c) => c.open)).toBe(true);
-  for (const [x, z] of CROWD) expect(walkable(w.grid, x, z)).toBe(true);
-  const before = w.entities.length;
-  startWave(w, 1, spots);
-  w.siege!.flee = 0; // 피신 장면은 건너뛴다
-  step(w, []);
-  const first = w.entities[before];
-  expect(Math.hypot(first.x - CROWD[32][0] - 0.5, first.z - CROWD[32][1] - 0.5)).toBeLessThan(1.5);
-  for (let i = 0; i < 60; i++) step(w, []);
-  const second = w.entities.slice(before).find((e) => Math.hypot(e.x - CROWD[4][0] - 0.5, e.z - CROWD[4][1] - 0.5) < 2);
-  expect(second).toBeDefined();
 });
 
 test('가마: 성문에서 국왕 앞까지 저절로 가고, 손이 닿는 앞줄 시민만 잡힌다(지나친 사람은 못 잡는다)', () => {

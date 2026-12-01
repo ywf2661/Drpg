@@ -16,6 +16,8 @@ export const BUILDINGS: Building[] = [
   { kind: 'tall', x: 25, z: 34, dir: 2 }, { kind: 'house1', x: 37, z: 34, dir: 1 },
 ];
 
+export const TUBS = [[26, 24], [33, 24], [40, 24], [27, 28], [33, 28], [39, 28]];
+
 export function generateCapital(): string[] {
   const { w: W, h: H } = CAPITAL;
   const cells: string[][] = Array.from({ length: H }, (_, z) => Array.from({ length: W }, (_, x) => (x < 2 || z < 2 || x >= W - 2 || z >= H - 2 ? '#' : '.')));
@@ -36,6 +38,7 @@ export function generateCapital(): string[] {
   for (const [x, z] of [[42, 3], [52, 21], [33, 40]]) cells[z][x] = 'Σ';
   for (const [x, z] of [[25, 16], [41, 16], [25, 30], [41, 30]]) cells[z][x] = 'B';
   cells[25][29] = 'Φ';
+  for (const [x, z] of TUBS) cells[z][x] = 'Θ'; // 대장장이 담금질 물통(blacksmith.ts)
   cells[21][9] = 'H';
   const d = walkDistances(cells, 9, 21);
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (d[z * W + x] < 0 && OPEN(cells[z][x])) cells[z][x] = '#'; // 닿지 않는 빈터는 막는다

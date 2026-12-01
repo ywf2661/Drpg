@@ -583,7 +583,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
     if (from?.kind === 'hero' && !w.combos.some((c) => c.kind === 'stunned' && c.age < 0.5)) w.combos.push({ id: w.nextItem++, x: t.x, z: t.z, kind: 'stunned', age: 0 }); // "약점!"
   }
   if (t.skin === 'raid_smith' && t.state !== 'dead') {
-    raw = smithTake(w, t, raw, from?.kind === 'hero'); // 대장장이: 열린 판이 받아 내거나, 판이 남아 있으면 몸은 조금만
+    raw = smithTake(w, t, raw, from?.kind === 'hero'); // 대장장이: 달아오른 몸은 절반, 물통으로 식힌 몸은 두 배
     if (!raw) return 0;
   }
   if (t.skin === 'time_warden' && t.state !== 'dead') {

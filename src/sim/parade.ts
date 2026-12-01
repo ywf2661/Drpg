@@ -1,6 +1,6 @@
 // 3막 왕도 퍼레이드·수여식(설계: docs/superpowers/specs/2026-11-30-act3-capital-design.md 1·2절). three.js·Math.random 금지.
 // 큰길 양옆과 광장 가장자리에 시민이 늘어서 손을 내민다. 눌러서 손을 잡아 주면 금화를 받지만(chest.wave = 잡은 순서),
-// 웨이브 1이 시작될 때 잡은 시민이 그 자리에서 잡은 순서대로 감염자로 일어난다(친절이 재앙이 된다 — siege.ts startWave의 spots).
+// 자정 종이 끊기면 잡은 시민이 그 자리에서 잡은 순서대로 감염자로 일어난다(친절이 재앙이 된다 — startInfection).
 // 성당 앞에 국왕·근위대장이 서 있고, 가마에서 내린 주인공이 국왕에게 말을 걸면 수여식(main).
 import { dropGold } from './core';
 import { spawnNear } from './gimmicks';
@@ -104,18 +104,6 @@ export const handsOf = (w: World) =>
     .filter((c) => c.kind === 'citizen' && c.wave)
     .sort((a, b) => a.wave! - b.wave!)
     .map((c) => CROWD.findIndex(([x, z]) => x === c.x && z === c.z));
-
-// 웨이브가 시작되면 시민은 흩어진다(성당으로 피하거나 — 잡은 시민은 그 자리에서 감염자로). 잡은 시민 자리를 잡은 순서대로 돌려준다
-export function disperse(w: World): Cell[] {
-  const spots: [number, Cell][] = [];
-  for (const c of w.chests)
-    if ((c.kind === 'citizen' || c.kind === 'king' || c.kind === 'guard') && !c.open) {
-      c.open = true;
-      w.grid.blocked[c.z * w.grid.w + c.x] = 0;
-      if (c.kind === 'citizen' && c.wave) spots.push([c.wave, [c.x, c.z]]);
-    }
-  return spots.sort((a, b) => a[0] - b[0]).map(([, s]) => s);
-}
 
 // ── 잔치(밤, act3 = 2): 광장에서 레이드 보스가 될 사람들과 이야기한다. 넷 다 나누면 자정 종 → 감염(startInfection)
 export const FEAST_HOSTS: { kind: 'blacksmith' | 'bellringer' | 'herbalist'; at: Cell }[] = [
