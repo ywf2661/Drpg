@@ -1,8 +1,8 @@
 // 3막 「왕도」(설계: docs/superpowers/specs/2026-11-30-act3-capital-design.md, 웨이브는 2026-12-01-act3-flight-design.md). 글은 번역투 금지.
 // act3 = 3막 진행 번호(0 = 아직 안 열림, 1 = 초대를 받았다(퍼레이드), 2 = 수여식을 마쳤다(잔치, 밤), 3 = 감염 — 웨이브 1, 4 = 웨이브 1을 막았다 — 웨이브 2 대장장이, 5 = 대장장이를 쓰러뜨렸다(도망 — 아직 없음) …).
 // act2처럼 따로 저장한다. 웨이브 n은 act3 = n + 2일 때 열린다(ACT3_WAVE0 = 2): 감염 연출이 끝나거나, 웨이브 1을 막거나, 다시 왕도 광장에 들어서면 저절로.
-// 6 = 근위대장을 쓰러뜨렸다(다리를 끊고 쫓아간다 — 아직 없음). ponytail: 7 국왕, 8 아무도 없다는 그 조각에서 ACT3_MAX를 늘린다
-export const ACT3_MAX = 6;
+// 6 = 근위대장을 쓰러뜨렸다(다리를 끊고 쫓아간다), 7 = 남은 행렬을 따라잡았다(국왕 — 아직 없음). ponytail: 8 아무도 없다는 그 조각에서 ACT3_MAX를 늘린다
+export const ACT3_MAX = 7;
 export const ACT3_WAVE0 = 2;
 
 // 틈을 꿰매고 천막에 왔을 때 순찰대장(WARP_DONE 다음 줄). 3막이 열린다
@@ -16,6 +16,7 @@ export const ACT3 = [
   { goal: '대장간에서 걸어 나온 대장장이를 쓰러뜨린다', again: '왕도에 검은 딱지가 돌았다고? …그 병은 틈이 닫히면서 끝난 줄 알았네. 몸조심하게, {name}.' },
   { goal: '운하 다리 앞에서 감염자들을 막는다', again: '왕도를 버리고 달아나는 길이라고? 대장장이까지… 자네 칼을 갈아 준 사람이라며. 폐하를 꼭 지켜 드리게, {name}.' },
   { goal: '다리를 끊고 행렬을 쫓아간다', again: '근위대장까지… 다리 앞에서 그렇게 됐다고? 폐하 곁엔 이제 누가 남았나. 어서 쫓아가게, {name}.' },
+  { goal: '성문 앞에서 폐하 곁을 지킨다', again: '다리를 끊고 따라잡았다고? 폐하와 몇 사람뿐이라니… 성문만 나서면 되네. 끝까지 곁에 있어 드리게, {name}.' },
 ];
 export const act3Step = (act3: number) => ACT3[Math.min(Math.max(act3, 1), ACT3.length) - 1];
 
@@ -88,5 +89,10 @@ export const GUARD_PRONE = '근위대장이 물에서 기어 나와 엎어졌다
 export const GUARD_BRIDGE = '근위대장이 다리에 올라섰다! 건너편엔 폐하와 사람들이 있다 — 다리를 넘게 두면 안 된다.';
 export const GUARD_BREACH = '근위대장이 다리를 건너 행렬로 뛰어든다! 비명이 터진다—';
 export const GUARD_RETRY = '행렬이 무너졌다… 다시, 다리 앞에서 막는다.';
+export const CUT_GO = '멀리서 감염자들의 울음이 다시 밀려온다. 다리를 건너 행렬을 쫓아가자.';
+export const CUT_WINGS = '다리 한가운데서 기둥을 내리친다. 무너지는 다리를 박차고 날개를 펼쳐 운하를 건넌다.';
+export const CUT_ROPE = '다리를 건너 밧줄과 기둥을 끊어 낸다. 다리가 운하 속으로 무너져 내린다.';
+export const CHASE = '끊긴 다리 앞에서 감염자들이 울부짖는다. 행렬은 성문 쪽으로 갔다.';
+export const REJOIN = '행렬을 따라잡았다. 남은 건 폐하와 세 사람뿐이다. 길가엔 버려진 짐과 검은 자국만 남았다.';
 export const GUARD_GOAL = '검게 변해 버린 근위대장을 쓰러뜨린다';
 export const GUARD_FELL = '근위대장이 무릎을 꿇고 칼에 기댄다. "폐하를… 부탁…" 그 말을 끝으로 고개가 떨어진다.';

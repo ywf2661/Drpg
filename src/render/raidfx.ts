@@ -12,6 +12,7 @@ import smithSkillInfo from '../assets/sprites/raid_smith_skill.json';
 import smithSkillUrl from '../assets/sprites/raid_smith_skill.png';
 import { GUARD, guardState } from '../sim/guardcap';
 import { CANAL } from '../sim/capitalmap';
+import { FLIGHT } from '../sim/flight';
 import guardInfo from '../assets/sprites/raid_guard.json';
 import guardUrl from '../assets/sprites/raid_guard.png';
 import type { World } from '../sim/world';
@@ -729,4 +730,61 @@ export function guardLive(world: World, dt: number, sp: Sprite | null) {
     gMark.position.set(s.bank[0], 0.06, s.bank[1]);
     gMark.material.opacity = 0.5 + 0.35 * Math.sin(L.clock * 14);
   }
+}
+
+// ======================= 운하 다리 끊기·남은 행렬(sim/flight.ts) =======================
+// 다리 칸이 물이 되는 순간(그 판에서 처음 본 뒤에만 — 다시 온 판은 이미 끊겨 있다) 판자 조각이 빙글 돌며 운하로 떨어지고 물보라가 인다.
+// 판자 바닥은 render.ts가 감춘다. 행렬이 줄어든 뒤(fallen부터)엔 사라진 사람 자리마다 검은 자국과 버려진 짐(자루·궤짝)
+const PLANK_MAT = new THREE.MeshLambertMaterial({ color: 0x6a4a30, emissive: 0x2e2014 }); // 밤 조명에 묻히지 않게 스스로 조금 밝다
+const PLANK_GEO = new THREE.BoxGeometry(0.9, 0.08, 0.3);
+let falling: { m: THREE.Mesh; v: THREE.Vector3; spin: THREE.Vector3; wet: boolean }[] = [];
+let bridgeSeen: { world: World; broken: boolean } | null = null;
+const aftermath = new THREE.Group();
+{
+  const blot = new THREE.MeshBasicMaterial({ color: 0x050307, transparent: true, opacity: 0.72, depthWrite: false });
+  const sack = new THREE.MeshLambertMaterial({ color: 0x8a6a48 }), crate = new THREE.MeshLambertMaterial({ color: 0x5c4028 });
+  FLIGHT.marks.forEach(([x, z], i) => {
+    const b = new THREE.Mesh(new THREE.CircleGeometry(0.42, 9), blot);
+    b.rotation.set(-Math.PI / 2, 0, i * 1.7);
+    b.scale.set(1 + (i % 3) * 0.25, 0.7 + (i % 2) * 0.3, 1);
+    b.position.set(x, 0.03, z);
+    const bag = new THREE.Mesh(i % 2 ? new THREE.BoxGeometry(0.34, 0.26, 0.28) : new THREE.SphereGeometry(0.2, 8, 6), i % 2 ? crate : sack);
+    bag.position.set(x + 0.45, i % 2 ? 0.13 : 0.12, z - 0.25);
+    bag.rotation.y = i * 0.9;
+    if (!(i % 2)) bag.scale.y = 0.7;
+    aftermath.add(b, bag);
+  });
+  aftermath.visible = false;
+  fx.add(aftermath);
+}
+export function bridgeLive(world: World, dt: number) {
+  const ph = world.flight?.phase;
+  aftermath.visible = world.land === 'capital' && (ph === 'fallen' || ph === 'cut' || ph === 'chase' || ph === 'rejoin');
+  const g = world.grid;
+  const broken = world.land === 'capital' && g.blocked[CANAL.bridge[0] * g.w + CANAL.x] === 2;
+  if (bridgeSeen?.world === world && broken && !bridgeSeen.broken) {
+    for (let z = CANAL.bridge[0]; z < CANAL.bridge[1]; z++)
+      for (let x = CANAL.x; x < CANAL.x + CANAL.w; x++)
+        for (let k = 0; k < 2; k++) {
+          const m = new THREE.Mesh(PLANK_GEO, PLANK_MAT);
+          m.position.set(x + 0.5, 0.05, z + 0.25 + k * 0.5);
+          m.rotation.y = (rnd() - 0.5) * 0.5;
+          fx.add(m);
+          falling.push({ m, v: V((rnd() - 0.5) * 1.6, 2.2 + rnd() * 1.8, (rnd() - 0.5) * 1.6), spin: V((rnd() - 0.5) * 6, (rnd() - 0.5) * 3, (rnd() - 0.5) * 6), wet: false });
+        }
+    shockwave(CANAL.x + CANAL.w / 2, (CANAL.bridge[0] + CANAL.bridge[1]) / 2, 3, 0xcfe8ff);
+    burst(CANAL.x + CANAL.w / 2, 0.4, (CANAL.bridge[0] + CANAL.bridge[1]) / 2, 30, 3, [0x9a8068, 0x6a5444, 0xc8b8a0], 8, 0.8); // 나뭇조각·먼지
+    rumble(0.35);
+  }
+  bridgeSeen = { world, broken };
+  for (const p of falling) {
+    p.v.y -= 7 * dt;
+    p.m.position.addScaledVector(p.v, dt);
+    p.m.rotation.x += p.spin.x * dt;
+    p.m.rotation.y += p.spin.y * dt;
+    p.m.rotation.z += p.spin.z * dt;
+    if (!p.wet && p.m.position.y < 0) (p.wet = true), burst(p.m.position.x, 0.1, p.m.position.z, 8, 2.2, [0x9ad4ff, 0xd8f0ff, 0xffffff], 8, 0.9);
+  }
+  for (const p of falling.filter((p) => p.m.position.y < -1.5)) fx.remove(p.m);
+  falling = falling.filter((p) => p.m.position.y >= -1.5);
 }

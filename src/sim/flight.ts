@@ -5,13 +5,17 @@
 // 다시 온 판(act3 = 5)은 행렬이 이미 건너간 자리에서 시작한다(across): 주인공이 다리 앞 광장에 들어서면 웨이브 3.
 // 웨이브 3을 막으면 레터박스(turn): 곁에 남았던 근위대장이 검게 꺾여 두 번째 레이드 보스가 된다(duel, guardcap.ts) → 쓰러뜨리면 fallen.
 // 변한 근위대장이 다리를 넘어 건너편 땅(행렬 쪽)에 닿으면 실패(breach): 레터박스로 행렬에 뛰어드는 장면 → 다리 앞에서 처음부터 다시(사용자 2026-12-02 — 야영지로 보내지 않고 금화도 잃지 않는다).
-// ponytail: 다리 끊기·날개로 쫓아가기·행렬이 줄어드는 것은 다음 조각
+// 쓰러뜨린 뒤(fallen) 주인공이 다리에 오르면 다리 끊기(cut, 레터박스): 날개(flowWings)가 있으면 다리 한가운데서 내리치고 무너지는 다리에서 활강해 건너고,
+// 없으면 건너편 끝까지 건너가 돌아서서 밧줄·기둥을 끊는다. 다리 칸은 물(막힘 2)이 되고, 뒤따라오던 감염자 떼는 끊긴 다리 앞에서 멈춘다 → 쫓아가기(chase).
+// 행렬은 다리를 다 건넌 뒤(주인공이 다리 앞을 지키는 동안, 보이지 않는 곳에서) 국왕과 몇 사람만 남는다(설계서 4절 — 실력으로 늘거나 줄지 않는다). 길가엔 검은 자국과 버려진 짐.
+// 따라잡으면(rejoin) 국왕 조각으로 넘어간다.
 import { BRIDGE_SQUARE, CANAL, CX } from './capitalmap';
 import { spawnNear } from './gimmicks';
-import { hurt } from './core';
+import { hasUnique, hurt } from './core';
 import { walkable } from './path';
 import { startWave } from './siege';
-import { DT, type World } from './rules';
+import { DT, GLIDE, type World } from './rules';
+import { rollStart } from './abilities';
 import { resetGuard } from './guardcap';
 
 const HEAD = CANAL.x + CANAL.w + 1.5; // 다리 머리(동쪽 끝) x
@@ -25,6 +29,13 @@ export const FLIGHT = {
   breach: 3, // 다리를 넘은 근위대장이 행렬로 뛰어드는 연출(초) → 다시
   rush: 4.5, // 그때 달리는 빠르기(m/s)
   retry: [HEAD + 3, 21.5] as [number, number], // 다시 할 때 주인공 자리(다리 머리 동쪽)
+  // 다리 끊기: 날개면 다리 한가운데(wings)에서, 아니면 건너편 끝(rope)에서. walk m/s로 걸어가 pause초 서 있다가 끊고, after초 뒤 연출이 끝난다
+  cut: { wings: [CANAL.x + CANAL.w / 2, 21.5] as [number, number], rope: [CANAL.x - 1.2, 21.5] as [number, number], walk: 4, pause: 0.5, after: 2.5 },
+  pack: 6, // 다리를 끊으러 갈 때 다리 앞 광장 동쪽에서 밀려오는 감염자: 연출 동안 다리 머리까지 달려와(rush m/s) 끊긴 다리 앞에서 멈춘다
+  packRun: 3.5,
+  survivors: [0, 3, 6, 8], // 다리를 다 건넌 뒤 남는 사람(0 = 국왕)
+  marks: [[21, 20.6], [19.2, 22.3], [17.4, 21], [15.1, 22.6], [13.6, 20.4], [12.2, 21.9]] as [number, number][], // 사라진 사람 자리: 검은 자국과 버려진 짐
+  meet: 5, // 국왕에게 이만큼 다가가면 따라잡았다(m)
   people: 10, // 국왕·근위대장 + 시민 여덟
   path: [[CX + 33.5, 15.6], [CX + 33.5, 21.5], [HEAD, 21.5], [9.5, 21.5]] as [number, number][], // 성당 문 → 큰길 → 다리 머리 → 성문 앞 광장
   guard: [HEAD - 0.3, 19.6] as [number, number], // 근위대장이 남는 자리(다리 머리 북쪽)
@@ -36,9 +47,9 @@ const LEN = FLIGHT.path.slice(1).map((p, i) => Math.hypot(p[0] - FLIGHT.path[i][
 const AT_HEAD = LEN[0] + LEN[1]; // 다리 머리까지 거리
 const END = LEN.reduce((a, b) => a + b, 0);
 
-export type FlightPhase = 'out' | 'run' | 'bridge' | 'hold' | 'across' | 'turn' | 'duel' | 'breach' | 'fallen';
+export type FlightPhase = 'out' | 'run' | 'bridge' | 'hold' | 'across' | 'turn' | 'duel' | 'breach' | 'fallen' | 'cut' | 'chase' | 'rejoin';
 export type Ally = { x: number; z: number; face: number; cd: number; swings: number; moving: boolean }; // swings = 지금까지 휘두른 수(그림이 휘두르기를 처음부터 튼다)
-export type Flight = { phase: FlightPhase; t: number; d: number; wait: boolean; ambushed: number; ally?: Ally };
+export type Flight = { phase: FlightPhase; t: number; d: number; wait: boolean; ambushed: number; ally?: Ally; wings?: boolean; stood?: number; snap?: number; pack?: number[] }; // pack = 뒤따라오는 떼 번호 // 다리 끊기: 날개로, 끊을 자리에 선 때, 끊은 때(초)
 
 export function startFlight(w: World) {
   w.flight = { phase: 'out', t: 0, d: 0, wait: false, ambushed: 0 };
@@ -47,7 +58,15 @@ export function startFlight(w: World) {
 export function restoreFlight(w: World) {
   w.flight = { phase: 'across', t: 0, d: END + FLIGHT.gap * FLIGHT.people, wait: false, ambushed: FLIGHT.ambush.length };
 }
-export const flightCine = (f: Flight | null) => !!f && (f.phase === 'out' || f.phase === 'bridge' || f.phase === 'turn' || f.phase === 'breach');
+// 다리를 끊은 뒤 다시 온 판: 다리는 끊겨 있고 행렬(남은 사람)은 성문 앞. met = 이미 따라잡았다
+export function restoreChase(w: World, met: boolean) {
+  w.flight = { phase: met ? 'rejoin' : 'chase', t: 0, d: END + FLIGHT.gap * FLIGHT.people, wait: false, ambushed: FLIGHT.ambush.length };
+  breakBridge(w);
+}
+export const flightCine = (f: Flight | null) => !!f && (f.phase === 'out' || f.phase === 'bridge' || f.phase === 'turn' || f.phase === 'breach' || f.phase === 'cut');
+export const bridgeCells = (w: World) => Array.from({ length: CANAL.w * (CANAL.bridge[1] - CANAL.bridge[0]) }, (_, i) => (CANAL.bridge[0] + Math.floor(i / CANAL.w)) * w.grid.w + CANAL.x + (i % CANAL.w));
+const breakBridge = (w: World) => bridgeCells(w).forEach((i) => (w.grid.blocked[i] = 2));
+const onBridge = (x: number, z: number) => x >= CANAL.x && x < CANAL.x + CANAL.w && z >= CANAL.bridge[0] && z < CANAL.bridge[1];
 
 // 길 위 d m 자리와 가는 방향
 function at(d: number): { x: number; z: number; dx: number; dz: number } {
@@ -70,11 +89,13 @@ export function flightSpots(w: World): Runner[] {
   const f = w.flight;
   if (!f) return [];
   const g = f.phase === 'breach' ? w.entities.find((e) => e.skin === 'raid_guard' && e.state !== 'dead') : undefined;
+  const few = f.d >= END + FLIGHT.gap * FLIGHT.people - 1e-6 && f.phase !== 'out' && f.phase !== 'run'; // 다 건넜다: 남은 사람만
   const moving = (f.phase === 'out' || f.phase === 'run' || f.phase === 'bridge' || f.phase === 'hold') && !f.wait;
   return Array.from({ length: FLIGHT.people }, (_, i) => {
     const a = f.ally;
-    if (i === 1 && f.phase !== 'out' && f.phase !== 'run') return { x: a?.x ?? FLIGHT.guard[0], z: a?.z ?? FLIGHT.guard[1], face: a?.face ?? Math.PI / 2, moving: !!a?.moving, swings: a?.swings ?? 0, shown: f.phase !== 'duel' && f.phase !== 'breach' && f.phase !== 'fallen', dark: f.phase === 'turn' ? Math.min(1, f.t / FLIGHT.turn) : 0 }; // 동쪽(밀려오는 쪽)을 본다. 변하면 보스가 그 자리를 잇는다
-    const k = i < 1 ? i : i - 1; // 근위대장이 빠지면 그 자리를 당긴다
+    if (i === 1 && f.phase !== 'out' && f.phase !== 'run') return { x: a?.x ?? FLIGHT.guard[0], z: a?.z ?? FLIGHT.guard[1], face: a?.face ?? Math.PI / 2, moving: !!a?.moving, swings: a?.swings ?? 0, shown: f.phase === 'bridge' || f.phase === 'hold' || f.phase === 'across' || f.phase === 'turn', dark: f.phase === 'turn' ? Math.min(1, f.t / FLIGHT.turn) : 0 }; // 동쪽(밀려오는 쪽)을 본다. 변하면 보스가 그 자리를 잇는다
+    if (few && !FLIGHT.survivors.includes(i)) return { x: 0, z: 0, face: 0, moving: false, shown: false };
+    const k = few ? FLIGHT.survivors.indexOf(i) : i < 1 ? i : i - 1; // 근위대장이 빠지면(사람이 줄면) 그 자리를 당긴다
     const d = f.d - (f.phase === 'out' || f.phase === 'run' ? i : k) * FLIGHT.gap;
     const p = at(Math.min(d, END - k * 0.6));
     const side = ((i % 3) - 1) * 0.7; // 세 줄로
@@ -117,6 +138,13 @@ export function tickFlight(w: World) {
   if (f.phase === 'duel' && w.entities.some((e) => e.skin === 'raid_guard' && e.state === 'dead')) Object.assign(f, { phase: 'fallen', t: 0 });
   const boss = w.entities.find((e) => e.skin === 'raid_guard' && e.state !== 'dead');
   if (f.phase === 'duel' && boss && boss.x < CANAL.x) Object.assign(f, { phase: 'breach', t: 0 }); // 다리를 넘어 행렬 쪽 땅에 닿았다
+  if (f.phase === 'fallen' && onBridge(hero.x, hero.z) && hero.state !== 'dead') {
+    Object.assign(f, { phase: 'cut', t: 0, wings: hasUnique(w, 'flowWings') });
+    f.pack = Array.from({ length: FLIGHT.pack }, (_, i) => spawnNear(w, 'minion', BRIDGE_SQUARE.x + 8, 18 + i * 1.3, 0.8)?.id ?? -1).filter((id) => id >= 0); // 뒤따라오던 떼
+  }
+  if (f.phase === 'cut') cut(w, f);
+  const king = f.phase === 'chase' ? flightSpots(w)[0] : null;
+  if (king && Math.hypot(king.x - hero.x, king.z - hero.z) <= FLIGHT.meet) Object.assign(f, { phase: 'rejoin', t: 0 }); // 따라잡았다
   if (f.phase === 'breach' && boss) {
     const [tx, tz] = FLIGHT.path[3];
     const d = Math.hypot(tx - boss.x, tz - boss.z) || 1;
@@ -133,6 +161,41 @@ export function tickFlight(w: World) {
   if (f.phase !== 'across') f.d = Math.min(END + FLIGHT.gap * FLIGHT.people, f.d + FLIGHT.speed * DT); // 행렬은 다리를 건너 성문 앞 광장으로
   if (f.phase === 'bridge' && f.t >= FLIGHT.bridge && startWave(w, 3)) Object.assign(f, { phase: 'hold', t: 0 });
   if (f.phase === 'across' && hero.x >= BRIDGE_SQUARE.x && hero.x < BRIDGE_SQUARE.x + BRIDGE_SQUARE.w && startWave(w, 3)) Object.assign(f, { phase: 'hold', t: 0 });
+}
+
+// 다리 끊기 한 틱(레터박스): 끊을 자리로 걸어가 서고 → 끊는다(다리 칸이 물이 되고 감염자 떼가 밀려온다, 날개면 무너지는 다리에서 활강) → after초 뒤 쫓아가기
+function cut(w: World, f: Flight) {
+  const hero = w.entities[0];
+  const C = FLIGHT.cut;
+  // 떼는 연출 동안(다른 것은 멈춰 있다) 다리 머리까지 달려와 물가에 늘어선다
+  (f.pack ?? []).forEach((id, i) => {
+    const e = w.entities[id];
+    const [tx, tz] = [HEAD - 0.6 + (i % 2) * 0.9, 19.6 + i * 0.7];
+    const d = Math.hypot(tx - e.x, tz - e.z);
+    if (e.state === 'dead') return;
+    if (d < 0.05) return void Object.assign(e, { state: 'idle', path: [], facing: -Math.PI / 2 }); // 끊긴 다리 너머를 본다
+    const k = Math.min(1, (FLIGHT.packRun * DT) / d);
+    Object.assign(e, { x: e.x + (tx - e.x) * k, z: e.z + (tz - e.z) * k, facing: Math.atan2(tx - e.x, tz - e.z), state: 'move', path: [] });
+  });
+  const [tx, tz] = f.wings ? C.wings : C.rope;
+  if (f.snap === undefined) {
+    const d = Math.hypot(tx - hero.x, tz - hero.z);
+    hero.path = [];
+    if (d > 0.05) {
+      const k = Math.min(1, (C.walk * DT) / d);
+      return void Object.assign(hero, { x: hero.x + (tx - hero.x) * k, z: hero.z + (tz - hero.z) * k, facing: Math.atan2(tx - hero.x, tz - hero.z), state: 'move', phase: 'none' });
+    }
+    Object.assign(hero, { state: 'idle', facing: f.wings ? -Math.PI / 2 : Math.PI / 2 }); // 날개: 건너편(서쪽)을, 밧줄: 끊을 다리(동쪽)를 본다
+    f.stood ??= f.t;
+    if (f.t - f.stood < C.pause) return;
+    f.snap = f.t;
+    breakBridge(w);
+    // 다리 앞에 떨어진 전리품(근위대장의 전설 등)은 건너편 물가로 — 끊긴 다리 너머에 두고 가지 않게
+    w.items.filter((it) => it.x >= CANAL.x && it.x < BRIDGE_SQUARE.x + BRIDGE_SQUARE.w).forEach((it, k) => Object.assign(it, { x: CANAL.x - 2.5 - (k % 3) * 0.7, z: 20.3 + Math.floor(k / 3) * 0.6 }));
+    if (f.wings) (w.rollCd = 0), rollStart(w, hero, hero.x - GLIDE.dist, hero.z); // 무너지는 다리를 박차고 건너편으로
+    return;
+  }
+  if (f.t - f.snap >= C.after) Object.assign(f, { phase: 'chase', t: 0 });
 }
 
 // 다리 머리의 근위대장: 웨이브 3 동안 자리 둘레의 감염자를 벤다. 그 밖엔(연출·대기) 자리로 돌아가 동쪽을 본다

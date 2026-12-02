@@ -41,7 +41,8 @@ import { hawkFx, hawkGroup, resetHawk, rideLift } from './hawk';
 import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
 import { legends3Fx, legends3Group, resetLegends3Fx } from './legends3fx';
-import { guardLive, raidBits, raidFx, raidGroup, raidLive, raidView } from './raidfx';
+import { bridgeLive, guardLive, raidBits, raidFx, raidGroup, raidLive, raidView } from './raidfx';
+import { CANAL } from '../sim/capitalmap';
 import { buildParade, paradeGroup, updateParade } from './parade';
 import { EDGE_COLOR, splitLost } from './edge';
 import type { EdgeHit } from '../sim/rules';
@@ -200,6 +201,7 @@ const SLIDE_MIN = 0.3; // 한 프레임에 이보다 멀리 옮겨졌으면 걸�
 const tex = {} as Record<Theme, { floor: THREE.Texture; wall: THREE.Texture }>; // 테마별 바닥·벽 질감
 let floorTex: THREE.Texture;
 let wallTex: THREE.Texture;
+let canalBridge: THREE.Object3D[] = []; // 왕도 운하 다리 판자(끊기면 감춘다)
 let plankTex: THREE.Texture; // 나루·다리 판자(plank.png, 4칸). 물·여울은 water.ts의 물면
 const FLOOR_VARIANTS = 8; // floor.png 가로 칸 수
 let cutaway = (_hx: number, _hz: number) => {}; // 현재 층의 앞쪽 벽 낮추기
@@ -296,6 +298,7 @@ export function draw(world: World, dt: number) {
   const hero = world.entities[0];
   time += dt;
   tickWater(time, world);
+  if (canalBridge.length) for (const b of canalBridge) b.visible = world.grid.blocked[CANAL.bridge[0] * world.grid.w + CANAL.x] !== 2;
   tickAbyss(time, world);
   tickTempleArt(time, world);
   tickWarpArt(time, dt, world);
@@ -431,6 +434,7 @@ export function draw(world: World, dt: number) {
   raidLive(world, frozen ? 0 : dt, smith ? sprites[smith.id] : null); // 3막 레이드 보스 실전(sim을 따라 그린다)
   const guard = world.entities.find((e) => e.skin === 'raid_guard');
   guardLive(world, frozen ? 0 : dt, guard ? sprites[guard.id] : null); // 근위대장
+  bridgeLive(world, frozen ? 0 : dt); // 운하 다리가 무너진다 · 길가의 검은 자국과 버려진 짐
   raidBits(frozen ? 0 : dt);
   updateParade(world, frozen ? 0 : dt); // 3막 퍼레이드: 가마·악기·꽃잎
   syncChests(world);
@@ -573,15 +577,19 @@ function buildMap(world: World, theme: Theme) {
   if (abyss) mapGroup.add(abyss);
   const water = buildWater(world);
   if (water) mapGroup.add(water);
-  for (let v = 0; v < 4 && planks.length; v++) {
-    const boards = planks.filter(([x, z]) => floorVariant(x, z) % 4 === v);
-    if (boards.length) {
+  // 왕도 운하 다리 판자는 따로 묶는다: 다리를 끊으면(sim/flight.ts — 다리 칸이 물이 된다) 감춘다
+  const canal = (x: number) => theme === 'capital' && x >= CANAL.x && x < CANAL.x + CANAL.w;
+  canalBridge = [];
+  for (let v = 0; v < 4 && planks.length; v++)
+    for (const own of [false, true]) {
+      const boards = planks.filter(([x, z]) => floorVariant(x, z) % 4 === v && canal(x) === own);
+      if (!boards.length) continue;
       const mesh = new THREE.InstancedMesh(floorGeo.clone(), stone(plankTex, v, 4), boards.length);
       boards.forEach(([x, z], k) => mesh.setMatrixAt(k, m.makeTranslation(x + 0.5, 0.02, z + 0.5)));
       mesh.receiveShadow = true;
       mapGroup.add(mesh);
+      if (own) canalBridge.push(mesh);
     }
-  }
   floorGeo.dispose();
   // 보이는 면은 +x·+z(카메라 쪽)와 윗면뿐. 안 보이는 면은 같은 재질을 쓴다
   // wall.png = 변형마다 [+x 면, +z 면] 32px씩. 변형별로 InstancedMesh 하나(칸마다 해시로 고름)

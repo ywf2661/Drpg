@@ -2,7 +2,8 @@
 import { expect, test } from 'vitest';
 import { createWorld, step } from './world';
 import { BRIDGE_SQUARE, CANAL, CX, generateCapital } from './capitalmap';
-import { FLIGHT, flightCine, flightSpots, restoreFlight, startFlight } from './flight';
+import { bridgeCells, FLIGHT, flightCine, flightSpots, restoreChase, restoreFlight, startFlight } from './flight';
+import { makeUnique } from './core';
 import { SIEGE } from './siege';
 import { spawnNear } from './gimmicks';
 
@@ -122,4 +123,48 @@ test('변한 근위대장이 다리를 넘어 행렬 쪽 땅에 닿으면 실패
   expect(Math.hypot(boss.x - FLIGHT.guard[0], boss.z - FLIGHT.guard[1])).toBeLessThan(0.5);
   expect(hero.hp).toBe(hero.maxHp);
   expect(hero.x).toBeGreaterThan(CANAL.x + CANAL.w);
+});
+
+// 근위대장을 쓰러뜨린 뒤(fallen): 주인공이 다리 머리에서 다리에 오른다
+const fallen = (wings: boolean) => {
+  const c = capital();
+  if (wings) c.w.mods.armor = makeUnique(c.w, 'flowWings', 0, 0, 4).affixes!;
+  Object.assign(c.f, { phase: 'fallen', t: 5, d: 1e3 });
+  Object.assign(c.hero, { x: CANAL.x + CANAL.w + 0.6, z: 21.5 });
+  c.w.items.push({ id: 999, x: CANAL.x + CANAL.w + 3, z: 19, kind: 'weapon', tier: 4 }); // 근위대장이 떨군 전리품
+  step(c.w, []);
+  expect(c.f.phase).toBe('fallen');
+  Object.assign(c.hero, { x: CANAL.x + CANAL.w - 0.3 }); // 다리에 오른다
+  step(c.w, []);
+  expect(c.f.phase).toBe('cut');
+  expect(flightCine(c.f)).toBe(true);
+  for (let i = 0; i < 60 * 10 && c.f.phase === 'cut'; i++) step(c.w, []);
+  return c;
+};
+for (const wings of [false, true])
+  test(`다리 끊기(${wings ? '날개: 한가운데서 끊고 활강' : '날개 없음: 건너편 끝에서 끊는다'}): 다리는 물이 되고, 주인공은 건너편, 전리품도 건너편, 뒤따라온 떼는 끊긴 다리 앞에서 멈춘다`, () => {
+    const { w, hero, f } = fallen(wings);
+    expect(f.phase).toBe('chase');
+    expect(bridgeCells(w).every((i) => w.grid.blocked[i] === 2)).toBe(true);
+    expect(hero.x).toBeLessThan(CANAL.x);
+    expect(w.items.find((it) => it.id === 999)!.x).toBeLessThan(CANAL.x);
+    const pack = w.entities.filter((e) => e.kind !== 'hero' && e.state !== 'dead');
+    expect(pack.length).toBe(FLIGHT.pack);
+    run(w, 15);
+    for (const e of pack) expect(e.x).toBeGreaterThan(CANAL.x + CANAL.w - 0.5); // 건너오지 못한다
+  });
+
+test('다리를 다 건넌 행렬은 국왕과 몇 사람만 남고, 따라잡으면 rejoin. 다시 온 판은 다리가 끊긴 채', () => {
+  const { w, hero, f } = fallen(false);
+  const shown = flightSpots(w).filter((p) => p.shown);
+  expect(shown.length).toBe(FLIGHT.survivors.length);
+  const king = flightSpots(w)[0];
+  expect(king.shown).toBe(true);
+  Object.assign(hero, { x: king.x + FLIGHT.meet - 0.5, z: king.z });
+  step(w, []);
+  expect(f.phase).toBe('rejoin');
+  const again = createWorld(7, generateCapital());
+  restoreChase(again, false);
+  expect(again.flight!.phase).toBe('chase');
+  expect(bridgeCells(again).every((i) => again.grid.blocked[i] === 2)).toBe(true);
 });
