@@ -73,7 +73,7 @@ import palanquinUrl from '../assets/sprites/palanquin.png';
 import { walkable } from '../sim/path';
 import { resetWard, syncWard, updateWard, wardFx } from './ward';
 import { cardGeometry, dirIndex, frameAt, loadSheet, type Clip, type SheetInfo } from './sprites';
-import { BUILDINGS, BUILDING_SIZE } from '../sim/capitalmap';
+import { BUILDINGS, BUILDING_SIZE, CX } from '../sim/capitalmap';
 import { bandSpots, bearerSpots, litterSpot } from './parade';
 import { inReach } from '../sim/parade';
 // 3막 왕도 건물(tools/capital.py): 건물마다 시트 하나, 동작 d0~d3 = 그림 방향
@@ -160,7 +160,7 @@ const BACK_ROWS: [number, number, number][] = [ // x, z, 바라보는 방향(+z 
   ...Array.from({ length: 14 }, (_, i): [number, number, number] => [9.5 + i + 0.5, 17.6, 1]),
   ...Array.from({ length: 15 }, (_, i): [number, number, number] => [9 + i + 0.5, 24.5, -1]),
   ...[26, 27, 28, 29, 30, 37, 38, 39, 40].map((x): [number, number, number] => [x + 0.5, 16.4, 1]),
-];
+].map(([x, z, f]): [number, number, number] => [x + CX, z, f]);
 function paradeOf(world: World): typeof parade {
   if (world.land !== 'capital' || !world.siege?.festive) return { world: null, cards: [] };
   const out: ParadeCard[] = [];
@@ -206,8 +206,8 @@ function updateParadeCards() {
 // 웨이브 시작 피신: 광장·큰길 곳곳에서 성당 문으로 뛰어들어 사라진다(siege.flee초 동안). 자리, 늦게 출발하는 초
 let refugees: { c: Card; from: [number, number]; delay: number }[] = [];
 let refugeeWorld: World | null = null;
-const REFUGE_FROM: [number, number][] = [[26, 29], [28.5, 30.5], [31, 28], [37, 29.5], [39.5, 30.5], [41.5, 27], [20, 20.5], [22.5, 22.5], [24.5, 19.5], [44, 20.6], [46, 22], [36, 26], [29, 22.5], [41, 18], [27, 17.5], [17, 21.5]];
-const REFUGE_DOOR: [number, number] = [33.5, 14.6];
+const REFUGE_FROM: [number, number][] = [[26, 29], [28.5, 30.5], [31, 28], [37, 29.5], [39.5, 30.5], [41.5, 27], [20, 20.5], [22.5, 22.5], [24.5, 19.5], [44, 20.6], [46, 22], [36, 26], [29, 22.5], [41, 18], [27, 17.5], [17, 21.5]].map(([x, z]): [number, number] => [x + CX, z]);
+const REFUGE_DOOR: [number, number] = [CX + 33.5, 14.6];
 function refugeesOf(world: World) {
   refugeeWorld = world.land === 'capital' && world.siege ? world : null;
   if (!refugeeWorld) return [];

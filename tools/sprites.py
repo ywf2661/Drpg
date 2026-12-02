@@ -145,7 +145,13 @@ LEGEND_LAYERS = {
     'hero_main_hunter': ('hero', 'longsword', ('hunter', 'blade')),
     'wizard_main_hunter': ('wizard', 'greatstaff@base', ('hunter', 'skull')),
     'ranger_main_hunter': ('ranger', 'longbow', ('hunter', 'bow')),
-    'necromancer_main_hunter': ('necromancer', 'rod@base', ('hunter', 'fang')),  # 원정대 깃발창(2막): FLARE엔 창이 없어 장대 끝에 창날·깃발을 덧그린다  # 우두머리의 화약 망치(2막): 양손 망치 + 잉걸불 빛
+    'necromancer_main_hunter': ('necromancer', 'rod@base', ('hunter', 'fang')),
+    # 대장간 진열대(3막): 네 무기를 쇳물 빛으로 — 롱소드, 깃발 없는 창, 양날 도끼, 짧은 대장장이 망치
+    'hero_main_rack_sword': ('hero', 'longsword', ('lava', None)),
+    'hero_main_rack_spear': ('hero', 'staff', ('lava', 'spear'), 1.2),
+    'hero_main_rack_axe': ('hero', 'battle_axe', ('lava', None)),
+    'hero_main_rack_hammer': ('hero', 'smith_hammer', ('lava', None)),
+    'ranger_main_wall': ('ranger', 'shortbow@steel', ('crossbow', None)),  # 성벽 사수의 석궁(3막): FLARE엔 석궁이 없어 강철 짧은 활에 개머리를 덧그린다  # 원정대 깃발창(2막): FLARE엔 창이 없어 장대 끝에 창날·깃발을 덧그린다  # 우두머리의 화약 망치(2막): 양손 망치 + 잉걸불 빛
 }
 # 엘리멘탈 스태프 색(시안 staffs.py): 보석 색조(0~255)·밝기 배율, 자루 회색 섞기·RGB 배율. base = 색은 원본, 보석 표식만
 STAFF_TINTS = {'base': None, 'fire': (8, 1.15, 0.2, (1.1, 0.75, 0.6)), 'frost': (133, 1.2, 0.5, (0.85, 1.0, 1.25)),
@@ -275,7 +281,15 @@ def witch_tint(im, name):
     return rgb
 
 
-RECOLOR = {'necro': necro_tint, 'witch': witch_tint, 'storm': storm_tint, 'holy': holy_tint, **{k: (lambda im, _, k=k: staff_tint(im, k)) for k in STAFF_TINTS}}
+def steel_tint(im, _):
+    """성벽 사수의 석궁: 밝기만 남겨 차가운 강철빛"""
+    l = ImageOps.grayscale(im.convert('RGB'))
+    rgb = Image.merge('RGB', [l.point(lambda p, lo=lo, hi=hi: round(lo + (hi - lo) * p / 255)) for lo, hi in zip((30, 34, 42), (200, 214, 232))])
+    rgb.putalpha(im.getchannel('A'))
+    return rgb
+
+
+RECOLOR = {'necro': necro_tint, 'witch': witch_tint, 'storm': storm_tint, 'holy': holy_tint, 'steel': steel_tint,**{k: (lambda im, _, k=k: staff_tint(im, k)) for k in STAFF_TINTS}}
 
 
 class Sheet:
@@ -464,6 +478,8 @@ def spearhead(c, color):
     d.polygon(blade, fill=(70, 74, 86, 255))
     d.polygon([blade[0], blade[1], blade[2], (tx + ux * L * 0.35, ty + uy * L * 0.35)], fill=(200, 208, 222, 255))  # 한쪽 날은 밝게
     d.line([(tx - nx * 6, ty - ny * 6), (tx + nx * 6, ty + ny * 6)], fill=(150, 120, 60, 255), width=4)  # 날밑
+    if color is None:  # 깃발 없는 창(대장간 진열대)
+        return c
     # 깃발: 끝에서 장대를 따라 조금 내려온 곳에 매달려 화면 아래쪽으로 늘어진다
     fx0, fy0 = tx - ux * 10, ty - uy * 10
     fx1, fy1 = tx - ux * 34, ty - uy * 34
@@ -471,6 +487,50 @@ def spearhead(c, color):
     cloth = [(fx0, fy0), (fx1, fy1), (fx1 + 4, fy1 + drop), (fx0 + 8, fy0 + drop * 0.8)]
     d.polygon(cloth, fill=tuple(round(v * 0.75) for v in color) + (255,))
     d.line([(fx0 + 2, fy0 + drop * 0.35), (fx1 + 2, fy1 + drop * 0.4)], fill=(222, 180, 70, 255), width=4)
+    return c
+
+
+LAVA = [(16, 6, 4), (58, 16, 8), (130, 34, 10), (240, 104, 26), (255, 214, 110)]  # 대장간 진열대: 밝기 → 식어 가는 쇳물(어두운 곳은 검붉게, 밝은 곳은 주황·노랑)
+LAVA_GLOW = (255, 96, 24)
+
+
+def lava(c):
+    l = ImageOps.grayscale(c.convert('RGB')).point(lambda p: min(255, round(p * 1.25)))
+    lut = [ramp(LAVA, p / 255) for p in range(256)]
+    rgb = Image.merge('RGB', [l.point([lut[p][k] for p in range(256)]) for k in range(3)])
+    rgb.putalpha(c.getchannel('A'))
+    return glow_band(rgb, c.getchannel('A').point(lambda p: 255 if p > 60 else 0), LAVA_GLOW)
+
+
+CROSS = {'stock': 30, 'min': 10}  # 석궁 개머리 길이·이보다 활이 가슴에 가까우면 개머리 방향을 활 축의 수직으로(원본 px)
+
+
+def crossbow(c):
+    """성벽 사수의 석궁: 강철 활(활채) 가운데에서 가슴 쪽으로 나무 개머리 + 쇠 테, 앞에 발걸이 고리"""
+    a = c.getchannel('A')
+    pts = [(x, y) for y in range(0, c.height, 2) for x in range(0, c.width, 2) if a.getpixel((x, y)) > 60]
+    if len(pts) < 2:
+        return c
+    p0 = min(pts, key=lambda p: (p[0] - TORSO[0]) ** 2 + (p[1] - TORSO[1]) ** 2)
+    p1 = max(pts, key=lambda p: (p[0] - p0[0]) ** 2 + (p[1] - p0[1]) ** 2)
+    p2 = max(pts, key=lambda p: (p[0] - p1[0]) ** 2 + (p[1] - p1[1]) ** 2)  # 활채 양 끝
+    gx, gy = (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2
+    dx, dy = TORSO[0] - gx, TORSO[1] - gy
+    if math.hypot(dx, dy) < CROSS['min']:
+        dx, dy = -(p2[1] - p1[1]), p2[0] - p1[0]
+    ln = math.hypot(dx, dy) or 1
+    ux, uy = dx / ln, dy / ln
+    L = CROSS['stock']
+    ex, ey = gx + ux * L, gy + uy * L
+    d = ImageDraw.Draw(c)
+    d.line([(gx - ux * 6, gy - uy * 6), (ex, ey)], fill=(58, 36, 22, 255), width=7)  # 개머리(어두운 나무)
+    d.line([(gx, gy), (ex - ux * 4, ey - uy * 4)], fill=(120, 80, 46, 255), width=3)  # 나뭇결 밝은 줄
+    for k in (0.15, 0.55, 0.95):  # 쇠 테
+        x, y = gx + ux * L * k, gy + uy * L * k
+        d.line([(x - uy * 4, y + ux * 4), (x + uy * 4, y - ux * 4)], fill=(170, 184, 204, 255), width=3)
+    sx, sy = gx - ux * 9, gy - uy * 9  # 발걸이 고리
+    d.ellipse((sx - 4, sy - 4, sx + 4, sy + 4), outline=(150, 164, 186, 255), width=2)
+    d.line([p1, p2], fill=(210, 220, 236, 255), width=1)  # 시위는 활채 끝을 곧게 잇는다
     return c
 
 
@@ -593,8 +653,13 @@ def legend_frames(cls, src, fx, grow=1):
                     base.draw(c, s, i, d)
                     if grow != 1:
                         c = stretch(c, grow)
-                    if kind in ('spear', 'hunter'):
-                        c = spearhead(c, color) if kind == 'spear' else hunter_weapon(c, color)
+                    if kind in ('spear', 'hunter', 'lava', 'crossbow'):
+                        if kind == 'lava':
+                            c = lava(spearhead(c, None) if color == 'spear' else c)
+                        elif kind == 'crossbow':
+                            c = crossbow(c)
+                        else:
+                            c = spearhead(c, color) if kind == 'spear' else hunter_weapon(c, color)
                         bb = c.getbbox() or (FOOT[0], FOOT[1], FOOT[0] + 1, FOOT[1] + 1)
                         frames[(anim, d, i)] = (c.crop(bb), bb[:2])
                         continue

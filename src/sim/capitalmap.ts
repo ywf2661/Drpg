@@ -1,22 +1,32 @@
 // 3막 왕도의 맵(설계: docs/superpowers/specs/2026-11-30-act3-capital-design.md 3절). 늘 같은 모양. three.js·Math.random 금지.
-// 서쪽 성문 다리(해자) → 큰길 → 성당 광장(지킬 곳). 감염자는 골목 셋(북·동·남)의 'Σ'에서 몰려와 성당 문 'Π'로 간다.
-// 'Φ' 봉화(누르면 다음 웨이브), 'x' 원정대 천막으로 돌아가는 출구.
-// ponytail: 대장간 거리·병영 마당·성(왕좌의 방)은 그 웨이브를 만들 때 늘린다
+// 서쪽 성문 다리(해자) → 성문 앞 광장(국왕전) → 운하와 다리(다리 앞 웨이브 3·근위대장) → 다리 앞 광장 → 큰길 → 성당 광장.
+// 도망은 이 길을 거꾸로 간다(설계: 2026-12-01-act3-flight-design.md 1·3절). 감염자는 골목 셋(북·동·남)의 'Σ'에서 나온다. 'Π' 성당 문, 'Φ' 봉화, 'Θ' 물통, 'x' 원정대 천막으로 돌아가는 출구.
+// CX = 성문 앞 광장·운하·다리 앞 광장을 끼우며 큰길부터 동쪽을 민 칸 수. 큰길·성당 광장 쪽 좌표는 모두 CX + (예전 x)로 적는다
 import { walkDistances, OPEN } from './dungeon';
 
-export const CAPITAL = { w: 56, h: 44 };
+export const CX = 34;
+export const CAPITAL = { w: 56 + CX, h: 44 };
+export const GATE_SQUARE = { x: 8, z: 12, w: 15, h: 19 }; // 성문 앞 광장(국왕이 변하는 곳)
+export const CANAL = { x: 23, w: 4, bridge: [20, 23] as [number, number] }; // 운하(물)와 다리(z 범위, 끝 제외)
+export const BRIDGE_SQUARE = { x: 27, z: 13, w: 14, h: 17 }; // 다리 앞 광장(웨이브 3·근위대장)
 // 건물 그림(tools/capital.py, 칸 수 n×n — 그 SIZE와 같아야 한다). 맵에서는 그 칸들이 'n'(막고 그림 없음), 렌더가 가운데에 카드를 세운다
 export const BUILDING_SIZE = { church: 11, smith: 6, barracks: 7, house1: 5, house2: 5, house3: 5, tall: 5, manor: 6, shed: 3 } as const;
 export type Building = { kind: keyof typeof BUILDING_SIZE; x: number; z: number; dir: number }; // x·z = 왼쪽 위 칸, dir = 그림 방향 0~3
-export const BUILDINGS: Building[] = [
+const OLD: Building[] = [
   { kind: 'church', x: 28, z: 3, dir: 0 },
   { kind: 'house1', x: 9, z: 4, dir: 0 }, { kind: 'tall', x: 16, z: 4, dir: 1 }, { kind: 'manor', x: 9, z: 11, dir: 2 }, { kind: 'house2', x: 17, z: 12, dir: 3 },
   { kind: 'house3', x: 9, z: 25, dir: 1 }, { kind: 'shed', x: 16, z: 25, dir: 0 }, { kind: 'house1', x: 19, z: 25, dir: 2 }, { kind: 'smith', x: 9, z: 33, dir: 0 }, { kind: 'tall', x: 17, z: 33, dir: 3 },
   { kind: 'barracks', x: 46, z: 4, dir: 0 }, { kind: 'house2', x: 47, z: 12, dir: 1 }, { kind: 'manor', x: 46, z: 25, dir: 0 }, { kind: 'house3', x: 47, z: 33, dir: 3 },
   { kind: 'tall', x: 25, z: 34, dir: 2 }, { kind: 'house1', x: 37, z: 34, dir: 1 },
 ];
+export const BUILDINGS: Building[] = [
+  ...OLD.map((b) => ({ ...b, x: b.x + CX })),
+  // 성문 앞 광장 둘레, 다리 앞 광장 둘레
+  { kind: 'house2', x: 8, z: 4, dir: 1 }, { kind: 'manor', x: 15, z: 3, dir: 0 }, { kind: 'house3', x: 8, z: 34, dir: 2 }, { kind: 'tall', x: 15, z: 34, dir: 3 },
+  { kind: 'house1', x: 28, z: 5, dir: 3 }, { kind: 'shed', x: 35, z: 7, dir: 1 }, { kind: 'tall', x: 28, z: 33, dir: 0 }, { kind: 'house2', x: 34, z: 34, dir: 2 },
+];
 
-export const TUBS = [[26, 24], [33, 24], [40, 24], [27, 28], [33, 28], [39, 28]];
+export const TUBS = [[26, 24], [33, 24], [40, 24], [27, 28], [33, 28], [39, 28]].map(([x, z]) => [x + CX, z]);
 
 export function generateCapital(): string[] {
   const { w: W, h: H } = CAPITAL;
@@ -27,17 +37,20 @@ export function generateCapital(): string[] {
   fill(5, 2, 2, H - 4, 'u'); // 해자
   fill(0, 20, 5, 3, '='); // 성문 밖 길
   fill(0, 20, 1, 3, 'x');
-  fill(5, 20, 2, 3, '_'); // 다리
-  fill(7, 20, 18, 3, '='); // 큰길
-  fill(24, 14, 19, 18, '='); // 성당 광장
+  fill(5, 20, 2, 3, '_'); // 성문 다리
+  fill(7, 20, W - 9, 3, '='); // 큰길(성문에서 동쪽 골목 끝까지)
+  fill(GATE_SQUARE.x, GATE_SQUARE.z, GATE_SQUARE.w, GATE_SQUARE.h, '='); // 성문 앞 광장
+  fill(BRIDGE_SQUARE.x, BRIDGE_SQUARE.z, BRIDGE_SQUARE.w, BRIDGE_SQUARE.h, '='); // 다리 앞 광장
+  fill(CANAL.x, 2, CANAL.w, H - 4, 'u'); // 운하
+  fill(CANAL.x, CANAL.bridge[0], CANAL.w, CANAL.bridge[1] - CANAL.bridge[0], '_'); // 운하 다리(유일하게 건너는 곳)
+  fill(CX + 24, 14, 19, 18, '='); // 성당 광장
   for (const b of BUILDINGS) fill(b.x, b.z, BUILDING_SIZE[b.kind], BUILDING_SIZE[b.kind], 'n');
-  fill(32, 14, 3, 1, 'Π'); // 성당 문(성당 그림 바로 앞)
-  fill(41, 2, 3, 12, '='); // 북쪽 골목
-  fill(43, 20, 11, 3, '='); // 동쪽 골목
-  fill(32, 32, 3, 10, '='); // 남쪽 골목
-  for (const [x, z] of [[42, 3], [52, 21], [33, 40]]) cells[z][x] = 'Σ';
-  for (const [x, z] of [[25, 16], [41, 16], [25, 30], [41, 30]]) cells[z][x] = 'B';
-  cells[25][29] = 'Φ';
+  fill(CX + 32, 14, 3, 1, 'Π'); // 성당 문(성당 그림 바로 앞)
+  fill(CX + 41, 2, 3, 12, '='); // 북쪽 골목
+  fill(CX + 32, 32, 3, 10, '='); // 남쪽 골목
+  for (const [x, z] of [[42, 3], [52, 21], [33, 40]]) cells[z][x + CX] = 'Σ';
+  for (const [x, z] of [[25, 16], [41, 16], [25, 30], [41, 30], [-26, 13], [-12, 13], [-26, 29], [-12, 29]]) cells[z][x + CX] = 'B'; // 성당 광장·성문 앞 광장 네 귀퉁이 화로
+  cells[25][CX + 29] = 'Φ';
   for (const [x, z] of TUBS) cells[z][x] = 'Θ'; // 대장장이 담금질 물통(blacksmith.ts)
   cells[21][9] = 'H';
   const d = walkDistances(cells, 9, 21);

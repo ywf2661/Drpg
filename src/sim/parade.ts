@@ -5,13 +5,14 @@
 import { dropGold } from './core';
 import { spawnNear } from './gimmicks';
 import type { Cell } from './path';
+import { CX } from './capitalmap';
 import { DT, type Chest, type World } from './rules';
 
-export const PARADE = { gold: [8, 14], king: [33, 16] as Cell, guard: [35, 16] as Cell };
-// 가마: 성문 다리에서 큰길을 따라 국왕 앞 광장까지 곧장(꺾지 않고) 정해진 속도로 간다. 타는 동안 주인공은 가마 자리에 묶이고,
+export const PARADE = { gold: [8, 14], king: [CX + 33, 16] as Cell, guard: [CX + 35, 16] as Cell };
+// 가마: 성문 다리에서 성문 앞 광장·운하 다리·큰길을 지나 국왕 앞 광장까지 곧장(꺾지 않고) 정해진 속도로 간다. 타는 동안 주인공은 가마 자리에 묶이고,
 // 누르면 손이 닿는(reach m 안, 아직 지나치지 않은) 앞줄 시민의 손만 잡는다 — 지나간 사람은 다시 못 잡는다.
 // 서면 주인공이 국왕 쪽(alight)으로 내린다. 수여식은 국왕에게 말을 걸어야 시작된다
-export const PALANQUIN = { path: [[7.5, 21.5], [33.5, 21.5]] as [number, number][], speed: 1.1, reach: 3.2, behind: 1, alight: [33.5, 19.6] as [number, number] };
+export const PALANQUIN = { path: [[7.5, 21.5], [CX + 33.5, 21.5]] as [number, number][], speed: 1.6, reach: 3.2, behind: 1, alight: [CX + 33.5, 19.6] as [number, number] };
 export type Ride = { d: number; x: number; z: number; dx: number; dz: number; done: boolean; wait: boolean }; // wait = 다리 건너편에서 주인공이 오르기를 기다린다 // d = 출발점에서 온 거리(m), (dx, dz) = 가는 방향
 
 // 왕도에 오면: 주인공은 성문 밖(해자 건너편)에서 걸어 들어오고, 가마는 다리 건너편에 내려앉아 기다린다(가마를 누르면 board)
@@ -73,11 +74,11 @@ export function reachHand(w: World, id: number) {
 }
 
 // 손잡는 앞줄 시민 자리(번호 = 저장의 hands 값): 큰길 북쪽·남쪽 줄(칸마다), 광장 성당 쪽 양옆. 그 뒤 구경꾼 줄은 렌더만(props.ts)
-const ROW = Array.from({ length: 15 }, (_, i) => 9 + i);
+const ROW = Array.from({ length: 15 }, (_, i) => CX + 9 + i);
 export const CROWD: Cell[] = [
   ...ROW.map((x): Cell => [x, 19]),
   ...ROW.map((x): Cell => [x, 23]),
-  ...[26, 28, 30, 36, 38, 40].map((x): Cell => [x, 17]),
+  ...[26, 28, 30, 36, 38, 40].map((x): Cell => [CX + x, 17]),
 ];
 
 // 시민·국왕·근위대장을 세운다(맵 글자가 아니라 진행에 따라 main이 부른다). held = 저장된 잡은 순서(CROWD 번호)
@@ -107,9 +108,9 @@ export const handsOf = (w: World) =>
 
 // ── 잔치(밤, act3 = 2): 광장에서 레이드 보스가 될 사람들과 이야기한다. 넷 다 나누면 자정 종 → 감염(startInfection)
 export const FEAST_HOSTS: { kind: 'blacksmith' | 'bellringer' | 'herbalist'; at: Cell }[] = [
-  { kind: 'blacksmith', at: [26, 26] },
-  { kind: 'herbalist', at: [39, 26] },
-  { kind: 'bellringer', at: [30, 15] },
+  { kind: 'blacksmith', at: [CX + 26, 26] },
+  { kind: 'herbalist', at: [CX + 39, 26] },
+  { kind: 'bellringer', at: [CX + 30, 15] },
 ];
 export const addHosts = (w: World) => FEAST_HOSTS.forEach(({ kind, at: [x, z] }) => {
   w.chests.push({ id: w.chests.length, x, z, open: false, kind });
@@ -124,7 +125,7 @@ export const INFECT = { flee: 1.2, first: 1.8, gap: 0.9, tail: 1.2, fallback: 3 
 export type Infection = { t: number; spots: Cell[]; risen: number };
 export function startInfection(w: World) {
   const held = w.chests.filter((c) => c.kind === 'citizen' && c.wave && !c.open).sort((a, b) => a.wave! - b.wave!);
-  const [dx, dz] = [33.5, 15];
+  const [dx, dz] = [CX + 33.5, 15];
   const pick = held.length ? held : w.chests.filter((c) => c.kind === 'citizen' && !c.open).sort((a, b) => Math.hypot(a.x - dx, a.z - dz) - Math.hypot(b.x - dx, b.z - dz)).slice(0, INFECT.fallback);
   w.infection = { t: 0, spots: pick.map((c): Cell => [c.x, c.z]), risen: 0 };
 }

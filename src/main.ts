@@ -35,6 +35,7 @@ import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE
 import { smithState } from './sim/blacksmith';
 import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, PALANQUIN, startInfection, startRide, talkedCount } from './sim/parade';
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
+import { CX } from './sim/capitalmap';
 import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerFall, prayerMeet, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
 
 const credits = document.querySelector<HTMLDialogElement>('#credits')!;
@@ -1002,7 +1003,7 @@ if (new URLSearchParams(location.search).has('test')) {
     for (let i = 0; i < 50 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
     [act2, act3, land, hands] = [7, ACT3_WAVE0 + 2, 'capital', []];
     enterFloor(1, carryOf(world));
-    Object.assign(world.entities[0], { x: 33.5, z: 22.5 });
+    Object.assign(world.entities[0], { x: CX + 33.5, z: 22.5 });
   });
   // 3막 레이드 보스 그림 미리보기: 누를 때마다 다음 보스(마지막 다음은 끔)
   $('#test-raid').addEventListener('click', (e) => {
@@ -1255,7 +1256,7 @@ requestAnimationFrame(function frame(now) {
   // 웨이브 1·2: 감염 연출이 끝나면 웨이브 1, 그걸 막으면 쉬지 않고 웨이브 2(대장장이). 다시 온 판이면 광장에 들어서면 그 웨이브부터. 대장장이가 나오면 카메라가 그쪽으로(bIntro)
   const sg0 = world.siege;
   const wave = act3 - ACT3_WAVE0;
-  if (sg0 && land === 'capital' && wave >= 1 && !sg0.on && sg0.cleared < wave && !cineOn() && !talking() && world.entities[0].x > 24 && startWave(world, wave, wave === 1 ? SIEGE.flee : 0)) {
+  if (sg0 && land === 'capital' && wave >= 1 && !sg0.on && sg0.cleared < wave && !cineOn() && !talking() && world.entities[0].x > CX + 24 && startWave(world, wave, wave === 1 ? SIEGE.flee : 0)) {
     if (wave === 2) hint(WAVE2_START);
     else if (!inf) hint(WAVE_START); // 감염 연출 바로 뒤면 그 한 줄(INFECTED_*)이 이미 떠 있다
   }

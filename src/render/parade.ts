@@ -3,6 +3,7 @@
 // 꽃잎은 잔치 동안(siege.festive) 흩날리고, 비명이 터지면 잿빛으로 바래 땅에 떨어진 뒤 사라진다.
 import * as THREE from 'three';
 import { PALANQUIN, type Ride } from '../sim/parade';
+import { CX } from '../sim/capitalmap';
 import { setHeroLift } from './sprites';
 import type { World } from '../sim/world';
 
@@ -10,13 +11,13 @@ export const paradeGroup = new THREE.Group();
 const BAND_ROWS = 4; // 둘씩 넷 줄(앞에서부터 북·나팔·북·나팔)
 const BAND_AHEAD = 3; // 가마 앞 첫 줄까지(m)
 const PETALS = 420;
-const PETAL_BOX = { x: [6, 44], z: [12, 29], y: 7 };
+const PETAL_BOX = { x: [CX + 6, CX + 44], z: [12, 29], y: 7 };
 const PETAL_COLORS = [0xffb7d0, 0xffffff, 0xffe27a, 0xff8fb1, 0xf6d0ff].map((c) => new THREE.Color(c));
 const ASH = new THREE.Color(0x6a6a6a);
 
 type Spot = { x: number; z: number; face: number }; // face = 바라보는 방향(atan2(dx, dz))
 // 가마가 멈춘 뒤 군악대가 서는 자리: 광장 국왕 양옆
-const BAND_REST: Spot[] = [27, 28, 29, 30, 36.5, 37.5, 38.5, 39.5].map((x) => ({ x, z: 19.6, face: 0 }));
+const BAND_REST: Spot[] = [27, 28, 29, 30, 36.5, 37.5, 38.5, 39.5].map((x) => ({ x: CX + x, z: 19.6, face: 0 }));
 
 // 군악대 여덟(i = 줄 × 2 + 왼오른): 가마 앞에서 두 줄로 걷다가, 가마가 서면 광장 양옆으로
 export function bandSpots(r: Ride | null): Spot[] {

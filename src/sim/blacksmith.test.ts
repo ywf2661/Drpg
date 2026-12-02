@@ -1,23 +1,23 @@
 // 3막 레이드 보스 대장장이(blacksmith.ts, ① 담금질): 달아오른 몸은 절반만 맞고, 모루가 물통을 깨면 식어서 두 배로 맞는다. 깨진 물통은 다시 채워진다
 import { expect, test } from 'vitest';
 import { createWorld, step } from './world';
-import { generateCapital } from './capitalmap';
+import { CX, generateCapital } from './capitalmap';
 import { spawnNear } from './gimmicks';
 import { hurt } from './core';
 import { SMITH, smithState } from './blacksmith';
 
-// 물통(33, 28) 남쪽에 대장장이, 북쪽에 주인공: 대장장이가 주인공을 노려 모루를 내려치면 물통이 띠에 걸린다
+// 물통(CX + 33, 28) 남쪽에 대장장이, 북쪽에 주인공: 대장장이가 주인공을 노려 모루를 내려치면 물통이 띠에 걸린다
 const arena = (heroZ = 27) => {
   const w = createWorld(7, generateCapital());
   w.land = 'capital';
   const hero = w.entities[0];
-  Object.assign(hero, { x: 33.5, z: heroZ, maxHp: 1e9, hp: 1e9 });
-  const boss = spawnNear(w, 'boss', 33.5, 30.3, 0.01, -1, 'raid_smith')!;
+  Object.assign(hero, { x: CX + 33.5, z: heroZ, maxHp: 1e9, hp: 1e9 });
+  const boss = spawnNear(w, 'boss', CX + 33.5, 30.3, 0.01, -1, 'raid_smith')!;
   step(w, []);
   const s = smithState(w)!;
-  Object.assign(boss, { x: 33.5, z: 30.3 });
+  Object.assign(boss, { x: CX + 33.5, z: 30.3 });
   s.rest = 0;
-  return { w, hero, boss, s, tub: w.chests.find((c) => c.kind === 'tub' && c.x === 33 && c.z === 28)! };
+  return { w, hero, boss, s, tub: w.chests.find((c) => c.kind === 'tub' && c.x === CX + 33 && c.z === 28)! };
 };
 const run = (w: ReturnType<typeof arena>['w'], sec: number) => { for (let i = 0; i < sec * 60; i++) step(w, []); };
 
