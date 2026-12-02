@@ -1501,7 +1501,7 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
   target.classList.toggle('below', !bossBar.hidden);
   const id = hovered ?? hero.target; // 마우스 오버가 없으면(모바일) 공격 중인 대상
   const m = id === null ? null : world.entities[id];
-  target.hidden = !m;
+  target.hidden = !m || m === boss; // 위 보스 체력바에 이미 나온다 — 두 줄로 겹쳐 보이지 않게
   if (m) {
     const k = m.eliteKind && ELITE_KINDS[m.eliteKind];
     targetName.textContent = (k ? `${k.name} ` : m.elite ? '정예 ' : '') + monsterName(m);

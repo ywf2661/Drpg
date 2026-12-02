@@ -1,5 +1,5 @@
 // 3막 레이드 보스 「근위대장」(설계: docs/superpowers/specs/2026-12-01-act3-flight-design.md 3절, 무대 기믹 ① 운하로 돌진 — https://claude.ai/artifact/7jskiJwNMtpajcfcGQtbLN). three.js·Math.random 금지.
-// 운하 다리 앞에서 웨이브 3을 함께 막던 근위대장이 그 자리에서 변한다(flight.ts). 사람 크기 판금 기사, 그림은 render/raidfx.ts guardLive(시트 raid_guard — 주인공 기사 레이어에 남색 겉옷·방패, tools/guard_knight.py).
+// 운하 다리 앞에서 웨이브 3을 함께 막던 근위대장이 그 자리에서 변한다(flight.ts). 사람 크기 판금 기사, 그림은 render/raidfx.ts guardLive(시트 raid_guard — 주인공 기사 레이어를 검게 썩힌 판금·핏빛 이음매·도끼, 사람일 땐 npc_guard 남색 겉옷. tools/guard_knight.py).
 // 단순한 보스 + 무대 기믹: 기술은 둘(칼 휘두르기 — 부채꼴, 방패 돌진 — 긴 화살 예고 뒤 일직선). 방패에 막혀 피해는 늘 절반(GUARD.shield).
 // 돌진하다 운하(막힘 2 = 물)에 들어가면 물에 빠진다 → splash초 물보라 → 들어간 바로 앞 물가(땅)에 기어 나와 엎어진다 → prone초 동안 두 배로 맞는다 → 일어난다.
 // 광산 감독관처럼 허공 쪽에 매달리지 않는다(사용자 2026-12-02: 매달린 모습이 어색하고 팔 짧은 직업은 닿기 애매했다) — 엎어지는 자리는 땅 위, 방금 주인공이 비켜선 곳 곁이다.

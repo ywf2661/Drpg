@@ -70,8 +70,8 @@ import bandInfo from '../assets/sprites/citizen_bandsman.json';
 import bandUrl from '../assets/sprites/citizen_bandsman.png';
 import kingInfo from '../assets/sprites/npc_king.json';
 import kingUrl from '../assets/sprites/npc_king.png';
-import guardInfo from '../assets/sprites/raid_guard.json';
-import guardUrl from '../assets/sprites/raid_guard.png';
+import guardInfo from '../assets/sprites/npc_guard.json';
+import guardUrl from '../assets/sprites/npc_guard.png';
 import palanquinInfo from '../assets/sprites/palanquin.json';
 import palanquinUrl from '../assets/sprites/palanquin.png';
 import { walkable } from '../sim/path';
@@ -1233,7 +1233,7 @@ export function buildProps(world: World): THREE.Group {
   refugees = refugeesOf(world);
   cards.push(...refugees.map((r) => r.c));
   runaways = world.land === 'capital' ? Array.from({ length: FLIGHT.people }, (_, i) => {
-    const c = card(i === 0 ? kingSheet : i === 1 ? guardSheet : runners[(i * 3) % runners.length], 'move', 0, 0, false); // 국왕(tools/boss3d/royal_king.js), 근위대장은 레이드 보스와 같은 그림(판금·방패·장검)
+    const c = card(i === 0 ? kingSheet : i === 1 ? guardSheet : runners[(i * 3) % runners.length], 'move', 0, 0, false); // 국왕(tools/boss3d/royal_king.js), 근위대장은 사람일 때 그림(npc_guard — 남색 겉옷·방패·장검)
     if (i > 1) c.tint = FEAST_CLOTHES[i % FEAST_CLOTHES.length];
     c.mesh.visible = false;
     return c;

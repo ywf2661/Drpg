@@ -637,7 +637,7 @@ export function raidBits(dt: number) {
 }
 
 // ======================= 근위대장(sim/guardcap.ts) =======================
-// 단계마다 시트(raid_guard·raid_guard_skill)·동작을 고르고, 돌진 화살 예고·칼 부채꼴 예고, 물보라, 기어 나올 물가의 금빛 고리를 그린다.
+// 단계마다 동작을 고르고, 돌진 화살 예고·칼 부채꼴 예고, 물보라, 기어 나올 물가의 금빛 고리를 그린다.
 // 물보라 속(splash)에선 판자를 감춘다 — 서 있는 그림을 물에 묻지 않는다(사용자 2026-12-02)
 // 그림은 주인공 기사 레이어를 겹친 시트(tools/guard_knight.py — 사용자 2026-12-02: 도형 3D 근위대장은 움직임이 어색했다). 기사 동작만 있으니
 // 돌진 = 빠른 걷기, 물가에 엎어짐 = 쓰러짐(마지막 칸에 멈춤), 일어남 = 쓰러짐을 거꾸로, 칼 휘두르기 = 베기(겨누는 동안 첫 칸)
@@ -680,6 +680,7 @@ export function guardLive(world: World, dt: number, sp: Sprite | null) {
     else if (phase === 'walk') show(sp, main, 'move', loop('move'), e.facing);
     else show(sp, main, 'stance', loop('stance'), e.facing);
   }
+  if (!dead && phase !== 'splash' && phase !== 'prone' && Math.floor((L.clock - dt) * 8) !== Math.floor(L.clock * 8)) burst(e.x, 1.1, e.z, 2, 0.6, [0xff3018, 0xb01818, 0xff7a30], -1.5, 0.4); // 역병: 갑옷 틈에서 핏빛 불티가 피어오른다
   if (phase === 'prone') sp.mat.color.lerp(COLD, 0.35 + 0.15 * Math.sin(L.clock * 6)); // 젖은 갑옷: 푸르스름하게 숨을 몰아쉰다
   if (phase === 'prone' && Math.floor((L.clock - dt) * 6) !== Math.floor(L.clock * 6)) burst(e.x, 0.5, e.z, 2, 0.6, [0xbfe2ff, 0xe8f4ff], 6, 0.4); // 갑옷에서 물이 떨어진다
   for (; L.seen < s.events.length; L.seen++) {
