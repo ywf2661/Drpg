@@ -7,7 +7,8 @@
 // 변한 근위대장이 다리를 넘어 건너편 땅(행렬 쪽)에 닿으면 실패(breach): 레터박스로 행렬에 뛰어드는 장면 → 다리 앞에서 처음부터 다시(사용자 2026-12-02 — 야영지로 보내지 않고 금화도 잃지 않는다).
 // 쓰러뜨린 뒤(fallen) 주인공이 다리에 오르면 다리 끊기(cut, 레터박스): 날개(flowWings)가 있으면 다리 한가운데서 내리치고 무너지는 다리에서 활강해 건너고,
 // 없으면 건너편 끝까지 건너가 돌아서서 밧줄·기둥을 끊는다. 다리 칸은 물(막힘 2)이 되고, 뒤따라오던 감염자 떼는 끊긴 다리 앞에서 멈춘다 → 쫓아가기(chase).
-// 행렬은 다리를 다 건넌 뒤(주인공이 다리 앞을 지키는 동안, 보이지 않는 곳에서) 국왕과 몇 사람만 남는다(설계서 4절 — 실력으로 늘거나 줄지 않는다). 길가엔 검은 자국과 버려진 짐.
+// 행렬은 다리를 건너 성문 앞 광장에서 근위대장 싸움을 지켜본다. 근위대장이 쓰러지면 곧 성문 밖으로 떠나, 다리를 끊을 땐 이미 없다 — 길가엔 검은 자국과 버려진 짐만(사용자 2026-12-02).
+// 성문 밖 들판에서 따라잡으면 국왕과 몇 사람만 남았다(설계서 4절 — 줄어든 까닭은 보여 주지 않고, 실력으로 늘거나 줄지 않는다).
 // 남은 행렬은 성문 밖으로 빠져나가고(쫓아가기가 시작되면 성문 앞 광장에서 걸어 나간다), 주인공은 성문 밖 들판(outskirts)에서 따라잡는다(사용자 2026-12-02).
 // 들판에선 행렬이 길을 따라 지친 걸음으로 서쪽으로 가다 멈춰 선다. 국왕에게 다가가면 따라잡았다(rejoin) → 국왕 조각.
 import { BRIDGE_SQUARE, CANAL, CX, OUTSKIRTS, roadAt } from './capitalmap';
@@ -34,14 +35,14 @@ export const FLIGHT = {
   cut: { wings: [CANAL.x + CANAL.w / 2, 21.5] as [number, number], rope: [CANAL.x - 1.2, 21.5] as [number, number], walk: 4, pause: 0.5, after: 2.5 },
   pack: 6, // 다리를 끊으러 갈 때 다리 앞 광장 동쪽에서 밀려오는 감염자: 연출 동안 다리 머리까지 달려와(rush m/s) 끊긴 다리 앞에서 멈춘다
   packRun: 3.5,
-  survivors: [0, 3, 6, 8], // 다리를 다 건넌 뒤 남는 사람(0 = 국왕)
+  survivors: [0, 3, 6, 8], // 성문 밖 들판에 남은 사람(0 = 국왕 — 사용자 2026-12-02: 들판에선 서너 명)
   marks: [[21, 20.6], [19.2, 22.3], [17.4, 21], [15.1, 22.6], [13.6, 20.4], [12.2, 21.9]] as [number, number][], // 사라진 사람 자리: 검은 자국과 버려진 짐
   meet: 5, // 국왕에게 이만큼 다가가면 따라잡았다(m)
   field: { from: OUTSKIRTS.w - 30, to: 18, speed: 1.1 }, // 성문 밖 들판: 국왕이 길 위 x = from에서 to까지 지친 걸음(m/s)으로 간다
-  people: 10, // 국왕·근위대장 + 시민 여덟
+  people: 13, // 국왕·근위대장 + 시민 열하나(사용자 2026-12-02: 근위대장과 싸울 때까진 열 명 넘게 있어야 한다)
   path: [[CX + 33.5, 15.6], [CX + 33.5, 21.5], [HEAD, 21.5], [9.5, 21.5]] as [number, number][], // 성당 문 → 큰길 → 다리 머리 → 성문 앞 광장
   guard: [HEAD - 0.3, 19.6] as [number, number], // 근위대장이 남는 자리(다리 머리 북쪽)
-  ambush: [{ d: 16, n: 4 }, { d: 31, n: 5 }], // 행렬 머리가 이만큼 왔을 때 꼬리 뒤 골목에서 무리가 튀어나온다
+  ambush: [{ d: 20, n: 4 }, { d: 35, n: 5 }], // 행렬 머리가 이만큼 왔을 때 꼬리 뒤 골목에서 무리가 튀어나온다
   // 다리 머리에 남은 근위대장도 웨이브 3 동안 싸운다(사용자 2026-12-02): 자리에서 leash m 안의 감염자에게 다가가 every초마다 벤다(그 적 최대 체력의 hit 몫 — 졸개는 세 번)
   ally: { leash: 5, speed: 3.2, reach: 1.4, every: 0.9, hit: 0.34 },
 };
@@ -99,13 +100,12 @@ export function flightSpots(w: World): Runner[] {
   if (!f) return [];
   if (f.field) return fieldSpots(f);
   const g = f.phase === 'breach' ? w.entities.find((e) => e.skin === 'raid_guard' && e.state !== 'dead') : undefined;
-  const few = f.d >= END + FLIGHT.gap * FLIGHT.people - 1e-6 && f.phase !== 'out' && f.phase !== 'run'; // 다 건넜다: 남은 사람만
   const moving = (f.phase === 'out' || f.phase === 'run' || f.phase === 'bridge' || f.phase === 'hold') && !f.wait;
   return Array.from({ length: FLIGHT.people }, (_, i) => {
     const a = f.ally;
     if (i === 1 && f.phase !== 'out' && f.phase !== 'run') return { x: a?.x ?? FLIGHT.guard[0], z: a?.z ?? FLIGHT.guard[1], face: a?.face ?? Math.PI / 2, moving: !!a?.moving, swings: a?.swings ?? 0, shown: f.phase === 'bridge' || f.phase === 'hold' || f.phase === 'across' || f.phase === 'turn', dark: f.phase === 'turn' ? Math.min(1, f.t / FLIGHT.turn) : 0 }; // 동쪽(밀려오는 쪽)을 본다. 변하면 보스가 그 자리를 잇는다
-    if (few && !FLIGHT.survivors.includes(i)) return { x: 0, z: 0, face: 0, moving: false, shown: false };
-    const k = few ? FLIGHT.survivors.indexOf(i) : i < 1 ? i : i - 1; // 근위대장이 빠지면(사람이 줄면) 그 자리를 당긴다
+    if (f.phase === 'cut' || f.phase === 'chase' || f.phase === 'rejoin') return { x: 0, z: 0, face: 0, moving: false, shown: false }; // 이미 성문 밖으로 떠났다
+    const k = i < 1 ? i : i - 1; // 근위대장이 빠진 자리를 당긴다
     const d = f.d - (f.phase === 'out' || f.phase === 'run' ? i : k) * FLIGHT.gap;
     const p = at(Math.min(d, END - k * 0.6));
     const side = ((i % 3) - 1) * 0.7; // 세 줄로
@@ -116,8 +116,8 @@ export function flightSpots(w: World): Runner[] {
       const [ax, az] = [x - g.x, z - g.z], n = Math.hypot(ax, az) || 1, run = Math.min(f.t, FLIGHT.breach) * 1.6;
       return { x: x + (ax / n) * run, z: z + (az / n) * run, face: Math.atan2(ax, az), moving: true, shown: d > 0 };
     }
-    if (f.phase === 'chase' || f.phase === 'rejoin') {
-      // 성문 앞 광장에서 성문 밖으로 걸어 나간다(성문 다리를 건너 맨 서쪽 끝에서 사라진다)
+    if (f.phase === 'fallen') {
+      // 근위대장이 쓰러지자 성문 앞 광장에서 성문 밖으로 걸어 나간다(성문 다리를 건너 맨 서쪽 끝에서 사라진다)
       const gx = x - f.t * FLIGHT.speed;
       return { x: gx, z, face: -Math.PI / 2, moving: true, shown: d > 0 && gx > 1 };
     }

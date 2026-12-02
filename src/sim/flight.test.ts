@@ -154,12 +154,16 @@ for (const wings of [false, true])
     for (const e of pack) expect(e.x).toBeGreaterThan(CANAL.x + CANAL.w - 0.5); // 건너오지 못한다
   });
 
-test('다리를 다 건넌 행렬은 국왕과 몇 사람만 남고 성문 밖으로 빠져나간다. 성문 끝 출구는 들판으로, 다시 온 판은 다리가 끊긴 채', () => {
+test('근위대장과 싸울 때까진 열 명 넘게 성문 앞 광장에 있고, 쓰러지면 성문 밖으로 떠나 다리를 끊을 땐 아무도 없다. 성문 끝 출구는 들판으로, 다시 온 판은 다리가 끊긴 채', () => {
+  const c = capital();
+  Object.assign(c.f, { phase: 'duel', t: 0, d: 1e3 });
+  expect(flightSpots(c.w).filter((p, i) => p.shown && i !== 1).length).toBeGreaterThanOrEqual(10);
+  Object.assign(c.f, { phase: 'fallen', t: 0 });
+  run(c.w, 6);
+  expect(flightSpots(c.w).some((p) => p.shown)).toBe(false); // 성문을 다 빠져나갔다
   const { w } = fallen(false);
-  expect(flightSpots(w).filter((p) => p.shown).length).toBe(FLIGHT.survivors.length);
-  run(w, 8);
-  expect(flightSpots(w).some((p) => p.shown)).toBe(false); // 성문을 다 빠져나갔다
   expect(w.flight!.phase).toBe('chase'); // 왕도에선 따라잡지 못한다
+  expect(flightSpots(w).some((p) => p.shown)).toBe(false);
   expect(w.exits.filter((e) => e.x === 0).every((e) => e.to === 'outskirts')).toBe(true); // 성문 끝 출구는 들판으로
   const again = createWorld(7, generateCapital());
   restoreChase(again, false);
