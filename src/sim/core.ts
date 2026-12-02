@@ -1,6 +1,7 @@
 // 공용 전투·이동 도구: 난수, 거리·시야, 데미지·피해·드롭, 레벨, 걷기. world·abilities가 함께 쓴다.
 import { SMITH, smithTake } from './blacksmith';
 import { GUARD, guardTake } from './guardcap';
+import { kingTake, royalSlow, ROYAL } from './kingraid';
 import { findPath, seeThrough, walkable, type Cell, type Grid } from './path';
 import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BONES, BOUNCE,  DRAIN, FOCUS, FROST_ARMOR, KEY_CD, KEYS, PLATE, UNBOWED, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WARD, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, act3Land, LEGEND3, RAID_OWNER, LANTERN_SKINS, type RaidOwner, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
 import { rackCrit, rackSlow } from './rack';
@@ -188,7 +189,7 @@ const total = (m: World['mods'], kind: AffixKind) => SLOTS.reduce((s, sl) => s +
 export const worn = (w: World, kind: AffixKind) => total(w.mods, kind);
 
 // 이동 속도(m/s). 주인공은 신발 + '날랜' 옵션
-export const moveSpeed = (w: World, e: Entity) => (e.kind === 'hero' ? STATS.hero.speed * (1 + CLASSES[w.cls].boots[w.gear.boots - 1].move + worn(w, 'move') / 100) * (w.trophies.swift ? ELITE_FX.swiftMove : 1) * (w.trophies.rushing ? SET_HUNTER.rush : 1) * (w.buff?.kind === 'haste' ? 1 + SHRINE.haste : 1) * (w.pits.some(([x, z]) => Math.hypot(e.x - x, e.z - z) <= PIT.r) ? PIT.slow : 1) : w.allies.includes(e as Ally) ? BONES.speed : STATS[e.kind].speed * (e.eliteKind === 'swift' ? ELITE_FX.swiftMove : e.eliteKind === 'rushing' ? ELITE_FX.rush : 1) * (e.skin ? SKINS[e.skin].speed : 1));
+export const moveSpeed = (w: World, e: Entity) => (e.kind === 'hero' ? STATS.hero.speed * (1 + CLASSES[w.cls].boots[w.gear.boots - 1].move + worn(w, 'move') / 100) * (w.trophies.swift ? ELITE_FX.swiftMove : 1) * (w.trophies.rushing ? SET_HUNTER.rush : 1) * (w.buff?.kind === 'haste' ? 1 + SHRINE.haste : 1) * (w.pits.some(([x, z]) => Math.hypot(e.x - x, e.z - z) <= PIT.r) ? PIT.slow : 1) * royalSlow(w) : w.allies.includes(e as Ally) ? BONES.speed : STATS[e.kind].speed * (e.eliteKind === 'swift' ? ELITE_FX.swiftMove : e.eliteKind === 'rushing' ? ELITE_FX.rush : 1) * (e.skin ? SKINS[e.skin].speed : 1));
 
 // 장비 점수(자동 장착 비교). 무기 = 옵션을 반영한 초당 데미지(흡혈은 가산), 방어구(갑옷·투구·신발) = 세 부위를 합쳐 버티는 체력(재생·가시·이동 속도 가산)
 export function weaponScore(tier: number, aff: Affix[], cls: HeroClass = 'knight'): number {
@@ -587,6 +588,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
     raw = smithTake(w, t, raw, from?.kind === 'hero'); // 대장장이: 달아오른 몸은 절반, 물통으로 식힌 몸은 두 배
     if (!raw) return 0;
   }
+  if (t.skin === 'raid_king' && t.state !== 'dead') raw = kingTake(w, t, raw, from); // 국왕: 가슴팍만 제 피해, 팔·등은 덜 들어간다(몸 가까이서 쌓이면 울부짖는다)
   if (t.skin === 'raid_guard' && t.state !== 'dead') {
     raw = guardTake(w, t, raw, from?.kind === 'hero'); // 근위대장: 방패에 막혀 절반, 물가에 엎어진 동안 두 배, 물보라 속에선 안 맞는다
     if (!raw) return 0;
@@ -763,7 +765,7 @@ export const dist = (a: Entity, b: Entity) => Math.hypot(a.x - b.x, a.z - b.z);
 // 사거리(궁수 ARCHER.range, 마법사 MAGE.range) 안이고, 둘 사이 직선이 벽 칸을 지나지 않아야(0.1m 간격 샘플) 칠 수 있다
 export function canHit(w: World, a: Entity, b: Entity) {
   const reach = a.kind === 'archer' ? ARCHER.range : a.kind === 'mage' ? MAGE.range : a.kind === 'hero' && (w.cls === 'wizard' || w.cls === 'necromancer') ? WIZ.range : a.kind === 'hero' && w.cls === 'ranger' ? RANGER.range : RANGE;
-  return dist(a, b) <= reach + (b.skin === 'raid_smith' ? SMITH.body : b.skin === 'raid_guard' ? GUARD.body : 0) && clearLine(w, a, b); // 거인은 몸이 커서 더 멀리서도 닿는다
+  return dist(a, b) <= reach + (b.skin === 'raid_smith' ? SMITH.body : b.skin === 'raid_guard' ? GUARD.body : b.skin === 'raid_king' ? ROYAL.body : 0) && clearLine(w, a, b); // 거인은 몸이 커서 더 멀리서도 닿는다
 }
 
 // 둘 사이 직선이 벽 칸을 지나지 않는가(0.1m 간격 샘플). 물은 지나간다

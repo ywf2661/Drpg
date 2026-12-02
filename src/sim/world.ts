@@ -21,6 +21,7 @@ import { makeSiege } from './siege';
 import { reachHand } from './parade';
 import { blacksmith } from './blacksmith';
 import { guardCaptain } from './guardcap';
+import { royal } from './kingraid';
 import { ferryman } from './ferryman';
 import { chief } from './chief';
 import { foreman } from './foreman';
@@ -702,6 +703,9 @@ function act(w: World, e: Entity) {
   } else
   if (e.skin === 'raid_smith') {
     if (blacksmith(w, e, t)) return; // 대장장이: 모루 내려치기·망치 휘두르기(돌진은 안 한다). 쫓기는 평소대로
+  } else
+  if (e.skin === 'raid_king') {
+    if (royal(w, e)) return; // 국왕: 가로·세로 채찍, 불꽃놀이, 광폭화 주먹, 울부짖음(기어가기도 여기서)
   } else
   if (e.skin === 'raid_guard') {
     if (guardCaptain(w, e, t)) return; // 근위대장: 칼 휘두르기·방패 돌진(운하에 빠지면 물가에 엎어진다 — 평소 돌진은 쓰지 않는다)

@@ -1357,7 +1357,7 @@ export function updateProps(dt: number, light: (x: number, z: number) => number)
     c.dir = dirIndex(p.face);
     if (i === 1 && (p.swings ?? 0) !== guardSwings) [guardSwings, c.clip, c.t] = [p.swings ?? 0, c.info.anims.attack, 0]; // 벨 때마다 휘두르기를 처음부터
     if (i !== 1 || c.clip !== c.info.anims.attack || c.t * 1000 >= c.clip.ms) c.clip = c.info.anims[p.moving ? 'move' : 'stance'];
-    if (i === 1) c.tint = p.dark ? WHITE.clone().lerp(GUARD_DARK, p.dark) : undefined; // 근위대장이 검게 물든다
+    if (i <= 1) c.tint = p.dark ? WHITE.clone().lerp(GUARD_DARK, p.dark) : undefined; // 근위대장·국왕이 검게 물든다
   });
   for (const b of beams) (b.line.material as THREE.LineBasicMaterial).opacity = 0.45 + 0.3 * Math.sin(time * 9 + b.id);
   for (const c of cards) {

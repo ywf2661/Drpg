@@ -31,13 +31,14 @@ import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear,
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, RIFT_CLOSED, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
-import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, CUT_GO, CUT_WINGS, CUT_ROPE, CHASE, FIELD_ARRIVE, REJOIN, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
+import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, CUT_GO, CUT_WINGS, CUT_ROPE, CHASE, FIELD_ARRIVE, REJOIN, KING_TURN, KING_GOAL, KING_WARD, KING_ROAR, KING_FRENZY, KING_FELL, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
 import { smithState } from './sim/blacksmith';
 import { guardState } from './sim/guardcap';
 import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, PALANQUIN, startInfection, startRide, talkedCount } from './sim/parade';
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CANAL, CX } from './sim/capitalmap';
-import { flightCine, restoreChase, restoreFlight, startField, startFlight, type FlightPhase } from './sim/flight';
+import { kingState } from './sim/kingraid';
+import { flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight, type FlightPhase } from './sim/flight';
 import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerFall, prayerMeet, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
 
 const credits = document.querySelector<HTMLDialogElement>('#credits')!;
@@ -141,7 +142,7 @@ const questHere = () => STORY[stage].land === land;
 const markLetter = () => (land === 'sanctum' ? (floor < FLOORS ? 'L' : undefined) : questHere() && questOn(stage, took) && markBit(floor) && !(marks & markBit(floor)) ? MARK_LETTER[STORY[stage].quest.kind] : undefined);
 // 성물이 다 모였고 아직 기도하는 자를 쓰러뜨리지 않았다: 성소로 안내한다
 const sanctumNext = () => cycle > 0 && hasAllRelics(relics) && !hasHorse(relics);
-const goalLine = () => act3Land(land) ? (act3 === 1 ? (world.palanquin?.wait ? BOARD_GOAL : PARADE_GOAL) + (hands.length ? ` · 잡은 손 ${hands.length}` : '') : act3 === 2 ? `${FEAST_GOAL} ${talkedCount(world)}/${FEAST_TALK.length}` : world.flight?.phase === 'out' || world.flight?.phase === 'run' ? FLIGHT_GOAL : world.flight?.phase === 'duel' || world.flight?.phase === 'turn' ? GUARD_GOAL : act3Step(act3).goal) : hubOf(land) === 'tent' ? (act3 ? act3Step(act3).goal : act2Step(act2).goal) : sanctumNext() ? RELICS_GOAL : (cycle ? `${FREE_GOAL} ${beatCount(beat)}/${STORY.length}` : STORY[stage].goal) + (questOn(stage, took) ? ` · ${STORY[stage].quest.name} ${markCount(marks)}/3` : '');
+const goalLine = () => act3Land(land) ? (act3 === 1 ? (world.palanquin?.wait ? BOARD_GOAL : PARADE_GOAL) + (hands.length ? ` · 잡은 손 ${hands.length}` : '') : act3 === 2 ? `${FEAST_GOAL} ${talkedCount(world)}/${FEAST_TALK.length}` : world.flight?.phase === 'out' || world.flight?.phase === 'run' ? FLIGHT_GOAL : world.flight?.phase === 'duel' || world.flight?.phase === 'turn' ? GUARD_GOAL : world.flight?.phase === 'crown' || world.flight?.phase === 'king' ? KING_GOAL : act3Step(act3).goal) : hubOf(land) === 'tent' ? (act3 ? act3Step(act3).goal : act2Step(act2).goal) : sanctumNext() ? RELICS_GOAL : (cycle ? `${FREE_GOAL} ${beatCount(beat)}/${STORY.length}` : STORY[stage].goal) + (questOn(stage, took) ? ` · ${STORY[stage].quest.name} ${markCount(marks)}/3` : '');
 let world = makeFloor(floor, entry);
 let lostGold: number | null = null; // 이번 죽음에서 잃은 금화(null = 아직 안 죽음)
 let clearT = 0; // 보스를 쓰러뜨린 뒤 흐른 초. LOOT_TIME 전에는 결과 버튼이 없다(공격하던 연타가 버튼을 누르지 않게)
@@ -1035,6 +1036,15 @@ if (new URLSearchParams(location.search).has('test')) {
     world.siege!.cleared = 3;
     Object.assign(world.flight!, { phase: 'hold', t: 0 });
   });
+  // 국왕 결전: 성문 밖 들판에서 남은 행렬을 따라잡은 것으로 치고, 곧 국왕이 변한다
+  $('#test-king').addEventListener('click', () => {
+    if (!playing()) return;
+    for (let i = 0; i < 50 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
+    [act2, act3, land, hands, came] = [7, ACT3_WAVE0 + 5, 'outskirts', [], 'capital'];
+    enterFloor(1, carryOf(world));
+    const k = flightSpots(world)[0];
+    Object.assign(world.entities[0], { x: k.x + 4, z: k.z });
+  });
   // 3막 레이드 보스 그림 미리보기: 누를 때마다 다음 보스(마지막 다음은 끔)
   $('#test-raid').addEventListener('click', (e) => {
     const next = RAID_KINDS[RAID_KINDS.indexOf(raidShown()!) + 1] ?? null;
@@ -1226,9 +1236,9 @@ requestAnimationFrame(function frame(now) {
     }
   }
   // 약탈자 우두머리·광산 감독관·문지기 사제: 막히면 힌트(통·다리·빛을 쓰라는 것까지만). 계속 막히면 HINT_AGAIN초마다 다시
-  if ((land === 'raid' || land === 'mine' || land === 'temple' || land === 'warp' || land === 'capital') && now / 1000 - chiefHint > HINT_AGAIN && world.combos.some((c) => c.kind === 'ward')) {
+  if ((land === 'raid' || land === 'mine' || land === 'temple' || land === 'warp' || land === 'capital' || land === 'outskirts') && now / 1000 - chiefHint > HINT_AGAIN && world.combos.some((c) => c.kind === 'ward')) {
     chiefHint = now / 1000;
-    hint(land === 'capital' ? (world.entities.some((e) => e.skin === 'raid_guard' && e.state !== 'dead') ? GUARD_WARD : SMITH_WARD) : land === 'warp' ? WARDEN_HINT : land === 'temple' ? KEEPER_HINT : land === 'mine' ? FOREMAN_HINT : CHIEF_HINT);
+    hint(land === 'outskirts' ? KING_WARD : land === 'capital' ? (world.entities.some((e) => e.skin === 'raid_guard' && e.state !== 'dead') ? GUARD_WARD : SMITH_WARD) : land === 'warp' ? WARDEN_HINT : land === 'temple' ? KEEPER_HINT : land === 'mine' ? FOREMAN_HINT : CHIEF_HINT);
   }
   if (world.cleansed) {
     world.cleansed = false;
@@ -1319,10 +1329,20 @@ requestAnimationFrame(function frame(now) {
       saveRun(progress());
       hint(REJOIN);
     }
+    if (fl.phase === 'crown') hint(KING_TURN);
+    if (fl.phase === 'end') {
+      act3 = Math.max(act3, ACT3_WAVE0 + 6); // 국왕을 쓰러뜨렸다 — 아무도 남지 않았다
+      entry = carryOf(world);
+      saveRun(progress());
+      hint(KING_FELL);
+    }
     flightSeen = fl.phase;
   }
   if (fl?.phase === 'fallen' && fl.t > 4 && !smithSaid.has('cutgo')) smithSaid.add('cutgo'), hint(CUT_GO);
   if (fl?.phase === 'cut' && fl.snap !== undefined && !smithSaid.has('snap')) smithSaid.add('snap'), (signs = signsOf(world)), hint(fl.wings ? CUT_WINGS : CUT_ROPE); // 성문 끝 출구가 들판으로 바뀌었다
+  const ks = kingState(world);
+  if (ks && !smithSaid.has('roar') && ks.events.includes('roar')) smithSaid.add('roar'), hint(KING_ROAR); // 처음 울부짖었을 때·처음 광폭화 때 한 줄
+  if (ks && !smithSaid.has('frenzy') && ks.events.includes('frenzy')) smithSaid.add('frenzy'), hint(KING_FRENZY);
   if (fl && fl.ambushed > ambushSeen) (ambushSeen = fl.ambushed) === 1 && hint(FLIGHT_AMBUSH);
   // 레이드 보스 대장장이: 공략의 실마리만(처음 식었을 때 한 줄, 쓰러짐)
   const ss = smithState(world);

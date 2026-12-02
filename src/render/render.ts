@@ -42,6 +42,7 @@ import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
 import { legends3Fx, legends3Group, resetLegends3Fx } from './legends3fx';
 import { bridgeLive, guardLive, raidBits, raidFx, raidGroup, raidLive, raidView } from './raidfx';
+import { kingLive, kingZoom } from './kingmodel';
 import { CANAL } from '../sim/capitalmap';
 import { buildParade, paradeGroup, updateParade } from './parade';
 import { EDGE_COLOR, splitLost } from './edge';
@@ -374,7 +375,7 @@ export function draw(world: World, dt: number) {
     s.mat.color.copy(TORCH_TINT).multiply(s.tint).multiplyScalar(e === hero ? (view.day ? 1.05 : 1.15 * flicker) : light(e.x, e.z));
     // 낮: 시야 밖의 적은 서서히 사라진다(발밑 고리도 판자의 자식이라 같이)
     const seen = e === hero ? 1 : fadeOf(gaze ?? hero, e); // 연출로 카메라가 다른 곳(보스)을 비추는 동안은 그 자리에서 본다
-    s.mesh.visible = seen > 0 && !hidden(e); // 모래 속 개미귀신은 깨기 전엔 안 보인다
+    s.mesh.visible = seen > 0 && !hidden(e) && e.skin !== 'raid_king'; // 모래 속 개미귀신은 깨기 전엔 안 보인다, 국왕은 3D 모형(raidfx.ts kingLive)
     s.mat.transparent = seen < 1;
     s.mat.opacity = seen;
     s.mat.alphaTest = Math.max(0.01, 0.5 * seen); // 투명도까지 곱한 알파로 자르므로 같이 낮춘다
@@ -434,6 +435,7 @@ export function draw(world: World, dt: number) {
   raidLive(world, frozen ? 0 : dt, smith ? sprites[smith.id] : null); // 3막 레이드 보스 실전(sim을 따라 그린다)
   const guard = world.entities.find((e) => e.skin === 'raid_guard');
   guardLive(world, frozen ? 0 : dt, guard ? sprites[guard.id] : null); // 근위대장
+  kingLive(world, frozen ? 0 : dt, time); // 국왕(3D 모형)
   bridgeLive(world, frozen ? 0 : dt); // 운하 다리가 무너진다 · 길가의 검은 자국과 버려진 짐
   raidBits(frozen ? 0 : dt);
   updateParade(world, frozen ? 0 : dt); // 3막 퍼레이드: 가마·악기·꽃잎
@@ -450,7 +452,7 @@ export function draw(world: World, dt: number) {
   focus.lerp(tmp.set(gaze?.x ?? hero.x, 0, gaze?.z ?? hero.z), 1 - Math.exp((gaze ? -2 : -8) * dt));
   camera.position.copy(focus).add(CAM_OFFSET);
   camera.lookAt(focus);
-  const zoom = raid?.zoom ?? overview ?? 1;
+  const zoom = raid?.zoom ?? kingZoom() ?? overview ?? 1; // 국왕 거인: 멀리 뺀다
   const nz = overview !== null ? camera.zoom + (zoom - camera.zoom) * (1 - Math.exp(-0.28 * dt)) : zoom; // 전경은 천천히 멀어진다(7초쯤에 거의 다)
   if (camera.zoom !== nz) (camera.zoom = Math.abs(nz - zoom) < 1e-3 ? zoom : nz), camera.updateProjectionMatrix();
   updateFeel(dt, camera);

@@ -123,6 +123,7 @@ const SHEETS: Record<Kind | Skin, { info: SheetInfo; url: string }> = {
   king: { info: warriorInfo as SheetInfo, url: warriorUrl }, // 해골 왕 = 전사 그림을 크게·보라색으로
   boss: { info: bossInfo as SheetInfo, url: bossUrl },
   raid_guard: { info: guardInfo as SheetInfo, url: guardUrl }, // 3막 레이드 보스 근위대장(역병에 꺾인 뒤): 기사 레이어를 검게 썩히고 이음매를 핏빛으로, 도끼(tools/guard_knight.py). 한 둘레 커진다. 특수 동작은 render/raidfx.ts guardLive가 기사 동작으로
+  raid_king: { info: guardInfo as SheetInfo, url: guardUrl }, // 3막 국왕: 그림은 3D 모형(render/kingmodel.ts) — 판자는 감춘다(render.ts)
   raid_smith: { info: smithInfo as SheetInfo, url: smithUrl }, // 3막 레이드 보스 대장장이(tools/boss3d/blacksmith.js). 단계마다 기술 시트로 바꿔 끼우는 것은 render/raidfx.ts
   // 초원·설원의 스킨
   goblin: { info: goblinInfo as SheetInfo, url: goblinUrl },

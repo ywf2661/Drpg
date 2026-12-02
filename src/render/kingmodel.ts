@@ -6,6 +6,8 @@
 // 실전 sim이 생기기 전이라 previewPose(t)가 시안 동작(휘두르기 · 내려치기 · 엇갈려 치기 · 불꽃놀이 · 기어가기)을 시간표로 되풀이한다.
 import * as THREE from 'three';
 import { rumble } from './feel';
+import { kingState, ROYAL, type Mark } from '../sim/kingraid';
+import type { World } from '../sim/world';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -203,7 +205,7 @@ function placeCape(c: Cape, g: THREE.Group, chest: THREE.Group, time: number) {
 
 // ---- 불꽃놀이·불티(월드 좌표) ----
 export const kingFx = new THREE.Group();
-type Spark = { m: THREE.Mesh; v: THREE.Vector3; life: number; age: number; grav: number; drag: number };
+type Spark = { m: THREE.Mesh; v: THREE.Vector3; life: number; age: number; grav: number; drag: number; grow?: number }; // grow = 바닥 고리가 퍼지는 반지름(m)
 type Rocket = { m: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; dur: number; color: number; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> };
 let sparks: Spark[] = [];
 let rockets: Rocket[] = [];
@@ -281,6 +283,7 @@ export function tickKingFx(dt: number) {
     s.m.position.addScaledVector(s.v, dt);
     if (s.m.position.y < 0.05) (s.m.position.y = 0.05), s.v.set(0, 0, 0);
     const k = 1 - s.age / s.life;
+    if (s.grow) s.m.scale.setScalar(0.3 + (1 - k) * s.grow);
     if (s.m instanceof THREE.PointLight) s.m.intensity = 40 * k;
     else (s.m.material as THREE.MeshBasicMaterial).opacity = k;
   }
@@ -486,3 +489,143 @@ export function previewPose(k: KingRig, t: number, time: number, hooks: PreviewH
 }
 // 기어가기 동안 앞(+z)으로 움직인 거리(앞으로 4m 갔다가 뒤로 돌아온다)
 export const previewCrawl = (t: number) => (t < 14.5 ? 0 : 4 * span(t, 14.5, 16.7) * (1 - span(t, 17.2, 19)));
+
+// ======================= 실전: sim(kingraid.ts)을 따라 그린다 =======================
+// 모형이 엔티티 자리·방향을 따르고, 단계마다 자세(채찍은 예고 동안 젖히고 → 맞는 순간 채찍처럼 휘두른다), 바닥 예고(부채꼴·띠·원), 터짐·충격파.
+// 처음 나타나면 작은 몸에서 거인으로 부풀어 오르고, 쓰러지면 앞으로 엎어져 땅에 가라앉는다
+const RAISE: ArmPose = { lift: -2.5, out: 0.2, splay: 0.15, el: 0.9, elz: 0, wr: 0.3, wrz: 0, curl: 1.2 }; // 주먹을 치켜든다
+const FIST: ArmPose = { lift: -1.1, out: 0.3, splay: 0.1, el: -0.25, elz: 0, wr: -0.2, wrz: 0, curl: 1.2 }; // 주먹으로 땅을 친다
+const ROAR: ArmPose = { lift: -2.0, out: 1.1, splay: 0.4, el: -0.3, elz: 0, wr: -0.4, wrz: 0, curl: -0.3 }; // 팔을 활짝 벌리고 울부짖는다
+const warnMat = (o = 0.4) => new THREE.MeshBasicMaterial({ color: 0xff2810, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+const fan = new THREE.Mesh(new THREE.RingGeometry(1, 2, 48), warnMat());
+fan.rotation.x = -Math.PI / 2;
+const strip = new THREE.Group();
+const stripPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), warnMat());
+stripPlane.rotation.x = -Math.PI / 2;
+strip.add(stripPlane);
+const marks: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>[] = [];
+kingFx.add(fan, strip);
+type Live = { id: number; rig: KingRig; age: number; yaw: number; px: number; pz: number; seen: number; pounds: Mark[]; gone: number };
+let live: Live | null = null;
+export const kingZoom = () => (live ? 0.72 : null);
+function ring(x: number, z: number, r: number, color: number, life = 0.5) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), addMat(color));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, 0.07, z);
+  kingFx.add(m);
+  sparks.push({ m, v: V(), life, age: 0, grav: 0, drag: 0, grow: r });
+}
+function dust(x: number, z: number, n: number, color = 0x6a5a40) {
+  for (let i = 0; i < n; i++) { const a = rnd() * Math.PI * 2, sp = 2 + rnd() * 3; spark(V(x, 0.2, z), V(Math.cos(a) * sp, 1.5 + rnd() * 2.5, Math.sin(a) * sp), i % 3 ? color : 0xff4020, 0.6 + rnd() * 0.4, 9, 0.5, 1.4); }
+}
+export function kingLive(world: World, dt: number, time: number) {
+  const e = world.entities.find((x) => x.skin === 'raid_king');
+  const s = kingState(world);
+  fan.visible = strip.visible = false;
+  for (const m of marks) m.visible = false;
+  if (!e || !s || (e.state === 'dead' && live && live.gone > 6)) {
+    if (live && (!e || live.id !== e.id || live.gone > 6)) kingFx.remove(live.rig.g), live.rig.trails.forEach((t) => kingFx.remove(t.mesh));
+    if (!e || !s || live?.id !== e.id) live = null;
+    return;
+  }
+  if (!live || live.id !== e.id) {
+    const rig = makeKingRig();
+    kingFx.add(rig.g);
+    live = { id: e.id, rig, age: 0, yaw: e.facing, px: e.x, pz: e.z, seen: s.events.length, pounds: [], gone: 0 };
+    dust(e.x, e.z, 40, 0x201018);
+    rumble(0.3);
+  }
+  const L = live, k = L.rig;
+  L.age += dt;
+  const moving = Math.hypot(e.x - L.px, e.z - L.pz) > 1e-3;
+  [L.px, L.pz] = [e.x, e.z];
+  let d = e.facing - L.yaw;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  L.yaw += d * Math.min(1, dt * 10);
+  k.g.position.set(e.x, 0, e.z);
+  k.g.rotation.y = L.yaw;
+  k.g.scale.setScalar(lerp(0.35, 1, ease(L.age / 1.4))); // 무릎 꿇은 사람에서 거인으로
+  k.cape.sway = -d * 1.5;
+  // 자세
+  const idle = (i: number): ArmPose => ({ ...REST, lift: REST.lift + Math.sin(time * 1.3 + i * 2) * 0.05, curl: REST.curl + Math.sin(time * 3 + i) * 0.08 });
+  const arms: [ArmPose, ArmPose] = [idle(0), idle(1)];
+  const trail: [boolean, boolean] = [false, false];
+  const palm: [number, number] = [0, 0];
+  let [lean, twist, jaw, rage] = [0, 0, 0, 0];
+  const t = s.t;
+  if (e.state === 'dead') {
+    L.gone += dt;
+    lean = 0.9 * ease(L.gone / 1.2);
+    jaw = 0.6;
+    k.g.position.y = -3.5 * ease((L.gone - 2.5) / 3);
+    k.halos.forEach((h) => (h.visible = L.gone < 2));
+  } else if (s.phase === 'sweepWind') {
+    arms[0] = mix(idle(0), WIND_H, ease(t / ROYAL.sweep.wind));
+    twist = 0.35 * ease(t / ROYAL.sweep.wind);
+    fan.visible = true;
+    fan.geometry.dispose();
+    fan.geometry = new THREE.RingGeometry(ROYAL.sweep.r0, ROYAL.sweep.r1, 48, 1, e.facing - Math.PI / 2 - ROYAL.sweep.half, ROYAL.sweep.half * 2);
+    fan.position.set(e.x, 0.06, e.z);
+    fan.material.opacity = 0.25 + 0.35 * (t / ROYAL.sweep.wind);
+  } else if (s.phase === 'sweepRec') {
+    arms[0] = mix(whip(WIND_H, HIT_H, t / 0.32), idle(0), ease((t - 0.4) / (ROYAL.sweep.rec - 0.4)));
+    trail[0] = t < 0.36;
+    twist = lerp(lerp(0.35, -0.3, ease(t / 0.3)), 0, ease((t - 0.4) / 0.35));
+    jaw = t < 0.4 ? 1 : 0;
+  } else if (s.phase === 'slamWind') {
+    arms[1] = mix(idle(1), WIND_V, ease(t / ROYAL.slam.wind));
+    lean = -0.25 * ease(t / ROYAL.slam.wind);
+    strip.visible = true;
+    const [from, to] = [ROYAL.slam.from, ROYAL.slam.to];
+    strip.position.set(e.x + s.dir[0] * (from + to) / 2, 0.06, e.z + s.dir[1] * (from + to) / 2);
+    strip.rotation.y = Math.atan2(s.dir[0], s.dir[1]);
+    stripPlane.scale.set(ROYAL.slam.w * 2, to - from, 1);
+    stripPlane.material.opacity = 0.25 + 0.35 * (t / ROYAL.slam.wind);
+  } else if (s.phase === 'slamRec') {
+    arms[1] = mix(whip(WIND_V, HIT_V, t / 0.3), idle(1), ease((t - 0.5) / (ROYAL.slam.rec - 0.5)));
+    trail[1] = t < 0.34;
+    lean = lerp(lerp(-0.25, 0.3, ease(t / 0.3)), 0, ease((t - 0.5) / 0.4));
+    jaw = t < 0.5 ? 1 : 0;
+  } else if (s.phase === 'fire' || s.phase === 'fireRec') {
+    const up = s.phase === 'fire' ? ease(t / ROYAL.fire.cast) : 1 - ease(t / ROYAL.fire.rec);
+    arms[0] = mix(idle(0), SKY, up);
+    palm[0] = s.phase === 'fire' ? clamp(t / ROYAL.fire.cast) : 1 - clamp(t / 0.3);
+    [lean, jaw, rage] = [-0.3 * up, up, palm[0]];
+  } else if (s.phase === 'frenzy') {
+    for (const i of [0, 1] as const) {
+      const m = s.pounds.filter((p) => p.side === i).sort((a, b) => a.t - b.t)[0];
+      if (!m) { arms[i] = mix(FIST, idle(i), 0.4); continue; }
+      const p = 1 - m.t / ROYAL.frenzy.warn;
+      arms[i] = p < 0.65 ? mix(FIST, RAISE, ease(p / 0.65)) : whip(RAISE, FIST, (p - 0.65) / 0.35);
+    }
+    [lean, jaw, rage] = [0.15, 1, 0.8];
+  } else if (s.phase === 'roar') {
+    const k2 = ease(t / ROYAL.roar.wind);
+    arms[0] = mix(idle(0), ROAR, k2);
+    arms[1] = mix(idle(1), ROAR, k2);
+    [lean, jaw, rage] = [-0.45 * k2, k2, k2];
+  } else if (moving) {
+    const c = time / 2.2;
+    for (const i of [0, 1] as const) { const ph = (c * 2 + i * 0.5) % 1; arms[i] = mix(idle(i), PULL, ph < 0.5 ? ease(ph * 2) : 1 - ease((ph - 0.5) * 2)); }
+    lean = 0.12;
+  }
+  poseKing(k, { lean, twist, look: 0, jaw, arms, trail, palm, rage }, time);
+  // 바닥 예고: 떨어질 주먹(원이 점점 차오른다)
+  s.pounds.forEach((p, i) => {
+    const m = (marks[i] ??= (() => { const c = new THREE.Mesh(new THREE.CircleGeometry(ROYAL.frenzy.r, 32), warnMat()); c.rotation.x = -Math.PI / 2; kingFx.add(c); return c; })());
+    m.visible = true;
+    m.position.set(p.x, 0.065, p.z);
+    m.material.opacity = 0.2 + 0.45 * (1 - p.t / ROYAL.frenzy.warn);
+  });
+  // 주먹이 떨어진 자리: 흙먼지·충격파
+  for (const p of L.pounds) if (!s.pounds.includes(p)) dust(p.x, p.z, 14), ring(p.x, p.z, ROYAL.frenzy.r, 0xff6030, 0.35), rumble(0.08);
+  L.pounds = [...s.pounds];
+  // 새 사건
+  for (; L.seen < s.events.length; L.seen++) {
+    const ev = s.events[L.seen];
+    if (ev === 'sweep') rumble(0.12);
+    if (ev === 'slam') { const [x, z] = [e.x + s.dir[0] * 7, e.z + s.dir[1] * 7]; dust(x, z, 30); ring(x, z, 4, 0xff5030); rumble(0.25); }
+    if (ev === 'launch') s.shells.forEach((m, i) => launch(k.arms[0].palm.getWorldPosition(V()), V(m.x, 0, m.z), FESTIVE[i % FESTIVE.length], m.t));
+    if (ev === 'roar') { ring(e.x, e.z, ROYAL.roar.r, 0xffe0c0, 0.6); ring(e.x, e.z, ROYAL.roar.r * 0.7, 0xff4020, 0.45); rumble(0.35); }
+  }
+}
