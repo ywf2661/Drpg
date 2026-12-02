@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>국왕 모형 보기</title>
+<style>body { margin: 0; background: #101418; overflow: hidden; } #info { position: fixed; left: 8px; top: 6px; color: #d8d0c0; font: 13px sans-serif; }</style>
+<div id="info">국왕 레이드 보스(src/render/kingmodel.ts) — ?t=초(멈춤) &amp;cam=iso|front|side|back|face &amp;zoom=배율 · 왼쪽 사람 = 주인공 키(1.8m)</div>
+<script type="module">
+// 개발 서버(npm run dev)에서 /tools/boss3d/king_view.html 로 연다. 게임과 같은 모형·시안 동작
+import * as THREE from 'three';
+import { makeKingRig, previewPose, previewCrawl, kingFx, tickKingFx, KING_LOOP } from '/src/render/kingmodel.ts';
+const q = new URLSearchParams(location.search);
+const fixed = q.has('t') ? +q.get('t') : null;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a2018);
+scene.add(new THREE.HemisphereLight(0xc8d0ff, 0x3a3020, 1.1));
+const sun = new THREE.DirectionalLight(0xffe8c8, 2.2);
+sun.position.set(8, 14, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15 });
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: 0x4a5a2a }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+const hero = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1.2, 4, 8), new THREE.MeshLambertMaterial({ color: 0x8090a0 }));
+hero.position.set(-3.5, 0.9, 6);
+hero.castShadow = true;
+scene.add(hero);
+const k = makeKingRig();
+scene.add(k.g, kingFx);
+const zoom = +(q.get('zoom') ?? 1);
+const cams = { iso: [14, 14, 14], front: [0, 4, 16], side: [16, 4, 1], back: [-4, 7, -14], face: [1.6, 4.2, 6.5] };
+const [cx, cy, cz] = cams[q.get('cam') ?? 'iso'];
+const camera = new THREE.PerspectiveCamera(30 / zoom, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(cx, cy, cz);
+const look = q.get('cam') === 'face' ? k.head.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, 2.2, 1.5);
+k.g.updateMatrixWorld(true);
+const hooks = { slam: () => {}, targets: () => [[-3.5, 7], [3, 8.5], [0, 10], [-2, 12.5], [3.5, 12]].map(([x, z]) => new THREE.Vector3(x, 0, z)) };
+previewPose(k, fixed ?? 0, fixed ?? 0, hooks);
+look.copy(q.get('cam') === 'face' ? k.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.2, 0.3)) : look);
+camera.lookAt(look);
+let t = fixed ?? 0, last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (fixed === null) t = (t + dt) % KING_LOOP;
+  else if (t < fixed) t = fixed; // 정지 화면
+  k.g.position.z = previewCrawl(t);
+  previewPose(k, t, t, hooks);
+  tickKingFx(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+// 멈춤 시각 전의 불꽃·잔상을 위해 그 앞 1.2초를 미리 돌린다
+if (fixed !== null) for (let s = Math.max(0, fixed - 1.2); s < fixed; s += 1 / 60) { previewPose(k, s, s, hooks); tickKingFx(1 / 60); }
+requestAnimationFrame(frame);
+</script>

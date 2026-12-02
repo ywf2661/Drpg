@@ -16,6 +16,7 @@ import { FLIGHT } from '../sim/flight';
 import guardInfo from '../assets/sprites/raid_guard.json';
 import guardUrl from '../assets/sprites/raid_guard.png';
 import type { World } from '../sim/world';
+import { KING_LOOP, kingFx, makeKingRig, previewCrawl, previewPose, tickKingFx } from './kingmodel';
 
 export const raidGroup = new THREE.Group();
 export const RAID_KINDS = ['smith', 'bell', 'guard', 'king'] as const;
@@ -358,64 +359,25 @@ function guardCaptain(): Boss {
 }
 
 // ======================= 국왕 (15m) =======================
+// 국왕(kingmodel.ts): 상반신으로 기며 붉은 망토를 끄는 검은 생물, 채찍 같은 긴 팔, 불꽃놀이 마법(사용자 2026-12-02). 모형은 실제 크기(1 = 1m)
 function king(): Boss {
   const g = new THREE.Group();
-  const KZ = -6;
-  // 번지는 딱지 바닥: 왕좌에서 원으로 넓어진다
-  const scabM = new THREE.MeshLambertMaterial({ color: 0x120c10, emissive: 0xe0402a, emissiveIntensity: 0.18, flatShading: true });
-  const scab = new THREE.Mesh(new THREE.CircleGeometry(1, 40), scabM);
-  scab.rotation.x = -Math.PI / 2;
-  scab.position.set(0, 0.03, KZ);
-  scab.receiveShadow = true;
-  g.add(scab);
-  const root = grp(g, 0, 0, KZ);
-  box(8, 6, 2.4, 0x3a3440, 0, 3, -2.8, root); box(8.2, 0.3, 2.6, 0xa8862e, 0, 6.1, -2.8, root); box(5, 9, 1.2, 0x3a3440, 0, 4.5, -3.6, root); // 왕좌
-  const torso = grp(root, 0, 0.6, 0);
-  mesh(new THREE.CylinderGeometry(2.6, 3.4, 7.5, 8), 0x4a1e3a, 0, 3.75, 0, torso); // 바닥에 뿌리내린 하반신·몸
-  mesh(new THREE.CylinderGeometry(2.3, 2.9, 1.0, 10), 0x6a5a58, 0, 7.2, 0, torso);
-  spots(torso, 14, 2.9, 0.5, 6.5);
-  box(1.8, 2.0, 1.8, 0xa09080, 0, 8.4, 0.3, torso); box(1.4, 1.0, 0.5, 0xd8d0c0, 0, 7.6, 1.1, torso); // 머리·수염
-  box(1.0, 0.12, 0.1, 0x200808, 0, 8.6, 1.21, torso);
-  const crown = grp(torso, 0, 9.55, 0.3);
-  const gold = M(0xa8862e, 0x3a2a08, 0.4);
-  mesh(new THREE.TorusGeometry(0.95, 0.18, 4, 12), gold, 0, 0, 0, crown).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; mesh(new THREE.ConeGeometry(0.18, 0.7, 4), gold, Math.sin(a) * 0.95, 0.4, Math.cos(a) * 0.95, crown); }
-  for (const [x, y, z, rx, rz] of [[1.8, 5.5, -1.6, -0.45, -0.35], [-1.8, 5.5, -1.6, -0.45, 0.35], [0, 4.8, -2.2, -0.65, 0]]) { // 등에 박힌 성의 첨탑
-    const s = grp(torso, x, y, z);
-    s.rotation.set(rx, 0, rz);
-    mesh(new THREE.CylinderGeometry(0.75, 0.8, 7, 6), 0x7a7068, 0, 3.5, 0, s);
-    mesh(new THREE.ConeGeometry(1.05, 3, 6), 0x33262a, 0, 8.5, 0, s);
-    for (let k = 0; k < 3; k++) box(0.18, 0.6, 0.1, 0x201810, 0, 2 + k * 1.6, 0.75, s);
-  }
-  const arms = [-1, 1].map((s) => { const sh = grp(torso, s * 3.1, 6.6, 0.2); box(1.4, 4.4, 1.4, 0x4a1e3a, 0, -2.2, 0, sh); const el = grp(sh, 0, -4.4, 0); box(1.2, 4.2, 1.2, 0xa09080, 0, -2.1, 0, el); const hand = grp(el, 0, -4.5, 0.3); box(2.4, 0.7, 2.8, 0xa09080, 0, 0, 0.4, hand); for (let f = 0; f < 4; f++) box(0.45, 0.4, 1.4, 0x908070, -0.85 + f * 0.57, -0.1, 2.3, hand); return { sh, el, hand }; });
-  const hpR = plate(arms[1].hand, 0, -0.5, 0.4, 1.0), hpL = plate(arms[0].hand, 0, -0.5, 0.4, 1.0); // 손등 판
-  for (const h of [hpR, hpL]) { h.g.rotation.x = Math.PI / 2; h.hr.copy(h.g.rotation); }
-  const cp = plate(crown, 0, 0.1, 1.05, 1.1);
-  const HH = steps(4.9, 7.3, 0.4), CHH = steps(14.8, 18.4, 0.4);
-  const plates: PlateUse[] = [{ p: hpR, at: 7.55, hits: HH }, { p: cp, at: 18.5, hits: CHH }, { p: hpL }, { p: plate(torso, 0, 5.0, 3.0, 1.2) }];
-  const circ = [-1, 1].map((s) => { const m = new THREE.Mesh(new THREE.RingGeometry(0.1, 2.6, 32), glowMat(0xff3010, 0.4)); m.rotation.x = -Math.PI / 2; m.position.set(s * 5.3, 0.05, 1.1); g.add(m); return m; }); // 손바닥 예고
+  const k = makeKingRig();
+  g.add(k.g);
+  let last = 0;
   return {
-    g, LOOP: 24, plates, zoom: 0.36, size: 0.85, // 국왕만 더 줄인다(사용자 2026-12-01): 15m × 0.7 × 0.85 ≈ 8.9m, 종지기(8.4m)보다 조금 크게
+    g, LOOP: KING_LOOP, plates: [], zoom: 0.75, size: 1 / RAID_SCALE,
     pose(t) {
-      const slump = span(t, 13.4, 14.6) * (1 - span(t, 19, 21));
-      const lean = keys([[0, 0.5], [2.4, 0.15]], t) + slump * 1.2;
-      torso.rotation.x = lean;
-      const theta = lerp(-0.72, -0.15, slump);
-      const both = keys([[11.4, 0], [12.4, 1], [12.8, 2], [19.2, 2], [20.4, 0]], t);
-      const one = keys([[2.6, 0], [4.0, 1], [4.4, 2], [8.0, 2], [9.0, 0]], t);
-      const sx = (v: number) => (v <= 1 ? lerp(-0.3, -2.7, v) : lerp(-2.7, theta - lean, v - 1));
-      arms[1].sh.rotation.x = sx(Math.max(one, both));
-      arms[0].sh.rotation.x = sx(both);
-      arms[1].sh.rotation.z = 0.28;
-      arms[0].sh.rotation.z = -0.28;
-      arms.forEach((a, i) => { a.el.rotation.x = -0.1; a.hand.rotation.x = lerp(0.2, 0.75, clamp((i ? Math.max(one, both) : both) - 1)); });
-      circ[1].visible = (t > 2.6 && t < 4.4) || (t > 11.4 && t < 12.8);
-      circ[0].visible = t > 11.4 && t < 12.8;
-      circ.forEach((c) => c.scale.setScalar(0.6 + 0.4 * Math.abs(Math.sin(t * 6))));
-      if (once(t, 4.4) || once(t, 12.8)) rumble(0.15);
-      if (once(t, 14.4)) rumble(0.1);
-      scab.scale.setScalar(keys([[8, 3], [11, 10], [22, 10], [24, 3]], t));
-      scabM.emissiveIntensity = 0.15 + 0.1 * Math.sin(t * 3);
+      const dt = t >= last ? t - last : t;
+      last = t;
+      const z = previewCrawl(t);
+      k.cape.sway = Math.sin(t * 0.9) * 0.25;
+      k.cape.len = 6.5 + Math.max(0, z - k.g.position.z) / Math.max(dt, 1e-3) * 0.15; // 앞으로 끌려가면 자락이 길어진다
+      k.g.position.z = z;
+      previewPose(k, t, t, {
+        slam: (x, z) => { shockwave(x, z, 6, 0xff5030); burst(x, 0.3, z, 40, 6, [0xff3018, 0x401010, 0xffa040]); rumble(0.2); },
+        targets: () => [[-3.5, 7], [3, 8.5], [0, 10], [-2, 12.5], [3.5, 12]].map(([x, z]) => k.g.localToWorld(new THREE.Vector3(x, 0, z))),
+      });
     },
   };
 }
@@ -488,7 +450,7 @@ function show(s: Sprite, sh: Sheet, clip: string, k: number, facing: number) {
   s.mat.map!.offset.set(f / sh.info.cols, 1 - (c.row + dirIndex(facing) + 1) / sh.info.rows);
 }
 const fx = new THREE.Group(); // 예고·쇳물 줄·불티·충격파(월드 좌표)
-raidGroup.add(fx);
+raidGroup.add(fx, kingFx);
 type Bit = { m: THREE.Mesh; v: V3; life: number; age: number; spin?: V3; grav: number; fade?: boolean };
 let bits: Bit[] = [];
 const BIT_GEO = new THREE.BoxGeometry(0.06, 0.06, 0.06);
@@ -618,6 +580,7 @@ export function raidLive(world: World, dt: number, sp: Sprite | null) {
 
 // 불티·조각·충격파는 보스와 따로 늙는다
 export function raidBits(dt: number) {
+  tickKingFx(dt);
   for (const p of bits) {
     p.age += dt;
     p.v.y -= p.grav * dt;
