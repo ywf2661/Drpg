@@ -1,8 +1,8 @@
 // 3막 도망(flight.ts): 성당에서 쏟아져 나와 큰길을 거꾸로 달린다 → 처지면 기다림 → 골목 습격 → 운하 다리 앞에서 웨이브 3
 import { expect, test } from 'vitest';
 import { createWorld, step } from './world';
-import { BRIDGE_SQUARE, CANAL, CX, generateCapital } from './capitalmap';
-import { bridgeCells, FLIGHT, flightCine, flightSpots, restoreChase, restoreFlight, startFlight } from './flight';
+import { BRIDGE_SQUARE, CANAL, CX, generateCapital, generateOutskirts, OUTSKIRTS } from './capitalmap';
+import { bridgeCells, FLIGHT, flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight } from './flight';
 import { makeUnique } from './core';
 import { SIEGE } from './siege';
 import { spawnNear } from './gimmicks';
@@ -154,17 +154,44 @@ for (const wings of [false, true])
     for (const e of pack) expect(e.x).toBeGreaterThan(CANAL.x + CANAL.w - 0.5); // 건너오지 못한다
   });
 
-test('다리를 다 건넌 행렬은 국왕과 몇 사람만 남고, 따라잡으면 rejoin. 다시 온 판은 다리가 끊긴 채', () => {
-  const { w, hero, f } = fallen(false);
-  const shown = flightSpots(w).filter((p) => p.shown);
-  expect(shown.length).toBe(FLIGHT.survivors.length);
-  const king = flightSpots(w)[0];
-  expect(king.shown).toBe(true);
-  Object.assign(hero, { x: king.x + FLIGHT.meet - 0.5, z: king.z });
-  step(w, []);
-  expect(f.phase).toBe('rejoin');
+test('다리를 다 건넌 행렬은 국왕과 몇 사람만 남고 성문 밖으로 빠져나간다. 성문 끝 출구는 들판으로, 다시 온 판은 다리가 끊긴 채', () => {
+  const { w } = fallen(false);
+  expect(flightSpots(w).filter((p) => p.shown).length).toBe(FLIGHT.survivors.length);
+  run(w, 8);
+  expect(flightSpots(w).some((p) => p.shown)).toBe(false); // 성문을 다 빠져나갔다
+  expect(w.flight!.phase).toBe('chase'); // 왕도에선 따라잡지 못한다
+  expect(w.exits.filter((e) => e.x === 0).every((e) => e.to === 'outskirts')).toBe(true); // 성문 끝 출구는 들판으로
   const again = createWorld(7, generateCapital());
   restoreChase(again, false);
   expect(again.flight!.phase).toBe('chase');
+  expect(flightSpots(again).some((p) => p.shown)).toBe(false);
   expect(bridgeCells(again).every((i) => again.grid.blocked[i] === 2)).toBe(true);
+  expect(again.exits.filter((e) => e.x === 0).every((e) => e.to === 'outskirts')).toBe(true);
+  expect(createWorld(7, generateCapital()).exits.filter((e) => e.x === 0).every((e) => e.to === 'tent')).toBe(true);
+});
+
+test('성문 밖 들판: 남은 넷이 길을 따라 서쪽으로 걷다 멈춰 서고, 국왕에게 다가가면 따라잡았다. 동쪽 끝은 왕도, 서쪽 끝은 천막', () => {
+  const w = createWorld(7, generateOutskirts());
+  w.land = 'outskirts';
+  const hero = w.entities[0];
+  expect(hero.x).toBeGreaterThan(OUTSKIRTS.w - 8);
+  expect(new Set(w.exits.filter((e) => e.x === OUTSKIRTS.w - 1).map((e) => e.to))).toEqual(new Set(['capital']));
+  expect(new Set(w.exits.filter((e) => e.x === 0).map((e) => e.to))).toEqual(new Set(['tent']));
+  expect(w.entities.length).toBe(1); // 몬스터 없음
+  startField(w, false);
+  const f = w.flight!;
+  const at0 = flightSpots(w)[0].x;
+  expect(flightSpots(w).filter((p) => p.shown).length).toBe(FLIGHT.survivors.length);
+  run(w, 2);
+  expect(f.phase).toBe('chase');
+  expect(flightSpots(w)[0].x).toBeLessThan(at0); // 서쪽으로 걷는다
+  for (const p of flightSpots(w).filter((p) => p.shown)) expect(w.grid.blocked[Math.floor(p.z) * w.grid.w + Math.floor(p.x)]).toBe(0); // 길 위
+  const king = flightSpots(w)[0];
+  Object.assign(hero, { x: king.x + FLIGHT.meet - 0.5, z: king.z });
+  step(w, []);
+  expect(f.phase).toBe('rejoin');
+  const met = createWorld(7, generateOutskirts());
+  startField(met, true);
+  expect(met.flight!.phase).toBe('rejoin');
+  expect(flightSpots(met)[0].moving).toBe(false); // 멈춰 선 자리에서
 });

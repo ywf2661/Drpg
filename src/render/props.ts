@@ -209,6 +209,7 @@ function updateParadeCards() {
 }
 // 웨이브 시작 피신: 광장·큰길 곳곳에서 성당 문으로 뛰어들어 사라진다(siege.flee초 동안). 자리, 늦게 출발하는 초
 let refugees: { c: Card; from: [number, number]; delay: number }[] = [];
+let runWorld: World | null = null; // 행렬을 그리는 판(왕도·성문 밖 들판)
 let runaways: Card[] = []; // 도망 행렬(sim/flight.ts flightSpots): 0 국왕, 1 근위대장, 나머지 시민
 let guardSwings = 0;
 const guardSheet: Sheet = { info: guardInfo as SheetInfo, url: guardUrl };
@@ -1232,7 +1233,8 @@ export function buildProps(world: World): THREE.Group {
   cards.push(...parade.cards.map((p) => p.c));
   refugees = refugeesOf(world);
   cards.push(...refugees.map((r) => r.c));
-  runaways = world.land === 'capital' ? Array.from({ length: FLIGHT.people }, (_, i) => {
+  runWorld = world.land === 'capital' || world.land === 'outskirts' ? world : null;
+  runaways = runWorld ? Array.from({ length: FLIGHT.people }, (_, i) => {
     const c = card(i === 0 ? kingSheet : i === 1 ? guardSheet : runners[(i * 3) % runners.length], 'move', 0, 0, false); // 국왕(tools/boss3d/royal_king.js), 근위대장은 사람일 때 그림(npc_guard — 남색 겉옷·방패·장검)
     if (i > 1) c.tint = FEAST_CLOTHES[i % FEAST_CLOTHES.length];
     c.mesh.visible = false;
@@ -1346,7 +1348,7 @@ export function updateProps(dt: number, light: (x: number, z: number) => number)
   }
   updateParadeCards();
   updateRefugees();
-  const spots = refugeeWorld ? flightSpots(refugeeWorld) : [];
+  const spots = runWorld ? flightSpots(runWorld) : [];
   runaways.forEach((c, i) => {
     const p = spots[i];
     c.mesh.visible = !!p?.shown;

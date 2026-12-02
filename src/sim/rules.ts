@@ -355,7 +355,7 @@ export type Zone = { id: number; x: number; z: number; r: number; t: number; tot
 export type Gear = Record<Slot, number>;
 
 // 바깥 지역 출구 한 칸: 맨 바깥 줄에 있고, to 지역의 다음 구역으로 이어진다
-export type Exit = { x: number; z: number; to: 'field' | 'snow' | 'ruins' | 'sanctum' | 'tent' | 'camp' | 'lake' | 'raid' | 'mine' | 'temple' | 'warp' | 'capital' };
+export type Exit = { x: number; z: number; to: 'field' | 'snow' | 'ruins' | 'sanctum' | 'tent' | 'camp' | 'lake' | 'raid' | 'mine' | 'temple' | 'warp' | 'capital' | 'outskirts' };
 // toStairs: 주인공이 계단 칸을 직접 눌러 가는 중. 지나가기만 해서는 내려가지 않도록
 // potions: 허리띠의 물약 수, nextItem: 다음 아이템 id, maxTier: 이 층에서 떨어지는 장비의 최고 단계
 // level·xp: 주인공 레벨과 현재 레벨에서 쌓인 경험치
@@ -589,7 +589,7 @@ export const FIERCE: EliteKind[] = ['frenzied', 'rushing', 'unyielding'];
 export const ELITE_KIND_LIST = (Object.keys(ELITE_KINDS) as EliteKind[]).filter((k) => !FIERCE.includes(k)); // 초원에서 나오는 특성
 export const steady = (e: Entity) => e.eliteKind === 'unyielding'; // 기절·공포·밀쳐내기를 받지 않는다
 // 지역(맵의 종류)과 그곳의 몬스터. 스킨 = 전투 원형(졸개·전사·마법사)에 그림·이름을 바꾸고 체력·이동 속도에 배율을 곱한 것
-export type Land = 'dungeon' | 'field' | 'snow' | 'ruins' | 'camp' | 'sanctum' | 'tent' | 'lake' | 'raid' | 'mine' | 'temple' | 'warp' | 'capital'; // capital = 3막 왕도(웨이브 디펜스 — siege.ts), camp = 야영지(거점, 몬스터 없음), tent = 2막 원정대 천막(거점), lake = 2막 ① 호숫가
+export type Land = 'dungeon' | 'field' | 'snow' | 'ruins' | 'camp' | 'sanctum' | 'tent' | 'lake' | 'raid' | 'mine' | 'temple' | 'warp' | 'capital' | 'outskirts'; // capital = 3막 왕도(웨이브 디펜스 — siege.ts), outskirts = 성문 밖 들판(다리를 끊은 뒤 행렬을 따라잡는 곳), camp = 야영지(거점, 몬스터 없음), tent = 2막 원정대 천막(거점), lake = 2막 ① 호숫가
 // 거점: 몬스터 없이 쉬고 사고 맡기는 곳(층 번호 0). 죽거나 보스를 깨면 여기로 온다
 export const isHub = (land: Land) => land === 'camp' || land === 'tent';
 export type Skin = 'mummy' | 'bronze_guard' | 'sand_archer' | 'temple_keeper' | 'goblin' | 'mine_foreman' | 'miner_goblin' | 'crystal_archer' | 'rock_golem' | 'goblin_elite' | 'fire_ant' | 'ice_ant' | 'zombie' | 'antlion' | 'wyvern' | 'treasure' | 'antlion_small' | 'grave' | 'zombie_dark' | 'hobgoblin' | 'hobgoblin_archer' | 'bone_knight' | 'demon' | 'fallen_paladin' | 'time_warden' | 'plague_villager' | 'plague_ferryman' | 'plague_boatman' | 'raider_goblin' | 'raider_chief' | 'raider_orc' | 'swamp_treant' | 'raid_smith' | 'raid_guard'; // raid_smith = 3막 레이드 보스 대장장이(blacksmith.ts, 그림은 render/raidfx.ts 실시간 3D)
@@ -643,6 +643,7 @@ export const LANDS: Record<Land, { name: string; unit: string; skins: Partial<Re
   temple: { name: '사암 신전', unit: '구역', skins: { minion: 'mummy', warrior: 'bronze_guard', archer: 'sand_archer', boss: 'temple_keeper' } },
   warp: { name: '뒤틀린 차원', unit: '층', skins: { boss: 'time_warden' } }, // 방마다 그 땅 졸개(warp.ts warpSkins), 결전장은 시간의 파수꾼(warden.ts)
   capital: { name: '왕도', unit: '', skins: { minion: 'plague_villager', warrior: 'raider_orc' } }, // 3막: 감염된 시민(ponytail: 그림은 호숫가 역병 마을 사람을 빌린다 — 왕도 시민 그림이 생기면 바꾼다)
+  outskirts: { name: '성문 밖 들판', unit: '', skins: { minion: 'plague_villager', warrior: 'raider_orc' } },
   sanctum: { name: '무너진 성소', unit: '층', skins: { minion: 'zombie_dark', warrior: 'hobgoblin', archer: 'hobgoblin_archer', king: 'bone_knight', boss: 'fallen_paladin' } },
 };
 // 이야기: 한 단계 = 한 줄(초원 → 설원 → 미궁 → 폐허). stage(0~3)의 지역 보스를 깨면 다음 단계가 열린다.
@@ -759,9 +760,9 @@ export function afterClear(stage: number, cycle: number, land: Land, beat = 0): 
 }
 // 이야기 깊이: 이야기 순서 k(초원 0 … 폐허 3)의 n구역 = 5k + n. 몬스터 세기·장비 상한이 지역을 넘어 이어진다(야영지는 0)
 export const markGold = (land: Land, n: number) => 10 * depthOf(land, n); // 금화 의뢰의 조각 하나 보상
-export const act3Land = (land: Land) => land === 'capital'; // 3막 땅(왕도). 전설 풀만 가른다 — 왕도도 act2Land라 광석은 그대로 떨어진다
+export const act3Land = (land: Land) => land === 'capital' || land === 'outskirts'; // 3막 땅(왕도·성문 밖 들판). 전설 풀만 가른다 — 왕도도 act2Land라 광석은 그대로 떨어진다
 export const act2Land = (land: Land) => depthOf(land, 1) >= 5 * STORY.length + 6; // 2막 땅(호숫가부터). 거점은 아니다
-export const depthOf = (land: Land, n: number) => (isHub(land) ? 0 : land === 'lake' ? 5 * STORY.length + 5 + n : land === 'raid' ? 5 * STORY.length + 10 + n : land === 'mine' ? 5 * STORY.length + 15 + n : land === 'temple' ? 5 * STORY.length + 20 + n : land === 'warp' ? 5 * STORY.length + 25 + n : land === 'capital' ? 5 * STORY.length + 31 : land === 'sanctum' ? 5 * STORY.length + n : 5 * Math.max(0, STORY.findIndex((s) => s.land === land)) + n); // 성소는 폐허 다음(21~25), 호숫가는 성소 다음(26~30), 약탈자 진지는 그다음(31~35), 광산은 그다음(36~40)
+export const depthOf = (land: Land, n: number) => (isHub(land) ? 0 : land === 'lake' ? 5 * STORY.length + 5 + n : land === 'raid' ? 5 * STORY.length + 10 + n : land === 'mine' ? 5 * STORY.length + 15 + n : land === 'temple' ? 5 * STORY.length + 20 + n : land === 'warp' ? 5 * STORY.length + 25 + n : act3Land(land) ? 5 * STORY.length + 31 : land === 'sanctum' ? 5 * STORY.length + n : 5 * Math.max(0, STORY.findIndex((s) => s.land === land)) + n); // 성소는 폐허 다음(21~25), 호숫가는 성소 다음(26~30), 약탈자 진지는 그다음(31~35), 광산은 그다음(36~40)
 // 장비 최고 단계는 지역마다 하나씩 열린다: 초원 2, 설원 3, 그다음부터 4(정예·상자·시련은 +1). 깊이 0(야영지)은 초원과 같다
 export const tierOf = (depth: number) => Math.min(4, 2 + Math.floor(Math.max(0, depth - 1) / 5));
 

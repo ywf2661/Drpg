@@ -2,7 +2,7 @@
 // 서쪽 성문 다리(해자) → 성문 앞 광장(국왕전) → 운하와 다리(다리 앞 웨이브 3·근위대장) → 다리 앞 광장 → 큰길 → 성당 광장.
 // 도망은 이 길을 거꾸로 간다(설계: 2026-12-01-act3-flight-design.md 1·3절). 감염자는 골목 셋(북·동·남)의 'Σ'에서 나온다. 'Π' 성당 문, 'Φ' 봉화, 'Θ' 물통, 'x' 원정대 천막으로 돌아가는 출구.
 // CX = 성문 앞 광장·운하·다리 앞 광장을 끼우며 큰길부터 동쪽을 민 칸 수. 큰길·성당 광장 쪽 좌표는 모두 CX + (예전 x)로 적는다
-import { walkDistances, OPEN } from './dungeon';
+import { mulberry, walkDistances, OPEN } from './dungeon';
 
 export const CX = 34;
 export const CAPITAL = { w: 56 + CX, h: 44 };
@@ -36,7 +36,7 @@ export function generateCapital(): string[] {
   };
   fill(5, 2, 2, H - 4, 'u'); // 해자
   fill(0, 20, 5, 3, '='); // 성문 밖 길
-  fill(0, 20, 1, 3, 'x');
+  fill(0, 20, 1, 3, 'x'); // 다리를 끊으면 성문 밖 들판으로 바뀐다(flight.ts breakBridge)
   fill(5, 20, 2, 3, '_'); // 성문 다리
   fill(7, 20, W - 9, 3, '='); // 큰길(성문에서 동쪽 골목 끝까지)
   fill(GATE_SQUARE.x, GATE_SQUARE.z, GATE_SQUARE.w, GATE_SQUARE.h, '='); // 성문 앞 광장
@@ -55,5 +55,30 @@ export function generateCapital(): string[] {
   cells[21][9] = 'H';
   const d = walkDistances(cells, 9, 21);
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (d[z * W + x] < 0 && OPEN(cells[z][x])) cells[z][x] = '#'; // 닿지 않는 빈터는 막는다
+  return cells.map((r) => r.join(''));
+}
+
+// 성문 밖 들판(설계: 2026-12-01-act3-flight-design.md 구현 ⑥): 다리를 끊고 쫓아온 행렬을 따라잡는 곳. 늘 같은 모양.
+// 동쪽 끝 'Ψ'는 왕도 성문으로, 서쪽 끝 'x'는 원정대 천막으로. 그 사이를 구불구불한 흙길이 잇고, 가장자리는 숲 띠, 들판엔 바위·덤불 무더기. 몬스터는 없다
+export const OUTSKIRTS = { w: 64, h: 38, road: 18 };
+export const roadAt = (x: number) => OUTSKIRTS.road + Math.sin(x / 9) * 2; // 길 가운데 줄(z)
+const OUT_SEED = 31;
+export function generateOutskirts(): string[] {
+  const { w: W, h: H } = OUTSKIRTS;
+  const rand = mulberry(OUT_SEED);
+  const int = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo + 1));
+  const cells: string[][] = Array.from({ length: H }, (_, z) => Array.from({ length: W }, (_, x) => (x < 1 || z < 1 || x >= W - 1 || z >= H - 1 ? '#' : '.')));
+  const road = (x: number) => Math.round(roadAt(x));
+  for (const top of [true, false]) for (let x = 0, th = 3; x < W; x++, th = Math.min(5, Math.max(2, th + int(-1, 1)))) for (let k = 0; k < th; k++) cells[top ? k : H - 1 - k][x] = '#'; // 북·남 숲 띠
+  for (let z = 0; z < H; z++) for (let k = 0; k < 3; k++) [cells[z][k], cells[z][W - 1 - k]] = ['#', '#']; // 서·동 끝
+  for (let k = int(14, 18); k > 0; k--) {
+    const [cx, cz, r] = [int(6, W - 7), int(5, H - 6), 0.8 + rand() * 1.4];
+    if (Math.abs(cz - roadAt(cx)) < 5) continue; // 길가는 트여 있게
+    for (let z = Math.floor(cz - r); z <= cz + r; z++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (Math.hypot(x - cx, z - cz) <= r) cells[z][x] = '#';
+  }
+  for (let x = 0; x < W; x++) for (let z = road(x) - 1; z <= road(x) + 1; z++) cells[z][x] = x === 0 ? 'x' : x === W - 1 ? 'Ψ' : '=';
+  cells[road(W - 5)][W - 5] = 'H';
+  const d = walkDistances(cells, W - 5, road(W - 5));
+  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (d[z * W + x] < 0 && OPEN(cells[z][x])) cells[z][x] = '#';
   return cells.map((r) => r.join(''));
 }

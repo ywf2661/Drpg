@@ -13,7 +13,7 @@ import { POND, pondWheels } from './ferryman';
 import { generateMine, generateMineArena } from './minemap';
 import { generateTemple, generateTempleArena } from './templemap';
 import { generateWarp, generateWarpArena } from './warpmap';
-import { generateCapital } from './capitalmap';
+import { generateCapital, generateOutskirts } from './capitalmap';
 import type { Sluice } from './rules';
 
 export const GATE_FIRES = [[-3, -3], [4, -3], [-3, 4], [4, 4]]; // 성소 입구(2×2의 위쪽 모서리 칸)에서 화로 넷
@@ -28,6 +28,7 @@ const ISLE = FLOORS - 1; // 호숫가 섬 나루 구역
 export function makeMap(seed: number, floor: number, land: Land = 'dungeon', from: Side = 'w', open?: Land[], mark?: string): string[] {
   if (land === 'camp') return generateCamp(!!open?.includes('tent'));
   if (land === 'capital') return generateCapital();
+  if (land === 'outskirts') return generateOutskirts();
   if (land === 'tent') return generateTent(!!open?.includes('raid'), !!open?.includes('mine'), !!open?.includes('temple'), !!open?.includes('warp'), !!open?.includes('capital'));
   // ponytail: 결전장(FLOORS)은 파수꾼을 만들 때(④) 손 맵으로. 그때까지 3층 맵
   const map = land === 'warp' ? (floor >= FLOORS ? generateWarpArena() : generateWarp(seed, floor, from)) : land === 'sanctum' ? (floor >= FLOORS ? generateArena() : generateFloor(seed, floor)) : land === 'lake' && floor >= FLOORS ? generateLakeArena() : land === 'raid' && floor >= FLOORS ? generateRaidArena() : land === 'mine' ? (floor >= FLOORS ? generateMineArena() : generateMine(seed, floor, from)) : land === 'temple' ? (floor >= FLOORS ? generateTempleArena() : generateTemple(seed, floor, from)) : land === 'dungeon' ? generateFloor(seed, floor) : generateWild(seed, floor, land, from, open);
@@ -69,7 +70,7 @@ export function withMark(map: string[], seed: number, letter: string): string[] 
   }
   return cells.map((r) => r.join(''));
 }
-export const themeOf = (floor: number, land: Land): Theme => (land === 'dungeon' ? themeFor(floor) : isHub(land) ? 'field' : land);
+export const themeOf = (floor: number, land: Land): Theme => (land === 'dungeon' ? themeFor(floor) : isHub(land) || land === 'outskirts' ? 'field' : land); // 성문 밖 들판은 초원 그림
 export const wildCount = (floor: number, land: Wild) => (land === 'field' ? 18 : 16) + 4 * (floor - 1); // 몬스터 수(잠든 몬스터·무덤·보물 고블린은 따로)
 // 이 구역의 출구가 이끄는 곳. 초원 1구역만 갈림길(초원 2·설원 1·폐허 1·미궁 1, 미궁은 동굴 입구), 지역을 고른 뒤로는 그 지역의 다음 구역뿐. 마지막 구역은 없음
 export const exitsFor = (floor: number, land: Wild): Land[] => (floor >= FLOORS ? [] : land === 'field' && floor === 1 ? ['field', 'snow', 'ruins', 'dungeon'] : [land]);
