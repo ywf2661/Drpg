@@ -26,7 +26,6 @@ function box0(w: number, h: number, d: number, c: number, x = 0, y = 0, z = 0, r
   m.rotation.set(rx, ry, rz);
   return m;
 }
-const box = box0;
 const C = { steel: 0xc8ccd4, dark: 0x4a4e58, wood: 0x6a4a2a, hot: 0xff7a1a, gold: 0xd8b040 };
 
 // ---- 작은 입자 ----
@@ -223,17 +222,49 @@ function syncLamp(world: World, time: number) {
   lampHalo.material.opacity = 0.35 + 0.08 * Math.sin(time * 9);
 }
 
-// ---- 석궁 자리 고리 ----
+// ---- 석궁 자리: 서 있는 동안 발밑 돌 성벽이 하나씩 솟고(plant초에 다 선다), 다 서면 빛 고리가 퍼지며 돌가루가 튄다.
+// 자리 잡은 동안 돌이 차가운 빛을 띠고 바닥 고리가 맥박친다. 움직이면 한꺼번에 사라진다
+const WALL = { n: 14, r: 0.95, w: 0.26, h: 0.3, show: 0.15, lock: 0.35, glow: 0x9fd8ff };
 const wall = new THREE.Group();
-for (let i = 0; i < 10; i++) {
-  const a = (i / 10) * Math.PI * 2;
-  wall.add(box(0.16, 0.14 + (i % 2) * 0.06, 0.1, 0x8a8478, Math.sin(a) * 0.62, 0.07, Math.cos(a) * 0.62, 0, a, 0, 0.1));
-}
+const stoneMat = new THREE.MeshLambertMaterial({ color: 0x9a9284, emissive: WALL.glow, emissiveIntensity: 0, flatShading: true });
+const stoneGeo = new THREE.BoxGeometry(WALL.w, WALL.h, 0.16).translate(0, WALL.h / 2, 0); // 밑이 바닥(높이를 scale.y로 키운다)
+const stones = Array.from({ length: WALL.n }, (_, i) => {
+  const a = (i / WALL.n) * Math.PI * 2;
+  const s = new THREE.Mesh(stoneGeo, stoneMat);
+  s.position.set(Math.sin(a) * WALL.r, 0, Math.cos(a) * WALL.r);
+  s.rotation.y = a;
+  wall.add(s);
+  return s;
+});
+const wallRing = new THREE.Mesh(new THREE.RingGeometry(WALL.r - 0.18, WALL.r + 0.2, 48).rotateX(-Math.PI / 2), glowMat(WALL.glow));
+const wallFlash = new THREE.Mesh(new THREE.RingGeometry(WALL.r - 0.08, WALL.r + 0.08, 48).rotateX(-Math.PI / 2), glowMat(0xe8f6ff));
+for (const m of [wallRing, wallFlash]) (m.position.y = 0.03, (m.renderOrder = 3), wall.add(m));
 legends3Group.add(wall);
-function syncWall(world: World) {
+let wallLock = 0; // 자리 잡은 순간부터 줄어드는 빛 고리 시간
+let wasPlanted = false;
+function syncWall(world: World, dt: number, time: number) {
   const hero = world.entities[0];
-  wall.visible = hero.state !== 'dead' && hasUnique(world, 'wallBow') && planted(world);
+  const on = hero.state !== 'dead' && hasUnique(world, 'wallBow');
+  const p = on ? Math.min(1, world.plant.t / LEGEND3.wallBow.plant) : 0;
+  const locked = on && planted(world);
+  wall.visible = on && world.plant.t > WALL.show;
   wall.position.set(hero.x, 0, hero.z);
+  if (locked && !wasPlanted) {
+    wallLock = WALL.lock;
+    for (const s of stones) burst(hero.x + s.position.x, 0.25, hero.z + s.position.z, [0xd8d0c0, WALL.glow], 3, 1.6, 0.05, 0.4);
+  }
+  wasPlanted = locked;
+  stones.forEach((s, i) => {
+    s.scale.y = Math.min(1, p * WALL.n - i); // 한 바퀴 돌며 하나씩 솟는다
+    s.visible = s.scale.y > 0.05;
+  });
+  stoneMat.emissiveIntensity = locked ? 0.22 + 0.1 * Math.sin(time * 6) : 0;
+  wallRing.material.opacity = locked ? 0.5 + 0.2 * Math.sin(time * 6) : 0.18 * p;
+  wallLock = Math.max(0, wallLock - dt);
+  const f = wallLock / WALL.lock;
+  wallFlash.visible = f > 0;
+  wallFlash.scale.setScalar(1 + (1 - f) * 1.2);
+  wallFlash.material.opacity = f;
 }
 
 // ---- 불꽃놀이 ----
@@ -281,7 +312,7 @@ export function legends3Fx(world: World, dt: number, time: number) {
   syncRack(world, dt, time);
   syncArea(world, dt);
   syncBody(world, time);
-  syncWall(world);
+  syncWall(world, dt, time);
   syncLamp(world, time);
   syncFireworks(world, dt);
   syncThreads(world);

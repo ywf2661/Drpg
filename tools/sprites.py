@@ -145,13 +145,14 @@ LEGEND_LAYERS = {
     'hero_main_hunter': ('hero', 'longsword', ('hunter', 'blade')),
     'wizard_main_hunter': ('wizard', 'greatstaff@base', ('hunter', 'skull')),
     'ranger_main_hunter': ('ranger', 'longbow', ('hunter', 'bow')),
-    'necromancer_main_hunter': ('necromancer', 'rod@base', ('hunter', 'fang')),
+    'necromancer_main_hunter': ('necromancer', 'rod@base', ('hunter', 'fang')),  # 원정대 깃발창(2막): FLARE엔 창이 없어 장대 끝에 창날·깃발을 덧그린다  # 우두머리의 화약 망치(2막): 양손 망치 + 잉걸불 빛
     # 대장간 진열대(3막): 네 무기를 쇳물 빛으로 — 롱소드, 깃발 없는 창, 양날 도끼, 짧은 대장장이 망치
     'hero_main_rack_sword': ('hero', 'longsword', ('lava', None)),
     'hero_main_rack_spear': ('hero', 'staff', ('lava', 'spear'), 1.2),
     'hero_main_rack_axe': ('hero', 'battle_axe', ('lava', None)),
     'hero_main_rack_hammer': ('hero', 'smith_hammer', ('lava', None)),
-    'ranger_main_wall': ('ranger', 'shortbow@steel', ('crossbow', None)),  # 성벽 사수의 석궁(3막): FLARE엔 석궁이 없어 강철 짧은 활에 개머리를 덧그린다  # 원정대 깃발창(2막): FLARE엔 창이 없어 장대 끝에 창날·깃발을 덧그린다  # 우두머리의 화약 망치(2막): 양손 망치 + 잉걸불 빛
+    'ranger_main_wall': ('ranger', 'shortbow@steel', ('crossbow', None)),  # 성벽 사수의 석궁(3막): FLARE엔 석궁이 없어 강철 짧은 활에 개머리를 덧그린다
+    'wizard_main_fireworks': ('wizard', 'greatstaff@base', ('fireworks', None)),  # 잔치의 불꽃 지팡이(3막): 붉은·금빛 리본이 감긴 자루 + 머리에 폭죽 셋, 심지 불꽃이 프레임마다 튄다
 }
 # 엘리멘탈 스태프 색(시안 staffs.py): 보석 색조(0~255)·밝기 배율, 자루 회색 섞기·RGB 배율. base = 색은 원본, 보석 표식만
 STAFF_TINTS = {'base': None, 'fire': (8, 1.15, 0.2, (1.1, 0.75, 0.6)), 'frost': (133, 1.2, 0.5, (0.85, 1.0, 1.25)),
@@ -537,6 +538,63 @@ def crossbow(c):
     return c
 
 
+RIBBON = [(150, 22, 30), (230, 52, 48)], [(150, 104, 26), (250, 200, 80)]  # 잔치 지팡이 리본: 붉은 줄, 금빛 줄(어두움 → 밝음)
+ROCKETS = [((210, 40, 46), (255, 120, 110)), ((240, 190, 60), (255, 236, 150)), ((70, 130, 230), (150, 200, 255))]  # 폭죽 몸통 색(어두운 쪽, 밝은 쪽)
+PETAL_DOTS = [(255, 122, 168), (255, 216, 74), (122, 216, 255), (180, 138, 255)]
+
+
+def fireworks_staff(c, seed):
+    """잔치의 불꽃 지팡이: 자루에 붉은·금빛 리본을 비스듬히 감고, 머리(보석)에 폭죽 셋을 부채꼴로 묶고, 가운데 심지에 불꽃(프레임마다 크기·꽃잎이 바뀐다)"""
+    a = c.getchannel('A')
+    pts = [(x, y) for y in range(0, c.height, 2) for x in range(0, c.width, 2) if a.getpixel((x, y)) > 60]
+    gem = [(x, y) for y in range(c.height) for x in range(c.width) if a.getpixel((x, y)) == 254]
+    c.putalpha(a.point(lambda p: 255 if p == 254 else p))
+    if len(pts) < 2 or not gem:
+        return c
+    tx, ty = sum(p[0] for p in gem) / len(gem), sum(p[1] for p in gem) / len(gem)
+    hx, hy = max(pts, key=lambda p: (p[0] - tx) ** 2 + (p[1] - ty) ** 2)
+    ln = math.hypot(tx - hx, ty - hy) or 1
+    u = ((tx - hx) / ln, (ty - hy) / ln)
+    n = (-u[1], u[0])
+    px = c.load()
+    for y in range(c.height):
+        for x in range(c.width):
+            r, g, b, al = px[x, y]
+            if not al:
+                continue
+            lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+            k = ((x - hx) * u[0] + (y - hy) * u[1] + ((x - hx) * n[0] + (y - hy) * n[1]) * 1.5) % 12
+            lo, hi = RIBBON[0] if k < 7 else RIBBON[1]
+            px[x, y] = (*(round(p + (q - p) * min(1, lum * 1.4)) for p, q in zip(lo, hi)), al)
+    if ln < 12:  # 화면 쪽을 겨눠 점처럼 보이는 칸: 칠만
+        return c
+    d = ImageDraw.Draw(c)
+    rnd = random.Random(seed)
+    L, W = 22, 5
+    tips = []
+    for (dark, light), ang in zip(ROCKETS, (-0.4, 0.0, 0.4)):
+        v = (u[0] * math.cos(ang) - u[1] * math.sin(ang), u[0] * math.sin(ang) + u[1] * math.cos(ang))
+        w = (-v[1], v[0])
+        bx, by = tx - v[0] * 4, ty - v[1] * 4
+        ex, ey = bx + v[0] * L, by + v[1] * L
+        d.polygon([(bx + w[0] * W, by + w[1] * W), (ex + w[0] * W, ey + w[1] * W), (ex - w[0] * W, ey - w[1] * W), (bx - w[0] * W, by - w[1] * W)], fill=dark + (255,), outline=(40, 20, 16, 255))
+        d.line([(bx + w[0] * 1.5, by + w[1] * 1.5), (ex + w[0] * 1.5, ey + w[1] * 1.5)], fill=light + (255,), width=2)  # 몸통 밝은 쪽
+        d.polygon([(ex + w[0] * (W + 1), ey + w[1] * (W + 1)), (ex + v[0] * 8, ey + v[1] * 8), (ex - w[0] * (W + 1), ey - w[1] * (W + 1))], fill=(236, 226, 206, 255), outline=(40, 20, 16, 255))  # 종이 고깔
+        tips.append((ex + v[0] * 8, ey + v[1] * 8))
+    d.line([(tx - n[0] * 7, ty - n[1] * 7), (tx + n[0] * 7, ty + n[1] * 7)], fill=(250, 200, 80, 255), width=4)  # 묶은 금빛 끈
+    sx, sy = tips[1][0] + u[0] * 4, tips[1][1] + u[1] * 4  # 가운데 폭죽 심지 불꽃
+    r = rnd.choice((4, 6, 8))
+    for ang in range(0, 360, 45):
+        rr = r if ang % 90 == 0 else r * 0.6
+        d.line([(sx, sy), (sx + math.cos(math.radians(ang)) * rr, sy + math.sin(math.radians(ang)) * rr)], fill=(255, 236, 150, 255), width=2)
+    d.ellipse((sx - 2, sy - 2, sx + 2, sy + 2), fill=(255, 255, 240, 255))
+    for _ in range(3):  # 둘레에 튀는 꽃잎 불티
+        ang, dist = rnd.random() * math.tau, rnd.uniform(8, 18)
+        qx, qy = sx + math.cos(ang) * dist, sy + math.sin(ang) * dist
+        d.ellipse((qx - 2, qy - 2, qx + 2, qy + 2), fill=rnd.choice(PETAL_DOTS) + (255,))
+    return c
+
+
 BLOOD = [(16, 6, 8), (84, 16, 18), (160, 36, 32), (222, 104, 84)]  # 정예 사냥꾼 무기 칠: 어두움 → 밝음
 BONE = [(70, 52, 36), (150, 128, 96), (214, 198, 166), (244, 236, 214)]
 BONE_EDGE = (78, 58, 40)
@@ -656,8 +714,10 @@ def legend_frames(cls, src, fx, grow=1):
                     base.draw(c, s, i, d)
                     if grow != 1:
                         c = stretch(c, grow)
-                    if kind in ('spear', 'hunter', 'lava', 'crossbow'):
-                        if kind == 'lava':
+                    if kind in ('spear', 'hunter', 'lava', 'crossbow', 'fireworks'):
+                        if kind == 'fireworks':
+                            c = fireworks_staff(c, seed)
+                        elif kind == 'lava':
                             c = lava(spearhead(c, None) if color == 'spear' else c)
                         elif kind == 'crossbow':
                             c = crossbow(c)
