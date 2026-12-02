@@ -37,9 +37,11 @@ BOSSES = {
     'raid_smith_skill': {'slam': (10, 2000, 'play_once'), 'stuck': (10, 6600, 'play_once'), 'down': (8, 1000, 'play_once')},
     # 3막 근위대장(사람 크기 판금 기사): 기본 시트 attack = 칼 휘두르기, die = 무릎 꿇고 칼에 기댐 / 기술 시트 = 방패 돌진·물가로 기어 나옴·엎드려 헐떡임·일어남
     'raid_guard': {'stance': (10, 2400, 'looped'), 'move': (10, 900, 'looped'), 'attack': (10, 1800, 'play_once'), 'hit': (4, 1000, 'play_once'), 'die': (10, 1600, 'play_once')},
+    # 3막 국왕(사람 크기 NPC — 퍼레이드·잔치·도망 행렬. 거인 레이드 보스는 raidfx.ts 실시간 3D)
+    'npc_king': {'stance': (10, 2600, 'looped'), 'move': (10, 800, 'looped')},
     'raid_guard_skill': {'charge': (8, 500, 'looped'), 'crawl': (8, 700, 'play_once'), 'prone': (8, 1600, 'looped'), 'rise': (8, 800, 'play_once')},
 }
-MODEL_OF = {'time_warden_skill': 'time_warden', 'raid_smith': 'blacksmith', 'raid_smith_skill': 'blacksmith', 'raid_guard': 'guard_captain', 'raid_guard_skill': 'guard_captain'}  # 시트 이름 → 모형 파일(.js)
+MODEL_OF = {'time_warden_skill': 'time_warden', 'raid_smith': 'blacksmith', 'raid_smith_skill': 'blacksmith', 'raid_guard': 'guard_captain', 'raid_guard_skill': 'guard_captain', 'npc_king': 'royal_king'}  # 시트 이름 → 모형 파일(.js)
 # 받은 모델(tools/art/models → blend2glb.py → tools/.cache/models/<glb>.glb): 키 h(m), 앞 방향 yaw, 동작마다 (모델 동작 이름, 프레임 수, ms, 반복, 시작~끝 비율)
 MODELS = {
     'raider_orc': {'glb': 'orc', 'h': 1.8, 'yaw': 0, 'normals': 1, 'anims': {

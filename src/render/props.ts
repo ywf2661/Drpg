@@ -68,6 +68,8 @@ import porterInfo from '../assets/sprites/citizen_porter.json';
 import porterUrl from '../assets/sprites/citizen_porter.png';
 import bandInfo from '../assets/sprites/citizen_bandsman.json';
 import bandUrl from '../assets/sprites/citizen_bandsman.png';
+import kingInfo from '../assets/sprites/npc_king.json';
+import kingUrl from '../assets/sprites/npc_king.png';
 import guardInfo from '../assets/sprites/raid_guard.json';
 import guardUrl from '../assets/sprites/raid_guard.png';
 import palanquinInfo from '../assets/sprites/palanquin.json';
@@ -120,8 +122,6 @@ const props: Sheet = { info: propsInfo as SheetInfo, url: propsUrl };
 const PRIEST_ROBE = new THREE.Color(0.9, 0.88, 1.15); // 사제: 빛바랜 흰 옷
 const SICK_SKIN = new THREE.Color(0.75, 0.9, 0.62); // 앓는 주민: 핏기 없는 회녹색
 // 왕도 퍼레이드: 국왕(금빛)·근위대장(강철빛)은 순찰대장 그림, 시민은 주민 그림을 잔치 옷 색으로 번갈아. 손잡은 시민은 살짝 밝게(syncChests)
-const KING_ROBE = new THREE.Color(1.6, 1.2, 0.45);
-const GUARD_STEEL = new THREE.Color(0.78, 0.85, 1.05);
 const GUARD_DARK = new THREE.Color(0.18, 0.12, 0.16);
 const FEAST_CLOTHES = [new THREE.Color(1.15, 0.85, 0.8), new THREE.Color(0.85, 1.05, 0.9), new THREE.Color(0.9, 0.9, 1.2), new THREE.Color(1.15, 1.08, 0.8)];
 const HELD_GLOW = 0.75;
@@ -212,6 +212,7 @@ let refugees: { c: Card; from: [number, number]; delay: number }[] = [];
 let runaways: Card[] = []; // 도망 행렬(sim/flight.ts flightSpots): 0 국왕, 1 근위대장, 나머지 시민
 let guardSwings = 0;
 const guardSheet: Sheet = { info: guardInfo as SheetInfo, url: guardUrl };
+const kingSheet: Sheet = { info: kingInfo as SheetInfo, url: kingUrl }; // 국왕(사람 크기): 붉은 망토·담비털·금관·홀
 const WHITE = new THREE.Color(1, 1, 1);
 let refugeeWorld: World | null = null;
 const REFUGE_FROM: [number, number][] = [[26, 29], [28.5, 30.5], [31, 28], [37, 29.5], [39.5, 30.5], [41.5, 27], [20, 20.5], [22.5, 22.5], [24.5, 19.5], [44, 20.6], [46, 22], [36, 26], [29, 22.5], [41, 18], [27, 17.5], [17, 21.5]].map(([x, z]): [number, number] => [x + CX, z]);
@@ -607,7 +608,7 @@ export function wallVariant(x: number, z: number, n: number): number {
 }
 
 export async function loadProps() {
-  for (const s of [...Object.values(npcs), guardSheet, ruin, tents, raidSheet, lakeTrees, lakePlants, ...Object.values(capital), ...runners, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
+  for (const s of [...Object.values(npcs), guardSheet, kingSheet, ruin, tents, raidSheet, lakeTrees, lakePlants, ...Object.values(capital), ...runners, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
     s.tex = await loadSheet(s.url);
     s.geo = cardGeometry(s.info);
   }
@@ -1163,15 +1164,13 @@ export function buildProps(world: World): THREE.Group {
     return c;
   });
   chestCards = world.chests.map((ch) => {
-    const npc = ch.kind === 'blacksmith' ? npcs.villager3 : ch.kind === 'bellringer' ? npcs.guild : ch.kind === 'herbalist' ? npcs.villager4 : ch.kind === 'elder' || ch.kind === 'king' || ch.kind === 'guard' ? npcs.captain : ch.kind === 'citizen' ? npcs[CROWD_LOOKS[cellHash(ch.x, ch.z) % CROWD_LOOKS.length]] : ch.kind === 'merchant' || ch.kind === 'smith' ? npcs.merchant : ch.kind === 'asker' || ch.kind === 'priest' ? npcs.villager1 : ch.kind === 'villager' || ch.kind === 'sick' ? npcs.villager2 : null;
+    const npc = ch.kind === 'blacksmith' ? npcs.villager3 : ch.kind === 'bellringer' ? npcs.guild : ch.kind === 'herbalist' ? npcs.villager4 : ch.kind === 'king' ? kingSheet : ch.kind === 'guard' ? guardSheet : ch.kind === 'elder' ? npcs.captain : ch.kind === 'citizen' ? npcs[CROWD_LOOKS[cellHash(ch.x, ch.z) % CROWD_LOOKS.length]] : ch.kind === 'merchant' || ch.kind === 'smith' ? npcs.merchant : ch.kind === 'asker' || ch.kind === 'priest' ? npcs.villager1 : ch.kind === 'villager' || ch.kind === 'sick' ? npcs.villager2 : null;
     if (npc) {
       const c = Object.assign(card(npc, 'stance', ch.x + 0.5, ch.z + 0.5, false), { dir: NPC_DIR });
       if (ch.kind === 'priest') c.tint = PRIEST_ROBE;
       if (ch.kind === 'sick') c.tint = SICK_SKIN; // 낫기 전엔 웅크린다(syncChests)
-      if (ch.kind === 'king') (c.tint = KING_ROBE), c.mesh.scale.setScalar(1.15); // 국왕: 금빛, 조금 크게
       if (ch.kind === 'blacksmith') (c.tint = SMITH_APRON), c.mesh.scale.setScalar(1.12); // 대장장이: 그을린 가죽 앞치마, 덩치 크게
       if (ch.kind === 'herbalist') c.tint = HERB_GREEN;
-      if (ch.kind === 'guard') c.tint = GUARD_STEEL;
       if (ch.kind === 'citizen') {
         Object.assign(c, { tint: FEAST_CLOTHES[(cellHash(ch.x, ch.z) >>> 4) % FEAST_CLOTHES.length], dir: dirIndex(Math.atan2(0, ch.z > 21 ? -1 : 1)) }); // 길 쪽을 본다
         if ((cellHash(ch.x, ch.z) >>> 8) % 5 === 0) c.mesh.scale.setScalar(CHILD); // 아이
@@ -1234,8 +1233,7 @@ export function buildProps(world: World): THREE.Group {
   refugees = refugeesOf(world);
   cards.push(...refugees.map((r) => r.c));
   runaways = world.land === 'capital' ? Array.from({ length: FLIGHT.people }, (_, i) => {
-    const c = card(i === 1 ? guardSheet : runners[(i * 3) % runners.length], 'move', 0, 0, false); // 근위대장은 레이드 보스와 같은 그림(판금·방패·장검)
-    if (i === 0) (c.tint = KING_ROBE), c.mesh.scale.setScalar(1.15); // 국왕(금빛)
+    const c = card(i === 0 ? kingSheet : i === 1 ? guardSheet : runners[(i * 3) % runners.length], 'move', 0, 0, false); // 국왕(tools/boss3d/royal_king.js), 근위대장은 레이드 보스와 같은 그림(판금·방패·장검)
     if (i > 1) c.tint = FEAST_CLOTHES[i % FEAST_CLOTHES.length];
     c.mesh.visible = false;
     return c;
