@@ -102,7 +102,7 @@ const ELITE_SIZE = 1.25;
 const KING_TINT = new THREE.Color(0.95, 0.6, 1.35);
 const KING_SIZE = 1.5;
 // 그림을 키워 그리는 모습: 원본 그림이 작거나(와이번), 시트가 세로 한계에 닿아 더 크게 못 뽑는 보스(약탈자 우두머리)
-const SKIN_SIZE: Partial<Record<Skin, number>> = { wyvern: KING_SIZE, treasure: ELITE_SIZE, raider_chief: 1.3, raid_smith: 1.1 }; // 대장장이: 시트 한계로 0.9배로 뽑았다 → 키 약 2.6m(굴뚝 끝 2.9m)
+const SKIN_SIZE: Partial<Record<Skin, number>> = { wyvern: KING_SIZE, treasure: ELITE_SIZE, raider_chief: 1.3, raid_smith: 1.1, raid_guard: 1.1 }; // 대장장이: 시트 한계로 0.9배로 뽑았다 → 키 약 2.6m(굴뚝 끝 2.9m)
 const GOLD_TINT = new THREE.Color(1.6, 1.25, 0.35); // 보물 고블린
 export const ALLY_TINT = new THREE.Color(0.6, 1.3, 0.75); // 강령술사의 해골 병사: 초록빛
 
@@ -122,7 +122,7 @@ const SHEETS: Record<Kind | Skin, { info: SheetInfo; url: string }> = {
   mage: { info: mageInfo as SheetInfo, url: mageUrl },
   king: { info: warriorInfo as SheetInfo, url: warriorUrl }, // 해골 왕 = 전사 그림을 크게·보라색으로
   boss: { info: bossInfo as SheetInfo, url: bossUrl },
-  raid_guard: { info: guardInfo as SheetInfo, url: guardUrl }, // 3막 레이드 보스 근위대장(tools/boss3d/guard_captain.js). 기술 시트는 render/raidfx.ts
+  raid_guard: { info: guardInfo as SheetInfo, url: guardUrl }, // 3막 레이드 보스 근위대장: 기사 레이어에 남색 겉옷·방패(tools/guard_knight.py). 특수 동작은 render/raidfx.ts guardLive가 기사 동작으로
   raid_smith: { info: smithInfo as SheetInfo, url: smithUrl }, // 3막 레이드 보스 대장장이(tools/boss3d/blacksmith.js). 단계마다 기술 시트로 바꿔 끼우는 것은 render/raidfx.ts
   // 초원·설원의 스킨
   goblin: { info: goblinInfo as SheetInfo, url: goblinUrl },

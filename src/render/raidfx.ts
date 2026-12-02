@@ -13,8 +13,6 @@ import smithSkillUrl from '../assets/sprites/raid_smith_skill.png';
 import { GUARD, guardState } from '../sim/guardcap';
 import guardInfo from '../assets/sprites/raid_guard.json';
 import guardUrl from '../assets/sprites/raid_guard.png';
-import guardSkillInfo from '../assets/sprites/raid_guard_skill.json';
-import guardSkillUrl from '../assets/sprites/raid_guard_skill.png';
 import type { World } from '../sim/world';
 
 export const raidGroup = new THREE.Group();
@@ -641,10 +639,10 @@ export function raidBits(dt: number) {
 // ======================= 근위대장(sim/guardcap.ts) =======================
 // 단계마다 시트(raid_guard·raid_guard_skill)·동작을 고르고, 돌진 화살 예고·칼 부채꼴 예고, 물보라, 기어 나올 물가의 금빛 고리를 그린다.
 // 물보라 속(splash)에선 판자를 감춘다 — 서 있는 그림을 물에 묻지 않는다(사용자 2026-12-02)
-let gSheets: { main: Sheet; skill: Sheet } | null = null;
-void Promise.all([loadSheet(guardUrl), loadSheet(guardSkillUrl)]).then(([a, b]) => {
-  gSheets = { main: { info: guardInfo as SheetInfo, tex: a, geo: cardGeometry(guardInfo as SheetInfo) }, skill: { info: guardSkillInfo as SheetInfo, tex: b, geo: cardGeometry(guardSkillInfo as SheetInfo) } };
-});
+// 그림은 주인공 기사 레이어를 겹친 시트(tools/guard_knight.py — 사용자 2026-12-02: 도형 3D 근위대장은 움직임이 어색했다). 기사 동작만 있으니
+// 돌진 = 빠른 걷기, 물가에 엎어짐 = 쓰러짐(마지막 칸에 멈춤), 일어남 = 쓰러짐을 거꾸로, 칼 휘두르기 = 베기(겨누는 동안 첫 칸)
+let gSheet: Sheet | null = null;
+void loadSheet(guardUrl).then((t) => (gSheet = { info: guardInfo as SheetInfo, tex: t, geo: cardGeometry(guardInfo as SheetInfo) }));
 const gArrow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowMat(0xff3010, 0.45));
 gArrow.rotation.x = -Math.PI / 2;
 const gHead = new THREE.Mesh(new THREE.CircleGeometry(0.6, 3), glowMat(0xff3010, 0.7));
@@ -666,22 +664,21 @@ export function guardLive(world: World, dt: number, sp: Sprite | null) {
   if (phase !== L.phase) [L.phase, L.pt] = [phase, 0];
   L.pt += dt;
   sp.mesh.visible = phase !== 'splash';
-  if (gSheets) {
-    const { main, skill } = gSheets;
+  if (gSheet) {
+    const main = gSheet;
     const k = (dur: number) => L.pt / dur;
-    const loop = (sh: Sheet, clip: string) => (L.clock / (sh.info.anims[clip].ms / 1000)) % 1;
+    const loop = (clip: string, fast = 1) => ((L.clock * fast) / (main.info.anims[clip].ms / 1000)) % 1;
     if (phase === 'aim') show(sp, main, 'stance', 0, e.facing);
-    else if (phase === 'charge') show(sp, skill, 'charge', loop(skill, 'charge'), e.facing);
+    else if (phase === 'charge') show(sp, main, 'move', loop('move', 2), e.facing);
     else if (phase === 'tired') show(sp, main, 'hit', k(GUARD.charge.tired), e.facing);
-    else if (phase === 'prone') show(sp, skill, L.pt < 0.7 ? 'crawl' : 'prone', L.pt < 0.7 ? L.pt / 0.7 : loop(skill, 'prone'), e.facing);
-    else if (phase === 'rise') show(sp, skill, 'rise', k(GUARD.rise), e.facing);
-    else if (phase === 'sweepWind') show(sp, main, 'attack', k(GUARD.sweep.wind) * 0.45, e.facing);
-    else if (phase === 'sweepSwing') show(sp, main, 'attack', 0.45 + k(GUARD.sweep.swing) * 0.2, e.facing);
-    else if (phase === 'sweepRec') show(sp, main, 'attack', 0.65 + k(GUARD.sweep.rec) * 0.35, e.facing);
+    else if (phase === 'prone') show(sp, main, 'die', 0.5 + Math.min(0.499, k(0.7) * 0.5), e.facing); // 물가에 털썩 엎어져 그대로
+    else if (phase === 'rise') show(sp, main, 'die', 0.999 - k(GUARD.rise), e.facing);
+    else if (phase === 'sweepWind') show(sp, main, 'attack', 0, e.facing);
+    else if (phase === 'sweepSwing') show(sp, main, 'attack', 0.25 + k(GUARD.sweep.swing) * 0.75, e.facing);
     else if (phase === 'stagger') show(sp, main, 'hit', k(1), e.facing);
-    else if (phase === 'dead') show(sp, main, 'die', k(1.6), e.facing);
-    else if (phase === 'walk') show(sp, main, 'move', loop(main, 'move'), e.facing);
-    else show(sp, main, 'stance', loop(main, 'stance'), e.facing);
+    else if (phase === 'dead') show(sp, main, 'die', k(0.8), e.facing);
+    else if (phase === 'walk') show(sp, main, 'move', loop('move'), e.facing);
+    else show(sp, main, 'stance', loop('stance'), e.facing);
   }
   if (phase === 'prone') sp.mat.color.lerp(COLD, 0.35 + 0.15 * Math.sin(L.clock * 6)); // 젖은 갑옷: 푸르스름하게 숨을 몰아쉰다
   if (phase === 'prone' && Math.floor((L.clock - dt) * 6) !== Math.floor(L.clock * 6)) burst(e.x, 0.5, e.z, 2, 0.6, [0xbfe2ff, 0xe8f4ff], 6, 0.4); // 갑옷에서 물이 떨어진다

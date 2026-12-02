@@ -1,44 +1,44 @@
 {
   "cell": [
-    104,
-    81
+    116,
+    100
   ],
   "anchor": [
-    52,
-    69
+    55,
+    74
   ],
   "ppm": 30,
-  "cols": 10,
+  "cols": 8,
   "rows": 40,
   "anims": {
     "stance": {
       "row": 0,
-      "frames": 10,
-      "ms": 2400,
-      "loop": "looped"
+      "frames": 4,
+      "ms": 800,
+      "loop": "back_forth"
     },
     "move": {
       "row": 8,
-      "frames": 10,
-      "ms": 900,
+      "frames": 8,
+      "ms": 533,
       "loop": "looped"
     },
     "attack": {
       "row": 16,
-      "frames": 10,
-      "ms": 1800,
+      "frames": 4,
+      "ms": 400,
       "loop": "play_once"
     },
     "hit": {
       "row": 24,
-      "frames": 4,
-      "ms": 1000,
+      "frames": 2,
+      "ms": 133,
       "loop": "play_once"
     },
     "die": {
       "row": 32,
-      "frames": 10,
-      "ms": 1600,
+      "frames": 6,
+      "ms": 800,
       "loop": "play_once"
     }
   }
