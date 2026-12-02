@@ -386,6 +386,7 @@ export type World = {
   broken: Set<number>;
   siege: import('./siege').Siege | null; // 3막 왕도: 성당 문·골목·웨이브(아니면 null)
   infection: import('./parade').Infection | null; // 3막 잔치 끝: 손잡은 시민부터 감염자로 일어나는 연출(parade.ts)
+  flight?: import('./flight').Flight | null; // 3막 도망 행렬(flight.ts)
   rack: { weapon: RackWeapon; t: number; spin: number; next: RackWeapon | null; queued: { t: number }[] }; // 「대장간 진열대」: 지금 무기·든 지 몇 초·룰렛 남은 초(next = 룰렛 뒤 무기)·예약된 도끼 베기(rack.ts)
   molten: { heat: number; fuse: number }; // 「달아오르는 쇳물 갑옷」: 열(0~1)·터지기까지 남은 초(legends3.ts)
   robe: { t: number; cd: number };

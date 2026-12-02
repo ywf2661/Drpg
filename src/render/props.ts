@@ -76,6 +76,7 @@ import { cardGeometry, dirIndex, frameAt, loadSheet, type Clip, type SheetInfo }
 import { BUILDINGS, BUILDING_SIZE, CX } from '../sim/capitalmap';
 import { bandSpots, bearerSpots, litterSpot } from './parade';
 import { inReach } from '../sim/parade';
+import { FLIGHT, flightSpots } from '../sim/flight';
 // 3막 왕도 건물(tools/capital.py): 건물마다 시트 하나, 동작 d0~d3 = 그림 방향
 const CAP_URL = import.meta.glob('../assets/sprites/capital_*.png', { eager: true, import: 'default', query: '?url' }) as Record<string, string>;
 const CAP_INFO = import.meta.glob('../assets/sprites/capital_*.json', { eager: true, import: 'default' }) as Record<string, SheetInfo>;
@@ -205,6 +206,7 @@ function updateParadeCards() {
 }
 // 웨이브 시작 피신: 광장·큰길 곳곳에서 성당 문으로 뛰어들어 사라진다(siege.flee초 동안). 자리, 늦게 출발하는 초
 let refugees: { c: Card; from: [number, number]; delay: number }[] = [];
+let runaways: Card[] = []; // 도망 행렬(sim/flight.ts flightSpots): 0 국왕, 1 근위대장, 나머지 시민
 let refugeeWorld: World | null = null;
 const REFUGE_FROM: [number, number][] = [[26, 29], [28.5, 30.5], [31, 28], [37, 29.5], [39.5, 30.5], [41.5, 27], [20, 20.5], [22.5, 22.5], [24.5, 19.5], [44, 20.6], [46, 22], [36, 26], [29, 22.5], [41, 18], [27, 17.5], [17, 21.5]].map(([x, z]): [number, number] => [x + CX, z]);
 const REFUGE_DOOR: [number, number] = [CX + 33.5, 14.6];
@@ -1225,6 +1227,15 @@ export function buildProps(world: World): THREE.Group {
   cards.push(...parade.cards.map((p) => p.c));
   refugees = refugeesOf(world);
   cards.push(...refugees.map((r) => r.c));
+  runaways = world.land === 'capital' ? Array.from({ length: FLIGHT.people }, (_, i) => {
+    const c = card(runners[(i * 3) % runners.length], 'move', 0, 0, false);
+    if (i === 0) (c.tint = KING_ROBE), c.mesh.scale.setScalar(1.15); // 국왕(금빛)
+    if (i === 1) c.tint = GUARD_STEEL; // 근위대장(강철빛)
+    if (i > 1) c.tint = FEAST_CLOTHES[i % FEAST_CLOTHES.length];
+    c.mesh.visible = false;
+    return c;
+  }) : [];
+  cards.push(...runaways);
   const raidExtra = raidDeco(world);
   // 무너진 성소 입구 자리: 성물이 모일수록 땅이 갈라지고(1~3: 금만, 밟고 지나간다), 넷이면 꺼져서 계단 구덩이·석상·화로(화로·뼈는 맵 글자로 그때만 생긴다)
   const gate = [...world.exits, ...world.locked].filter((e) => e.to === 'sanctum');
@@ -1332,6 +1343,15 @@ export function updateProps(dt: number, light: (x: number, z: number) => number)
   }
   updateParadeCards();
   updateRefugees();
+  const spots = refugeeWorld ? flightSpots(refugeeWorld) : [];
+  runaways.forEach((c, i) => {
+    const p = spots[i];
+    c.mesh.visible = !!p?.shown;
+    if (!p?.shown) return;
+    c.mesh.position.set(p.x, 0, p.z);
+    c.dir = dirIndex(p.face);
+    c.clip = c.info.anims[p.moving ? 'move' : 'stance'];
+  });
   for (const b of beams) (b.line.material as THREE.LineBasicMaterial).opacity = 0.45 + 0.3 * Math.sin(time * 9 + b.id);
   for (const c of cards) {
     c.t += dt;

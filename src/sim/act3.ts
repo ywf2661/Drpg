@@ -14,7 +14,7 @@ export const ACT3 = [
   { goal: '왕도의 잔치에 간다', again: '잔치라니, 부럽구먼. 우리 몫까지 즐기고 오게, {name}.' },
   { goal: '골목에서 몰려오는 감염자들을 막는다', again: '왕도에 검은 딱지가 돌았다고? …그 병은 틈이 닫히면서 끝난 줄 알았네. 몸조심하게, {name}.' },
   { goal: '대장간에서 걸어 나온 대장장이를 쓰러뜨린다', again: '왕도에 검은 딱지가 돌았다고? …그 병은 틈이 닫히면서 끝난 줄 알았네. 몸조심하게, {name}.' },
-  { goal: '대장장이를 쓰러뜨렸다. 성당 안의 사람들이 걱정이다', again: '대장장이가… 그렇게 됐다고? 자네 칼을 갈아 준 사람이라며. …마음 단단히 먹게, {name}.' },
+  { goal: '운하 다리 앞에서 감염자들을 막는다', again: '왕도를 버리고 달아나는 길이라고? 대장장이까지… 자네 칼을 갈아 준 사람이라며. 폐하를 꼭 지켜 드리게, {name}.' },
 ];
 export const act3Step = (act3: number) => ACT3[Math.min(Math.max(act3, 1), ACT3.length) - 1];
 
@@ -73,4 +73,11 @@ export const WAVE2_START = '쾅! 남쪽 골목 대장간 화덕이 검게 터진
 export const SMITH_WARD = '칼이 시뻘겋게 달아오른 몸에 튕겨 나온다. 광장의 물통으로 저 쇠를 식힐 수만 있다면…';
 export const SMITH_QUENCH = '모루가 물통을 깨뜨렸다! 김이 치솟고 대장장이의 몸이 잿빛으로 식었다. 지금이다!';
 export const SMITH_FELL = '대장장이가 무너진다. 화덕의 불이… 꺼졌다.';
-export const WAVE_WON = '마지막 감염자가 쓰러졌다. 성당 안에서 숨죽인 울음소리가 새어 나온다.';
+// 도망(flight.ts): 대장장이를 쓰러뜨리면 성당에서 사람들이 나와 퍼레이드 길을 거꾸로 달린다 → 운하 다리 앞에서 근위대장과 웨이브 3
+export const FLIGHT_OUT = '근위대장이 성당 문을 연다. "모두 나오시오! 성문으로! 폐하를 모셔라!"';
+export const FLIGHT_GOAL = '국왕과 사람들 뒤를 지키며 성문 쪽으로 달아난다';
+export const FLIGHT_AMBUSH = '골목에서 검은 그림자가 튀어나온다! 행렬이 멀어지기 전에 떨쳐 내야 한다.';
+export const BRIDGE_START = '운하 다리 앞. 뒤에서 감염자 떼가 밀려온다. 근위대장이 칼을 뽑는다. "폐하를 먼저! 여기는 우리가 막습니다!"';
+export const BRIDGE_ARRIVE = '성문 앞 광장에 피난민들이 웅크려 있다. 운하 다리 건너편에서 근위대장이 칼을 쥐고 기다린다.';
+export const BRIDGE_AGAIN = '다리 앞 광장으로 감염자 떼가 밀려온다! 근위대장과 함께 다리를 지켜야 한다.';
+export const BRIDGE_HELD = '마지막 감염자가 쓰러졌다. 근위대장이 숨을 몰아쉬며 다리 건너편을 돌아본다.';

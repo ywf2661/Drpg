@@ -31,11 +31,12 @@ import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear,
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, RIFT_CLOSED, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
-import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, WAVE_START, WAVE_WON, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
+import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, BRIDGE_HELD, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
 import { smithState } from './sim/blacksmith';
 import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, PALANQUIN, startInfection, startRide, talkedCount } from './sim/parade';
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CX } from './sim/capitalmap';
+import { flightCine, restoreFlight, startFlight, type FlightPhase } from './sim/flight';
 import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerFall, prayerMeet, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
 
 const credits = document.querySelector<HTMLDialogElement>('#credits')!;
@@ -84,7 +85,9 @@ let alighted = false; // 가마에서 내렸다는 안내를 보였다(판마다
 let marchBeat = -1; // 군악대가 마지막으로 친 박
 let midnight = -1; // 잔치: 넷과 다 이야기한 뒤 흐른 초(-1 = 아직) — 자정 종 세 번 뒤 감염
 let infectSaid = false; // 감염 연출이 끝나고 한 줄을 했다
-let smithSeen = 0; // 대장장이 사건을 읽은 데까지
+let smithSeen = 0;
+let flightSeen: FlightPhase | null = null; // 도망 행렬 단계가 바뀌면 한 줄씩
+let ambushSeen = 0; // 대장장이 사건을 읽은 데까지
 const smithSaid = new Set<string>(); // 대장장이 실마리 한 줄씩(판마다)
 const MIDNIGHT_BELLS = [0.6, 1.9, 3.2]; // 자정 종(초)
 const BELL_CUT = 4; // 넷째 종이 울릴 자리에서 끊긴다
@@ -129,7 +132,7 @@ let ending = false; // 엔딩 2(검은 화면·후일담·크레딧)를 보는 �
 const letterbox = (on: boolean) => ($('#letterbox').classList.toggle('on', on), document.body.classList.toggle('cine', on)); // 연출: 띠 + UI 숨김
 let riftCine = false; // 틈이 벌어질 때(꿰매기 안내 전까지)·다 꿰맨 뒤 닫히는 연출
 // 지금 연출 중인가: 매 프레임 이것으로 띠를 켜고 끈다(여러 연출이 겹쳐도 하나가 끝났다고 띠가 걷히지 않게). 연출 동안 적은 제자리에 선다(world.hold)
-const cineOn = () => (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0; // 웨이브 시작: 주민들이 성당으로 피신하는 장면
+const cineOn = () => (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0 || flightCine(world.flight ?? null); // 웨이브 시작: 주민들이 성당으로 피신하는 장면
 let entry: Carry = startOf('knight'); // 이 층에 들어올 때의 물약·장비·레벨(사망 후 다시 시작하면 이것으로)
 // 지역 의뢰: 지금 이야기 단계의 지역에서만. 이 구역에 놓을 대상 글자(2·3·4구역, 아직 안 끝낸 구역)
 const questHere = () => STORY[stage].land === land;
@@ -137,7 +140,7 @@ const questHere = () => STORY[stage].land === land;
 const markLetter = () => (land === 'sanctum' ? (floor < FLOORS ? 'L' : undefined) : questHere() && questOn(stage, took) && markBit(floor) && !(marks & markBit(floor)) ? MARK_LETTER[STORY[stage].quest.kind] : undefined);
 // 성물이 다 모였고 아직 기도하는 자를 쓰러뜨리지 않았다: 성소로 안내한다
 const sanctumNext = () => cycle > 0 && hasAllRelics(relics) && !hasHorse(relics);
-const goalLine = () => land === 'capital' ? (act3 === 1 ? (world.palanquin?.wait ? BOARD_GOAL : PARADE_GOAL) + (hands.length ? ` · 잡은 손 ${hands.length}` : '') : act3 === 2 ? `${FEAST_GOAL} ${talkedCount(world)}/${FEAST_TALK.length}` : act3Step(act3).goal) : hubOf(land) === 'tent' ? (act3 ? act3Step(act3).goal : act2Step(act2).goal) : sanctumNext() ? RELICS_GOAL : (cycle ? `${FREE_GOAL} ${beatCount(beat)}/${STORY.length}` : STORY[stage].goal) + (questOn(stage, took) ? ` · ${STORY[stage].quest.name} ${markCount(marks)}/3` : '');
+const goalLine = () => land === 'capital' ? (act3 === 1 ? (world.palanquin?.wait ? BOARD_GOAL : PARADE_GOAL) + (hands.length ? ` · 잡은 손 ${hands.length}` : '') : act3 === 2 ? `${FEAST_GOAL} ${talkedCount(world)}/${FEAST_TALK.length}` : world.flight?.phase === 'out' || world.flight?.phase === 'run' ? FLIGHT_GOAL : act3Step(act3).goal) : hubOf(land) === 'tent' ? (act3 ? act3Step(act3).goal : act2Step(act2).goal) : sanctumNext() ? RELICS_GOAL : (cycle ? `${FREE_GOAL} ${beatCount(beat)}/${STORY.length}` : STORY[stage].goal) + (questOn(stage, took) ? ` · ${STORY[stage].quest.name} ${markCount(marks)}/3` : '');
 let world = makeFloor(floor, entry);
 let lostGold: number | null = null; // 이번 죽음에서 잃은 금화(null = 아직 안 죽음)
 let clearT = 0; // 보스를 쓰러뜨린 뒤 흐른 초. LOOT_TIME 전에는 결과 버튼이 없다(공격하던 연타가 버튼을 누르지 않게)
@@ -224,6 +227,7 @@ function makeFloor(n: number, carry: Carry): World {
   if (land === 'capital' && act3 >= ACT3_WAVE0 + 1) {
     w.siege!.night = true; // 감염 뒤: 그날 밤 그대로(웨이브가 이어지는 동안)
     for (const ch of w.chests) if (ch.kind === 'pyre') ch.open = true; // 봉화는 그 밤 내내 탄다
+    if (act3 === ACT3_WAVE0 + 3) restoreFlight(w); // 도망 중에 다시 온 판: 행렬은 이미 다리를 건넜다(웨이브 3부터)
   }
   // 보스 약화 의뢰: 끝낸 만큼 이 지역 보스가 약하다. 셋 다 끝냈으면 전설 확정
   if (questHere() && n === FLOORS && STORY[stage].quest.reward === 'weaken') {
@@ -282,7 +286,8 @@ function enterFloor(n: number, carry: Carry) {
   riftEnd = null;
   sound.playMusic(sound.musicFor(n));
   questText = '';
-  if (land === 'capital' && act3 <= ACT3_WAVE0 + 1) say(act3 === 1 ? GATE_ARRIVE : act3 === 2 ? FEAST_ARRIVE : ARRIVE);
+  if (land === 'capital' && (act3 <= ACT3_WAVE0 + 1 || act3 === ACT3_WAVE0 + 3)) say(act3 === 1 ? GATE_ARRIVE : act3 === 2 ? FEAST_ARRIVE : act3 === ACT3_WAVE0 + 3 ? BRIDGE_ARRIVE : ARRIVE);
+  [flightSeen, ambushSeen] = [null, 0];
   handHint = ceremony = alighted = infectSaid = false;
   smithSeen = 0;
   smithSaid.clear();
@@ -1005,6 +1010,17 @@ if (new URLSearchParams(location.search).has('test')) {
     enterFloor(1, carryOf(world));
     Object.assign(world.entities[0], { x: CX + 33.5, z: 22.5 });
   });
+  // 도망: 대장장이까지 쓰러뜨린 것으로 치고 성당 앞에서 행렬이 쏟아져 나온다(운하 다리 앞 웨이브 3까지)
+  $('#test-flight').addEventListener('click', () => {
+    if (!playing()) return;
+    for (let i = 0; i < 50 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
+    [act2, act3, land, hands] = [7, ACT3_WAVE0 + 3, 'capital', []];
+    enterFloor(1, carryOf(world));
+    Object.assign(world.entities[0], { x: CX + 33.5, z: 19.5 });
+    world.siege!.cleared = 2;
+    startFlight(world);
+    hint(FLIGHT_OUT);
+  });
   // 3막 레이드 보스 그림 미리보기: 누를 때마다 다음 보스(마지막 다음은 끔)
   $('#test-raid').addEventListener('click', (e) => {
     const next = RAID_KINDS[RAID_KINDS.indexOf(raidShown()!) + 1] ?? null;
@@ -1256,12 +1272,20 @@ requestAnimationFrame(function frame(now) {
   // 웨이브 1·2: 감염 연출이 끝나면 웨이브 1, 그걸 막으면 쉬지 않고 웨이브 2(대장장이). 다시 온 판이면 광장에 들어서면 그 웨이브부터. 대장장이가 나오면 카메라가 그쪽으로(bIntro)
   const sg0 = world.siege;
   const wave = act3 - ACT3_WAVE0;
-  if (sg0 && land === 'capital' && wave >= 1 && !sg0.on && sg0.cleared < wave && !cineOn() && !talking() && world.entities[0].x > CX + 24 && startWave(world, wave, wave === 1 ? SIEGE.flee : 0)) {
+  if (sg0 && land === 'capital' && wave >= 1 && wave <= 2 && !sg0.on && sg0.cleared < wave && !cineOn() && !talking() && world.entities[0].x > CX + 24 && startWave(world, wave, wave === 1 ? SIEGE.flee : 0)) {
     if (wave === 2) hint(WAVE2_START);
     else if (!inf) hint(WAVE_START); // 감염 연출 바로 뒤면 그 한 줄(INFECTED_*)이 이미 떠 있다
   }
   const smith = world.entities.find((e) => e.skin === 'raid_smith' && e.state !== 'dead');
   if (smith && !smithSaid.has('intro')) smithSaid.add('intro'), (bIntro = { t: 0, boss: smith }), bossCard('raid_smith');
+  // 도망 행렬: 첫 습격, 다리 앞(웨이브 3), 다시 온 판에서 다리 앞 광장에 들어섰을 때 한 줄씩
+  const fl = world.flight;
+  if (fl && fl.phase !== flightSeen) {
+    if (fl.phase === 'bridge') hint(BRIDGE_START);
+    if (fl.phase === 'hold' && flightSeen === 'across') hint(BRIDGE_AGAIN);
+    flightSeen = fl.phase;
+  }
+  if (fl && fl.ambushed > ambushSeen) (ambushSeen = fl.ambushed) === 1 && hint(FLIGHT_AMBUSH);
   // 레이드 보스 대장장이: 공략의 실마리만(처음 식었을 때 한 줄, 쓰러짐)
   const ss = smithState(world);
   if (ss) {
@@ -1279,7 +1303,8 @@ requestAnimationFrame(function frame(now) {
       act3 = Math.min(ACT3_MAX, Math.max(act3, sg.cleared + ACT3_WAVE0 + 1)); // 웨이브 n을 막으면 n + 2
       entry = carryOf(world);
       saveRun(progress());
-      if (sg.cleared === 2) say(WAVE_WON); // 웨이브 1 뒤에는 곧바로 대장장이(위)
+      if (sg.cleared === 2) startFlight(world), hint(FLIGHT_OUT); // 대장장이를 쓰러뜨렸다: 성당에서 사람들이 나와 달아난다(웨이브 1 뒤에는 곧바로 대장장이 — 위)
+      if (sg.cleared === 3) say(BRIDGE_HELD);
     }
     sg.result = null;
   }

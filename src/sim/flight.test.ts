@@ -1,0 +1,82 @@
+// 3막 도망(flight.ts): 성당에서 쏟아져 나와 큰길을 거꾸로 달린다 → 처지면 기다림 → 골목 습격 → 운하 다리 앞에서 웨이브 3
+import { expect, test } from 'vitest';
+import { createWorld, step } from './world';
+import { BRIDGE_SQUARE, CANAL, CX, generateCapital } from './capitalmap';
+import { FLIGHT, flightCine, flightSpots, restoreFlight, startFlight } from './flight';
+import { SIEGE } from './siege';
+
+const capital = () => {
+  const w = createWorld(7, generateCapital());
+  w.land = 'capital';
+  const hero = w.entities[0];
+  Object.assign(hero, { x: CX + 33.5, z: 19.5, maxHp: 1e9, hp: 1e9 });
+  startFlight(w);
+  return { w, hero, f: w.flight! };
+};
+const run = (w: ReturnType<typeof capital>['w'], sec: number, each = () => {}) => { for (let i = 0; i < sec * 60; i++) step(w, []), each(); };
+const tail = (w: ReturnType<typeof capital>['w']) => flightSpots(w).filter((p) => p.shown).reduce((a, p) => (p.x > a.x ? p : a));
+
+test('성당 문에서 쏟아져 나오는 연출(레터박스) 뒤 큰길을 거꾸로 달리고, 주인공이 처지면 멈춰 선다', () => {
+  const { w, f } = capital();
+  expect(flightCine(f)).toBe(true);
+  expect(flightSpots(w).some((p) => p.shown)).toBe(false); // 아직 문 안
+  run(w, FLIGHT.out + 0.1);
+  expect(f.phase).toBe('run');
+  expect(flightCine(f)).toBe(false);
+  run(w, 8); // 주인공은 성당 앞에 그대로
+  expect(f.wait).toBe(true);
+  const d = f.d;
+  run(w, 1);
+  expect(f.d).toBe(d); // 기다린다
+  expect(flightSpots(w).every((p) => !p.moving)).toBe(true);
+});
+
+test('따라가면 골목 습격 두 번(주인공을 노린다)을 지나 다리 머리에 닿고, 행렬은 건너가고 근위대장만 남아 웨이브 3', () => {
+  const { w, hero, f } = capital();
+  const before = w.entities.length;
+  let t = 0;
+  while (f.phase !== 'bridge' && t++ < 60 * 60) {
+    step(w, []);
+    const p = tail(w);
+    if (f.phase === 'run') Object.assign(hero, { x: p.x + 2, z: 21.5 }); // 꼬리 바로 뒤를 따라간다
+    for (const e of w.entities.slice(1)) if (e.state !== 'dead') Object.assign(e, { state: 'dead', hp: 0 }); // 습격은 바로 쓰러뜨린다
+  }
+  expect(f.phase).toBe('bridge');
+  expect(f.ambushed).toBe(FLIGHT.ambush.length);
+  expect(w.entities.length - before).toBe(FLIGHT.ambush.reduce((a, g) => a + g.n, 0));
+  expect(flightCine(f)).toBe(true);
+  run(w, FLIGHT.bridge + 0.1);
+  expect(f.phase).toBe('hold');
+  expect(w.siege!.on).toBe(3);
+  run(w, 12);
+  const spots = flightSpots(w);
+  expect(Math.hypot(spots[1].x - FLIGHT.guard[0], spots[1].z - FLIGHT.guard[1])).toBeLessThan(0.01); // 근위대장은 다리 머리
+  for (const p of spots.filter((_, i) => i !== 1)) expect(p.x).toBeLessThan(CANAL.x); // 나머지는 운하를 건넜다
+});
+
+test('웨이브 3: 무리가 모두 나오고(빈자리 없이), 다 쓰러뜨리면 막아 낸다', () => {
+  const { w, f } = capital();
+  Object.assign(f, { phase: 'bridge', t: FLIGHT.bridge, d: 1e3 });
+  step(w, []);
+  const before = w.entities.length;
+  for (let i = 0; i < 60 * 60 && w.siege!.on; i++) {
+    step(w, []);
+    for (const e of w.entities.slice(1)) if (e.state !== 'dead') Object.assign(e, { state: 'dead', hp: 0 });
+  }
+  expect(w.entities.length - before).toBe(SIEGE.waves[2].reduce((a, g) => a + g.n, 0));
+  expect(w.siege!.cleared).toBe(3);
+});
+
+test('다시 온 판: 행렬은 이미 건넜고, 주인공이 다리 앞 광장에 들어서면 웨이브 3', () => {
+  const w = createWorld(7, generateCapital());
+  w.land = 'capital';
+  restoreFlight(w);
+  const hero = w.entities[0];
+  Object.assign(hero, { x: 9.5, z: 21.5 });
+  run(w, 1);
+  expect(w.siege!.on).toBe(0);
+  Object.assign(hero, { x: BRIDGE_SQUARE.x + 2.5, z: 21.5 });
+  step(w, []);
+  expect(w.flight!.phase).toBe('hold');
+  expect(w.siege!.on).toBe(3);
+});

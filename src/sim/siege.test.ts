@@ -58,7 +58,7 @@ test('웨이브 2: 대장장이가 남쪽 골목에서 나와 주인공을 노�
   expect(boss.maxHp).toBeGreaterThan(spawnNear(w, 'minion', CX + 30.5, 23.5, 0.3)!.maxHp * 20);
 });
 
-test('웨이브 1: 나오는 대로 다 쓰러뜨리면 막아 낸다. 웨이브 3은 아직 없다', () => {
+test('웨이브 1: 나오는 대로 다 쓰러뜨리면 막아 낸다. 웨이브는 셋까지', () => {
   const w = capital();
   startWave(w, 1);
   for (let i = 0; i < 60 * 120 && w.siege!.on; i++) {
@@ -67,7 +67,7 @@ test('웨이브 1: 나오는 대로 다 쓰러뜨리면 막아 낸다. 웨이브
   }
   expect(w.siege!.result).toBe('won');
   expect(w.siege!.cleared).toBe(1);
-  expect(startWave(w, 3)).toBe(false);
+  expect(startWave(w, 4)).toBe(false);
 });
 
 test('피신 장면 동안은 아무도 나오지 않는다', () => {

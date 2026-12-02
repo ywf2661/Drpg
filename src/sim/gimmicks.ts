@@ -13,6 +13,7 @@ import { pressHandle, tickTemple } from './temple';
 import { tickWarp } from './warp';
 import { tickStitch } from './stitch';
 import { tickSiege } from './siege';
+import { tickFlight } from './flight';
 import { tickSmith } from './blacksmith';
 import { holdHand, tickInfection, tickRide } from './parade';
 import { bossScale, cyclePower, FLOORS } from './dungeon';
@@ -164,6 +165,7 @@ export function tickGimmicks(w: World, hero: Entity) {
   tickSmith(w); // 3막 레이드 보스 대장장이: 쇳물 줄
   tickRide(w); // 3막 퍼레이드 가마
   tickInfection(w); // 3막 잔치 끝 감염
+  tickFlight(w); // 3막 도망 행렬·다리 웨이브 3
   tickStitch(w); // 2막 엔딩: 틈을 꿰맨다(startStitch 뒤에만)
   // 역병 마을 사람이 쓰러진 자리: 검은 웅덩이(밟은 주인공은 느려진다 — core 걸음)
   w.puddles = w.puddles.filter((p) => (p.t -= DT) > 0);

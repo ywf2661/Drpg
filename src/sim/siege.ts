@@ -1,12 +1,12 @@
 // 3막 왕도 웨이브(설계: docs/superpowers/specs/2026-12-01-act3-flight-design.md). three.js·Math.random 금지.
 // 한자리 디펜스(성당 문 체력·봉화·쉬는 시간)는 걷어 냈다. 웨이브는 셋(광장의 감염자 → 대장장이 → 다리)이고 감염자는 주인공을 노린다.
 // 웨이브가 열리면 골목('Σ')에서 무리가 정해진 때에 나온다. 다 쓰러뜨리면 끝. 주인공이 쓰러지면 평소처럼 야영지로(다시 오면 그 웨이브 처음부터).
-// ponytail: 웨이브 3(물가 다리)은 다리 맵을 만드는 조각에서 waves에 줄을 더한다
 import { spawnNear } from './gimmicks';
 import { type Cell } from './path';
+import { CX } from './capitalmap';
 import { DT, type Kind, type Skin, type World } from './rules';
 
-type Group = { at: number; mouth: number; n: number; kind?: Kind; skin?: Skin }; // at = 웨이브 시작 뒤 초, mouth = 골목 번호(북·동·남 순 — 맵 글자 순서)
+type Group = { at: number; mouth: number; n: number; kind?: Kind; skin?: Skin; cell?: Cell }; // at = 웨이브 시작 뒤 초, mouth = 골목 번호(북·동·남 순 — 맵 글자 순서), cell = 골목 대신 이 칸 둘레에서
 // door = 성당 문 칸(그림: 바리케이드), festive = 감염 전(퍼레이드·잔치), night = 잔치 밤부터(어둡게·꽃잎 없음), cleared = 이 판에서 막아 낸 마지막 웨이브, on = 진행 중인 웨이브 번호(0 = 없음)
 // flee = 웨이브 시작 피신 장면의 남은 초(render/props.ts — 그동안 습격 시계는 멈춘다)
 export type Siege = { door: { cells: Cell[] }; mouths: Cell[]; on: number; t: number; queue: Group[]; ids: number[]; cleared: number; result: 'won' | null; festive?: boolean; night?: boolean; flee: number };
@@ -19,6 +19,8 @@ export const SIEGE = {
     [{ at: 0, mouth: 1, n: 4 }, { at: 8, mouth: 2, n: 4 }, { at: 18, mouth: 0, n: 5 }, { at: 30, mouth: 1, n: 5 }, { at: 30, mouth: 2, n: 5 }, { at: 46, mouth: 0, n: 6 }, { at: 46, mouth: 1, n: 4, kind: 'warrior' }],
     // 2: 대장간이 터진다 — 대장장이(남쪽 골목에서) + 감염자 무리
     [{ at: 0, mouth: 2, n: 1, kind: 'boss', skin: 'raid_smith' }, { at: 8, mouth: 1, n: 4 }, { at: 24, mouth: 0, n: 4 }, { at: 40, mouth: 1, n: 4 }, { at: 56, mouth: 0, n: 3, kind: 'warrior' }],
+    // 3: 운하 다리 앞(flight.ts) — 큰길 뒤쪽과 다리 앞 광장 북·남 빈터에서 밀려온다. 짧고 몰아친다
+    [{ at: 0, mouth: 0, n: 5, cell: [CX + 12, 21] }, { at: 5, mouth: 0, n: 4, cell: [34, 9] }, { at: 10, mouth: 0, n: 4, cell: [34, 33] }, { at: 16, mouth: 0, n: 6, cell: [CX + 12, 21] }, { at: 24, mouth: 0, n: 3, kind: 'warrior', cell: [CX + 10, 21] }, { at: 24, mouth: 0, n: 3, cell: [34, 9] }],
   ] as Group[][],
 };
 
@@ -50,7 +52,7 @@ export function tickSiege(w: World) {
   if (s.flee > 0) return void (s.flee = Math.max(0, s.flee - DT)); // 피신 장면 동안은 아무도 나오지 않는다
   s.t += DT;
   for (const g of s.queue.filter((g) => g.at <= s.t)) {
-    const [mx, mz] = s.mouths[g.mouth % s.mouths.length];
+    const [mx, mz] = g.cell ?? s.mouths[g.mouth % s.mouths.length];
     for (let i = 0; i < g.n; i++) {
       const e = spawnNear(w, g.kind ?? 'minion', mx + 0.5, mz + 0.5, SIEGE.spread, -1, g.skin); // 주인공을 노린다
       if (e) s.ids.push(e.id);
