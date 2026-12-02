@@ -5,7 +5,7 @@
 // 불꽃놀이 마법(잔치의 불꽃 지팡이처럼): 손바닥에서 불꽃이 솟아 바닥의 예고 원 위에서 터진다.
 // 실전 sim이 생기기 전이라 previewPose(t)가 시안 동작(휘두르기 · 내려치기 · 엇갈려 치기 · 불꽃놀이 · 기어가기)을 시간표로 되풀이한다.
 import * as THREE from 'three';
-import { rumble } from './feel';
+import { pause, rumble } from './feel';
 import { kingState, ROYAL, type Mark } from '../sim/kingraid';
 import type { World } from '../sim/world';
 
@@ -505,7 +505,14 @@ stripPlane.rotation.x = -Math.PI / 2;
 strip.add(stripPlane);
 const marks: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>[] = [];
 kingFx.add(fan, strip);
-type Live = { id: number; rig: KingRig; age: number; yaw: number; px: number; pz: number; seen: number; pounds: Mark[]; gone: number };
+const roarRing = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 64), warnMat(0.5)); // 울부짖음이 닿는 둘레
+roarRing.rotation.x = -Math.PI / 2;
+kingFx.add(roarRing);
+const slowRing = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.6, 32), new THREE.MeshBasicMaterial({ color: 0x8a1020, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false })); // 느려진 주인공 발밑
+slowRing.rotation.x = -Math.PI / 2;
+kingFx.add(slowRing);
+const DOME = new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+type Live = { id: number; rig: KingRig; age: number; yaw: number; px: number; pz: number; seen: number; pounds: Mark[]; gone: number; roared: number }; // roared = 울부짖은 뒤 지난 초
 let live: Live | null = null;
 export const kingZoom = () => (live ? 0.72 : null);
 function ring(x: number, z: number, r: number, color: number, life = 0.5) {
@@ -521,7 +528,7 @@ function dust(x: number, z: number, n: number, color = 0x6a5a40) {
 export function kingLive(world: World, dt: number, time: number) {
   const e = world.entities.find((x) => x.skin === 'raid_king');
   const s = kingState(world);
-  fan.visible = strip.visible = false;
+  fan.visible = strip.visible = roarRing.visible = slowRing.visible = false;
   for (const m of marks) m.visible = false;
   if (!e || !s || (e.state === 'dead' && live && live.gone > 6)) {
     if (live && (!e || live.id !== e.id || live.gone > 6)) kingFx.remove(live.rig.g), live.rig.trails.forEach((t) => kingFx.remove(t.mesh));
@@ -531,12 +538,13 @@ export function kingLive(world: World, dt: number, time: number) {
   if (!live || live.id !== e.id) {
     const rig = makeKingRig();
     kingFx.add(rig.g);
-    live = { id: e.id, rig, age: 0, yaw: e.facing, px: e.x, pz: e.z, seen: s.events.length, pounds: [], gone: 0 };
+    live = { id: e.id, rig, age: 0, yaw: e.facing, px: e.x, pz: e.z, seen: s.events.length, pounds: [], gone: 0, roared: 9 };
     dust(e.x, e.z, 40, 0x201018);
     rumble(0.3);
   }
   const L = live, k = L.rig;
   L.age += dt;
+  L.roared += dt;
   const moving = Math.hypot(e.x - L.px, e.z - L.pz) > 1e-3;
   [L.px, L.pz] = [e.x, e.z];
   let d = e.facing - L.yaw;
@@ -600,16 +608,42 @@ export function kingLive(world: World, dt: number, time: number) {
     }
     [lean, jaw, rage] = [0.15, 1, 0.8];
   } else if (s.phase === 'roar') {
+    // 숨을 들이켠다: 몸을 뒤로 젖히고 팔을 벌리고, 바닥 고리 둘레의 흙먼지가 입으로 빨려 든다, 땅이 점점 떨린다
     const k2 = ease(t / ROYAL.roar.wind);
     arms[0] = mix(idle(0), ROAR, k2);
     arms[1] = mix(idle(1), ROAR, k2);
-    [lean, jaw, rage] = [-0.45 * k2, k2, k2];
+    [lean, jaw, rage] = [-0.55 * k2, k2, 0.5 + k2];
+    roarRing.visible = true;
+    roarRing.position.set(e.x, 0.07, e.z);
+    roarRing.scale.setScalar(ROYAL.roar.r * (1.15 - 0.15 * k2));
+    roarRing.material.opacity = 0.35 + 0.4 * Math.abs(Math.sin(t * 14));
+    const head = k.head.getWorldPosition(V());
+    for (let i = 0; i < 3; i++) {
+      const a = rnd() * Math.PI * 2, p = V(e.x + Math.cos(a) * ROYAL.roar.r, 0.2, e.z + Math.sin(a) * ROYAL.roar.r);
+      spark(p, head.clone().sub(p).multiplyScalar(1.3), i ? 0x6a5040 : 0xff3018, 0.75, 0, 0, 1.2);
+    }
+    rumble(0.06 + 0.12 * k2);
+  } else if (L.roared < 0.8) {
+    // 터진 뒤: 고개를 앞으로 내밀고 입을 찢어지게 벌린 채 팔을 활짝 벌린 자세로 잠깐 버틴다
+    const h = 1 - ease((L.roared - 0.45) / 0.35);
+    arms[0] = mix(idle(0), { ...ROAR, lift: -1.7, out: 1.3 }, h);
+    arms[1] = mix(idle(1), { ...ROAR, lift: -1.7, out: 1.3 }, h);
+    [lean, jaw, rage] = [0.35 * h, h, 1.4 * h];
   } else if (moving) {
     const c = time / 2.2;
     for (const i of [0, 1] as const) { const ph = (c * 2 + i * 0.5) % 1; arms[i] = mix(idle(i), PULL, ph < 0.5 ? ease(ph * 2) : 1 - ease((ph - 0.5) * 2)); }
     lean = 0.12;
   }
   poseKing(k, { lean, twist, look: 0, jaw, arms, trail, palm, rage }, time);
+  // 날려 가는 주인공 발밑 흙먼지, 느려진 동안 발밑에 검붉은 고리
+  const hero = world.entities[0];
+  if (s.push && rnd() < 0.8) spark(V(hero.x, 0.1, hero.z), V(-s.push.dx * 2 + (rnd() - 0.5), 1 + rnd(), -s.push.dz * 2 + (rnd() - 0.5)), 0x7a6448, 0.5, 4, 1, 1.2);
+  if (s.slowT > 0) {
+    slowRing.visible = true;
+    slowRing.position.set(hero.x, 0.05, hero.z);
+    slowRing.rotation.z = time * 3;
+    slowRing.material.opacity = Math.min(1, s.slowT) * (0.45 + 0.2 * Math.sin(time * 8));
+  }
   // 바닥 예고: 떨어질 주먹(원이 점점 차오른다)
   s.pounds.forEach((p, i) => {
     const m = (marks[i] ??= (() => { const c = new THREE.Mesh(new THREE.CircleGeometry(ROYAL.frenzy.r, 32), warnMat()); c.rotation.x = -Math.PI / 2; kingFx.add(c); return c; })());
@@ -626,6 +660,23 @@ export function kingLive(world: World, dt: number, time: number) {
     if (ev === 'sweep') rumble(0.12);
     if (ev === 'slam') { const [x, z] = [e.x + s.dir[0] * 7, e.z + s.dir[1] * 7]; dust(x, z, 30); ring(x, z, 4, 0xff5030); rumble(0.25); }
     if (ev === 'launch') s.shells.forEach((m, i) => launch(k.arms[0].palm.getWorldPosition(V()), V(m.x, 0, m.z), FESTIVE[i % FESTIVE.length], m.t));
-    if (ev === 'roar') { ring(e.x, e.z, ROYAL.roar.r, 0xffe0c0, 0.6); ring(e.x, e.z, ROYAL.roar.r * 0.7, 0xff4020, 0.45); rumble(0.35); }
+    if (ev === 'roar') {
+      L.roared = 0;
+      // 충격파: 번지는 반구 막 · 고리 셋 · 바깥으로 쓸려 가는 흙먼지 · 번쩍임 · 큰 흔들림과 짧은 멈춤
+      const dome = new THREE.Mesh(DOME, addMat(0xff7a50));
+      dome.position.set(e.x, 0, e.z);
+      kingFx.add(dome);
+      sparks.push({ m: dome, v: V(), life: 0.55, age: 0, grav: 0, drag: 0, grow: ROYAL.roar.r + 2 });
+      ring(e.x, e.z, ROYAL.roar.r + 3, 0xfff0e0, 0.5);
+      ring(e.x, e.z, ROYAL.roar.r + 1, 0xff3018, 0.65);
+      ring(e.x, e.z, ROYAL.roar.r - 1.5, 0x804020, 0.8);
+      for (let i = 0; i < 80; i++) { const a = (i / 80) * Math.PI * 2 + rnd() * 0.1, sp = 9 + rnd() * 6; spark(V(e.x + Math.cos(a) * 1.5, 0.15 + rnd() * 0.4, e.z + Math.sin(a) * 1.5), V(Math.cos(a) * sp, 0.5 + rnd() * 2, Math.sin(a) * sp), i % 4 ? 0x7a6448 : 0xff4020, 0.7 + rnd() * 0.3, 3, 2.5, 1.5); }
+      const flash = new THREE.PointLight(0xff5030, 80, 16, 1.2);
+      flash.position.copy(k.head.getWorldPosition(V()));
+      kingFx.add(flash);
+      sparks.push({ m: flash as unknown as THREE.Mesh, v: V(), life: 0.45, age: 0, grav: 0, drag: 0 });
+      rumble(0.7);
+      pause(0.09);
+    }
   }
 }

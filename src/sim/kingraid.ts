@@ -5,7 +5,7 @@
 //   광폭화 — 체력이 frenzy.at 아래면 몇 초 동안 주먹으로 앞 땅을 마구잡이로 내리친다(작은 원이 빠르게 잇따른다).
 // 팔이 길어 채찍은 몸 가까이(r0 안)를 치지 못한다 — 몸에 붙으면 약하다. 약점은 가슴팍: 앞쪽 chest 안에서 친 것만 제 피해, 팔·등은 limb만큼.
 // 몸 가까이에서 roar.take(최대 체력 몫)만큼 맞으면 울부짖는 충격파: 피해는 없지만 둘레의 주인공을 밀쳐내고 느리게 만들고, 소환물은 모두 죽는다.
-import { face, friends, hitOf, hurt, knock, rand } from './core';
+import { face, friends, hitOf, hurt, rand } from './core';
 import { walkable } from './path';
 import { DT, type Entity, type World } from './rules';
 
@@ -22,7 +22,9 @@ export const ROYAL = {
   slam: { wind: 0.55, rec: 0.9, from: 2.6, to: 10, w: 1.2, hit: 0.4 }, // 세로 채찍: 겨눈 쪽으로 from~to m, 너비 2w
   fire: { cast: 0.6, n: 5, gap: 0.22, fly: 1.0, r: 1.8, spread: 3.2, hit: 0.2, rec: 0.7, far: 7 }, // 불꽃놀이: 하나는 주인공 자리, 넷은 둘레 spread m. 멀리(far 넘게) 있으면 더 자주
   frenzy: { at: 0.35, every: 13, len: 4, beat: 0.26, warn: 0.32, r: 1.7, r0: 2.2, r1: 7.5, aim: 0.5, hit: 0.2 }, // 광폭화: beat초마다 주먹 하나(warn초 뒤 떨어진다), aim 확률로 주인공 자리
-  roar: { take: 0.06, near: 4.5, wind: 0.4, r: 6, push: 7.5, slow: 3, speed: 0.55 }, // 울부짖음: 가까이서 최대 체력의 take만큼 맞으면 → r m 안을 push m까지 밀쳐내고 slow초 동안 speed배
+  // 울부짖음: 가까이서 최대 체력의 take만큼 맞으면 → wind초 동안 숨을 들이켜고(바닥에 r m 고리) → r m 안을 push m까지 slide초에 걸쳐 날려 보내고 slow초 동안 speed배
+  // (사용자 2026-12-02: 갑자기 밀려난 느낌이었다 — 들이켜는 몸짓을 길게, 밀려나는 것은 순간이동이 아니라 미끄러지듯)
+  roar: { take: 0.06, near: 4.5, wind: 0.75, r: 6, push: 7.5, slide: 0.4, slow: 3, speed: 0.55 },
 };
 
 export type KingPhase = 'idle' | 'sweepWind' | 'sweepRec' | 'slamWind' | 'slamRec' | 'fire' | 'fireRec' | 'frenzy' | 'roar';
@@ -40,13 +42,14 @@ export type KingState = {
   shells: Mark[]; // 날아가는 불꽃
   pounds: Mark[]; // 떨어질 주먹
   slowT: number; // 주인공 느려짐 남은 초
-  events: ('sweep' | 'slam' | 'launch' | 'boom' | 'pound' | 'roar' | 'frenzy')[];
+  push: { dx: number; dz: number; v: number; v0: number } | null; // 울부짖음에 날려 가는 주인공(방향, 지금 빠르기 m/s — 줄어들다 멈춘다)
+  events: ('sweep' | 'slam' | 'launch' | 'boom' | 'pound' | 'inhale' | 'roar' | 'frenzy')[]; // inhale = 울부짖기 전 숨을 들이켠다
 };
 const states = new WeakMap<World, KingState>();
 export const kingState = (w: World) => states.get(w) ?? null;
 function stateOf(w: World): KingState {
   let s = states.get(w);
-  if (!s) states.set(w, (s = { phase: 'idle', t: 0, rest: 1.2, dir: [0, 1], took: 0, frenzied: false, frenzyCd: 0, beat: 0, beats: 0, shells: [], pounds: [], slowT: 0, events: [] }));
+  if (!s) states.set(w, (s = { phase: 'idle', t: 0, rest: 1.2, dir: [0, 1], took: 0, frenzied: false, frenzyCd: 0, beat: 0, beats: 0, shells: [], pounds: [], slowT: 0, push: null, events: [] }));
   return s;
 }
 const to = (s: KingState, phase: KingPhase) => Object.assign(s, { phase, t: 0 });
@@ -74,6 +77,14 @@ export function royal(w: World, e: Entity): boolean {
   s.slowT = Math.max(0, s.slowT - DT);
   s.frenzyCd = Math.max(0, s.frenzyCd - DT);
   Object.assign(e, { path: [], state: 'idle' });
+  if (s.push) {
+    // 날려 가는 주인공: 처음 빠르기에서 slide초 동안 고르게 줄어 멈춘다(벽 앞에선 멈춘다)
+    const p = s.push;
+    const [nx, nz] = [hero.x + p.dx * p.v * DT, hero.z + p.dz * p.v * DT];
+    if (walkable(w.grid, Math.floor(nx), Math.floor(nz))) Object.assign(hero, { x: nx, z: nz, path: [] });
+    p.v -= (DT / ROYAL.roar.slide) * p.v0;
+    if (p.v <= 0) s.push = null;
+  }
   // 날아가는 불꽃·떨어지는 주먹
   for (const m of s.shells) if ((m.t -= DT) <= 0) s.events.push('boom'), smite(w, e, ROYAL.fire.hit, (f) => Math.hypot(f.x - m.x, f.z - m.z) <= ROYAL.fire.r);
   for (const m of s.pounds) if ((m.t -= DT) <= 0) s.events.push('pound'), smite(w, e, ROYAL.frenzy.hit, (f) => Math.hypot(f.x - m.x, f.z - m.z) <= ROYAL.frenzy.r);
@@ -124,7 +135,11 @@ export function royal(w: World, e: Entity): boolean {
         for (const f of friends(w)) {
           const r = rel(e, f.x, f.z);
           if (r.d > R.roar.r) continue;
-          if (f === hero) knock(w, hero, (hero.x - e.x) / (r.d || 1), (hero.z - e.z) / (r.d || 1), R.roar.push - r.d), (s.slowT = R.roar.slow);
+          if (f === hero) {
+            const v0 = (2 * Math.max(0, R.roar.push - r.d)) / R.roar.slide; // 고르게 줄면 slide초에 push − d m
+            [s.push, s.slowT] = [{ dx: (hero.x - e.x) / (r.d || 1), dz: (hero.z - e.z) / (r.d || 1), v: v0, v0 }, R.roar.slow];
+            Object.assign(hero, { path: [], state: 'idle', attackT: 0, phase: 'none' }); // 하던 휘두르기가 끊긴다
+          }
           else Object.assign(f, { life: 0, hp: 0, state: 'dead' }); // 소환물은 모두 죽는다
         }
         to(s, 'idle'), (s.rest = R.rest);
@@ -137,7 +152,7 @@ export function royal(w: World, e: Entity): boolean {
       return true;
   }
   if (!alive) return true;
-  if (s.took >= R.roar.take * e.maxHp) return to(s, 'roar'), true; // 몸에 붙어 때리던 것들을 떨쳐낸다
+  if (s.took >= R.roar.take * e.maxHp) return to(s, 'roar'), s.events.push('inhale'), true; // 몸에 붙어 때리던 것들을 떨쳐낸다
   if (!s.frenzied && e.hp <= e.maxHp * R.frenzy.at) s.frenzied = true;
   const r = rel(e, hero.x, hero.z);
   turnTo(e, hero.x, hero.z);

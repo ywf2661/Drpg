@@ -61,7 +61,7 @@ test('약점은 가슴팍: 앞에서 가까이 친 것만 제 피해, 등·멀�
 test('몸 가까이서 많이 맞으면 울부짖는다: 피해 없이 주인공을 밀쳐내고 느리게 만들고, 소환물은 모두 죽는다', () => {
   const { w, hero, king, s } = field();
   put(w, 2);
-  const ally = Object.assign({ ...w.entities[1] }, { id: -7, kind: 'warrior', skin: undefined, x: king.x + 1.5, z: king.z + 1, hp: 50, maxHp: 50, state: 'idle', life: 30, lifeMax: 30, mult: 1, reach: 1, interval: 1 }) as unknown as Ally;
+  const ally = Object.assign({ ...w.entities[1] }, { id: -7, kind: 'warrior', skin: undefined, target: null, x: king.x + 1.5, z: king.z + 1, hp: 50, maxHp: 50, state: 'idle', life: 30, lifeMax: 30, mult: 1, reach: 1, interval: 1 }) as unknown as Ally;
   w.allies.push(ally);
   const speed0 = moveSpeed(w, hero);
   for (let i = 0; i < 20 && s.phase !== 'roar'; i++) hurt(w, king, Math.ceil(king.maxHp * 0.01), hero), step(w, []);
@@ -69,6 +69,8 @@ test('몸 가까이서 많이 맞으면 울부짖는다: 피해 없이 주인공
   const hp = hero.hp;
   until(w, () => s.phase !== 'roar');
   expect(s.events).toContain('roar');
+  expect(Math.hypot(hero.x - king.x, hero.z - king.z)).toBeLessThan(ROYAL.roar.push - 2); // 순간이동이 아니라
+  until(w, () => !s.push, 1); // 미끄러지듯 날려 간다
   expect(hero.hp).toBe(hp); // 피해는 없다
   expect(Math.hypot(hero.x - king.x, hero.z - king.z)).toBeGreaterThan(ROYAL.roar.push - 0.5);
   expect(moveSpeed(w, hero)).toBeCloseTo(speed0 * ROYAL.roar.speed);

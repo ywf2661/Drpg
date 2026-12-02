@@ -218,7 +218,8 @@ export function setWind(k: number) {
 // 엔딩 연출 효과음(합성, 파일 없음): thread = 실이 꽂히는 '탁', tick = 땀이 조이는·시곗바늘 '째깍', swell = 메아리가 스며들 때 차오르는 소리, sealed = 닫히는 '쿵'
 // 3막 퍼레이드 군악대: drum = 큰북 '둥', snare = 작은북 '착', fanfare = 나팔 네 음(도·미·솔·도)
 // bell = 종탑 종 '데엥'(잔치 자정)
-export function synth(kind: 'thread' | 'tick' | 'swell' | 'sealed' | 'drum' | 'snare' | 'fanfare' | 'bell') {
+// inhale = 국왕이 울부짖기 전 숨을 들이켜는 소리, roar = 울부짖음(낮게 갈라지는 울음 + 터지는 바람)
+export function synth(kind: 'thread' | 'tick' | 'swell' | 'sealed' | 'drum' | 'snare' | 'fanfare' | 'bell' | 'inhale' | 'roar') {
   if (!ctx || settings.muted || settings.sfx === 0) return;
   const t = ctx.currentTime;
   const out = ctx.createGain();
@@ -252,6 +253,8 @@ export function synth(kind: 'thread' | 'tick' | 'swell' | 'sealed' | 'drum' | 's
   };
   if (kind === 'thread') (tone('triangle', 1400, 380, 0.12, 0.5), noise(0.06, 2400, 0.8));
   else if (kind === 'tick') (tone('square', 2600, 2400, 0.035, 0.18), noise(0.02, 5000, 0.5));
+  else if (kind === 'inhale') (tone('sine', 70, 160, 0.75, 0.25, 0.6), noise(0.75, 700, 0.5));
+  else if (kind === 'roar') (tone('sawtooth', 150, 52, 1.3, 0.55, 0.02), tone('square', 76, 40, 1.2, 0.25, 0.02), tone('sawtooth', 157, 60, 1.1, 0.3, 0.03), noise(0.9, 220, 1.6), noise(0.4, 1200, 0.6));
   else if (kind === 'bell') (tone('sine', 392, 390, 3.2, 0.45, 0.004), tone('sine', 784, 780, 2.2, 0.18, 0.004), tone('sine', 1176, 1170, 1.4, 0.1, 0.004), tone('triangle', 196, 195, 3.6, 0.12, 0.01));
   else if (kind === 'drum') (tone('sine', 110, 48, 0.28, 0.7, 0.004), noise(0.05, 400, 0.4));
   else if (kind === 'snare') (noise(0.14, 1900, 0.9), tone('triangle', 240, 180, 0.08, 0.15));

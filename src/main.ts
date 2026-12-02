@@ -88,6 +88,7 @@ let marchBeat = -1; // 군악대가 마지막으로 친 박
 let midnight = -1; // 잔치: 넷과 다 이야기한 뒤 흐른 초(-1 = 아직) — 자정 종 세 번 뒤 감염
 let infectSaid = false; // 감염 연출이 끝나고 한 줄을 했다
 let smithSeen = 0;
+let kingHeard = 0; // 국왕 사건 중 소리를 낸 수
 let flightSeen: FlightPhase | null = null; // 도망 행렬 단계가 바뀌면 한 줄씩
 let ambushSeen = 0; // 대장장이 사건을 읽은 데까지
 const smithSaid = new Set<string>(); // 대장장이 실마리 한 줄씩(판마다)
@@ -292,7 +293,7 @@ function enterFloor(n: number, carry: Carry) {
   questText = '';
   if (land === 'capital' && (act3 <= ACT3_WAVE0 + 1 || act3 === ACT3_WAVE0 + 3)) say(act3 === 1 ? GATE_ARRIVE : act3 === 2 ? FEAST_ARRIVE : act3 === ACT3_WAVE0 + 3 ? BRIDGE_ARRIVE : ARRIVE);
   if (land === 'outskirts' && act3 === ACT3_WAVE0 + 4) hint(FIELD_ARRIVE); // 성문 앞에서 띄운 한 줄이 아직 떠 있어도 덮는다
-  [flightSeen, ambushSeen] = [null, 0];
+  [flightSeen, ambushSeen, kingHeard] = [null, 0, 0];
   handHint = ceremony = alighted = infectSaid = false;
   smithSeen = 0;
   smithSaid.clear();
@@ -1089,7 +1090,7 @@ if (new URLSearchParams(location.search).has('test')) {
   }
 }
 // 헤드리스 확인용: 현재 world, 명령 큐, 층 바로 가기
-if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
 
 // 뒤틀린 차원 결전장 첫 연출 한 프레임(wIntro 참고). 연출 중엔 sim이 서 있고 명령을 버린다. 클릭하면 이름 카드로 건너뛴다
 function wardenIntroStep(dt: number) {
@@ -1341,6 +1342,7 @@ requestAnimationFrame(function frame(now) {
   if (fl?.phase === 'fallen' && fl.t > 4 && !smithSaid.has('cutgo')) smithSaid.add('cutgo'), hint(CUT_GO);
   if (fl?.phase === 'cut' && fl.snap !== undefined && !smithSaid.has('snap')) smithSaid.add('snap'), (signs = signsOf(world)), hint(fl.wings ? CUT_WINGS : CUT_ROPE); // 성문 끝 출구가 들판으로 바뀌었다
   const ks = kingState(world);
+  if (ks) for (; kingHeard < ks.events.length; kingHeard++) if (ks.events[kingHeard] === 'inhale' || ks.events[kingHeard] === 'roar') sound.synth(ks.events[kingHeard] as 'inhale' | 'roar'); // 울부짖음 소리
   if (ks && !smithSaid.has('roar') && ks.events.includes('roar')) smithSaid.add('roar'), hint(KING_ROAR); // 처음 울부짖었을 때·처음 광폭화 때 한 줄
   if (ks && !smithSaid.has('frenzy') && ks.events.includes('frenzy')) smithSaid.add('frenzy'), hint(KING_FRENZY);
   if (fl && fl.ambushed > ambushSeen) (ambushSeen = fl.ambushed) === 1 && hint(FLIGHT_AMBUSH);
