@@ -68,6 +68,8 @@ import porterInfo from '../assets/sprites/citizen_porter.json';
 import porterUrl from '../assets/sprites/citizen_porter.png';
 import bandInfo from '../assets/sprites/citizen_bandsman.json';
 import bandUrl from '../assets/sprites/citizen_bandsman.png';
+import guardInfo from '../assets/sprites/raid_guard.json';
+import guardUrl from '../assets/sprites/raid_guard.png';
 import palanquinInfo from '../assets/sprites/palanquin.json';
 import palanquinUrl from '../assets/sprites/palanquin.png';
 import { walkable } from '../sim/path';
@@ -208,6 +210,9 @@ function updateParadeCards() {
 // 웨이브 시작 피신: 광장·큰길 곳곳에서 성당 문으로 뛰어들어 사라진다(siege.flee초 동안). 자리, 늦게 출발하는 초
 let refugees: { c: Card; from: [number, number]; delay: number }[] = [];
 let runaways: Card[] = []; // 도망 행렬(sim/flight.ts flightSpots): 0 국왕, 1 근위대장, 나머지 시민
+let guardSwings = 0;
+const guardSheet: Sheet = { info: guardInfo as SheetInfo, url: guardUrl };
+const WHITE = new THREE.Color(1, 1, 1);
 let refugeeWorld: World | null = null;
 const REFUGE_FROM: [number, number][] = [[26, 29], [28.5, 30.5], [31, 28], [37, 29.5], [39.5, 30.5], [41.5, 27], [20, 20.5], [22.5, 22.5], [24.5, 19.5], [44, 20.6], [46, 22], [36, 26], [29, 22.5], [41, 18], [27, 17.5], [17, 21.5]].map(([x, z]): [number, number] => [x + CX, z]);
 const REFUGE_DOOR: [number, number] = [CX + 33.5, 14.6];
@@ -602,7 +607,7 @@ export function wallVariant(x: number, z: number, n: number): number {
 }
 
 export async function loadProps() {
-  for (const s of [...Object.values(npcs), ruin, tents, raidSheet, lakeTrees, lakePlants, ...Object.values(capital), ...runners, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
+  for (const s of [...Object.values(npcs), guardSheet, ruin, tents, raidSheet, lakeTrees, lakePlants, ...Object.values(capital), ...runners, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
     s.tex = await loadSheet(s.url);
     s.geo = cardGeometry(s.info);
   }
@@ -1229,9 +1234,8 @@ export function buildProps(world: World): THREE.Group {
   refugees = refugeesOf(world);
   cards.push(...refugees.map((r) => r.c));
   runaways = world.land === 'capital' ? Array.from({ length: FLIGHT.people }, (_, i) => {
-    const c = card(runners[(i * 3) % runners.length], 'move', 0, 0, false);
+    const c = card(i === 1 ? guardSheet : runners[(i * 3) % runners.length], 'move', 0, 0, false); // 근위대장은 레이드 보스와 같은 그림(판금·방패·장검)
     if (i === 0) (c.tint = KING_ROBE), c.mesh.scale.setScalar(1.15); // 국왕(금빛)
-    if (i === 1) c.tint = GUARD_STEEL; // 근위대장(강철빛)
     if (i > 1) c.tint = FEAST_CLOTHES[i % FEAST_CLOTHES.length];
     c.mesh.visible = false;
     return c;
@@ -1351,8 +1355,9 @@ export function updateProps(dt: number, light: (x: number, z: number) => number)
     if (!p?.shown) return;
     c.mesh.position.set(p.x, 0, p.z);
     c.dir = dirIndex(p.face);
-    c.clip = c.info.anims[p.moving ? 'move' : 'stance'];
-    if (i === 1) c.tint = GUARD_STEEL.clone().lerp(GUARD_DARK, p.dark ?? 0); // 근위대장이 검게 물든다
+    if (i === 1 && (p.swings ?? 0) !== guardSwings) [guardSwings, c.clip, c.t] = [p.swings ?? 0, c.info.anims.attack, 0]; // 벨 때마다 휘두르기를 처음부터
+    if (i !== 1 || c.clip !== c.info.anims.attack || c.t * 1000 >= c.clip.ms) c.clip = c.info.anims[p.moving ? 'move' : 'stance'];
+    if (i === 1) c.tint = p.dark ? WHITE.clone().lerp(GUARD_DARK, p.dark) : undefined; // 근위대장이 검게 물든다
   });
   for (const b of beams) (b.line.material as THREE.LineBasicMaterial).opacity = 0.45 + 0.3 * Math.sin(time * 9 + b.id);
   for (const c of cards) {

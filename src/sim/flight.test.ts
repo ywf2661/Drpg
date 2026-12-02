@@ -4,6 +4,7 @@ import { createWorld, step } from './world';
 import { BRIDGE_SQUARE, CANAL, CX, generateCapital } from './capitalmap';
 import { FLIGHT, flightCine, flightSpots, restoreFlight, startFlight } from './flight';
 import { SIEGE } from './siege';
+import { spawnNear } from './gimmicks';
 
 const capital = () => {
   const w = createWorld(7, generateCapital());
@@ -79,4 +80,23 @@ test('다시 온 판: 행렬은 이미 건넜고, 주인공이 다리 앞 광장
   step(w, []);
   expect(w.flight!.phase).toBe('hold');
   expect(w.siege!.on).toBe(3);
+});
+
+test('웨이브 3 동안 다리 머리의 근위대장도 둘레의 감염자를 베어 쓰러뜨리고(졸개는 세 번), 끝나면 자리로 돌아간다', () => {
+  const { w, f } = capital();
+  Object.assign(f, { phase: 'hold', t: 0 });
+  Object.assign(w.entities[0], { x: FLIGHT.guard[0] - 1.5, z: FLIGHT.guard[1] + 2 }); // 주인공은 다리 머리(맞지 않게 체력은 넉넉히)
+  const foe = spawnNear(w, 'minion', FLIGHT.guard[0] + 3, FLIGHT.guard[1], 0.01)!;
+  const far = spawnNear(w, 'minion', FLIGHT.guard[0] + FLIGHT.ally.leash + 4, FLIGHT.guard[1], 0.01)!;
+  Object.assign(far, { target: null, path: [] });
+  Object.assign(w.siege!, { on: 3, ids: [foe.id, far.id], queue: [] }); // 웨이브 중
+  let t = 0;
+  while (foe.state !== 'dead' && t++ < 60 * 6) step(w, []), Object.assign(far, { x: FLIGHT.guard[0] + FLIGHT.ally.leash + 4, z: FLIGHT.guard[1], path: [] });
+  expect(foe.state).toBe('dead');
+  expect(f.ally!.swings).toBe(3);
+  expect(far.hp).toBe(far.maxHp); // 자리에서 멀리 있는 적은 쫓지 않는다
+  far.state = 'dead';
+  run(w, 3);
+  expect(Math.hypot(f.ally!.x - FLIGHT.guard[0], f.ally!.z - FLIGHT.guard[1])).toBeLessThan(0.1);
+  expect(flightSpots(w)[1].swings).toBe(3);
 });
