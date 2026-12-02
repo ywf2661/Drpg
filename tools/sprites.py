@@ -490,12 +490,12 @@ def spearhead(c, color):
     return c
 
 
-LAVA = [(16, 6, 4), (58, 16, 8), (130, 34, 10), (240, 104, 26), (255, 214, 110)]  # 대장간 진열대: 밝기 → 식어 가는 쇳물(어두운 곳은 검붉게, 밝은 곳은 주황·노랑)
+LAVA = [(70, 16, 6), (150, 40, 10), (226, 92, 22), (255, 162, 54), (255, 232, 150)]  # 대장간 진열대: 밝기 → 식어 가는 쇳물(어두운 곳은 검붉게, 밝은 곳은 주황·노랑)
 LAVA_GLOW = (255, 96, 24)
 
 
 def lava(c):
-    l = ImageOps.grayscale(c.convert('RGB')).point(lambda p: min(255, round(p * 1.25)))
+    l = ImageOps.grayscale(c.convert('RGB')).point(lambda p: min(255, round(30 + p * 1.3)))  # 속까지 밝게(어두우면 게임 크기에서 속 빈 테두리로 보인다)
     lut = [ramp(LAVA, p / 255) for p in range(256)]
     rgb = Image.merge('RGB', [l.point([lut[p][k] for p in range(256)]) for k in range(3)])
     rgb.putalpha(c.getchannel('A'))
@@ -522,15 +522,18 @@ def crossbow(c):
     ux, uy = dx / ln, dy / ln
     L = CROSS['stock']
     ex, ey = gx + ux * L, gy + uy * L
+    edge = Image.new('RGBA', c.size, (24, 28, 36, 255))  # 가는 활채를 어두운 쇠 테두리로 굵게
+    edge.putalpha(a.point(lambda p: 255 if p > 60 else 0).filter(ImageFilter.MaxFilter(5)))
+    edge.alpha_composite(c)
+    c = edge
     d = ImageDraw.Draw(c)
-    d.line([(gx - ux * 6, gy - uy * 6), (ex, ey)], fill=(58, 36, 22, 255), width=7)  # 개머리(어두운 나무)
-    d.line([(gx, gy), (ex - ux * 4, ey - uy * 4)], fill=(120, 80, 46, 255), width=3)  # 나뭇결 밝은 줄
-    for k in (0.15, 0.55, 0.95):  # 쇠 테
+    d.line([(gx - ux * 6, gy - uy * 6), (ex, ey)], fill=(40, 26, 16, 255), width=10)  # 개머리(어두운 나무)
+    d.line([(gx - ux * 4, gy - uy * 4), (ex - ux * 3, ey - uy * 3)], fill=(126, 84, 48, 255), width=4)  # 나뭇결 밝은 줄
+    for k in (0.3, 0.85):  # 쇠 테
         x, y = gx + ux * L * k, gy + uy * L * k
-        d.line([(x - uy * 4, y + ux * 4), (x + uy * 4, y - ux * 4)], fill=(170, 184, 204, 255), width=3)
-    sx, sy = gx - ux * 9, gy - uy * 9  # 발걸이 고리
-    d.ellipse((sx - 4, sy - 4, sx + 4, sy + 4), outline=(150, 164, 186, 255), width=2)
-    d.line([p1, p2], fill=(210, 220, 236, 255), width=1)  # 시위는 활채 끝을 곧게 잇는다
+        d.line([(x - uy * 6, y + ux * 6), (x + uy * 6, y - ux * 6)], fill=(176, 190, 210, 255), width=4)
+    sx, sy = gx - ux * 10, gy - uy * 10  # 발걸이 고리
+    d.ellipse((sx - 5, sy - 5, sx + 5, sy + 5), outline=(160, 174, 196, 255), width=3)
     return c
 
 

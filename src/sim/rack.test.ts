@@ -2,7 +2,8 @@
 import { expect, test } from 'vitest';
 import { cleave } from './abilities';
 import { makeEntity } from './core';
-import { rackCleave, rackSwing, tickRack } from './rack';
+import { rackArea, rackCleave, rackSwing, tickRack } from './rack';
+import { cleaveStat } from './core';
 import { DT, LEGEND3, SKILL, type Entity, type World } from './rules';
 import { createWorld, makeUnique, step, useClass } from './world';
 
@@ -203,4 +204,14 @@ test('진열대를 입은 기사의 평타는 진열대 휘두름(step으로)', 
   hero.state = 'attack';
   for (let i = 0; i < 60; i++) step(w, []);
   expect(hitOf(back)).toBe(true);
+});
+
+test('가르기 범위(바닥 표시가 그리는 것): 대검 반원 ×1.4, 창 일직선 반경×2, 도끼 반원 그대로, 쇠망치 둘레 원', () => {
+  const { w } = arena('greatsword');
+  const r = cleaveStat(w).radius;
+  const area = (k: World['rack']['weapon']) => { w.rack.weapon = k; return rackArea(w); };
+  expect(area('greatsword')).toEqual({ kind: 'half', r: r * R.cleaveGsR, back: 0 });
+  expect(area('spear')).toEqual({ kind: 'line', r: r * 2, back: 0 });
+  expect(area('axe')).toEqual({ kind: 'half', r, back: 0 });
+  expect(area('hammer')).toEqual({ kind: 'ring', r, back: 0 });
 });

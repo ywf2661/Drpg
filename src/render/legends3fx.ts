@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { hasUnique, type RackWeapon, type World } from '../sim/world';
 import { LEGEND3 } from '../sim/rules';
 import { planted } from '../sim/legends3';
+import { rackArea } from '../sim/rack';
 
 export const legends3Group = new THREE.Group();
 
@@ -167,6 +168,47 @@ function syncBody(world: World, time: number) {
   robe.children.forEach((r, i) => r.rotation.set(Math.PI / 2 + Math.sin(time * 3 + i) * 0.4, 0, time * (2 + i)));
 }
 
+// ---- 진열대 가르기 범위: 가르기(도끼는 베기마다)가 나가면 그 무기의 범위를 바닥에 쇳물 빛으로 잠깐 ----
+const AREA = { life: 0.45, y: 0.04, fill: 0.35 };
+type AreaFx = { m: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial>; edge: THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial>; t: number };
+let areas: AreaFx[] = [];
+let cleavesSeen = 0;
+function areaShape(world: World): THREE.Vector2[] {
+  const hero = world.entities[0];
+  const a = rackArea(world);
+  const [fx, fz] = [Math.sin(hero.facing), Math.cos(hero.facing)];
+  if (a.kind === 'line') {
+    const h = LEGEND3.rack.spearW / 2;
+    return [[-a.back, -h], [a.r, -h], [a.r, h], [-a.back, h]].map(([u, s]) => new THREE.Vector2(fx * u + fz * s, fz * u - fx * s));
+  }
+  const [from, span] = a.kind === 'ring' ? [0, Math.PI * 2] : [hero.facing - Math.PI / 2, Math.PI];
+  const pts = Array.from({ length: 33 }, (_, i) => from + (span * i) / 32).map((t) => new THREE.Vector2(Math.sin(t) * a.r, Math.cos(t) * a.r));
+  return a.kind === 'half' ? [new THREE.Vector2(0, 0), ...pts] : pts.slice(0, -1);
+}
+function syncArea(world: World, dt: number) {
+  const hero = world.entities[0];
+  if (world.cleaves < cleavesSeen) cleavesSeen = world.cleaves; // 새 판
+  if (world.cleaves > cleavesSeen && world.cls === 'knight' && hasUnique(world, 'rack')) {
+    const pts = areaShape(world);
+    const geo = new THREE.ShapeGeometry(new THREE.Shape(pts)).rotateX(Math.PI / 2); // 모양의 (x, y) → 바닥 (x, z)
+    const m = new THREE.Mesh(geo, glowMat(C.hot));
+    m.material.side = THREE.DoubleSide;
+    const edge = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(p.x, 0, p.y))), new THREE.LineBasicMaterial({ color: 0xffd27a, transparent: true, depthWrite: false, toneMapped: false }));
+    for (const o of [m, edge]) (o.position.set(hero.x, AREA.y, hero.z), (o.renderOrder = 3), legends3Group.add(o));
+    areas.push({ m, edge, t: 0 });
+  }
+  cleavesSeen = world.cleaves;
+  areas = areas.filter((a) => {
+    a.t += dt;
+    const k = Math.max(0, 1 - a.t / AREA.life);
+    a.m.material.opacity = AREA.fill * k;
+    a.edge.material.opacity = k;
+    if (a.t < AREA.life) return true;
+    for (const o of [a.m, a.edge]) (o.removeFromParent(), o.geometry.dispose(), o.material.dispose());
+    return false;
+  });
+}
+
 // ---- 등불 시민 손의 등불 ----
 const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd27a, toneMapped: false }));
 const lampHalo = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), glowMat(0xffb040));
@@ -237,6 +279,7 @@ function syncThreads(world: World) {
 // 렌더 프레임마다. dt = 0이면 멈춤(자리만 맞춘다)
 export function legends3Fx(world: World, dt: number, time: number) {
   syncRack(world, dt, time);
+  syncArea(world, dt);
   syncBody(world, time);
   syncWall(world);
   syncLamp(world, time);
@@ -248,6 +291,8 @@ export function legends3Fx(world: World, dt: number, time: number) {
 export function resetLegends3Fx() {
   rack?.wheel.removeFromParent();
   rack = null;
+  for (const a of areas) for (const o of [a.m, a.edge]) (o.removeFromParent(), o.geometry.dispose(), o.material.dispose());
+  areas = [];
   for (const m of rockets.values()) (m.removeFromParent(), m.material.dispose());
   rockets.clear();
   for (const b of bits) (b.m.removeFromParent(), b.m.material.dispose());

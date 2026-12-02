@@ -228,7 +228,7 @@ function pixelated<T extends THREE.Texture>(tex: T): T {
 export type Looks = Partial<Record<Slot, string>> & { layers?: Record<string, string | null>; big?: true; horns?: true }; // big: 거인의 칼(무기 레이어를 키운다), horns: 정예 사냥꾼의 가면(투구 양옆에 뿔)
 const ELEM_SHEET = ['fire', 'frost', 'bolt', 'void']; // 마법사 탭 0~3 → wizard_main_elem<색>(tools/sprites.py LEGEND_LAYERS)
 // 전설 무기의 레이어(설계 2026-11-20): 칼리버X = 츠바이헨더·방패 없음, 엘리멘탈 스태프 = 마지막 속성 색, 두개골 = 4단계 로드 + 해골 구슬, 천둥새 = 번개 장궁
-const RACK_LAYERS: Record<RackWeapon, Record<string, string | null>> = { greatsword: { main: 'hero_main_4', off: null }, spear: { main: 'hero_main_spear', off: null }, axe: { main: 'hero_main_axe' }, hammer: { main: 'hero_main_hammer', off: null } }; // 대장간 진열대: 지금 든 무기(대검·창·쇠망치는 두 손, 도끼는 방패와)
+const RACK_LAYERS: Record<RackWeapon, Record<string, string | null>> = { greatsword: { main: 'hero_main_rack_sword', off: null }, spear: { main: 'hero_main_rack_spear', off: null }, axe: { main: 'hero_main_rack_axe', off: null }, hammer: { main: 'hero_main_rack_hammer', off: null } }; // 대장간 진열대: 지금 든 무기(쇳물 빛 롱소드·깃발 없는 창·양날 도끼·짧은 대장장이 망치 — tools/sprites.py), 무기가 자꾸 바뀌니 방패는 늘 뺀다
 const LEGEND_LAYERS: Partial<Record<UniqueId, (elem: number, rack: RackWeapon) => Record<string, string | null>>> = {
   rack: (_e, k) => RACK_LAYERS[k],
   caliburx: () => ({ main: 'hero_main_caliburx', off: null }),
@@ -241,6 +241,7 @@ const LEGEND_LAYERS: Partial<Record<UniqueId, (elem: number, rack: RackWeapon) =
   elemStaff: (e) => ({ main: `wizard_main_elem${ELEM_SHEET[e] ?? 'base'}` }),
   graveSkull: () => ({ main: 'necromancer_main_4', off: 'necromancer_off_skull' }),
   stormBow: () => ({ main: 'ranger_main_storm' }),
+  wallBow: () => ({ main: 'ranger_main_wall' }), // 강철 짧은 활 + 나무 개머리(FLARE엔 석궁이 없다)
   hunterWeapon: () => ({ main: '%_main_hunter' }), // 정예 사냥꾼의 무기: 직업별 검붉은 무기 + 뼈 발톱(%는 heroSheet가 직업 접두어로)
 };
 // 벼림으로 칼을 강화한 동안은 무기 색이 강화 색(전설 원색보다 먼저)

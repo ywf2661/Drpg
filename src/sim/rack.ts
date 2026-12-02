@@ -83,6 +83,19 @@ function axeCut(w: World, hero: Entity) {
   return hit;
 }
 
+// 지금 무기의 가르기 범위(그림도 이것을 그린다 — render/legends3fx.ts): half = 앞 반원, ring = 둘레 원, line = 앞 일직선 r(back = 뒤로도), 폭 spearW
+export type RackArea = { kind: 'half' | 'ring' | 'line'; r: number; back: number };
+export function rackArea(w: World): RackArea {
+  const st = cleaveStat(w);
+  const m = mastered(w, 'cleave');
+  switch (w.rack.weapon) {
+    case 'greatsword': return { kind: m ? 'ring' : 'half', r: st.radius * R.cleaveGsR, back: 0 };
+    case 'spear': return { kind: 'line', r: st.radius * 2, back: m ? st.radius * 2 : 0 };
+    case 'axe': return { kind: 'half', r: st.radius, back: 0 };
+    case 'hammer': return { kind: 'ring', r: st.radius * (m ? R.cleaveHamMaster : 1), back: 0 };
+  }
+}
+
 // 가르기: 가르기 단계의 반경·배율(cleaveStat)로 지금 무기 모양
 export function rackCleave(w: World, hero: Entity) {
   const st = cleaveStat(w);
@@ -92,7 +105,7 @@ export function rackCleave(w: World, hero: Entity) {
   let segs: () => Seg[];
   switch (w.rack.weapon) {
     case 'greatsword': {
-      const r = st.radius * R.cleaveGsR;
+      const r = rackArea(w).r;
       hit = foes(w, hero).filter((e) => inArc(hero, e, r, !m));
       for (const e of hit) { skillHit(w, e, Math.round(roll(w, hero) * st.mult)); push(w, hero, e, KNOCK.cleave * R.cleaveGsKnock); }
       segs = () => (m ? ringSegs(hero.x, hero.z, r) : halfSegs(hero, r));
@@ -100,7 +113,7 @@ export function rackCleave(w: World, hero: Entity) {
     }
     case 'spear': {
       for (let i = Math.round(R.cleaveSpearStep / 0.1); i > 0 && walkable(w.grid, Math.floor(hero.x + fx * 0.1), Math.floor(hero.z + fz * 0.1)); i--) { hero.x += fx * 0.1; hero.z += fz * 0.1; }
-      const len = st.radius * 2;
+      const len = rackArea(w).r;
       hit = foes(w, hero).filter((e) => inLine(hero, e, len, R.spearW, m));
       for (const e of hit) skillHit(w, e, Math.round(roll(w, hero) * st.mult));
       segs = () => lineSegs(hero, len, m ? len : 0);
@@ -114,7 +127,7 @@ export function rackCleave(w: World, hero: Entity) {
       break;
     }
     case 'hammer': {
-      const r = st.radius * (m ? R.cleaveHamMaster : 1);
+      const r = rackArea(w).r;
       hit = foes(w, hero).filter((e) => inArc(hero, e, r, false));
       for (const e of hit) { skillHit(w, e, Math.round(roll(w, hero) * st.mult * R.cleaveHamMult)); e.stunT = Math.max(e.stunT, R.cleaveHamStun); }
       segs = () => ringSegs(hero.x, hero.z, r);

@@ -204,10 +204,10 @@ test('대장간 진열대: 손에 든 무기 그림이 지금 무기를 따른�
   w.cls = 'knight';
   w.mods.weapon = [{ kind: 'unique', value: 0, u: 'rack' }];
   const main = (weapon: typeof w.rack.weapon) => { w.rack.weapon = weapon; return looksOf(w).layers; };
-  expect(main('greatsword')).toEqual({ main: 'hero_main_4', off: null });
-  expect(main('spear')).toEqual({ main: 'hero_main_spear', off: null });
-  expect(main('axe')).toEqual({ main: 'hero_main_axe' });
-  expect(main('hammer')).toEqual({ main: 'hero_main_hammer', off: null });
+  expect(main('greatsword')).toEqual({ main: 'hero_main_rack_sword', off: null });
+  expect(main('spear')).toEqual({ main: 'hero_main_rack_spear', off: null });
+  expect(main('axe')).toEqual({ main: 'hero_main_rack_axe', off: null });
+  expect(main('hammer')).toEqual({ main: 'hero_main_rack_hammer', off: null });
   w.rack.weapon = 'axe';
   const a = heroKey(w.gear, w.cls, looksOf(w));
   w.rack.weapon = 'hammer';
