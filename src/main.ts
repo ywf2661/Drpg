@@ -31,11 +31,12 @@ import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear,
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, RIFT_CLOSED, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
-import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, BRIDGE_HELD, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
+import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
 import { smithState } from './sim/blacksmith';
+import { guardState } from './sim/guardcap';
 import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, PALANQUIN, startInfection, startRide, talkedCount } from './sim/parade';
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
-import { CX } from './sim/capitalmap';
+import { CANAL, CX } from './sim/capitalmap';
 import { flightCine, restoreFlight, startFlight, type FlightPhase } from './sim/flight';
 import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerFall, prayerMeet, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
 
@@ -121,7 +122,7 @@ const WI = { tick: 2.5, ghost: 3.5, talk: 5.5, title: 1.6 };
 // 2막 결전장(호숫가·약탈자 진지·광산·신전)에 들어서면: 레터박스 → 카메라가 보스 쪽으로(pan초) → 가운데에 이름 카드(title초) → 돌아온다. 연출 중엔 sim이 서 있고, 누르면 이름 카드로 건너뛴다
 let bIntro: { t: number; boss: Entity } | null = null;
 const BI = { pan: 1.8, title: 2 };
-const BOSS_CARD: Partial<Record<Skin, string>> = { plague_ferryman: '검은 물을 건너는 자', raider_chief: '화약 진지의 주인', mine_foreman: '결정을 두른 자', temple_keeper: '해를 섬기는 자', time_warden: '틈을 지키는 자', raid_smith: '꺼지지 않는 화덕' };
+const BOSS_CARD: Partial<Record<Skin, string>> = { plague_ferryman: '검은 물을 건너는 자', raider_chief: '화약 진지의 주인', mine_foreman: '결정을 두른 자', temple_keeper: '해를 섬기는 자', time_warden: '틈을 지키는 자', raid_smith: '꺼지지 않는 화덕', raid_guard: '다리를 지키던 자' };
 const bossCard = (skin: Skin) => $('#boss-title').replaceChildren(Object.assign(document.createElement('b'), { textContent: SKINS[skin].name }), Object.assign(document.createElement('span'), { textContent: BOSS_CARD[skin] ?? '' }));
 let introT = 0;
 const INTRO_LOOK = 1.5; // 바라보는 시간(초)
@@ -140,7 +141,7 @@ const questHere = () => STORY[stage].land === land;
 const markLetter = () => (land === 'sanctum' ? (floor < FLOORS ? 'L' : undefined) : questHere() && questOn(stage, took) && markBit(floor) && !(marks & markBit(floor)) ? MARK_LETTER[STORY[stage].quest.kind] : undefined);
 // 성물이 다 모였고 아직 기도하는 자를 쓰러뜨리지 않았다: 성소로 안내한다
 const sanctumNext = () => cycle > 0 && hasAllRelics(relics) && !hasHorse(relics);
-const goalLine = () => land === 'capital' ? (act3 === 1 ? (world.palanquin?.wait ? BOARD_GOAL : PARADE_GOAL) + (hands.length ? ` · 잡은 손 ${hands.length}` : '') : act3 === 2 ? `${FEAST_GOAL} ${talkedCount(world)}/${FEAST_TALK.length}` : world.flight?.phase === 'out' || world.flight?.phase === 'run' ? FLIGHT_GOAL : act3Step(act3).goal) : hubOf(land) === 'tent' ? (act3 ? act3Step(act3).goal : act2Step(act2).goal) : sanctumNext() ? RELICS_GOAL : (cycle ? `${FREE_GOAL} ${beatCount(beat)}/${STORY.length}` : STORY[stage].goal) + (questOn(stage, took) ? ` · ${STORY[stage].quest.name} ${markCount(marks)}/3` : '');
+const goalLine = () => land === 'capital' ? (act3 === 1 ? (world.palanquin?.wait ? BOARD_GOAL : PARADE_GOAL) + (hands.length ? ` · 잡은 손 ${hands.length}` : '') : act3 === 2 ? `${FEAST_GOAL} ${talkedCount(world)}/${FEAST_TALK.length}` : world.flight?.phase === 'out' || world.flight?.phase === 'run' ? FLIGHT_GOAL : world.flight?.phase === 'duel' || world.flight?.phase === 'turn' ? GUARD_GOAL : act3Step(act3).goal) : hubOf(land) === 'tent' ? (act3 ? act3Step(act3).goal : act2Step(act2).goal) : sanctumNext() ? RELICS_GOAL : (cycle ? `${FREE_GOAL} ${beatCount(beat)}/${STORY.length}` : STORY[stage].goal) + (questOn(stage, took) ? ` · ${STORY[stage].quest.name} ${markCount(marks)}/3` : '');
 let world = makeFloor(floor, entry);
 let lostGold: number | null = null; // 이번 죽음에서 잃은 금화(null = 아직 안 죽음)
 let clearT = 0; // 보스를 쓰러뜨린 뒤 흐른 초. LOOT_TIME 전에는 결과 버튼이 없다(공격하던 연타가 버튼을 누르지 않게)
@@ -1021,6 +1022,16 @@ if (new URLSearchParams(location.search).has('test')) {
     startFlight(world);
     hint(FLIGHT_OUT);
   });
+  // 근위대장 결전: 웨이브 3까지 마친 것으로 치고 운하 다리 머리에서 근위대장이 변한다
+  $('#test-guard').addEventListener('click', () => {
+    if (!playing()) return;
+    for (let i = 0; i < 50 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
+    [act2, act3, land, hands] = [7, ACT3_WAVE0 + 3, 'capital', []];
+    enterFloor(1, carryOf(world));
+    Object.assign(world.entities[0], { x: CANAL.x + CANAL.w + 1.5, z: 22.5 });
+    world.siege!.cleared = 3;
+    Object.assign(world.flight!, { phase: 'hold', t: 0 });
+  });
   // 3막 레이드 보스 그림 미리보기: 누를 때마다 다음 보스(마지막 다음은 끔)
   $('#test-raid').addEventListener('click', (e) => {
     const next = RAID_KINDS[RAID_KINDS.indexOf(raidShown()!) + 1] ?? null;
@@ -1065,7 +1076,7 @@ if (new URLSearchParams(location.search).has('test')) {
   }
 }
 // 헤드리스 확인용: 현재 world, 명령 큐, 층 바로 가기
-if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
 
 // 뒤틀린 차원 결전장 첫 연출 한 프레임(wIntro 참고). 연출 중엔 sim이 서 있고 명령을 버린다. 클릭하면 이름 카드로 건너뛴다
 function wardenIntroStep(dt: number) {
@@ -1214,7 +1225,7 @@ requestAnimationFrame(function frame(now) {
   // 약탈자 우두머리·광산 감독관·문지기 사제: 막히면 힌트(통·다리·빛을 쓰라는 것까지만). 계속 막히면 HINT_AGAIN초마다 다시
   if ((land === 'raid' || land === 'mine' || land === 'temple' || land === 'warp' || land === 'capital') && now / 1000 - chiefHint > HINT_AGAIN && world.combos.some((c) => c.kind === 'ward')) {
     chiefHint = now / 1000;
-    hint(land === 'capital' ? SMITH_WARD : land === 'warp' ? WARDEN_HINT : land === 'temple' ? KEEPER_HINT : land === 'mine' ? FOREMAN_HINT : CHIEF_HINT);
+    hint(land === 'capital' ? (world.entities.some((e) => e.skin === 'raid_guard' && e.state !== 'dead') ? GUARD_WARD : SMITH_WARD) : land === 'warp' ? WARDEN_HINT : land === 'temple' ? KEEPER_HINT : land === 'mine' ? FOREMAN_HINT : CHIEF_HINT);
   }
   if (world.cleansed) {
     world.cleansed = false;
@@ -1278,11 +1289,22 @@ requestAnimationFrame(function frame(now) {
   }
   const smith = world.entities.find((e) => e.skin === 'raid_smith' && e.state !== 'dead');
   if (smith && !smithSaid.has('intro')) smithSaid.add('intro'), (bIntro = { t: 0, boss: smith }), bossCard('raid_smith');
+  const guard = world.entities.find((e) => e.skin === 'raid_guard' && e.state !== 'dead');
+  if (guard && !smithSaid.has('guard')) smithSaid.add('guard'), (bIntro = { t: 0, boss: guard }), bossCard('raid_guard');
+  const gs = guardState(world);
+  if (gs && !smithSaid.has('prone') && gs.events.includes('crawl')) smithSaid.add('prone'), hint(GUARD_PRONE); // 처음 엎어졌을 때 한 줄
   // 도망 행렬: 첫 습격, 다리 앞(웨이브 3), 다시 온 판에서 다리 앞 광장에 들어섰을 때 한 줄씩
   const fl = world.flight;
   if (fl && fl.phase !== flightSeen) {
     if (fl.phase === 'bridge') hint(BRIDGE_START);
     if (fl.phase === 'hold' && flightSeen === 'across') hint(BRIDGE_AGAIN);
+    if (fl.phase === 'turn') hint(GUARD_TURN);
+    if (fl.phase === 'fallen') {
+      act3 = Math.max(act3, ACT3_WAVE0 + 4); // 근위대장을 쓰러뜨렸다(다리 끊기는 다음 조각)
+      entry = carryOf(world);
+      saveRun(progress());
+      hint(GUARD_FELL);
+    }
     flightSeen = fl.phase;
   }
   if (fl && fl.ambushed > ambushSeen) (ambushSeen = fl.ambushed) === 1 && hint(FLIGHT_AMBUSH);
@@ -1304,7 +1326,6 @@ requestAnimationFrame(function frame(now) {
       entry = carryOf(world);
       saveRun(progress());
       if (sg.cleared === 2) startFlight(world), hint(FLIGHT_OUT); // 대장장이를 쓰러뜨렸다: 성당에서 사람들이 나와 달아난다(웨이브 1 뒤에는 곧바로 대장장이 — 위)
-      if (sg.cleared === 3) say(BRIDGE_HELD);
     }
     sg.result = null;
   }

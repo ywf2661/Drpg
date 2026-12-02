@@ -67,6 +67,8 @@ import sandArcherInfo from '../assets/sprites/sand_archer.json';
 import sandArcherUrl from '../assets/sprites/sand_archer.png';
 import smithInfo from '../assets/sprites/raid_smith.json';
 import smithUrl from '../assets/sprites/raid_smith.png';
+import guardInfo from '../assets/sprites/raid_guard.json';
+import guardUrl from '../assets/sprites/raid_guard.png';
 import foremanInfo from '../assets/sprites/mine_foreman.json';
 import foremanUrl from '../assets/sprites/mine_foreman.png';
 import golemInfo from '../assets/sprites/rock_golem.json';
@@ -120,6 +122,7 @@ const SHEETS: Record<Kind | Skin, { info: SheetInfo; url: string }> = {
   mage: { info: mageInfo as SheetInfo, url: mageUrl },
   king: { info: warriorInfo as SheetInfo, url: warriorUrl }, // 해골 왕 = 전사 그림을 크게·보라색으로
   boss: { info: bossInfo as SheetInfo, url: bossUrl },
+  raid_guard: { info: guardInfo as SheetInfo, url: guardUrl }, // 3막 레이드 보스 근위대장(tools/boss3d/guard_captain.js). 기술 시트는 render/raidfx.ts
   raid_smith: { info: smithInfo as SheetInfo, url: smithUrl }, // 3막 레이드 보스 대장장이(tools/boss3d/blacksmith.js). 단계마다 기술 시트로 바꿔 끼우는 것은 render/raidfx.ts
   // 초원·설원의 스킨
   goblin: { info: goblinInfo as SheetInfo, url: goblinUrl },

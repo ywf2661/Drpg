@@ -41,7 +41,7 @@ import { hawkFx, hawkGroup, resetHawk, rideLift } from './hawk';
 import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
 import { legends3Fx, legends3Group, resetLegends3Fx } from './legends3fx';
-import { raidBits, raidFx, raidGroup, raidLive, raidView } from './raidfx';
+import { guardLive, raidBits, raidFx, raidGroup, raidLive, raidView } from './raidfx';
 import { buildParade, paradeGroup, updateParade } from './parade';
 import { EDGE_COLOR, splitLost } from './edge';
 import type { EdgeHit } from '../sim/rules';
@@ -429,6 +429,8 @@ export function draw(world: World, dt: number) {
   raidFx(frozen ? 0 : dt); // 3막 레이드 보스(지금은 테스트 미리보기만)
   const smith = world.entities.find((e) => e.skin === 'raid_smith');
   raidLive(world, frozen ? 0 : dt, smith ? sprites[smith.id] : null); // 3막 레이드 보스 실전(sim을 따라 그린다)
+  const guard = world.entities.find((e) => e.skin === 'raid_guard');
+  guardLive(world, frozen ? 0 : dt, guard ? sprites[guard.id] : null); // 근위대장
   raidBits(frozen ? 0 : dt);
   updateParade(world, frozen ? 0 : dt); // 3막 퍼레이드: 가마·악기·꽃잎
   syncChests(world);

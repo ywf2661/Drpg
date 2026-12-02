@@ -1,5 +1,6 @@
 // 공용 전투·이동 도구: 난수, 거리·시야, 데미지·피해·드롭, 레벨, 걷기. world·abilities가 함께 쓴다.
 import { SMITH, smithTake } from './blacksmith';
+import { GUARD, guardTake } from './guardcap';
 import { findPath, seeThrough, walkable, type Cell, type Grid } from './path';
 import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BONES, BOUNCE,  DRAIN, FOCUS, FROST_ARMOR, KEY_CD, KEYS, PLATE, UNBOWED, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WARD, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, act3Land, LEGEND3, RAID_OWNER, LANTERN_SKINS, type RaidOwner, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
 import { rackCrit, rackSlow } from './rack';
@@ -586,6 +587,10 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
     raw = smithTake(w, t, raw, from?.kind === 'hero'); // 대장장이: 달아오른 몸은 절반, 물통으로 식힌 몸은 두 배
     if (!raw) return 0;
   }
+  if (t.skin === 'raid_guard' && t.state !== 'dead') {
+    raw = guardTake(w, t, raw, from?.kind === 'hero'); // 근위대장: 방패에 막혀 절반, 물가에 엎어진 동안 두 배, 물보라 속에선 안 맞는다
+    if (!raw) return 0;
+  }
   if (t.skin === 'time_warden' && t.state !== 'dead') {
     const g = wardenGuard(w); // 시간의 파수꾼: 숨었으면 안 맞고, 수정 판이 닫혀 있으면 막힘, 약점이면 배율
     if (g < 0) return 0;
@@ -758,7 +763,7 @@ export const dist = (a: Entity, b: Entity) => Math.hypot(a.x - b.x, a.z - b.z);
 // 사거리(궁수 ARCHER.range, 마법사 MAGE.range) 안이고, 둘 사이 직선이 벽 칸을 지나지 않아야(0.1m 간격 샘플) 칠 수 있다
 export function canHit(w: World, a: Entity, b: Entity) {
   const reach = a.kind === 'archer' ? ARCHER.range : a.kind === 'mage' ? MAGE.range : a.kind === 'hero' && (w.cls === 'wizard' || w.cls === 'necromancer') ? WIZ.range : a.kind === 'hero' && w.cls === 'ranger' ? RANGER.range : RANGE;
-  return dist(a, b) <= reach + (b.skin === 'raid_smith' ? SMITH.body : 0) && clearLine(w, a, b); // 거인은 몸이 커서 더 멀리서도 닿는다
+  return dist(a, b) <= reach + (b.skin === 'raid_smith' ? SMITH.body : b.skin === 'raid_guard' ? GUARD.body : 0) && clearLine(w, a, b); // 거인은 몸이 커서 더 멀리서도 닿는다
 }
 
 // 둘 사이 직선이 벽 칸을 지나지 않는가(0.1m 간격 샘플). 물은 지나간다

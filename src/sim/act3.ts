@@ -1,8 +1,8 @@
 // 3막 「왕도」(설계: docs/superpowers/specs/2026-11-30-act3-capital-design.md, 웨이브는 2026-12-01-act3-flight-design.md). 글은 번역투 금지.
 // act3 = 3막 진행 번호(0 = 아직 안 열림, 1 = 초대를 받았다(퍼레이드), 2 = 수여식을 마쳤다(잔치, 밤), 3 = 감염 — 웨이브 1, 4 = 웨이브 1을 막았다 — 웨이브 2 대장장이, 5 = 대장장이를 쓰러뜨렸다(도망 — 아직 없음) …).
 // act2처럼 따로 저장한다. 웨이브 n은 act3 = n + 2일 때 열린다(ACT3_WAVE0 = 2): 감염 연출이 끝나거나, 웨이브 1을 막거나, 다시 왕도 광장에 들어서면 저절로.
-// ponytail: 6 국왕, 7 아무도 없다는 그 조각에서 ACT3_MAX를 늘린다
-export const ACT3_MAX = 5;
+// 6 = 근위대장을 쓰러뜨렸다(다리를 끊고 쫓아간다 — 아직 없음). ponytail: 7 국왕, 8 아무도 없다는 그 조각에서 ACT3_MAX를 늘린다
+export const ACT3_MAX = 6;
 export const ACT3_WAVE0 = 2;
 
 // 틈을 꿰매고 천막에 왔을 때 순찰대장(WARP_DONE 다음 줄). 3막이 열린다
@@ -15,6 +15,7 @@ export const ACT3 = [
   { goal: '골목에서 몰려오는 감염자들을 막는다', again: '왕도에 검은 딱지가 돌았다고? …그 병은 틈이 닫히면서 끝난 줄 알았네. 몸조심하게, {name}.' },
   { goal: '대장간에서 걸어 나온 대장장이를 쓰러뜨린다', again: '왕도에 검은 딱지가 돌았다고? …그 병은 틈이 닫히면서 끝난 줄 알았네. 몸조심하게, {name}.' },
   { goal: '운하 다리 앞에서 감염자들을 막는다', again: '왕도를 버리고 달아나는 길이라고? 대장장이까지… 자네 칼을 갈아 준 사람이라며. 폐하를 꼭 지켜 드리게, {name}.' },
+  { goal: '다리를 끊고 행렬을 쫓아간다', again: '근위대장까지… 다리 앞에서 그렇게 됐다고? 폐하 곁엔 이제 누가 남았나. 어서 쫓아가게, {name}.' },
 ];
 export const act3Step = (act3: number) => ACT3[Math.min(Math.max(act3, 1), ACT3.length) - 1];
 
@@ -80,4 +81,9 @@ export const FLIGHT_AMBUSH = '골목에서 검은 그림자가 튀어나온다! 
 export const BRIDGE_START = '운하 다리 앞. 뒤에서 감염자 떼가 밀려온다. 근위대장이 칼을 뽑는다. "폐하를 먼저! 여기는 우리가 막습니다!"';
 export const BRIDGE_ARRIVE = '성문 앞 광장에 피난민들이 웅크려 있다. 운하 다리 건너편에서 근위대장이 칼을 쥐고 기다린다.';
 export const BRIDGE_AGAIN = '다리 앞 광장으로 감염자 떼가 밀려온다! 근위대장과 함께 다리를 지켜야 한다.';
-export const BRIDGE_HELD = '마지막 감염자가 쓰러졌다. 근위대장이 숨을 몰아쉬며 다리 건너편을 돌아본다.';
+// 근위대장(guardcap.ts): 다리 앞에서 변한다. 안내는 방패에 막힌다는 것, 무거운 갑옷과 물까지만
+export const GUARD_TURN = '근위대장이 칼을 떨어뜨린다. 손등의 검은 딱지가 목덜미로 번진다. "폐하를… 먼저… 모시…"';
+export const GUARD_WARD = '방패에 막혀 칼이 절반밖에 들지 않는다. 저 무거운 갑옷으로 운하에 빠지기라도 하면…';
+export const GUARD_PRONE = '근위대장이 물에서 기어 나와 엎어졌다! 젖은 갑옷이 무거워 일어나지 못한다. 지금이다!';
+export const GUARD_GOAL = '검게 변해 버린 근위대장을 쓰러뜨린다';
+export const GUARD_FELL = '근위대장이 무릎을 꿇고 칼에 기댄다. "폐하를… 부탁…" 그 말을 끝으로 고개가 떨어진다.';

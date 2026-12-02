@@ -10,6 +10,11 @@ import smithInfo from '../assets/sprites/raid_smith.json';
 import smithUrl from '../assets/sprites/raid_smith.png';
 import smithSkillInfo from '../assets/sprites/raid_smith_skill.json';
 import smithSkillUrl from '../assets/sprites/raid_smith_skill.png';
+import { GUARD, guardState } from '../sim/guardcap';
+import guardInfo from '../assets/sprites/raid_guard.json';
+import guardUrl from '../assets/sprites/raid_guard.png';
+import guardSkillInfo from '../assets/sprites/raid_guard_skill.json';
+import guardSkillUrl from '../assets/sprites/raid_guard_skill.png';
 import type { World } from '../sim/world';
 
 export const raidGroup = new THREE.Group();
@@ -631,4 +636,90 @@ export function raidBits(dt: number) {
   }
   for (const w of waves.filter((w) => w.age >= w.life)) fx.remove(w.m), w.m.geometry.dispose();
   waves = waves.filter((w) => w.age < w.life);
+}
+
+// ======================= 근위대장(sim/guardcap.ts) =======================
+// 단계마다 시트(raid_guard·raid_guard_skill)·동작을 고르고, 돌진 화살 예고·칼 부채꼴 예고, 물보라, 기어 나올 물가의 금빛 고리를 그린다.
+// 물보라 속(splash)에선 판자를 감춘다 — 서 있는 그림을 물에 묻지 않는다(사용자 2026-12-02)
+let gSheets: { main: Sheet; skill: Sheet } | null = null;
+void Promise.all([loadSheet(guardUrl), loadSheet(guardSkillUrl)]).then(([a, b]) => {
+  gSheets = { main: { info: guardInfo as SheetInfo, tex: a, geo: cardGeometry(guardInfo as SheetInfo) }, skill: { info: guardSkillInfo as SheetInfo, tex: b, geo: cardGeometry(guardSkillInfo as SheetInfo) } };
+});
+const gArrow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowMat(0xff3010, 0.45));
+gArrow.rotation.x = -Math.PI / 2;
+const gHead = new THREE.Mesh(new THREE.CircleGeometry(0.6, 3), glowMat(0xff3010, 0.7));
+gHead.rotation.x = -Math.PI / 2;
+const gMark = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 32), glowMat(0xffd25a, 0.8));
+gMark.rotation.x = -Math.PI / 2;
+fx.add(gArrow, gHead, gMark);
+let gLive: { id: number; phase: string; pt: number; clock: number; seen: number } | null = null;
+export function guardLive(world: World, dt: number, sp: Sprite | null) {
+  const e = world.entities.find((x) => x.skin === 'raid_guard');
+  const s = guardState(world);
+  gArrow.visible = gHead.visible = gMark.visible = false;
+  if (!e || !s || !sp) return void (gLive = null);
+  if (!gLive || gLive.id !== e.id) gLive = { id: e.id, phase: '', pt: 0, clock: 0, seen: 0 };
+  const L = gLive;
+  L.clock += dt;
+  const dead = e.state === 'dead';
+  const phase = dead ? 'dead' : s.phase === 'idle' && e.stunT > 0 ? 'stagger' : s.phase === 'idle' && e.state === 'move' ? 'walk' : s.phase;
+  if (phase !== L.phase) [L.phase, L.pt] = [phase, 0];
+  L.pt += dt;
+  sp.mesh.visible = phase !== 'splash';
+  if (gSheets) {
+    const { main, skill } = gSheets;
+    const k = (dur: number) => L.pt / dur;
+    const loop = (sh: Sheet, clip: string) => (L.clock / (sh.info.anims[clip].ms / 1000)) % 1;
+    if (phase === 'aim') show(sp, main, 'stance', 0, e.facing);
+    else if (phase === 'charge') show(sp, skill, 'charge', loop(skill, 'charge'), e.facing);
+    else if (phase === 'tired') show(sp, main, 'hit', k(GUARD.charge.tired), e.facing);
+    else if (phase === 'prone') show(sp, skill, L.pt < 0.7 ? 'crawl' : 'prone', L.pt < 0.7 ? L.pt / 0.7 : loop(skill, 'prone'), e.facing);
+    else if (phase === 'rise') show(sp, skill, 'rise', k(GUARD.rise), e.facing);
+    else if (phase === 'sweepWind') show(sp, main, 'attack', k(GUARD.sweep.wind) * 0.45, e.facing);
+    else if (phase === 'sweepSwing') show(sp, main, 'attack', 0.45 + k(GUARD.sweep.swing) * 0.2, e.facing);
+    else if (phase === 'sweepRec') show(sp, main, 'attack', 0.65 + k(GUARD.sweep.rec) * 0.35, e.facing);
+    else if (phase === 'stagger') show(sp, main, 'hit', k(1), e.facing);
+    else if (phase === 'dead') show(sp, main, 'die', k(1.6), e.facing);
+    else if (phase === 'walk') show(sp, main, 'move', loop(main, 'move'), e.facing);
+    else show(sp, main, 'stance', loop(main, 'stance'), e.facing);
+  }
+  if (phase === 'prone') sp.mat.color.lerp(COLD, 0.35 + 0.15 * Math.sin(L.clock * 6)); // 젖은 갑옷: 푸르스름하게 숨을 몰아쉰다
+  if (phase === 'prone' && Math.floor((L.clock - dt) * 6) !== Math.floor(L.clock * 6)) burst(e.x, 0.5, e.z, 2, 0.6, [0xbfe2ff, 0xe8f4ff], 6, 0.4); // 갑옷에서 물이 떨어진다
+  for (; L.seen < s.events.length; L.seen++) {
+    const ev = s.events[L.seen];
+    if (ev === 'splash') {
+      for (let i = 0; i < 3; i++) burst(e.x, 0.3 + i * 0.4, e.z, 26, 3.5 - i * 0.6, [0x9ad4ff, 0xd8f0ff, 0xffffff], 8, 1.1);
+      shockwave(e.x, e.z, 2.6, 0xcfe8ff);
+      rumble(0.2);
+    } else if (ev === 'crawl') burst(e.x, 0.3, e.z, 18, 2, [0x9ad4ff, 0xd8f0ff], 8, 0.6);
+    else if (ev === 'charge') burst(e.x, 0.2, e.z, 10, 2, [0xc8ccd4, 0x8a8f9a], 8, 0.3);
+    else if (ev === 'swing') {
+      const [x, z] = at(e.x, e.z, e.facing, 1.1, 0.2);
+      burst(x, 0.9, z, 12, 3, [0xe8f0ff, 0xffffff], 6, 0.2);
+    }
+  }
+  // 예고: 돌진 화살(겨누는 동안 차오르고, 방향이 굳으면 붉게 짙어진다), 칼 부채꼴(warnFan을 같이 쓴다 — 대장장이와 같은 판에 나오지 않는다)
+  if (phase === 'aim') {
+    const len = GUARD.charge.len, f = Math.atan2(s.dir[0], s.dir[1]);
+    const [x, z] = [e.x + s.dir[0] * (len / 2 + 0.4), e.z + s.dir[1] * (len / 2 + 0.4)];
+    gArrow.visible = gHead.visible = true;
+    gArrow.scale.set(GUARD.charge.w * 2, len, 1);
+    gArrow.position.set(x, 0.05, z);
+    gArrow.rotation.z = f;
+    const locked = L.pt >= GUARD.charge.aim - GUARD.charge.lock;
+    gArrow.material.opacity = (locked ? 0.55 : 0.2 + 0.25 * clamp(L.pt / GUARD.charge.aim)) + 0.1 * Math.sin(L.clock * 16);
+    gHead.position.set(e.x + s.dir[0] * (len + 0.9), 0.05, e.z + s.dir[1] * (len + 0.9));
+    gHead.rotation.z = f - Math.PI / 2;
+  }
+  warnFan.visible = warnFan.visible || phase === 'sweepWind';
+  if (phase === 'sweepWind') {
+    setFan(e.x, e.z, e.facing, GUARD.sweep.r0, GUARD.sweep.r1, GUARD.sweep.half);
+    warnFan.material.opacity = 0.2 + 0.35 * clamp(L.pt / GUARD.sweep.wind) + 0.1 * Math.sin(L.clock * 16);
+  }
+  // 기어 나올 자리: 물에 빠진 순간부터 엎어진 처음 1초까지 금빛 고리
+  if (phase === 'splash' || (phase === 'prone' && L.pt < 1)) {
+    gMark.visible = true;
+    gMark.position.set(s.bank[0], 0.06, s.bank[1]);
+    gMark.material.opacity = 0.5 + 0.35 * Math.sin(L.clock * 14);
+  }
 }

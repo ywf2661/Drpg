@@ -1,0 +1,39 @@
+{
+  "cell": [
+    132,
+    121
+  ],
+  "anchor": [
+    66,
+    85
+  ],
+  "ppm": 30,
+  "cols": 8,
+  "rows": 32,
+  "anims": {
+    "charge": {
+      "row": 0,
+      "frames": 8,
+      "ms": 500,
+      "loop": "looped"
+    },
+    "crawl": {
+      "row": 8,
+      "frames": 8,
+      "ms": 700,
+      "loop": "play_once"
+    },
+    "prone": {
+      "row": 16,
+      "frames": 8,
+      "ms": 1600,
+      "loop": "looped"
+    },
+    "rise": {
+      "row": 24,
+      "frames": 8,
+      "ms": 800,
+      "loop": "play_once"
+    }
+  }
+}

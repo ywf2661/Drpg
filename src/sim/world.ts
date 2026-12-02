@@ -20,6 +20,7 @@ import { makeWarp, warpSkins } from './warp';
 import { makeSiege } from './siege';
 import { reachHand } from './parade';
 import { blacksmith } from './blacksmith';
+import { guardCaptain } from './guardcap';
 import { ferryman } from './ferryman';
 import { chief } from './chief';
 import { foreman } from './foreman';
@@ -701,6 +702,9 @@ function act(w: World, e: Entity) {
   } else
   if (e.skin === 'raid_smith') {
     if (blacksmith(w, e, t)) return; // 대장장이: 모루 내려치기·망치 휘두르기(돌진은 안 한다). 쫓기는 평소대로
+  } else
+  if (e.skin === 'raid_guard') {
+    if (guardCaptain(w, e, t)) return; // 근위대장: 칼 휘두르기·방패 돌진(운하에 빠지면 물가에 엎어진다 — 평소 돌진은 쓰지 않는다)
   } else
   if (e.skin === 'time_warden') {
     if (warden(w, e, t)) return; // 시간의 파수꾼: 시계바늘 베기·멈춘 시간·되감기·명멸의 틈, 잔상(돌진은 안 한다)

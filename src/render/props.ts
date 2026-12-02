@@ -120,6 +120,7 @@ const SICK_SKIN = new THREE.Color(0.75, 0.9, 0.62); // 앓는 주민: 핏기 없
 // 왕도 퍼레이드: 국왕(금빛)·근위대장(강철빛)은 순찰대장 그림, 시민은 주민 그림을 잔치 옷 색으로 번갈아. 손잡은 시민은 살짝 밝게(syncChests)
 const KING_ROBE = new THREE.Color(1.6, 1.2, 0.45);
 const GUARD_STEEL = new THREE.Color(0.78, 0.85, 1.05);
+const GUARD_DARK = new THREE.Color(0.18, 0.12, 0.16);
 const FEAST_CLOTHES = [new THREE.Color(1.15, 0.85, 0.8), new THREE.Color(0.85, 1.05, 0.9), new THREE.Color(0.9, 0.9, 1.2), new THREE.Color(1.15, 1.08, 0.8)];
 const HELD_GLOW = 0.75;
 const SMITH_APRON = new THREE.Color(0.95, 0.72, 0.55);
@@ -1351,6 +1352,7 @@ export function updateProps(dt: number, light: (x: number, z: number) => number)
     c.mesh.position.set(p.x, 0, p.z);
     c.dir = dirIndex(p.face);
     c.clip = c.info.anims[p.moving ? 'move' : 'stance'];
+    if (i === 1) c.tint = GUARD_STEEL.clone().lerp(GUARD_DARK, p.dark ?? 0); // 근위대장이 검게 물든다
   });
   for (const b of beams) (b.line.material as THREE.LineBasicMaterial).opacity = 0.45 + 0.3 * Math.sin(time * 9 + b.id);
   for (const c of cards) {
