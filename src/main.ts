@@ -31,7 +31,7 @@ import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear,
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, RIFT_CLOSED, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
-import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
+import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
 import { smithState } from './sim/blacksmith';
 import { guardState } from './sim/guardcap';
 import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, PALANQUIN, startInfection, startRide, talkedCount } from './sim/parade';
@@ -1293,12 +1293,16 @@ requestAnimationFrame(function frame(now) {
   if (guard && !smithSaid.has('guard')) smithSaid.add('guard'), (bIntro = { t: 0, boss: guard }), bossCard('raid_guard');
   const gs = guardState(world);
   if (gs && !smithSaid.has('prone') && gs.events.includes('crawl')) smithSaid.add('prone'), hint(GUARD_PRONE); // 처음 엎어졌을 때 한 줄
+  if (guard && world.flight?.phase === 'duel' && guard.x < CANAL.x + CANAL.w && guard.z >= CANAL.bridge[0] && guard.z < CANAL.bridge[1] && !smithSaid.has('bridge')) smithSaid.add('bridge'), hint(GUARD_BRIDGE); // 다리에 올라섰다(넘으면 실패)
+  if (guard && world.flight?.phase === 'breach') setGaze({ x: guard.x, z: guard.z }); // 행렬로 뛰어드는 근위대장을 카메라가 쫓는다
   // 도망 행렬: 첫 습격, 다리 앞(웨이브 3), 다시 온 판에서 다리 앞 광장에 들어섰을 때 한 줄씩
   const fl = world.flight;
   if (fl && fl.phase !== flightSeen) {
     if (fl.phase === 'bridge') hint(BRIDGE_START);
     if (fl.phase === 'hold' && flightSeen === 'across') hint(BRIDGE_AGAIN);
     if (fl.phase === 'turn') hint(GUARD_TURN);
+    if (fl.phase === 'breach') hint(GUARD_BREACH);
+    if (fl.phase === 'duel' && flightSeen === 'breach') setGaze(null), smithSaid.delete('bridge'), hint(GUARD_RETRY);
     if (fl.phase === 'fallen') {
       act3 = Math.max(act3, ACT3_WAVE0 + 4); // 근위대장을 쓰러뜨렸다(다리 끊기는 다음 조각)
       entry = carryOf(world);

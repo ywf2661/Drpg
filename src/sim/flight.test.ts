@@ -100,3 +100,26 @@ test('웨이브 3 동안 다리 머리의 근위대장도 둘레의 감염자를
   expect(Math.hypot(f.ally!.x - FLIGHT.guard[0], f.ally!.z - FLIGHT.guard[1])).toBeLessThan(0.1);
   expect(flightSpots(w)[1].swings).toBe(3);
 });
+
+test('변한 근위대장이 다리를 넘어 행렬 쪽 땅에 닿으면 실패: 행렬로 뛰어드는 연출 뒤 다리 앞에서 처음부터(체력 가득)', () => {
+  const { w, hero, f } = capital();
+  Object.assign(f, { phase: 'turn', t: FLIGHT.turn });
+  step(w, []);
+  expect(f.phase).toBe('duel');
+  const boss = w.entities.find((e) => e.skin === 'raid_guard')!;
+  Object.assign(boss, { hp: Math.round(boss.maxHp / 3) });
+  Object.assign(hero, { hp: 5, maxHp: 100 });
+  Object.assign(boss, { x: CANAL.x - 0.5, z: 21.5 }); // 다리를 건넜다
+  step(w, []);
+  expect(f.phase).toBe('breach');
+  expect(flightCine(f)).toBe(true);
+  const x0 = boss.x;
+  run(w, 1);
+  expect(boss.x).toBeLessThan(x0 - 3); // 행렬 쪽으로 달려든다
+  for (let i = 0; i < 60 * FLIGHT.breach && f.phase === 'breach'; i++) step(w, []);
+  expect(f.phase).toBe('duel');
+  expect(boss.hp).toBe(boss.maxHp);
+  expect(Math.hypot(boss.x - FLIGHT.guard[0], boss.z - FLIGHT.guard[1])).toBeLessThan(0.5);
+  expect(hero.hp).toBe(hero.maxHp);
+  expect(hero.x).toBeGreaterThan(CANAL.x + CANAL.w);
+});

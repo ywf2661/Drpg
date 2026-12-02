@@ -11,6 +11,7 @@ import smithUrl from '../assets/sprites/raid_smith.png';
 import smithSkillInfo from '../assets/sprites/raid_smith_skill.json';
 import smithSkillUrl from '../assets/sprites/raid_smith_skill.png';
 import { GUARD, guardState } from '../sim/guardcap';
+import { CANAL } from '../sim/capitalmap';
 import guardInfo from '../assets/sprites/raid_guard.json';
 import guardUrl from '../assets/sprites/raid_guard.png';
 import type { World } from '../sim/world';
@@ -649,18 +650,25 @@ const gHead = new THREE.Mesh(new THREE.CircleGeometry(0.6, 3), glowMat(0xff3010,
 gHead.rotation.x = -Math.PI / 2;
 const gMark = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 32), glowMat(0xffd25a, 0.8));
 gMark.rotation.x = -Math.PI / 2;
-fx.add(gArrow, gHead, gMark);
+// 넘으면 안 되는 줄: 다리 서쪽 끝(건너편 = 행렬). 결투 내내 은은히, 근위대장이 다리에 오르면 짙게 맥박친다
+const gLine = new THREE.Mesh(new THREE.PlaneGeometry(0.35, CANAL.bridge[1] - CANAL.bridge[0]), glowMat(0xff2010, 0.3));
+gLine.rotation.x = -Math.PI / 2;
+gLine.position.set(CANAL.x, 0.07, (CANAL.bridge[0] + CANAL.bridge[1]) / 2);
+fx.add(gArrow, gHead, gMark, gLine);
 let gLive: { id: number; phase: string; pt: number; clock: number; seen: number } | null = null;
 export function guardLive(world: World, dt: number, sp: Sprite | null) {
   const e = world.entities.find((x) => x.skin === 'raid_guard');
   const s = guardState(world);
   gArrow.visible = gHead.visible = gMark.visible = false;
+  const duel = world.flight?.phase === 'duel';
+  gLine.visible = !!e && e.state !== 'dead' && duel;
+  if (gLine.visible) gLine.material.opacity = e!.x < CANAL.x + CANAL.w && e!.z >= CANAL.bridge[0] && e!.z < CANAL.bridge[1] ? 0.55 + 0.35 * Math.sin(performance.now() / 70) : 0.25;
   if (!e || !s || !sp) return void (gLive = null);
   if (!gLive || gLive.id !== e.id) gLive = { id: e.id, phase: '', pt: 0, clock: 0, seen: 0 };
   const L = gLive;
   L.clock += dt;
   const dead = e.state === 'dead';
-  const phase = dead ? 'dead' : s.phase === 'idle' && e.stunT > 0 ? 'stagger' : s.phase === 'idle' && e.state === 'move' ? 'walk' : s.phase;
+  const phase = dead ? 'dead' : world.flight?.phase === 'breach' ? 'rush' : s.phase === 'idle' && e.stunT > 0 ? 'stagger' : s.phase === 'idle' && e.state === 'move' ? 'walk' : s.phase;
   if (phase !== L.phase) [L.phase, L.pt] = [phase, 0];
   L.pt += dt;
   sp.mesh.visible = phase !== 'splash';
@@ -678,6 +686,7 @@ export function guardLive(world: World, dt: number, sp: Sprite | null) {
     else if (phase === 'stagger') show(sp, main, 'hit', k(1), e.facing);
     else if (phase === 'dead') show(sp, main, 'die', k(0.8), e.facing);
     else if (phase === 'walk') show(sp, main, 'move', loop('move'), e.facing);
+    else if (phase === 'rush') show(sp, main, 'move', loop('move', 1.6), e.facing); // 다리를 넘어 행렬로 달려든다
     else show(sp, main, 'stance', loop('stance'), e.facing);
   }
   if (!dead && phase !== 'splash' && phase !== 'prone' && Math.floor((L.clock - dt) * 8) !== Math.floor(L.clock * 8)) burst(e.x, 1.1, e.z, 2, 0.6, [0xff3018, 0xb01818, 0xff7a30], -1.5, 0.4); // 역병: 갑옷 틈에서 핏빛 불티가 피어오른다

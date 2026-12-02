@@ -33,6 +33,7 @@ export type GuardState = {
 };
 const states = new WeakMap<World, GuardState>();
 export const guardState = (w: World) => states.get(w) ?? null;
+export const resetGuard = (w: World) => states.delete(w); // 다리 앞에서 다시(flight.ts breach)
 
 function stateOf(w: World, e: Entity): GuardState {
   let s = states.get(w);
@@ -45,6 +46,7 @@ export const guardDown = (w: World) => states.get(w)?.phase === 'prone';
 
 // world.ts act에서 부른다. true = 이번 틱은 이것으로 끝. 걷기(쫓기)는 false로 평소대로
 export function guardCaptain(w: World, e: Entity, t: Entity | null): boolean {
+  if (w.flight?.phase === 'breach') return true; // 다리를 넘어 행렬로 뛰어드는 중: flight.ts가 몬다
   const s = stateOf(w, e);
   const hero = w.entities[0];
   if (!t && hero.state !== 'dead') [e.target, t] = [0, hero];

@@ -4,6 +4,7 @@
 // 운하 다리 머리에 닿으면 연출(bridge): 행렬은 다리를 건너 성문 앞 광장으로 가고, 근위대장만 주인공 곁에 남는다 → 웨이브 3(hold).
 // 다시 온 판(act3 = 5)은 행렬이 이미 건너간 자리에서 시작한다(across): 주인공이 다리 앞 광장에 들어서면 웨이브 3.
 // 웨이브 3을 막으면 레터박스(turn): 곁에 남았던 근위대장이 검게 꺾여 두 번째 레이드 보스가 된다(duel, guardcap.ts) → 쓰러뜨리면 fallen.
+// 변한 근위대장이 다리를 넘어 건너편 땅(행렬 쪽)에 닿으면 실패(breach): 레터박스로 행렬에 뛰어드는 장면 → 다리 앞에서 처음부터 다시(사용자 2026-12-02 — 야영지로 보내지 않고 금화도 잃지 않는다).
 // ponytail: 다리 끊기·날개로 쫓아가기·행렬이 줄어드는 것은 다음 조각
 import { BRIDGE_SQUARE, CANAL, CX } from './capitalmap';
 import { spawnNear } from './gimmicks';
@@ -11,6 +12,7 @@ import { hurt } from './core';
 import { walkable } from './path';
 import { startWave } from './siege';
 import { DT, type World } from './rules';
+import { resetGuard } from './guardcap';
 
 const HEAD = CANAL.x + CANAL.w + 1.5; // 다리 머리(동쪽 끝) x
 export const FLIGHT = {
@@ -20,6 +22,9 @@ export const FLIGHT = {
   out: 3.5, // 성당에서 쏟아져 나오는 연출(초)
   bridge: 3.5, // 다리 앞 연출(초)
   turn: 3.5, // 근위대장이 변하는 연출(초)
+  breach: 3, // 다리를 넘은 근위대장이 행렬로 뛰어드는 연출(초) → 다시
+  rush: 4.5, // 그때 달리는 빠르기(m/s)
+  retry: [HEAD + 3, 21.5] as [number, number], // 다시 할 때 주인공 자리(다리 머리 동쪽)
   people: 10, // 국왕·근위대장 + 시민 여덟
   path: [[CX + 33.5, 15.6], [CX + 33.5, 21.5], [HEAD, 21.5], [9.5, 21.5]] as [number, number][], // 성당 문 → 큰길 → 다리 머리 → 성문 앞 광장
   guard: [HEAD - 0.3, 19.6] as [number, number], // 근위대장이 남는 자리(다리 머리 북쪽)
@@ -31,7 +36,7 @@ const LEN = FLIGHT.path.slice(1).map((p, i) => Math.hypot(p[0] - FLIGHT.path[i][
 const AT_HEAD = LEN[0] + LEN[1]; // 다리 머리까지 거리
 const END = LEN.reduce((a, b) => a + b, 0);
 
-export type FlightPhase = 'out' | 'run' | 'bridge' | 'hold' | 'across' | 'turn' | 'duel' | 'fallen';
+export type FlightPhase = 'out' | 'run' | 'bridge' | 'hold' | 'across' | 'turn' | 'duel' | 'breach' | 'fallen';
 export type Ally = { x: number; z: number; face: number; cd: number; swings: number; moving: boolean }; // swings = 지금까지 휘두른 수(그림이 휘두르기를 처음부터 튼다)
 export type Flight = { phase: FlightPhase; t: number; d: number; wait: boolean; ambushed: number; ally?: Ally };
 
@@ -42,7 +47,7 @@ export function startFlight(w: World) {
 export function restoreFlight(w: World) {
   w.flight = { phase: 'across', t: 0, d: END + FLIGHT.gap * FLIGHT.people, wait: false, ambushed: FLIGHT.ambush.length };
 }
-export const flightCine = (f: Flight | null) => !!f && (f.phase === 'out' || f.phase === 'bridge' || f.phase === 'turn');
+export const flightCine = (f: Flight | null) => !!f && (f.phase === 'out' || f.phase === 'bridge' || f.phase === 'turn' || f.phase === 'breach');
 
 // 길 위 d m 자리와 가는 방향
 function at(d: number): { x: number; z: number; dx: number; dz: number } {
@@ -64,16 +69,23 @@ export type Runner = { x: number; z: number; face: number; moving: boolean; show
 export function flightSpots(w: World): Runner[] {
   const f = w.flight;
   if (!f) return [];
+  const g = f.phase === 'breach' ? w.entities.find((e) => e.skin === 'raid_guard' && e.state !== 'dead') : undefined;
   const moving = (f.phase === 'out' || f.phase === 'run' || f.phase === 'bridge' || f.phase === 'hold') && !f.wait;
   return Array.from({ length: FLIGHT.people }, (_, i) => {
     const a = f.ally;
-    if (i === 1 && f.phase !== 'out' && f.phase !== 'run') return { x: a?.x ?? FLIGHT.guard[0], z: a?.z ?? FLIGHT.guard[1], face: a?.face ?? Math.PI / 2, moving: !!a?.moving, swings: a?.swings ?? 0, shown: f.phase !== 'duel' && f.phase !== 'fallen', dark: f.phase === 'turn' ? Math.min(1, f.t / FLIGHT.turn) : 0 }; // 동쪽(밀려오는 쪽)을 본다. 변하면 보스가 그 자리를 잇는다
+    if (i === 1 && f.phase !== 'out' && f.phase !== 'run') return { x: a?.x ?? FLIGHT.guard[0], z: a?.z ?? FLIGHT.guard[1], face: a?.face ?? Math.PI / 2, moving: !!a?.moving, swings: a?.swings ?? 0, shown: f.phase !== 'duel' && f.phase !== 'breach' && f.phase !== 'fallen', dark: f.phase === 'turn' ? Math.min(1, f.t / FLIGHT.turn) : 0 }; // 동쪽(밀려오는 쪽)을 본다. 변하면 보스가 그 자리를 잇는다
     const k = i < 1 ? i : i - 1; // 근위대장이 빠지면 그 자리를 당긴다
     const d = f.d - (f.phase === 'out' || f.phase === 'run' ? i : k) * FLIGHT.gap;
     const p = at(Math.min(d, END - k * 0.6));
     const side = ((i % 3) - 1) * 0.7; // 세 줄로
     const arrived = d >= END - k * 0.6;
-    return { x: p.x - p.dz * side, z: p.z + p.dx * side, face: Math.atan2(p.dx, p.dz), moving: moving && !arrived && d > 0, shown: d > 0 };
+    const [x, z] = [p.x - p.dz * side, p.z + p.dx * side];
+    if (f.phase === 'breach' && g) {
+      // 뛰어드는 근위대장에게서 비명을 지르며 흩어진다
+      const [ax, az] = [x - g.x, z - g.z], n = Math.hypot(ax, az) || 1, run = Math.min(f.t, FLIGHT.breach) * 1.6;
+      return { x: x + (ax / n) * run, z: z + (az / n) * run, face: Math.atan2(ax, az), moving: true, shown: d > 0 };
+    }
+    return { x, z, face: Math.atan2(p.dx, p.dz), moving: moving && !arrived && d > 0, shown: d > 0 };
   });
 }
 
@@ -103,6 +115,21 @@ export function tickFlight(w: World) {
     Object.assign(f, { phase: 'duel', t: 0 });
   }
   if (f.phase === 'duel' && w.entities.some((e) => e.skin === 'raid_guard' && e.state === 'dead')) Object.assign(f, { phase: 'fallen', t: 0 });
+  const boss = w.entities.find((e) => e.skin === 'raid_guard' && e.state !== 'dead');
+  if (f.phase === 'duel' && boss && boss.x < CANAL.x) Object.assign(f, { phase: 'breach', t: 0 }); // 다리를 넘어 행렬 쪽 땅에 닿았다
+  if (f.phase === 'breach' && boss) {
+    const [tx, tz] = FLIGHT.path[3];
+    const d = Math.hypot(tx - boss.x, tz - boss.z) || 1;
+    const k = Math.min(1, (FLIGHT.rush * DT) / d);
+    Object.assign(boss, { x: boss.x + (tx - boss.x) * k, z: boss.z + (tz - boss.z) * k, facing: Math.atan2(tx - boss.x, tz - boss.z) });
+    if (f.t >= FLIGHT.breach) {
+      // 다리 앞에서 처음부터: 근위대장은 체력 가득·제자리, 주인공은 다리 머리 동쪽에 체력 가득
+      Object.assign(boss, { x: FLIGHT.guard[0], z: FLIGHT.guard[1], hp: boss.maxHp, path: [], state: 'idle', stunT: 0, facing: Math.PI / 2 });
+      resetGuard(w);
+      Object.assign(hero, { x: FLIGHT.retry[0], z: FLIGHT.retry[1], hp: hero.maxHp, path: [], state: 'idle', target: null });
+      Object.assign(f, { phase: 'duel', t: 0 });
+    }
+  }
   if (f.phase !== 'across') f.d = Math.min(END + FLIGHT.gap * FLIGHT.people, f.d + FLIGHT.speed * DT); // 행렬은 다리를 건너 성문 앞 광장으로
   if (f.phase === 'bridge' && f.t >= FLIGHT.bridge && startWave(w, 3)) Object.assign(f, { phase: 'hold', t: 0 });
   if (f.phase === 'across' && hero.x >= BRIDGE_SQUARE.x && hero.x < BRIDGE_SQUARE.x + BRIDGE_SQUARE.w && startWave(w, 3)) Object.assign(f, { phase: 'hold', t: 0 });
