@@ -11,7 +11,14 @@ export const CANAL = { x: 23, w: 4, bridge: [20, 23] as [number, number] }; // �
 export const BRIDGE_SQUARE = { x: 27, z: 13, w: 14, h: 17 }; // 다리 앞 광장(웨이브 3·근위대장)
 // 건물 그림(tools/capital.py, 칸 수 n×n — 그 SIZE와 같아야 한다). 맵에서는 그 칸들이 'n'(막고 그림 없음), 렌더가 가운데에 카드를 세운다
 export const BUILDING_SIZE = { church: 11, smith: 6, barracks: 7, house1: 5, house2: 5, house3: 5, tall: 5, manor: 6, shed: 3 } as const;
-export type Building = { kind: keyof typeof BUILDING_SIZE; x: number; z: number; dir: number }; // x·z = 왼쪽 위 칸, dir = 그림 방향 0~3
+export type Building = { kind: keyof typeof BUILDING_SIZE; x: number; z: number; dir: number; broken?: true }; // x·z = 왼쪽 위 칸, dir = 그림 방향 0~3, broken = 그을려 부서진 집(그림을 어둡게)
+// 성문 앞 광장 남쪽: 부서진 대장간(강화 — 천막 대장장이 창)과 창고(보관함). 다리를 끊은 뒤에도 성문 밖 들판에서 들어와 국왕전 채비를 한다(사용자 2026-12-02)
+export const PREP = {
+  smithy: { kind: 'smith', x: 8, z: 33, dir: 0, broken: true } as Building,
+  shed: { kind: 'shed', x: 16, z: 34, dir: 0 } as Building,
+  anvil: [11, 32] as [number, number], // '}' 모루(누르면 대장장이 창)
+  stash: [17, 33] as [number, number], // 'h' 창고 문
+};
 const OLD: Building[] = [
   { kind: 'church', x: 28, z: 3, dir: 0 },
   { kind: 'house1', x: 9, z: 4, dir: 0 }, { kind: 'tall', x: 16, z: 4, dir: 1 }, { kind: 'manor', x: 9, z: 11, dir: 2 }, { kind: 'house2', x: 17, z: 12, dir: 3 },
@@ -22,7 +29,7 @@ const OLD: Building[] = [
 export const BUILDINGS: Building[] = [
   ...OLD.map((b) => ({ ...b, x: b.x + CX })),
   // 성문 앞 광장 둘레, 다리 앞 광장 둘레
-  { kind: 'house2', x: 8, z: 4, dir: 1 }, { kind: 'manor', x: 15, z: 3, dir: 0 }, { kind: 'house3', x: 8, z: 34, dir: 2 }, { kind: 'tall', x: 15, z: 34, dir: 3 },
+  { kind: 'house2', x: 8, z: 4, dir: 1 }, { kind: 'manor', x: 15, z: 3, dir: 0 }, PREP.smithy, PREP.shed,
   { kind: 'house1', x: 28, z: 5, dir: 3 }, { kind: 'shed', x: 35, z: 7, dir: 1 }, { kind: 'tall', x: 28, z: 33, dir: 0 }, { kind: 'house2', x: 34, z: 34, dir: 2 },
 ];
 
@@ -52,6 +59,9 @@ export function generateCapital(): string[] {
   for (const [x, z] of [[25, 16], [41, 16], [25, 30], [41, 30], [-26, 13], [-12, 13], [-26, 29], [-12, 29]]) cells[z][x + CX] = 'B'; // 성당 광장·성문 앞 광장 네 귀퉁이 화로
   cells[25][CX + 29] = 'Φ';
   for (const [x, z] of TUBS) cells[z][x] = 'Θ'; // 대장장이 담금질 물통(blacksmith.ts)
+  cells[PREP.anvil[1]][PREP.anvil[0]] = '}';
+  cells[PREP.stash[1]][PREP.stash[0]] = 'h';
+  for (const [x, z] of [[8, 31], [13, 32], [14, 31], [19, 32]]) cells[z][x] = ','; // 무너진 대장간 둘레 잔해
   cells[21][9] = 'H';
   const d = walkDistances(cells, 9, 21);
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (d[z * W + x] < 0 && OPEN(cells[z][x])) cells[z][x] = '#'; // 닿지 않는 빈터는 막는다

@@ -6,6 +6,7 @@ import { bridgeCells, FLIGHT, flightCine, flightSpots, restoreChase, restoreFlig
 import { makeUnique } from './core';
 import { SIEGE } from './siege';
 import { spawnNear } from './gimmicks';
+import { findPath, walkable } from './path';
 
 const capital = () => {
   const w = createWorld(7, generateCapital());
@@ -198,4 +199,16 @@ test('성문 밖 들판: 남은 넷이 길을 따라 서쪽으로 걷다 멈춰 
   startField(met, true);
   expect(met.flight!.phase).toBe('rejoin');
   expect(flightSpots(met)[0].moving).toBe(false); // 멈춰 선 자리에서
+});
+
+test('성문 앞 광장 남쪽의 부서진 대장간(모루)과 창고는 다리를 끊은 뒤에도 성문에서 걸어서 닿는다(국왕전 채비)', () => {
+  const w = createWorld(7, generateCapital());
+  restoreChase(w, true);
+  const hero = w.entities[0];
+  for (const kind of ['smith', 'stash'] as const) {
+    const c = w.chests.find((ch) => ch.kind === kind)!;
+    expect(c.x).toBeLessThan(CANAL.x); // 운하 서쪽
+    const next = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dz]) => [c.x + dx, c.z + dz] as [number, number]).find(([x, z]) => walkable(w.grid, x, z))!;
+    expect(findPath(w.grid, [Math.floor(hero.x), Math.floor(hero.z)], next)).not.toBeNull();
+  }
 });

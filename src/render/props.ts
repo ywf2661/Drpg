@@ -209,6 +209,7 @@ function updateParadeCards() {
 }
 // 웨이브 시작 피신: 광장·큰길 곳곳에서 성당 문으로 뛰어들어 사라진다(siege.flee초 동안). 자리, 늦게 출발하는 초
 let refugees: { c: Card; from: [number, number]; delay: number }[] = [];
+const SOOT = new THREE.Color(0.5, 0.42, 0.42); // 그을린 벽
 let runWorld: World | null = null; // 행렬을 그리는 판(왕도·성문 밖 들판)
 let runaways: Card[] = []; // 도망 행렬(sim/flight.ts flightSpots): 0 국왕, 1 근위대장, 나머지 시민
 let guardSwings = 0;
@@ -1224,6 +1225,7 @@ export function buildProps(world: World): THREE.Group {
     const r = BUILDING_SIZE[b.kind] / 2;
     const c = card(capital[b.kind], `d${b.dir}`, b.x + r, b.z + r, false); // 건물 칸들의 가운데
     Object.assign(c.mat, { transparent: true, alphaTest: 0.02 }); // 뒤에 선 사람이 비쳐 보이게(updateProps)
+    if (b.broken && world.siege && !world.siege.festive) c.tint = SOOT; // 그을려 부서진 집(감염 뒤 — 퍼레이드·잔치 땐 멀쩡하다)
     return { c, x: b.x + r, z: b.z + r, r };
   }) : [];
   cards.push(...houses.map((h) => h.c));
