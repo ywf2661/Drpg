@@ -86,6 +86,7 @@ export function musicFor(floor: number) {
 // 곡을 정한다. 소리를 켠 뒤(첫 입력 이후)에만 실제로 재생
 export function playMusic(name: string) {
   track = name;
+  if (!name) return void music?.pause(); // '' = 고요하게(곡을 멈춘다)
   if (!ctx || document.hidden || settings.muted || settings.music === 0) return music?.pause();
   if (!music) {
     // 음량은 Web Audio로(아이폰은 audio.volume을 무시한다)

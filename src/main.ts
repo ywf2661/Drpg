@@ -1198,7 +1198,7 @@ addEventListener('pointerdown', () => {
 // 3막 엔딩: 국왕 뒤 들판 걷기 → 무너진 천막(걸어 들어옴 → 둘러봄 → 돌아섬 → 싸움 → 이기면 act3 9 저장)
 function finStep(dt: number, paused: boolean) {
   const hero = world.entities[0];
-  world.stroll = world.wreck?.phase === 'enter' || finWalk ? 0.5 : 1;
+  world.stroll = finWalk ? 0.4 : world.wreck?.phase === 'enter' ? 0.5 : 1; // 엔딩: 고요하게 뚜벅뚜벅(걸음 그림도 같은 배율로 느리게 — render)
   if (finWalk && !hero.path.length && Math.hypot(hero.x - finWalk.x, hero.z - finWalk.z) > 0.4) commands.push({ type: 'move', x: finWalk.x, z: finWalk.z });
   const k = world.wreck;
   if (!k) return;
@@ -1231,7 +1231,7 @@ const dropLeft = () => (world === dropWorld && pendingDrop.length ? (pendingDrop
 const sleep = (s: number) => new Promise<void>((r) => setTimeout(r, s * 1000));
 const until = (f: () => boolean, limit = 30) => new Promise<void>((r) => { const t0 = performance.now(); const k = () => (f() || performance.now() - t0 > limit * 1000 ? r() : requestAnimationFrame(k)); k(); });
 const near = (x: number, z: number, d: number) => Math.hypot(world.entities[0].x - x, world.entities[0].z - z) <= d;
-async function walkTo(x: number, z: number, limit = 14) {
+async function walkTo(x: number, z: number, limit = 30) {
   finWalk = { x, z };
   await until(() => near(x, z, 0.5), limit);
   finWalk = null;
@@ -1287,9 +1287,10 @@ async function bear() {
     const ex = world.exits.find((e) => e.to === 'sanctum');
     const hero = world.entities[0];
     if (ex) {
-      const spot = [[0, 6], [6, 0], [0, -6], [-6, 0], [4, 4], [-4, 4], [4, -4], [-4, -4]].find(([dx, dz]) => walkable(world.grid, ex.x + dx, ex.z + dz)) ?? [0, 0];
+      const spot = [[0, 10], [10, 0], [7, 7], [-7, 7], [0, -10], [-10, 0], [0, 6], [6, 0], [0, -6], [-6, 0], [4, 4], [-4, 4]].find(([dx, dz]) => walkable(world.grid, ex.x + dx, ex.z + dz)) ?? [0, 0];
       Object.assign(hero, { x: ex.x + spot[0] + 0.5, z: ex.z + spot[1] + 0.5, path: [] });
     }
+    sound.playMusic(''); // 고요하게
   });
   await blackIn();
   const ex = world.exits.find((e) => e.to === 'sanctum');
@@ -1301,7 +1302,8 @@ async function bear() {
   await blackOut(() => {
     land = 'sanctum';
     enterFloor(FLOORS, carryOf(world)); // 회차에 한 번: 이미 쓰러진 모습(fallenSanctum)
-    Object.assign(world.entities[0], { x: ARENA.center[0] + 0.5, z: ARENA.center[1] + 6.5, path: [] });
+    sound.playMusic('');
+    Object.assign(world.entities[0], { x: ARENA.hero[0] + 0.5, z: ARENA.hero[1] + 0.5, path: [] }); // 남쪽 복도 끝에서 빛기둥까지 천천히 걸어 들어간다
   });
   await blackIn();
   const body = world.entities.find((e) => e.kind === 'boss');
@@ -1309,8 +1311,9 @@ async function bear() {
     await walkTo(body.x - 0.3, body.z + 0.8); // 쓰러진 몸 곁(몸은 발에서 화면 오른쪽으로 누워 있다)
     world.entities[0].facing = Math.atan2(body.x - world.entities[0].x, body.z - world.entities[0].z);
   }
-  setHeroPose('kneel');
-  await sleep(4);
+  await sleep(1.6); // 곁에 서서 잠시 내려다본다
+  setHeroPose('kneel'); // 천천히 무릎을 꿇는다(sprites KNEEL_STEP)
+  await sleep(5);
   await blackOut();
   setHeroPose(null);
   await actCard(BEAR_TITLE);
@@ -1340,7 +1343,6 @@ async function patrolScene() {
   setVoid(true);
   setPatrolLook({ x: at.x - 6, z: at.z - 6 }); // 등을 보인다(카메라 반대쪽을 본다)
   setPatrol(at);
-  setVoidClock(at); // 칠흑 속 발밑에 시계(초침이 째깍 간다)
   sound.synth('static');
   $('#ending').classList.remove('on');
   await sleep(2.2);
@@ -1353,7 +1355,9 @@ async function patrolScene() {
   await talk([PATROL_REPLY[pick]]);
   rumble(1.2);
   sound.synth('static');
-  await sleep(0.5);
+  await sleep(0.4);
+  setVoidClock(at); // 칠흑 속에 시계가 갑자기 떠오르고
+  await sleep(0.45);
   tickBack(); // 초침이 띡 하고 거꾸로 한 칸 — 누군가 시간을 건드렸다
   sound.synth('untick');
   await sleep(0.7);
@@ -1367,7 +1371,8 @@ async function patrolScene() {
   ending = true;
   $('#ending').classList.add('on');
   await sleep(0.8);
-  await talk([PATROL_END]);
+  showTalks([['???', PATROL_END, 'shout']]); // 마지막 한마디는 소리 지르듯 크게
+  await until(() => !talking(), 600);
   await sleep(3);
   // 시간이 뒤틀린다: 저장 칸을 2회차로 되감고 타이틀로(이어하기 = 1막 야영지)
   const next = nextLoop({ ...progress(), ...carryOf(world), floor: 0 }, startOf(world.cls));
@@ -1778,7 +1783,7 @@ requestAnimationFrame(function frame(now) {
   } // 저장은 지우지 않는다(야영지로 가기 전에 탭을 닫아도 캐릭터가 남는다)
   const [hero, st] = [world.entities[0], world.stairs];
   if (stayed && (!st || Math.hypot(hero.x - st[0] - 0.5, hero.z - st[1] - 0.5) > STAIRS_AWAY) && !exitAt(world)) stayed = false; // 계단·출구에서 벗어나야 상점이 다시 열린다
-  if (o === 'descend' && !shopping) {
+  if (o === 'descend' && !shopping && !ending) { // 어두워지는 동안(맵 이동 암전)엔 출구 위에 서 있어도 다시 넘어가지 않는다
     if (stayed) world.toStairs = false; // 계단 위에서 다시 눌러도 열리지 않는다
     else leave();
   }

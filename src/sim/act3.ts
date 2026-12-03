@@ -113,7 +113,7 @@ export const KING_GOAL = '검게 변해 버린 국왕을 쓰러뜨린다';
 export const KING_WARD = '긴 팔과 등은 질긴 살갗에 막혀 칼이 잘 들지 않는다. 드러난 가슴팍이라면…';
 export const KING_ROAR = '국왕이 울부짖는다! 몸에 붙어 있던 것들이 모두 튕겨 나간다.';
 export const KING_FRENZY = '국왕이 주먹을 움켜쥐고 땅을 마구 내리친다!';
-export const KING_FELL = '국왕이 무너진다. "그대 어깨에 손을 얹던 그때… 차갑더구려."';
+export const KING_FELL = '국왕이 무너진다. 검은 거구가 사람의 크기로 오그라들고, 흐린 눈이 마지막으로 이쪽을 향한다.';
 export const GUARD_GOAL = '검게 변해 버린 근위대장을 쓰러뜨린다';
 // 주인공 속마음(3막 엔딩 설계 §1): 보스 쓰러짐 한 줄 약 2초 뒤, 처음 쓰러뜨린 판만
 export const SMITH_MONO = '(분명 틈은 닫았을 텐데…? 왜 다시 역병이 도는 거지?)';

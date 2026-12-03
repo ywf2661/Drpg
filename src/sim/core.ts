@@ -659,6 +659,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
   t.path = [];
   t.target = null;
   if (t.kind === 'hero' || t.id < 0) return dealt; // 해골 병사는 경험치도 드롭도 없다(tickAllies가 치운다)
+  if (w.land === 'wreck') return dealt; // 3막 엔딩의 무너진 천막: 천막 사람들이었다 — 장비·금화·물약을 떨구지 않는다(사용자 2026-12-03)
   if (from?.kind === 'hero' && w.focusT > 0 && mastered(w, 'focus')) cutCd(w, 'focus', FOCUS.kill); // 집중 5단계: 처치하면 재사용이 준다
   if (from?.kind === 'hero') trophyKill(w, t);
   if (from?.kind === 'hero') flagKill(w, t); // 충성의 깃발

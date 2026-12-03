@@ -158,7 +158,7 @@ export const setPatrol = (p: { x: number; z: number } | null) => ((at = p), (lea
 let noisy = false; // 인사 없이 지직거리며 꺼진다
 let lookAt: { x: number; z: number } | null = null; // 주인공 대신 이쪽을 본다(3막 엔딩: 등을 보이다가 화면 쪽으로 돌아선다)
 export const setPatrolLook = (p: { x: number; z: number } | null) => (lookAt = p);
-// 3막 엔딩의 칠흑 속 시계(시간의 파수꾼 문자판을 작게): 초침이 1초마다 째깍 가다가, tickBack에 한 칸 거꾸로 튀고 멈춘다
+// 3막 엔딩의 칠흑 속 시계(시간의 파수꾼 문자판을 작게): 「뭐야… 이거?!」 직전에 갑자기 떠올라(멈춘 채) tickBack에 한 칸 거꾸로 튀고 멈춘다
 const CLOCK = { r: 6, hand: 4.4, step: 0.2, move: 0.12 }; // step = 초침 한 칸(시각 단위: 12시간 = 60칸), move = 넘어가는 시간(초)
 let clock: { dial: THREE.Group; hand: THREE.Mesh; pos: number; from: number; to: number; t: number; next: number; stopped: boolean } | null = null;
 export function setVoidClock(p: { x: number; z: number } | null) {
@@ -168,7 +168,7 @@ export function setVoidClock(p: { x: number; z: number } | null) {
   const [dial, hand] = [buildDial(p.x, p.z, CLOCK.r), buildHand(p.x, p.z, CLOCK.hand)];
   dial.traverse((o) => o instanceof THREE.Mesh && ((o.material as THREE.MeshBasicMaterial).opacity = 0.55)); // 배경이니 파수꾼 문자판보다 흐리게
   patrolGroup.add(dial, hand);
-  clock = { dial, hand, pos: 9, from: 9, to: 9, t: 1, next: 1, stopped: false };
+  clock = { dial, hand, pos: 9, from: 9, to: 9, t: 1, next: 1, stopped: true };
 }
 export const tickBack = () => void (clock && Object.assign(clock, { from: clock.pos, to: clock.to - CLOCK.step, t: 0, stopped: true }));
 function clockFx(dt: number) {

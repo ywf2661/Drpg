@@ -351,7 +351,7 @@ export function draw(world: World, dt: number) {
     const lost = e.maxHp === s.maxHp ? Math.round(s.hp - e.hp) : 0; // 갑옷 교체로 줄어든 것은 맞은 것이 아니다
     if (e !== hero && e.skin !== 'time_warden' && Math.hypot(e.x - f.lx, e.z - f.lz) > SLIDE_MIN) // 파수꾼은 숨어서 옮겨 가고 돌진한다(밀려난 게 아니다) [f.kx, f.kz] = [f.kx + f.lx - e.x, f.kz + f.lz - e.z];
     [f.lx, f.lz] = [e.x, e.z];
-    updateSprite(s, e, e.skin === 'time_warden' && wardenHeld() ? 0 : e === hero ? dt : dt * timeScale(world), attackInterval(world, e)); // 숨 멈춤: 적 그림도 거의 멈춘다 // 결전장 첫 연출: 시간이 멈춘 동안 파수꾼 그림도 멈춘다
+    updateSprite(s, e, e.skin === 'time_warden' && wardenHeld() ? 0 : e === hero ? dt * (world.stroll ?? 1) : dt * timeScale(world), attackInterval(world, e)); // 숨 멈춤: 적 그림도 거의 멈춘다 // 결전장 첫 연출: 시간이 멈춘 동안 파수꾼 그림도 멈춘다
     if (lost > 0) {
       const eh = e === hero ? undefined : edgeBy.get(e.id);
       const [main, extra] = splitLost(lost, eh?.dmg ?? 0); // 벼림 추가 피해는 색을 달리해 따로

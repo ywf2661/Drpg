@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { finResume, generateWreck, nextLoop, startWreck, stepWreck, WRECK } from './act3end';
 import { decodeSave, encodeSave, type Run } from '../save';
 import { newSkills } from './world';
-import { createWorld } from './world';
+import { createWorld, hurt } from './world';
 
 test('이어하기 지점: 국왕 뒤(8)는 들판이면 그대로(직접 걸어간다), 천막·야영지면 무너진 천막, 9는 깨달음부터', () => {
   expect(finResume(8, 'outskirts')).toBeNull();
@@ -68,4 +68,13 @@ test('2회차: 가방·창고가 꽉 차면 남는 장비는 바닥(drop)으로 
   expect(r.bag.length + r.stash.length + (r.drop?.length ?? 0)).toBe(full.bag.length + full.stash.length + 4);
   expect(r.drop?.length).toBe(4);
   expect(decodeSave(encodeSave(r))?.drop).toEqual(r.drop);
+});
+
+test('무너진 천막: 좀비가 된 천막 사람들은 장비·금화·물약을 떨구지 않는다', () => {
+  const w = createWorld(3, generateWreck(), 2, 2);
+  w.land = 'wreck';
+  startWreck(w);
+  for (const e of w.entities.slice(1)) hurt(w, e, e.maxHp * 10, w.entities[0]);
+  expect(w.entities.slice(1).every((e) => e.state === 'dead')).toBe(true);
+  expect(w.items).toEqual([]);
 });
