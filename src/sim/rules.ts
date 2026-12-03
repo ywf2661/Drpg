@@ -150,7 +150,7 @@ export type Entity = {
 };
 
 // 강령술사의 소환수(해골 검사·궁수·법사, 시체 거인, 해골 왕): life초 뒤 사라진다
-export type Ally = Entity & { life: number; lifeMax: number; mult: number; reach: number; interval: number; splash?: number; flag?: true; from?: SkillId; escort?: true; decoy?: true; rush?: { dx: number; dz: number; left: number; hit: number[] } }; // decoy: 「도망자의 장화」 허수아비(치지도 움직이지도 않는다), rush: 「행진」으로 한 줄 돌격 중(남은 m, 이미 친 적) // escort: 적을 쫓지 않고 주인공 곁을 따라다니며 reach 안의 적 모두를 친다(무덤 왕) // mult: 한 대 배율(× 강령술사 굴림), splash: 맞은 적 둘레도 함께, from: 부른 스킬(다시 쓰면 그 스킬의 소환수는 물러난다)
+export type Ally = Entity & { age?: number; stage?: number; life: number; lifeMax: number; mult: number; reach: number; interval: number; splash?: number; flag?: true; from?: SkillId; escort?: true; decoy?: true; rush?: { dx: number; dz: number; left: number; hit: number[] } }; // decoy: 「도망자의 장화」 허수아비(치지도 움직이지도 않는다), rush: 「행진」으로 한 줄 돌격 중(남은 m, 이미 친 적) // escort: 적을 쫓지 않고 주인공 곁을 따라다니며 reach 안의 적 모두를 친다(무덤 왕) // mult: 한 대 배율(× 강령술사 굴림), splash: 맞은 적 둘레도 함께, from: 부른 스킬(다시 쓰면 그 스킬의 소환수는 물러난다)
 
 // 소품(칸 좌표). 막힘은 grid에 있고, 이것은 렌더용 기록이다
 export type Prop = { kind: 'brazier' | 'prop' | 'debris' | 'tent' | 'tentBig' | 'pad'; x: number; z: number; gone?: boolean }; // gone: 폭발에 쓰러진 천막 // tent·tentBig: 천막(2×2·4×4 칸, 글자는 왼쪽 위 칸), pad: 천막이 덮는 나머지 칸(막고 그림 없음)
@@ -173,7 +173,7 @@ export type UniqueId = 'crackedHalo' | 'boomerang' | 'splitOrb' | 'hawkHood' | '
   | 'powderHammer' | 'bannerSpear' | 'wellScepter' | 'plagueStaff' | 'boneFlute' | 'galeBow' | 'twinBows' | 'collectorCrown' | 'runnerBoots' | 'lootSack' | 'flowWings' // 2막 전설(act2), flowWings = 2막 엔딩 보상
   | 'riftWeapon' | 'riftArmor' | 'riftHelm' | 'riftBoots' // 2막 세트 「틈에서 나온 자」
   | 'rack' | 'moltenMail' | 'wallBow' | 'lantern' | 'loyalFlag' | 'sheath' | 'fireworks' | 'blackThread' | 'kingRobe' // 3막 전설(act3, boss = 주인 레이드 보스)
-  | 'momentBlade' | 'windStaff'; // 시간 전설(time, 2회차부터 보스 전설 굴림에 섞인다 — sim/timelegends.ts)
+  | 'momentBlade' | 'windStaff' | 'stillBow' | 'timeScythe'; // 시간 전설(time, 2회차부터 보스 전설 굴림에 섞인다 — sim/timelegends.ts)
 // name의 %는 그 단계의 기본 이름. cls: 그 직업일 때만 떨어진다. fixed: 고정 옵션(tab = 탭 하나 +1, tier1 = 1단계 스킬 하나 +1을 드롭 때 굴림).
 // look: 입으면 그 부위 레이어를 이 원색으로. desc: 고유 효과(세트 조각은 비움 — 세트 효과는 SET_HUNTER). only: 무작위 전설에 안 나온다(정해진 보스만)
 // act2: 2막 땅에서만 나온다(1막 땅은 act2 없는 것만 — rollUnique). act3: 3막 땅(왕도)에서만, boss: 그 레이드 보스에게서 더 잘 나온다(LEGEND3.own)
@@ -229,6 +229,8 @@ export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroCla
   // 시간 전설(time): 틈에서 흘러나온 물건. lore = 설명 아래 한 줄(답을 먼저 말하지 않는다). 설계: docs/superpowers/specs/2026-12-03-loop2-routes-design.md §5
   momentBlade: { name: '찰나의 검', slot: 'weapon', cls: 'knight', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '스킬을 쓰면 1초 뒤 그 자리에 푸른 잔상이 나타나 같은 스킬을 한 번 더 쓴다(위력 50%). 그사이 자리를 옮겨도 잔상은 옛 자리에서 휘두른다', lore: '칼날에 비친 내가 한 박자 늦게 따라온다.' },
   windStaff: { name: '태엽이 풀린 지팡이', slot: 'weapon', cls: 'wizard', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '끼고 있으면 잔상 탭에 「폭주하는 시간」이 생긴다(포인트 없이)', lore: '손잡이 속 태엽이 쉬지 않고 풀린다. 누가 감아 두었는지는 모른다.' },
+  stillBow: { name: '멈춘 순간', slot: 'weapon', cls: 'ranger', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '쏜 화살이 조금 날아가다 공중에 멈춰 선다. 세 번째로 쏘거나 구르는 순간 멈춰 있던 화살이 한꺼번에 날아간다', lore: '시위를 놓은 뒤에도 한동안 손끝에 떨림이 남는다.' },
+  timeScythe: { name: '시간을 먹는 낫', slot: 'weapon', cls: 'necromancer', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '소환수가 살아 있는 동안 나이를 먹는다. 10초마다 한 단계씩 커지고 세진다(뼈 → 큰 뼈 → 고대 해골). 고대 해골은 20초 뒤 먼지로 무너지며 둘레에 큰 피해를 준다', lore: '날을 오래 들여다보면 거기 비친 얼굴이 조금씩 늙어 간다.' },
   kingRobe: { name: '무너진 왕의 예복', slot: 'armor', act3: true, boss: 'king', fixed: [{ kind: 'life', value: 20 }], look: '#d8b040', desc: '쓰러질 만큼 맞으면 검은 실이 몸을 붙잡아 5초 동안 쓰러지지 않고 흡혈 +20%(90초에 한 번)' },
 };
 export const UNIQUE_LIST = Object.keys(UNIQUES) as UniqueId[];
@@ -355,7 +357,7 @@ export const SPIKE = { period: 3, warn: 1, up: 0.8, dmg: 5 };
 // 날아가는 화살. (dx, dz) 단위 방향, dmg는 쏠 때 굴린 값, left는 남은 비행 거리(m)
 // hit: 관통 도끼(5단계)·관통 화염구가 이미 맞힌 적 id
 // 주인공 것(몬스터만 맞음): axe = 도끼, bolt = 마법사 마력탄(평타), fireball = 마법사 화염구
-export type Shot = { id: number; x: number; z: number; dx: number; dz: number; dmg: number; left: number; kind: 'arrow' | 'fire' | 'axe' | 'bolt' | 'fireball' | 'shaft' | 'pierce' | 'hook'; drag?: number; stuck?: number; hit?: number[]; bounce?: number; through?: boolean; thru?: true; wait?: number; back?: boolean; pull?: boolean; small?: boolean; ricochet?: boolean; scale?: number; fast?: number }; // fast: 기세로 빠른 화살(속도 배수), back: 돌아오는 도끼날로 되돌아오는 중, small: 쪼개진 작은 화염구, scale: 잔상이 쏜 것(터지며 생기는 잔불에 곱한다), ricochet: 매의 눈 두건으로 이미 튕김 // bounce: 남은 튕김(튕기는 도끼), through: 맞혀도 계속 난다(도끼 5단계), wait: 이 시간(초) 동안 주인공 자리에서 기다렸다 난다. shaft = 궁수 화살, pierce = 관통 사격·뼈 창, hook = 사슬 가르기의 사슬 도끼(drag: 끌고 오는 적 id, back: 되감는 중, stuck: 거대적에 박혀 빠지기까지 남은 초, pull: 주인공이 사슬을 당겨 그 적에게 날아가는 중)
+export type Shot = { id: number; x: number; z: number; dx: number; dz: number; dmg: number; left: number; kind: 'arrow' | 'fire' | 'axe' | 'bolt' | 'fireball' | 'shaft' | 'pierce' | 'hook'; drag?: number; stuck?: number; hit?: number[]; bounce?: number; through?: boolean; thru?: true; wait?: number; back?: boolean; pull?: boolean; small?: boolean; ricochet?: boolean; scale?: number; fast?: number; held?: number; free?: true; flown?: number; holdT?: number }; // held·free·flown·holdT: 「멈춘 순간」(timelegends.ts) // fast: 기세로 빠른 화살(속도 배수), back: 돌아오는 도끼날로 되돌아오는 중, small: 쪼개진 작은 화염구, scale: 잔상이 쏜 것(터지며 생기는 잔불에 곱한다), ricochet: 매의 눈 두건으로 이미 튕김 // bounce: 남은 튕김(튕기는 도끼), through: 맞혀도 계속 난다(도끼 5단계), wait: 이 시간(초) 동안 주인공 자리에서 기다렸다 난다. shaft = 궁수 화살, pierce = 관통 사격·뼈 창, hook = 사슬 가르기의 사슬 도끼(drag: 끌고 오는 적 id, back: 되감는 중, stuck: 거대적에 박혀 빠지기까지 남은 초, pull: 주인공이 사슬을 당겨 그 적에게 날아가는 중)
 
 // 스킬 연계 기록(렌더용 글자). counter = 받아치기, stunned = 약점, reset = 돌진 → 가르기 준비. age초 뒤 지운다
 export type Combo = { id: number; x: number; z: number; kind: 'counter' | 'stunned' | 'back' | 'reset' | 'dodge' | 'ward' | 'momentum'; age: number }; // momentum = 기세(곡예 착지) // ward = 빛 고리에 막힘(성기사) // back = 공포로 도망치는 적
@@ -393,6 +395,7 @@ export type World = {
   plague?: number; // 역병 게이지 0~PLAGUE_MAX(역병 루트. main이 층 사이로 넘긴다)
   loop?: number; // 회차(main이 넣는다. 시간 전설은 2회차부터)
   clock?: import('./timelegends').Clock; // 시간 전설의 진행(폭주하는 시간)
+  still?: { n: number; fresh: boolean }; // 「멈춘 순간」: 멈춘 화살 묶음 번호, 이번 틱에 새 묶음을 열었는가
   blight?: import('./blight').Blight; // 역병 탭 스킬의 진행(할퀴기·그림자 걸음·그림)
   hold?: boolean; // 연출(레터박스) 중: 주인공 말고는 아무도 생각하지도 움직이지도 않는다
   cls: HeroClass;

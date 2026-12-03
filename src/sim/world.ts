@@ -10,7 +10,7 @@ import { hookStuck, thrust, thrustStep, resolve, tickSky, finale, bounceAxe, cha
 import { echoCast, flash, flashStep, graze, grazeStep, markSlash, markStart, tickCuts } from './iaido';
 import { clearEdge, flameEdge, frostEdge, temper, tickEdge, unleash } from './temper';
 import { flock, ride, rideStep, swoop, tickHawks } from './hawk';
-import { momentEcho, recoiling, runaway, running, tickClock } from './timelegends';
+import { momentEcho, recoiling, releaseArrows, runaway, running, tickClock, tickScythe, tickStill } from './timelegends';
 import { afterimage, copyBolt, copyCast, linger, remember, retrace, riftEcho, swap, tickGhosts, type Recast } from './afterimage';
 import { BLOCKS } from './dungeon';
 import { special, specialLoot, tickGimmicks, steerBoat, touchChest } from './gimmicks';
@@ -232,6 +232,7 @@ export function step(w: World, cmds: Command[]): void {
   const held = running(w) ? keyOf(w, 'runaway') : undefined; // 폭주하는 시간: 다른 칸의 대기는 멈춰 있다
   for (const k of ALL_KEYS) if (!running(w) || k === held) w[KEY_CD[k]] = Math.max(0, w[KEY_CD[k]] - DT);
   tickClock(w);
+  tickStill(w); // 멈춘 순간: 세 묶음이 쌓였으면 날아간다
   w.shoutT = Math.max(0, w.shoutT - DT);
   w.focusT = Math.max(0, w.focusT - DT);
   w.momentumT = Math.max(0, w.momentumT - DT);
@@ -299,7 +300,7 @@ export function step(w: World, cmds: Command[]): void {
     act(w, e);
   }
   if (turn) {
-    if (w.allies.length) tickAllies(w, hero);
+    if (w.allies.length) tickScythe(w, hero), tickAllies(w, hero); // 시간을 먹는 낫: 소환수가 나이를 먹는다
     if (wearsRack(w)) tickRack(w);
     tickLegends3(w, hero);
     if (w.cls === 'necromancer' && hero.state !== 'dead') bindLife(w, hero);
@@ -540,7 +541,12 @@ const CMD_KEY: Partial<Record<Command['type'], SkillName>> = { skill: 'cleave', 
 // 명령 skill·dash·shout·throw = 칸 Q W E R에 끼운 스킬. 재사용 대기는 칸마다(KEY_CD). 가던 길·상자·계단은 쓴 뒤에 이어 간다
 function cast(w: World, hero: Entity, c: Command) {
   if (c.type === 'roll') {
-    if (w.cls !== 'wizard') return rollStart(w, hero, c.x, c.z);
+    if (w.cls !== 'wizard') {
+      const ready = w.rollCd <= 0;
+      rollStart(w, hero, c.x, c.z);
+      if (ready && w.rollCd > 0) releaseArrows(w); // 멈춘 순간: 구르는 순간 한꺼번에
+      return;
+    }
     const [x0, z0, ready] = [hero.x, hero.z, w.rollCd <= 0];
     if (hasUnique(w, 'flowWings')) rollStart(w, hero, c.x, c.z); // 흐르는 깃의 갑옷: 순간이동 대신 활강(재사용은 순간이동 그대로)
     else blink(w, hero, c.x, c.z);

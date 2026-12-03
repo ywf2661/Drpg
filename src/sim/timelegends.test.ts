@@ -137,3 +137,75 @@ test('폭주하는 시간: 4초 동안 대기·마력 없이, 다른 칸의 대�
   expect(w.skillCd).toBeGreaterThan(0);
   expect(w.shoutCd).toBeLessThan(held);
 });
+
+// 궁수, 멈춘 순간: 화살 한 발을 손으로 쏜다(주인공 자리에서 동쪽으로)
+function ranger() {
+  const w = createWorld(1, ['H..........m']);
+  useClass(w, 'ranger');
+  wield(w, 'stillBow');
+  for (const e of w.entities.slice(1)) Object.assign(e, { hp: 1e6, maxHp: 1e6, stunT: 30 });
+  return w;
+}
+const shoot = (w: World) => {
+  const h = w.entities[0];
+  w.shots.push({ id: w.nextItem++, x: h.x, z: h.z, dx: 1, dz: 0, dmg: 10, left: 9, kind: 'shaft' });
+};
+const heldN = (w: World) => w.shots.filter((s) => s.held !== undefined).length;
+
+test('멈춘 순간: 화살이 조금 날아가다 멈추고, 세 번째로 쏘면 한꺼번에 날아간다', () => {
+  const w = ranger();
+  const x0 = w.entities[0].x;
+  shoot(w);
+  shoot(w); // 같은 틱에 쏜 둘 = 한 묶음
+  run(w, 0.5);
+  expect(heldN(w)).toBe(2);
+  for (const s of w.shots) expect(s.x - x0).toBeLessThan(TIME.still.out + 0.3);
+  run(w, 1); // 오래 멈춰 있어도 그대로
+  expect(heldN(w)).toBe(2);
+  shoot(w);
+  run(w, 0.3);
+  expect(heldN(w)).toBe(3);
+  shoot(w);
+  run(w, 0.3);
+  expect(heldN(w)).toBe(0);
+  expect(Math.max(...w.shots.map((s) => s.x - x0))).toBeGreaterThan(2);
+});
+
+test('멈춘 순간: 구르는 순간 날아가고, 너무 오래 멈춰 있으면 저절로 날아간다', () => {
+  const w = ranger();
+  shoot(w);
+  run(w, 0.3);
+  expect(heldN(w)).toBe(1);
+  step(w, [{ type: 'roll', x: 0.5, z: 3 }]);
+  expect(heldN(w)).toBe(0);
+  const v = ranger();
+  shoot(v);
+  run(v, TIME.still.max + 0.2);
+  expect(heldN(v)).toBe(0);
+});
+
+test('시간을 먹는 낫: 소환수가 10초마다 커지고 세진다. 고대 해골은 20초 뒤 무너지며 둘레를 친다', () => {
+  const w = createWorld(1, ['H....', '.....', '.....', '.....', '....m']);
+  useClass(w, 'necromancer');
+  Object.assign(w, { res: 999, level: 30 });
+  wield(w, 'timeScythe');
+  const foe = w.entities[1];
+  Object.assign(foe, { hp: 1e6, maxHp: 1e6, stunT: 999 });
+  step(w, [{ type: 'skill' }]);
+  const a = w.allies[0];
+  const [hp0, mult0] = [a.maxHp, a.mult];
+  run(w, TIME.scythe.every + 0.1);
+  expect(a.stage).toBe(1);
+  expect(a.maxHp).toBeGreaterThan(hp0);
+  expect(a.mult).toBeCloseTo(mult0 * TIME.scythe.mult);
+  run(w, TIME.scythe.every);
+  expect(a.stage).toBe(2);
+  run(w, TIME.scythe.last - 0.3);
+  expect(w.allies).toContain(a);
+  const before = foe.hp;
+  const near = Math.hypot(a.x - foe.x, a.z - foe.z) <= TIME.scythe.r;
+  run(w, 0.5);
+  expect(w.allies).not.toContain(a);
+  expect(near).toBe(true); // 해골은 적 곁에서 싸우다 무너진다
+  expect(before - foe.hp).toBeGreaterThan(a.mult * 10);
+});

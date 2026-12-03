@@ -1,8 +1,10 @@
 // 시간 전설 그림(sim/timelegends.ts). 폭주하는 시간: 발밑에 시계 문자판(테·눈금 열둘)이 깔리고 바늘 둘이 미친 듯이 돈다.
-// 끝나기 직전엔 깜빡이고, 시간의 반동 동안엔 문자판이 잿빛으로 식으며 바늘이 멈춘다. sim은 바꾸지 않는다
+// 끝나기 직전엔 깜빡이고, 시간의 반동 동안엔 문자판이 잿빛으로 식으며 바늘이 멈춘다.
+// 멈춘 순간: 멈춰 선 화살 밑에 맥박치는 푸른 고리와, 날아갈 쪽으로 옅은 줄. sim은 바꾸지 않는다
 import * as THREE from 'three';
-import { TIME } from '../sim/timelegends';
-import type { World } from '../sim/rules';
+import { crumbleIn, TIME } from '../sim/timelegends';
+import type { Ally, World } from '../sim/rules';
+import type { Sprite } from './sprites';
 
 export const timeGroup = new THREE.Group();
 const BLUE = 0x8fd3ff;
@@ -45,7 +47,65 @@ const tint = meshes.map((m) => (m.material as THREE.MeshBasicMaterial).color.clo
 const ASH = new THREE.Color(0x5a6470);
 let spin = 0;
 
+// 멈춘 화살: 고리·방향 줄 한 벌씩(쓰는 만큼 만든다)
+const HOLD_RING = new THREE.RingGeometry(0.22, 0.3, 24).rotateX(-Math.PI / 2);
+const HOLD_LINE = new THREE.PlaneGeometry(0.05, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
+const holds: { ring: THREE.Mesh; line: THREE.Mesh }[] = [];
+function stillFx(world: World, time: number) {
+  let n = 0;
+  for (const s of world.shots) {
+    if (s.held === undefined) continue;
+    const h = holds[n] ?? (holds[n] = { ring: new THREE.Mesh(HOLD_RING, mat(BLUE, 0.8)), line: new THREE.Mesh(HOLD_LINE, mat(BLUE, 0.3)) });
+    if (!h.ring.parent) timeGroup.add(h.ring, h.line);
+    const k = 1 + 0.25 * Math.sin(time * 6 + s.id);
+    h.ring.position.set(s.x, 0.05, s.z);
+    h.ring.scale.setScalar(k);
+    h.line.position.set(s.x, 0.05, s.z);
+    h.line.rotation.y = Math.atan2(s.dx, s.dz);
+    h.line.scale.set(1, 1, 1.6);
+    h.ring.visible = h.line.visible = true;
+    n++;
+  }
+  for (const h of holds.slice(n)) h.ring.visible = h.line.visible = false;
+}
+
+// 고대 해골이 무너진 자리: 잿빛 먼지판이 반경만큼 퍼지고 테가 바깥으로 번진다(0.7초)
+const DUST_LIFE = 0.7;
+const DUST_DISC = new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2);
+const DUST_RING = new THREE.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2);
+const aged = new Map<number, { x: number; z: number; left: number }>();
+const dusts: { disc: THREE.Mesh; ring: THREE.Mesh; age: number }[] = [];
+function dustFx(world: World, dt: number) {
+  const live = new Set(world.allies.map((a) => a.id));
+  for (const [id, a] of aged) {
+    if (live.has(id)) continue;
+    aged.delete(id);
+    if (a.left > 0.3) continue; // 무너진 게 아니라 다른 까닭으로 사라졌다
+    let d = dusts.find((d) => d.age >= DUST_LIFE);
+    if (!d) {
+      d = { disc: new THREE.Mesh(DUST_DISC, Object.assign(mat(0xb8b0a0, 0.6), { blending: THREE.NormalBlending })), ring: new THREE.Mesh(DUST_RING, mat(BLUE, 0.8)), age: 0 };
+      timeGroup.add(d.disc, d.ring);
+      dusts.push(d);
+    }
+    d.age = 0;
+    d.disc.position.set(a.x, 0.06, a.z);
+    d.ring.position.set(a.x, 0.07, a.z);
+  }
+  for (const a of world.allies) if (a.stage === 2) aged.set(a.id, { x: a.x, z: a.z, left: crumbleIn(a) });
+  for (const d of dusts) {
+    d.age += dt;
+    const k = Math.min(1, d.age / DUST_LIFE);
+    d.disc.visible = d.ring.visible = k < 1;
+    d.disc.scale.setScalar(TIME.scythe.r * (0.3 + 0.7 * Math.sqrt(k)));
+    d.ring.scale.setScalar(TIME.scythe.r * (0.4 + 0.75 * k));
+    (d.disc.material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - k);
+    (d.ring.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - k);
+  }
+}
+
 export function timeFx(world: World, time: number, dt: number) {
+  stillFx(world, time);
+  dustFx(world, dt);
   const c = world.clock;
   const hero = world.entities[0];
   dial.visible = !!c && hero.state !== 'dead';
@@ -65,4 +125,14 @@ export function timeFx(world: World, time: number, dt: number) {
     mt.opacity = base[i] * blink * (recoil ? 0.6 * fade : 1);
     mt.color.copy(tint[i]).lerp(ASH, recoil ? 0.85 : 0);
   });
+}
+
+// 시간을 먹는 낫: 뼈 → 큰 뼈(1.25배) → 고대 해골(1.5배, 푸르스름). 무너지기 3초 전부터 점점 빠르게 깜빡인다
+const AGED = new THREE.Color(0x9fdcff);
+export function ageLook(s: Sprite, a: Ally, time: number) {
+  const st = a.stage ?? 0;
+  s.mesh.scale.setScalar(1 + 0.25 * st);
+  if (st === 2) s.mat.color.lerp(AGED, 0.45);
+  const left = crumbleIn(a);
+  if (left < 3 && Math.sin(time * (10 + 12 * (3 - left))) < 0) s.mat.color.multiplyScalar(0.35);
 }

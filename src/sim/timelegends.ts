@@ -2,8 +2,8 @@
 // 찰나의 검(기사): 스킬을 쓴 자리에 1초 뒤 푸른 잔상이 서서 같은 스킬을 절반 위력으로 — 잔상 몸은 afterimage.ts의 Ghost('moment')
 // 태엽이 풀린 지팡이(마법사): 잔상 탭에 「폭주하는 시간」(GEAR_SKILLS) — 4초 동안 재사용 대기·마력 무시, 끝나면 2초 반동
 // three.js·Math.random 금지.
-import { DT, SKILLS, UNIQUE_LIST, UNIQUES, type Entity, type Item, type SkillId, type World } from './rules';
-import { hasUnique, makeUnique, rand, rank } from './core';
+import { DT, PIERCE, RANGER, SKILLS, UNIQUE_LIST, UNIQUES, type Ally, type Entity, type Item, type Shot, type SkillId, type World } from './rules';
+import { dist, hasUnique, hurt, makeUnique, rand, rank, roll } from './core';
 import { cleave, dashStep, thrustStep } from './abilities';
 import { grazeStep, markSlash } from './iaido';
 
@@ -11,6 +11,8 @@ export const TIME = {
   mix: 0.3, // 2회차 이상: 보스 전설 굴림이 시간 전설로 바뀔 확률
   moment: { wait: 1, mult: 0.5, stay: 0.5 }, // 찰나의 검: 잔상이 서기까지(초), 위력, 쓰고 남아 있는 초
   run: { time: 4, cd: 60, recoil: 2 }, // 폭주하는 시간: 지속, 재사용 대기, 시간의 반동(모든 스킬 잠김)
+  still: { out: 0.8, groups: 3, max: 6 }, // 멈춘 순간: 날아가다 멈추는 거리(m), 몇 번째 묶음에서 풀리나, 가장 오래 멈춰 있는 초
+  scythe: { every: 10, last: 20, hp: 1.4, mult: 1.4, r: 3, boom: 3 }, // 시간을 먹는 낫: 단계 간격(초), 고대 해골로 버티는 초, 단계마다 체력·피해 배율, 무너질 때 반경·피해 배율
 };
 export type Clock = { run: number; recoil: number };
 
@@ -68,3 +70,52 @@ export function tickClock(w: World) {
   else if (c.recoil > 0) c.recoil = Math.max(0, c.recoil - DT);
   if (c.run <= 0 && c.recoil <= 0) w.clock = undefined;
 }
+
+// ── 멈춘 순간 ──
+// 궁수 화살(shaft·pierce) 한 틱(fly가 움직이기 전에 부른다): 멈춰 있으면 true(이번 틱은 움직이지 않는다).
+// TIME.still.out만큼 날아가면 그 자리에 멈춘다. 한 틱에 멈춘 화살은 한 묶음(퍼뜨려 쏘기 한 번 = 한 묶음)
+export function holdArrow(w: World, s: Shot): boolean {
+  if (s.free || !hasUnique(w, 'stillBow')) return false;
+  if (s.held !== undefined) return (s.holdT = (s.holdT ?? 0) + DT), true;
+  s.flown = (s.flown ?? 0) + (s.kind === 'pierce' ? PIERCE.speed : RANGER.speed) * (s.fast ?? 1) * DT;
+  if (s.flown < TIME.still.out) return false;
+  const st = (w.still ??= { n: 0, fresh: true });
+  if (st.fresh) [st.n, st.fresh] = [st.n + 1, false];
+  s.held = st.n;
+  return true;
+}
+// 멈춘 화살이 한꺼번에 날아간다
+export function releaseArrows(w: World) {
+  for (const s of w.shots) if (s.held !== undefined) (s.held = undefined), (s.free = true);
+}
+// 한 틱 시작: 묶음이 TIME.still.groups개 쌓였거나 너무 오래 멈춰 있으면 푼다
+export function tickStill(w: World) {
+  if (!w.still) return;
+  w.still.fresh = true;
+  const held = w.shots.filter((s) => s.held !== undefined);
+  if (new Set(held.map((s) => s.held)).size >= TIME.still.groups || held.some((s) => (s.holdT ?? 0) >= TIME.still.max)) releaseArrows(w);
+}
+
+// ── 시간을 먹는 낫 ──
+// 나이를 먹는 소환수: 원정대 병사·깃발 유령·허수아비·무덤 왕은 빼고
+const ages = (a: Ally) => !a.flag && !a.decoy && !a.escort && a.from !== 'banner';
+export function tickScythe(w: World, hero: Entity) {
+  if (!hasUnique(w, 'timeScythe')) return;
+  const S = TIME.scythe;
+  for (const a of w.allies) {
+    if (!ages(a) || a.state === 'dead') continue;
+    a.age = (a.age ?? 0) + DT;
+    const stage = Math.min(2, Math.floor(a.age / S.every));
+    for (; (a.stage ?? 0) < stage; a.stage = (a.stage ?? 0) + 1) {
+      [a.maxHp, a.hp, a.mult] = [Math.round(a.maxHp * S.hp), Math.round(a.hp * S.hp), a.mult * S.mult];
+      w.blasts.push({ id: w.nextItem++, x: a.x, z: a.z, age: 0, kind: 'blink' });
+    }
+    if (a.age < 2 * S.every + S.last) continue;
+    // 먼지로 무너진다
+    w.blasts.push({ id: w.nextItem++, x: a.x, z: a.z, age: 0, kind: 'slam' });
+    for (const e of w.entities) if (e !== hero && e.kind !== 'hero' && e.state !== 'dead' && dist(e, a) <= S.r) hurt(w, e, Math.round(roll(w, hero) * a.mult * S.boom), hero);
+    a.life = 0;
+  }
+}
+// 고대 해골이 무너지기까지 남은 초(그림이 깜빡일 때 쓴다). 아니면 Infinity
+export const crumbleIn = (a: Ally) => (a.stage === 2 ? 2 * TIME.scythe.every + TIME.scythe.last - (a.age ?? 0) : Infinity);

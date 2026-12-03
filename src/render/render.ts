@@ -42,7 +42,7 @@ import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
 import { lightFx, lightGroup } from './lightfx';
 import { blightFx, blightGroup, kingLook } from './blightfx';
-import { timeFx, timeGroup } from './timefx';
+import { ageLook, timeFx, timeGroup } from './timefx';
 import { legends3Fx, legends3Group, resetLegends3Fx } from './legends3fx';
 import { bridgeLive, guardLive, raidBits, raidFx, raidGroup, raidLive, raidView } from './raidfx';
 import { kingLive, kingZoom } from './kingmodel';
@@ -411,6 +411,7 @@ export function draw(world: World, dt: number) {
     updateSprite(s, a, dt * timeScale(world), a.interval);
     s.mesh.visible = a.from !== 'graveKing' && !a.decoy; // 무덤 왕·허수아비는 3D 모형(legendfx.ts)
     s.mat.color.copy(TORCH_TINT).multiply(s.tint).multiplyScalar(light(a.x, a.z) * (0.45 + (0.55 * a.hp) / a.maxHp)); // 맞을수록 어두워진다
+    if (a.age !== undefined) ageLook(s, a, time); // 시간을 먹는 낫: 단계마다 커지고, 고대 해골은 푸르스름하게·무너지기 전 깜빡인다
   }
   markT -= dt;
   marker.visible = markT > 0;

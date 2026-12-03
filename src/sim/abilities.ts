@@ -6,6 +6,7 @@ import { arrowHit, landed } from './ranger';
 import { landSword } from './paladin';
 import { temper } from './temper';
 import { echoCut, halfSegs, ringSegs, snapAll } from './iaido';
+import { holdArrow } from './timelegends';
 import { thrustStat, resolveStat, syn, attackInterval, reel, finaleStat, emberLine, hasUnique, axeStat, bounceStat, heavy, canHit, cellOf, cleaveStat, clearLine, cutCd, dashStat, dist, greatswordStat, face, friends, heroMax, hurt, keyOf, knock, unbowedStat, makeEntity, mastered, rank, roll, shoutStat, skillHit, walk, waypoints, hitOf } from './core';
 import { hammerKeg } from './powder';
 import { rackCleave, wearsRack } from './rack';
@@ -620,6 +621,7 @@ export function fly(w: World, hero: Entity) {
       return true;
     }
     if (s.kind === 'hook') return hookFly(w, hero, s);
+    if ((s.kind === 'shaft' || s.kind === 'pierce') && holdArrow(w, s)) return true; // 멈춘 순간: 공중에 멈춰 있다
     const fire = s.kind === 'fire';
     const speed = { fire: MAGE.speed, axe: AXE.speed, arrow: ARCHER.speed, bolt: WIZ.speed, fireball: FIREBALL.speed, shaft: RANGER.speed, pierce: PIERCE.speed }[s.kind];
     const step = speed * (s.fast ?? 1) * DT;
