@@ -41,7 +41,7 @@ import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, 
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CANAL, CX } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
-import { PRAYER_ALL, PRAYER_IDLE, PRAYER_OPEN, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, SANCTUM_EMPTY, SANCTUM_LIGHT, type Route } from './sim/loop2';
+import { PRAYER_ALL, PRAYER_IDLE, PRAYER_OPEN, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route } from './sim/loop2';
 import { BEAR, BEAR_TITLE, CHOOSE, finResume, GIVE, GIVE_EPILOGUE, GIVE_TITLE, nextLoop, PATROL_A, PATROL_B, PATROL_END, PATROL_PICK, PATROL_REPLY, PATROL_SHAKE, REALIZE, startWreck, stepWreck, WRECK, WRECK_ARRIVE, wreckCine } from './sim/act3end';
 import { flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight, turnKing, type FlightPhase } from './sim/flight';
 import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerDone, PRAYER_FALL, PRAYER_MEET, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
@@ -1036,8 +1036,8 @@ if (new URLSearchParams(location.search).has('test')) {
   const legends = $('#test-legends');
   $('#test-legend').addEventListener('click', () => {
     if (!(legends.hidden = !legends.hidden)) legends.replaceChildren(...UNIQUE_LIST
-      .filter((u) => (UNIQUES[u].slot === 'weapon' || UNIQUES[u].act3) && !UNIQUES[u].set && (!UNIQUES[u].cls || UNIQUES[u].cls === world.cls)) // 3막 전설은 갑옷·투구도
-      .sort((a, b) => +!!UNIQUES[b].act3 - +!!UNIQUES[a].act3) // 3막 전설을 맨 위로
+      .filter((u) => (UNIQUES[u].slot === 'weapon' || UNIQUES[u].act3 || UNIQUES[u].time) && !UNIQUES[u].set && (!UNIQUES[u].cls || UNIQUES[u].cls === world.cls)) // 3막·시간 전설은 갑옷·투구·장화도
+      .sort((a, b) => +!!UNIQUES[b].time - +!!UNIQUES[a].time || +!!UNIQUES[b].act3 - +!!UNIQUES[a].act3) // 시간 전설, 3막 전설을 맨 위로
       .map((u) => {
         const b = document.createElement('button');
         b.textContent = UNIQUES[u].name;
@@ -1088,6 +1088,16 @@ if (new URLSearchParams(location.search).has('test')) {
     [loop, route, plague, lightOpen] = [Math.max(loop, 2), null, 0, 0];
     readyPrayer();
   });
+  // 2회차 루트 바로 가기: 레벨 50(스킬 포인트도), 2회차, 그 루트로 호숫가 1구역. 빛은 빛 탭 넷을 열어 두고 성수 넷, 역병은 게이지를 가득 채워서
+  for (const r of ['light', 'plague'] as const)
+    $(`#test-${r}`).addEventListener('click', () => {
+      if (!playing()) return;
+      for (let i = 0; i < 60 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
+      [loop, route, plague, lightOpen, act2, land] = [Math.max(loop, 2), r, r === 'plague' ? PLAGUE_MAX : 0, r === 'light' ? 4 : 0, Math.max(act2, 1), 'lake'];
+      world.potions = r === 'light' ? 4 : 0;
+      enterFloor(1, carryOf(world));
+      say(r === 'light' ? '빛 루트 — 스킬 창(T) 마지막 탭에서 빛 칸 넷을 찍을 수 있다' : '역병 루트 — 게이지 가득. 스킬 창(T) 역병 탭에서 배우고, 다섯째 칸(1)');
+    });
   // 대장장이 결전: 웨이브 1까지 마친 것으로 치고 왕도 광장에 선다(웨이브 2가 저절로 열린다)
   $('#test-smith').addEventListener('click', () => {
     if (!playing()) return;
