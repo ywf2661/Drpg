@@ -1302,11 +1302,11 @@ async function blackIn() {
 async function actCard([top, bottom]: [string, string]) {
   const line = $('#ending-line');
   line.textContent = top;
+  const sub = Object.assign(document.createElement('span'), { className: 'sub', textContent: bottom });
+  line.append(sub); // 둘째 줄 자리를 처음부터 잡아 둔다(나중에 붙이면 「3막」이 위로 밀린다)
   line.classList.add('show');
   await sleep(1.5);
-  const sub = Object.assign(document.createElement('span'), { className: 'sub', textContent: bottom });
-  line.append(sub);
-  requestAnimationFrame(() => sub.classList.add('on'));
+  sub.classList.add('on');
   await sleep(3.2);
   line.classList.remove('show');
   await sleep(1);
@@ -1445,12 +1445,10 @@ async function askPrayer() {
   await sleep(MEET_HUSH);
   const pick = await showChoice(LOOP2_ASK, LOOP2_PICK);
   if (pick === 1) {
-    route = 'plague';
-    Object.assign(world, { route, plague }); // 역병 루트: 물약 칸이 다섯째 스킬 칸으로, 역병 탭이 생긴다(sim/blight.ts)
+    route = 'refused'; // 역병 루트는 그를 쓰러뜨린 뒤에 열린다(층 결전 처치 — frame의 성소 5층)
+    world.route = route;
     showTalks([LOOP2_NO]);
     intro = 'talk';
-    await until(() => !talking(), 600);
-    say('물약 칸이 검게 물들었다 — 다섯째 스킬 칸(1). 스킬 창(T)에 역병 탭이 생겼다');
     return;
   }
   showTalks([LOOP2_YES]);
@@ -1497,7 +1495,7 @@ function introStep(dt: number, cut: boolean) {
     void askPrayer();
   } else if (intro === 'look' && introT >= INTRO_LOOK) {
     intro = 'talk';
-    showTalks(loop >= 2 && route === 'plague' ? [LOOP2_NO] : PRAYER_MEET); // 열려 있는 동안 싸움은 멈춘다. 2회차에 거절하고 다시 온 판은 한 줄만
+    showTalks(loop >= 2 && (route === 'plague' || route === 'refused') ? [LOOP2_NO] : PRAYER_MEET); // 열려 있는 동안 싸움은 멈춘다. 2회차에 거절하고 다시 온 판은 한 줄만
   } else if (intro === 'talk' && !talking()) {
     intro = null;
     setGaze(null);
@@ -1863,6 +1861,11 @@ requestAnimationFrame(function frame(now) {
     const boss = world.entities.find((e) => e.kind === 'boss');
     if (o === 'clear' && !fell && clearT >= SANCTUM.fallTalk) {
       [fell, clearT] = [true, 0];
+      if (route === 'refused') {
+        route = 'plague';
+        Object.assign(world, { route, plague }); // 역병 루트: 물약 칸이 다섯째 스킬 칸으로, 역병 탭이 생긴다(sim/blight.ts)
+        say('물약 칸이 검게 물들었다 — 다섯째 스킬 칸(1). 스킬 창(T)에 역병 탭이 생겼다');
+      }
       showTalks(PRAYER_FALL); // 긴 대화 → 엔딩 1(기도하는 자는 회차에 한 번만 싸운다)
       if (world.horseDrop && boss) {
         outro = 0;

@@ -212,7 +212,7 @@ export function decodeSave(text: string | null): Run | null {
   const route = d.route ?? null; // 2회차 루트(나중에 생긴 항목: 없으면 아직 안 고름)
   const plague = d.plague ?? 0; // 역병 게이지
   const [light, lightOpen] = [d.light ?? 0, d.lightOpen ?? 0]; // 빛 탭(비트 0~3)·열린 칸 수
-  if ((route !== null && route !== 'light' && route !== 'plague') || !int(plague, 0, PLAGUE_MAX) || !int(light, 0, 15) || !int(lightOpen, 0, 4)) return null;
+  if ((route !== null && route !== 'light' && route !== 'plague' && route !== 'refused') || !int(plague, 0, PLAGUE_MAX) || !int(light, 0, 15) || !int(lightOpen, 0, 4)) return null;
   const name = d.name ?? '모험가'; // 아이디(나중에 생긴 항목)
   if (typeof name !== 'string' || !name.trim() || name.length > NAME_MAX) return null;
   const st = (d.stats ?? { time: 0, kills: 0, deaths: 0 }) as Record<string, unknown>;

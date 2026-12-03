@@ -3,7 +3,7 @@
 // three.js·Math.random 금지.
 import { prayerDone, type Line } from './sanctum';
 
-export type Route = 'light' | 'plague' | null;
+export type Route = 'light' | 'plague' | 'refused' | null; // refused = 손을 뿌리쳤고 아직 그를 쓰러뜨리지 못했다(쓰러뜨리면 plague)
 export const PLAGUE_MAX = 100; // 역병 게이지 상한
 
 // 2회차 이상, 아직 고르지 않았고, 이번 회차에 기도하는 자를 쓰러뜨리지 않았다: 조우 대사와 선택지
