@@ -28,7 +28,7 @@ import { loadSlots, saveRun, useSlot, type Keys, type Mods, type Ranks, type Sta
 import { buy, deathGold, sell } from './shop';
 import { bossScale, FLOORS, floorPower, hitScale, loopBossBars, loopCycle, loopPower } from './sim/dungeon';
 import { arriveAt, makeMap, opposite, themeOf, type Side } from './sim/wilds';
-import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear, makeUnique, hurt, bagSpot, type Slot, FREE_AGAIN, FREE_GOAL, runeRow, socketRune, unsocketRune, afterClear, bossHpScale, bossName, MARK_LETTER, markBit, markCount, markGold, captainNews, PROLOGUE, questOn, depthOf, tierOf, openLands, STORY, canAfford, LANDS, LAND_LIST, type Land, BLINK, ROLL, SKILL, CURSE, curseStat, AXE, BOLT, boltStat, PIERCE, RAIN, rainStat, bind, chainStat, COMET, cometStat, copyMods, CORPSE, createWorld, exitAt, sideOf, DASH, GRAZE, dashStat, discardFromBag, DT, equipFromBag, moveGear, BAG, STASH, FIREBALL, FIREFIELD, firefieldStat, fireRainStat, gainXp, KEY_CD, RESOLVE, resolveStat, learn as learnNow, newSkills, PLAGUE, plagueStat, PRISON, prisonStat, respec, TEMPEST, xpToNext, moveInBag, outcome, setLevel, step, type BagItem, type Gear, type HeroClass, type SkillId, type SkillName, type World } from './sim/world';
+import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear, makeUnique, hurt, bagSpot, type Slot, FREE_AGAIN, FREE_GOAL, runeRow, socketRune, unsocketRune, afterClear, bossHpScale, bossName, MARK_LETTER, markBit, markCount, markGold, captainNews, PROLOGUE, questOn, depthOf, tierOf, openLands, STORY, canAfford, LANDS, LAND_LIST, type Land, BLINK, ROLL, SKILL, CURSE, curseStat, AXE, BOLT, boltStat, PIERCE, RAIN, rainStat, bind, chainStat, COMET, cometStat, copyMods, CORPSE, createWorld, exitAt, sideOf, DASH, GRAZE, dashStat, discardFromBag, DT, equipFromBag, moveGear, BAG, STASH, FIREBALL, FIREFIELD, firefieldStat, fireRainStat, gainXp, KEY_CD, RESOLVE, resolveStat, learn as learnNow, newSkills, PLAGUE, plagueStat, PRISON, prisonStat, respec, TEMPEST, xpToNext, moveInBag, outcome, setLevel, step, type BagItem, type Gear, type GearItem, type HeroClass, type SkillId, type SkillName, type World } from './sim/world';
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, riftClosed, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
@@ -95,6 +95,7 @@ let kingHeard = 0; // 국왕 사건 중 소리를 낸 수
 let flightSeen: FlightPhase | null = null; // 도망 행렬 단계가 바뀌면 한 줄씩
 let ambushSeen = 0; // 대장장이 사건을 읽은 데까지
 const smithSaid = new Set<string>(); // 대장장이 실마리 한 줄씩(판마다)
+let pendingDrop: GearItem[] = []; // 2회차로 넘어올 때 야영지 바닥에 떨군 장비 — 주울 때까지 저장에 남긴다
 let finale = false; // 3막 엔딩(깨달음 → 엔딩 → 패트롤) 진행 중: 저장하지 않는다(새로고침하면 act3 9 — 깨달음부터)
 let finWalk: { x: number; z: number } | null = null; // 엔딩 연출: 주인공을 여기까지 천천히 걷게 한다
 let fin: { phase: 'wait' | 'walk'; t: number } | null = null; // 국왕 뒤: 잠시 뒤 들판 서쪽(천막 쪽)으로 천천히 걷는다(3막 엔딩)
@@ -212,7 +213,7 @@ function startCeremony() {
   Object.assign(world.entities[0], { path: [], state: 'idle' });
   showTalks(CEREMONY);
 }
-const progress = () => ({ name, floor, ...entry, cycle, loop, stats, land, from, stage, marks, news, took, beat, marksBy: [...marksBy], relics, relicMiss: [...relicMiss], stash, act2, act3, hands: [...hands], heard: signal1, heard2: signal2, smith: smithMet, fieldSeed, card }); // 저장할 진행
+const progress = () => ({ name, floor, ...entry, cycle, loop, stats, land, from, stage, marks, news, took, beat, marksBy: [...marksBy], relics, relicMiss: [...relicMiss], stash, act2, act3, hands: [...hands], heard: signal1, heard2: signal2, smith: smithMet, fieldSeed, card, ...(dropLeft().length > 0 && { drop: [...pendingDrop] }) }); // 저장할 진행
 
 // 층마다 새 시드(sim 밖이라 Math.random 사용). 몬스터 세기·떨어지는 장비 상한은 이야기 깊이(5k + n)로 — 지역을 넘어 이어진다
 function makeFloor(n: number, carry: Carry): World {
@@ -288,6 +289,7 @@ function enterFloor(n: number, carry: Carry) {
   entry = carryOf(carry);
   if (!finale) saveRun(progress()); // 층에 들어갈 때마다 자동 저장(3막 엔딩 도중은 빼고)
   world = makeFloor(n, entry);
+  spawnDrop();
   signs = signsOf(world);
   kegsBlown = 0;
   setWorld(world, themeOf(n, land));
@@ -672,7 +674,7 @@ function renderBag() {
 }
 
 // 보관함·스킬 창을 열 수 있나: 죽은 때만 빼고(보스를 깬 뒤에도 가방을 비워 전리품을 줍고, 포인트를 쓴다)
-const canOpen = () => !choosing && !shopping && outcome(world) !== 'dead' && !document.querySelector('dialog[open]');
+const canOpen = () => !choosing && !finale && !shopping && outcome(world) !== 'dead' && !document.querySelector('dialog[open]');
 
 // 대장장이 창. 천막(죽지 않는 곳)이라 창고처럼 지금 상태를 입구 기록으로 삼아 바로 저장한다
 function openForge() {
@@ -823,6 +825,7 @@ const pickClass = (cls: HeroClass, id: string, n: number) => {
   name = id;
   setHeroName(name);
   stats = newStats();
+  pendingDrop = [];
   [cycle, loop, stage, land, from, marks, news, took, beat, marksBy, relics, relicMiss, stash, act2, signal1, fieldSeed] = [0, 1, 0, 'camp', 'w', 0, true, false, 0, [0, 0, 0, 0], 0, [0, 0, 0, 0], [], 0, false, 0];
   // 검은 화면에 1막 머리말 → 그 아래에서 야영지를 열고 밝아진다(건너뛸 수 없다). 처음 하는 사람에게는 그 뒤 조작법
   card = 1;
@@ -873,13 +876,8 @@ initHud({
     marksBy = [...saved.marksBy];
     relicMiss = [...saved.relicMiss];
     stash = [...saved.stash];
+    pendingDrop = [...(saved.drop ?? [])];
     begin(saved.floor, saved);
-    if (saved.drop?.length) {
-      // 2회차로 넘어올 때 가방·창고에 자리가 없던 장비: 야영지 주인공 둘레 바닥에 떨군다(한 번만 — 바로 저장해 칸을 비운다)
-      const hero = world.entities[0];
-      saved.drop.forEach((g, i) => world.items.push({ ...g, id: world.nextItem++, x: hero.x + Math.sin(i * 1.6) * 1.2, z: hero.z + Math.cos(i * 1.6) * 1.2 }));
-      saveRun(progress());
-    }
   },
   pick: pickClass,
   smart: (on) => {
@@ -1212,6 +1210,17 @@ function finStep(dt: number, paused: boolean) {
   if (k.phase === 'won' && !finale) (finale = true), void finaleRun();
 }
 
+// 2회차로 넘어올 때 가방·창고에 자리가 없던 장비: 야영지에 들어설 때마다 주인공 둘레 바닥에(주운 것은 저장에서 빠진다 — dropLeft)
+function spawnDrop() {
+  if (world.land !== 'camp' || !pendingDrop.length) return;
+  dropWorld = world;
+  const hero = world.entities[0];
+  pendingDrop.forEach((g, i) => world.items.push({ ...g, id: world.nextItem++, x: hero.x + Math.sin(i * 1.6) * 1.2, z: hero.z + Math.cos(i * 1.6) * 1.2 }));
+}
+// 아직 안 주운 것: 야영지에선 바닥에 남은 것만(같은 affixes 배열), 다른 곳에선 그대로
+let dropWorld: World | null = null; // 떨군 장비를 깐 야영지 world(그 world에서만 '바닥에 없음 = 주웠음')
+const dropLeft = () => (world === dropWorld && pendingDrop.length ? (pendingDrop = pendingDrop.filter((g) => world.items.some((it) => it.affixes === g.affixes))) : pendingDrop);
+
 // 3막 엔딩(설계 §2 깨달음 ~ §6 2회차). 연출은 타이머로 엮고, 도중엔 저장하지 않는다
 const sleep = (s: number) => new Promise<void>((r) => setTimeout(r, s * 1000));
 const until = (f: () => boolean, limit = 30) => new Promise<void>((r) => { const t0 = performance.now(); const k = () => (f() || performance.now() - t0 > limit * 1000 ? r() : requestAnimationFrame(k)); k(); });
@@ -1255,8 +1264,12 @@ async function finaleRun() {
     await sleep(1.2);
   }
   const pick = await showChoice(['', CHOOSE], [BEAR, GIVE]);
-  await (pick === 0 ? bear() : giveUp());
-  await patrolScene();
+  try {
+    await (pick === 0 ? bear() : giveUp());
+    await patrolScene();
+  } finally {
+    finale = false; // 도중에 오류가 나도 조작이 막힌 채 남지 않게(새로고침하면 깨달음부터)
+  }
 }
 // 짊어진다: 초원 1구역 성소 입구 → 성소 5층, 쓰러진 기도하는 자 곁에 무릎 꿇고 기도 → 「3막 / 기도하는 자」
 async function bear() {
@@ -1351,6 +1364,7 @@ async function patrolScene() {
   setVoid(false);
   [act3, world.wreck] = [0, undefined]; // 타이틀 뒤에서 깨달음이 다시 시작되지 않게(이어하기가 저장에서 다시 읽는다)
   finale = false;
+  choosing = true; // 타이틀 뒤에서 옛 판이 돌거나 저장하지 않게(이어하기·새 게임이 푼다)
   showTitle(true, slots);
   $('#ending').classList.remove('on');
   ending = false;

@@ -261,3 +261,8 @@ test('회차: 옛 cycle 2·3은 1(1막 깼음)로, loop 없는 저장은 1회차
   expect(decodeSave(encodeSave(run))?.loop).toBe(1);
   expect(decodeSave(encodeSave({ ...run, loop: 2 }))?.loop).toBe(2);
 });
+
+test('옛 2회차 저장: 깬 지역 비트(beat)는 지운다 — 성물을 놓친 지역이 다시 굴려지게(이제 넷 다 깨도 초기화되지 않으니까)', () => {
+  expect(decodeSave(encodeSave({ ...run, cycle: 2, beat: 15, relics: 0b0101 }))?.beat).toBe(0b0101); // 성물을 가진 지역만 남는다
+  expect(decodeSave(encodeSave({ ...run, cycle: 1, beat: 6, relics: 0b1111 }))?.beat).toBe(6);
+});

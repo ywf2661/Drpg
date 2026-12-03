@@ -235,7 +235,7 @@ export function decodeSave(text: string | null): Run | null {
     news,
     took,
     runes,
-    beat: beat as number,
+    beat: (cycle as number) >= 2 ? (beat as number) & (relics as number) & 15 : (beat as number), // 옛 2회차 이상: 성물을 놓친 지역은 다시 굴려지게(이제 넷 다 깨도 beat가 초기화되지 않는다)
     marksBy: [...(marksBy as number[])],
     relics: relics as number,
     relicMiss: [...(relicMiss as number[])],
