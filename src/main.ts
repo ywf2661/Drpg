@@ -20,7 +20,7 @@ import { setHeroDark, setHeroPose } from './render/sprites';
 import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, tickBack, vanishPatrol } from './render/patrol';
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
-import { BLIGHT } from './sim/blight';
+import { BLIGHT, kingKeys } from './sim/blight';
 import { LIGHT, LIGHT_NAMES, learnLight, lightDue, potionMax } from './sim/light';
 import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
 import { startHoles, startStitch, stitchState, STITCH } from './sim/stitch';
@@ -58,7 +58,7 @@ const tree = document.querySelector<HTMLDialogElement>('#tree')!;
 const startOf = (cls: HeroClass): Carry => ({ light: 0, pity: 0, cls, potions: 2, gear: { weapon: 2, armor: 2, helm: 2, boots: 2 }, mods: { weapon: [], armor: [], helm: [], boots: [] }, level: 1, xp: 0, gold: 0, ore: 0, hearts: 0, ...newSkills(cls), points: 0, bag: [], runes: {}, autoEquip: true });
 type Carry = { route?: Route; light?: number; pity: number; cls: HeroClass; potions: number; gear: Gear; mods: Mods; level: number; xp: number; gold: number; ore: number; hearts: number; ranks: Ranks; points: number; keys: Keys; bag: BagItem[]; runes: World['runes']; autoEquip: boolean };
 // 다음 층(또는 상점·회차)으로 가져갈 것만 복사. World·저장(Run)도 이 필드를 다 갖고 있다
-const carryOf = (c: Carry): Carry => ({ route: c.route ?? null, light: c.light ?? 0, pity: c.pity, cls: c.cls, potions: c.potions, gear: { ...c.gear }, mods: copyMods(c.mods), level: c.level, xp: c.xp, gold: c.gold, ore: c.ore, hearts: c.hearts, ranks: { ...c.ranks }, points: c.points, keys: { ...c.keys }, bag: [...c.bag], runes: { ...c.runes }, autoEquip: c.autoEquip });
+const carryOf = (c: Carry): Carry => ({ route: c.route ?? null, light: c.light ?? 0, pity: c.pity, cls: c.cls, potions: c.potions, gear: { ...c.gear }, mods: copyMods(c.mods), level: c.level, xp: c.xp, gold: c.gold, ore: c.ore, hearts: c.hearts, ranks: { ...c.ranks }, points: c.points, keys: { ...kingKeys(c) }, bag: [...c.bag], runes: { ...c.runes }, autoEquip: c.autoEquip }); // keys: 검은 기사인 채로 옮기면 원래 칸으로
 const newStats = (): Stats => ({ time: 0, kills: 0, deaths: 0 });
 const slots = loadSlots(); // 저장 슬롯 셋(있으면 시작 화면에 이어하기)
 let name = ''; // 아이디(새 게임에서 입력)
@@ -305,7 +305,7 @@ function enterFloor(n: number, carry: Carry) {
   clearT = 0;
   stayed = false;
   entry = carryOf(carry);
-  if (world?.route === 'plague') plague = world.plague ?? 0;
+  if (world?.route === 'plague') plague = world.blight?.king ? 0 : (world.plague ?? 0);
   if (!finale) saveRun(progress()); // 층에 들어갈 때마다 자동 저장(3막 엔딩 도중은 빼고)
   world = makeFloor(n, entry);
   spawnDrop();
@@ -1519,7 +1519,7 @@ requestAnimationFrame(function frame(now) {
   renderer.domElement.classList.toggle('aiming', !!aiming || amoving);
   if (paused || hitstop > 0) acc = 0; // 타격 멈춤 동안은 sim이 서 있다(명령은 큐에 남는다)
   else for (acc += dt; acc >= DT; acc -= DT) step(world, commands.splice(0));
-  if (world.route === 'plague') plague = world.plague ?? 0; // 역병 게이지는 층에 들어올 때로 되돌리지 않는다(죽어도 이어진다)
+  if (world.route === 'plague') plague = world.blight?.king ? 0 : (world.plague ?? 0); // 변신 중이면 0(다 쓴다). 역병 게이지는 층에 들어올 때로 되돌리지 않는다(죽어도 이어진다)
   if (world.talk) {
     const t = world.talk;
     world.talk = null;

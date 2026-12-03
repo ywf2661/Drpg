@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { bind, createWorld, DT, heroMax, hurt, learn, learnBlock, respec, step, type World } from './world';
-import { BLIGHT, bloodDmg } from './blight';
+import { BLIGHT, bloodDmg, kingSweep } from './blight';
+import { dist, knock } from './core';
 import { PLAGUE_MAX } from './loop2';
 
 const run = (w: World, s: number) => {
@@ -108,4 +109,74 @@ test('검은 피: 게이지가 찰수록 피해 ↑ 체력 상한 ↓(가득이�
   hero.hp = 10;
   kill(w, 1);
   expect(hero.hp).toBeGreaterThan(10);
+});
+
+// 역병의 왕을 배우고 게이지를 채운 판(다섯째 칸에 끼움)
+function kingWorld(map: string[]) {
+  const w = plagueWorld(map);
+  Object.assign(w, { ranks: { ...w.ranks, blackClaw: 1, shadowStep: 1, blackBlood: 1, plagueKing: 1 }, keys: { cleave: 'cleave', dash: null, shout: null, throw: null, fifth: 'plagueKing' }, plague: PLAGUE_MAX, res: 999 });
+  return w;
+}
+
+test('역병의 왕: 게이지가 가득일 때만. 12초 동안 Q W E R이 검은 기사의 것으로, 게이지가 줄고, 끝나면 원래 칸·게이지 0', () => {
+  const w = kingWorld(['H......m']);
+  w.plague = PLAGUE_MAX - 1;
+  step(w, [{ type: 'fifth' }]);
+  expect(w.blight?.king ?? null).toBeNull();
+  w.plague = PLAGUE_MAX;
+  w.skillCd = 3; // 원래 Q 칸의 재사용 대기는 그동안 흘러간다
+  step(w, [{ type: 'fifth' }]);
+  step(w, []);
+  expect(w.blight!.king!.on).toBe(true);
+  expect([w.keys.cleave, w.keys.dash, w.keys.shout, w.keys.throw]).toEqual(['kingSlash', 'kingCharge', 'kingThread', 'kingEnd']);
+  expect(w.skillCd).toBe(0);
+  step(w, [{ type: 'fifth' }]); // 다섯째 칸은 잠긴다
+  run(w, BLIGHT.king.time / 2);
+  expect(w.plague).toBeLessThan(PLAGUE_MAX * 0.6);
+  run(w, BLIGHT.king.time / 2 + 0.1);
+  expect(w.blight!.king ?? null).toBeNull();
+  expect([w.keys.cleave, w.keys.fifth, w.plague, w.skillCd]).toEqual(['cleave', 'plagueKing', 0, 0]);
+});
+
+test('검은 기사: 받는 피해 −30%, 밀려나지 않는다, 준 피해만큼 빨아들인다, 평타가 앞쪽을 넓게 벤다', () => {
+  const plain = plagueWorld(['mmm', '.H.', '...']);
+  const w = kingWorld(['mmm', '.H.', '...']);
+  step(w, [{ type: 'fifth' }]);
+  step(w, []);
+  const [hero, ph] = [w.entities[0], plain.entities[0]];
+  hero.hp = ph.hp = 500;
+  const foe = w.entities[1];
+  hurt(w, hero, 100, foe);
+  hurt(plain, ph, 100, plain.entities[1]);
+  expect(500 - hero.hp).toBeLessThan(500 - ph.hp);
+  const [x, z] = [hero.x, hero.z];
+  knock(w, hero, 1, 0, 2);
+  expect([hero.x, hero.z]).toEqual([x, z]);
+  hero.hp = 100;
+  hero.facing = Math.PI; // 북쪽(위 줄)을 본다
+  kingSweep(w, hero);
+  const lost = w.entities.slice(1).map((e) => 1e6 - e.hp);
+  expect(lost.filter((d) => d > 0).length).toBe(3); // 앞 + 비스듬한 양옆까지 넓게
+  expect(hero.hp).toBeGreaterThan(100);
+});
+
+test('검은 기사의 Q W E R: 베기는 1초 뒤 한 번 더, 실은 끌어와 묶고, 군주는 변신을 끝내며 남은 시간만큼 세다', () => {
+  const w = kingWorld(['H.......', '........', '.....m..', '........']);
+  step(w, [{ type: 'fifth' }]);
+  step(w, []);
+  const hero = w.entities[0];
+  const foe = w.entities[1];
+  foe.stunT = 0;
+  step(w, [{ type: 'shout' }]); // E 검은 실
+  expect(dist(foe, hero)).toBeLessThan(BLIGHT.king.thread.front + 0.6);
+  expect(foe.stunT).toBeGreaterThan(1);
+  step(w, [{ type: 'skill', x: foe.x, z: foe.z }]); // Q 검붉은 베기
+  const afterSlash = foe.hp;
+  run(w, BLIGHT.king.slash.scar + 0.1);
+  expect(foe.hp).toBeLessThan(afterSlash); // 남은 줄이 터졌다
+  const before = foe.hp;
+  step(w, [{ type: 'throw' }]); // R 역병의 군주
+  expect(foe.hp).toBeLessThan(before);
+  expect(w.blight!.king ?? null).toBeNull();
+  expect(w.keys.cleave).toBe('cleave');
 });

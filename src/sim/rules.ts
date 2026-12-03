@@ -17,7 +17,8 @@ export type SkillId =
   | 'afterimage' | 'swap' | 'lingering' | 'retrace'
   | 'swoop' | 'ride' | 'assist' | 'flock'
   | 'finale' | 'graveKing' | 'march' | 'banner' // 전설 무기가 주는 스킬(GEAR_SKILLS, 트리 밖)
-  | 'blackClaw' | 'shadowStep' | 'blackBlood' | 'plagueKing'; // 역병 탭(2회차 역병 루트, 직업 없이 누구나 — PLAGUE_TAB, sim/blight.ts)
+  | 'blackClaw' | 'shadowStep' | 'blackBlood' | 'plagueKing' // 역병 탭(2회차 역병 루트, 직업 없이 누구나 — PLAGUE_TAB, sim/blight.ts)
+  | 'kingSlash' | 'kingCharge' | 'kingThread' | 'kingEnd'; // 검은 기사로 변신한 동안의 Q W E R(KING_SKILLS, 배우지 않는다)
 export type Tab = { name: string; skills: [SkillId, SkillId, SkillId, SkillId] };
 export const TREES: Record<HeroClass, Tab[]> = {
   knight: [
@@ -59,10 +60,13 @@ export const GEAR_SKILL_LIST = Object.keys(GEAR_SKILLS) as SkillId[];
 // 역병 탭: 2회차 성소 5층에서 기도하는 자의 손을 뿌리치면 생긴다. 직업과 상관없이 같은 스킬(SKILLS의 cls = 'plague'). 스킬 창에서는 직업 탭 뒤
 export const PLAGUE_TAB: Tab = { name: '역병', skills: ['blackClaw', 'shadowStep', 'blackBlood', 'plagueKing'] };
 export type SkillCls = HeroClass | 'plague';
+// 「역병의 왕」으로 변신한 동안 Q W E R이 이것들로 바뀐다(sim/blight.ts startKing). 변신 중에만 1단계, 비용 없음
+export const KING_SKILLS: SkillId[] = ['kingSlash', 'kingCharge', 'kingThread', 'kingEnd'];
 export const SKILLS = Object.fromEntries([
   ...(Object.keys(TREES) as HeroClass[]).flatMap((cls) => TREES[cls].flatMap((t, tab) => t.skills.map((id, tier) => [id, { cls, tab, tier }]))),
   ...GEAR_SKILL_LIST.map((id) => [id, { cls: GEAR_SKILLS[id]!.cls, tab: GEAR_SKILLS[id]!.tab, tier: 3 }]), // 비용은 궁극기(3단계)만큼
   ...PLAGUE_TAB.skills.map((id, tier) => [id, { cls: 'plague', tab: -1, tier }]), // tab −1: 탭 옵션(+N 그 탭)은 붙지 않는다
+  ...KING_SKILLS.map((id) => [id, { cls: 'plague', tab: -1, tier: 0 }]),
 ]) as Record<SkillId, { cls: SkillCls; tab: number; tier: number }>;
 export const tabOf = (cls: SkillCls, tab: number) => (cls === 'plague' ? PLAGUE_TAB : TREES[cls][tab]);
 // 이 판의 주인공이 쓸 수 있는 스킬: 제 직업의 스킬, 역병 루트면 역병 탭도
@@ -939,7 +943,7 @@ export const TIER_COST: Record<ResourceKind, { tier1: number; tier2: number; ult
   energy: { tier1: 16, tier2: 24, ultimate: 36 }, // 봇 30판: 시작값(20·30·45 / 25·40·70)이면 마법사 클리어 21 → 2, ×0.8로 11
   mana: { tier1: 20, tier2: 32, ultimate: 56 },
 };
-export const COST_OVERRIDE: Partial<Record<SkillId, number>> = { mark: 12 };
+export const COST_OVERRIDE: Partial<Record<SkillId, number>> = { mark: 12, plagueKing: 0, kingSlash: 0, kingCharge: 0, kingThread: 0, kingEnd: 0 }; // 역병의 왕: 게이지로 쓴다
 // 근접 평타의 준비 시간(초): 휘두르기 시작 후 이만큼 지나야 맞는다. 남은 휘두르기 시간이 빈틈. 없는 종류는 간격 × HIT_AT
 export const TELL: Partial<Record<Kind, number>> = { minion: 0.5, warrior: 0.8, king: 0.9, boss: 0.9 };
 

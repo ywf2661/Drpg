@@ -30,12 +30,12 @@ import { warden } from './warden';
 import { stitchBlocksPotion } from './stitch';
 import { PALADIN } from './sanctum';
 import { paladin } from './paladin';
-import { BLINK, BREATH, FORM, FORM_SKILLS, FINALE, GEAR_SKILLS, FIERCE, XP_CAP, GRAVE, ICICLE, type Point, type Skin, CAMP, REST, LEGEND_DROP, AGGRO, AMOVE, CAST, CHEST, COMBO, DT, ELITE_KIND_LIST, GOLD_CHEST, HIT_AT, isPassive, KEY_CD, KEYS, ALL_KEYS, ownSkill, tabOf, MAGE, POTION, RADIUS, RANK_MAX, REPATH, RESPEC, SEAL, SKILLS, TELL, TEMPER, TIER_LEVEL, startSkill, type Chest, type Ferry, type Keg, type Gate, type HeroClass, type SkillId, type SkillName, type Command, type Entity, type Exit, type Item, type Kind, type Prop, type World, LEGEND2 } from './rules';
+import { BLINK, BREATH, FORM, FORM_SKILLS, FINALE, GEAR_SKILLS, FIERCE, XP_CAP, GRAVE, ICICLE, type Point, type Skin, CAMP, REST, LEGEND_DROP, AGGRO, AMOVE, CAST, CHEST, COMBO, DT, ELITE_KIND_LIST, GOLD_CHEST, HIT_AT, isPassive, KEY_CD, KEYS, ALL_KEYS, KING_SKILLS, ownSkill, tabOf, MAGE, POTION, RADIUS, RANK_MAX, REPATH, RESPEC, SEAL, SKILLS, TELL, TEMPER, TIER_LEVEL, startSkill, type Chest, type Ferry, type Keg, type Gate, type HeroClass, type SkillId, type SkillName, type Command, type Entity, type Exit, type Item, type Kind, type Prop, type World, LEGEND2 } from './rules';
 
 import { rackSwing, tickRack, wearsRack } from './rack';
 import { tickLegends3 } from './legends3';
 import { holyWave, lightCast, lightCount, potionMax, tickLight } from './light';
-import { blackClaw, shadowStep, tickBlight } from './blight';
+import { blackClaw, kingCharge, kingEnd, kingOn, kingSlash, kingSweep, kingThread, plagueKing, shadowStep, tickBlight } from './blight';
 export * from './rules';
 export { hookStuck } from './abilities';
 export { afterimageStat, lingerStat, retraceStat, swapStat } from './afterimage';
@@ -408,7 +408,7 @@ export function learnBlock(w: World, id: SkillId): string | null {
   const { cls, tab, tier } = SKILLS[id];
   if (!ownSkill(w, id)) return cls === 'plague' ? '역병 루트에서만' : '다른 직업의 스킬';
   if (GEAR_SKILLS[id]) return '전설 장비가 주는 스킬';
-  if (id === 'plagueKing') return '아직 깨어나지 않은 힘'; // 검은 기사(다음 조각)
+  if (KING_SKILLS.includes(id)) return '검은 기사의 스킬'; // 변신한 동안만, 단계 없음
   if (baseRank(w, id) >= RANK_MAX) return '최고 단계';
   if (w.level < TIER_LEVEL[tier]) return `레벨 ${TIER_LEVEL[tier]}부터 배울 수 있음`;
   const below = tier ? tabOf(cls, tab).skills[tier - 1] : null;
@@ -532,7 +532,7 @@ const CASTS: Partial<Record<SkillId, Cast>> = {
   fireball, firefield, comet, frost, ward, blizzard, lightning, chain: chainLightning, tempest, afterimage, swap, retrace, swoop, ride, flock,
   pierce, spread: spreadShot, focus, grapple, flip, breath, rain, fireRain, arrowStorm,
   bones, giant, lord, curse, plague, corpseBlast, spear, boneArmor, prison,
-  blackClaw, shadowStep,
+  blackClaw, shadowStep, plagueKing, kingSlash, kingCharge, kingThread, kingEnd,
 };
 const recast: Recast = (w, id, p, x, z) => CASTS[id]?.(w, p, x, z) ?? 0; // 잔상이 주문을 다시 쓰는 길
 const CMD_KEY: Partial<Record<Command['type'], SkillName>> = { skill: 'cleave', dash: 'dash', shout: 'shout', throw: 'throw', fifth: 'fifth' };
@@ -548,7 +548,7 @@ function cast(w: World, hero: Entity, c: Command) {
     return;
   }
   const key = CMD_KEY[c.type];
-  if (key === 'fifth' && w.route !== 'plague') return; // 다섯째 칸은 역병 루트에만
+  if (key === 'fifth' && (w.route !== 'plague' || kingOn(w))) return; // 다섯째 칸은 역병 루트에만, 검은 기사인 동안은 잠긴다
   const id = key && w.keys[key];
   if (key && id === 'breath' && w.slowT > 0) return releaseBreath(w, key);
   if (w.ride && (id === 'grapple' || id === 'flip')) return; // 배 위에서는 날아가거나 구르지 않는다 // 숨 멈춤 중 다시 누르면 바로 풀린다
@@ -798,7 +798,8 @@ function swing(w: World, e: Entity, t: Entity | null) {
   const hitNow = before < hitAt && e.attackT >= hitAt;
   if (e.skill && hitNow) (w.slash === 'mark' ? markSlash : cleave)(w, e);
   else if (t && hitNow && canHit(w, e, t)) {
-    if (e.kind === 'hero' && (w.cls === 'wizard' || w.cls === 'necromancer')) {
+    if (e.kind === 'hero' && kingOn(w)) kingSweep(w, e); // 검은 기사: 긴 검으로 앞쪽을 넓게
+    else if (e.kind === 'hero' && (w.cls === 'wizard' || w.cls === 'necromancer')) {
       bolt(w, e, t); // 강령술사의 뼈 화살도 마력탄
       if (w.ghosts.length) copyBolt(w, e, t); // 잔상도 쏜다
     }

@@ -41,7 +41,7 @@ import { hawkFx, hawkGroup, resetHawk, rideLift } from './hawk';
 import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
 import { lightFx, lightGroup } from './lightfx';
-import { blightFx, blightGroup } from './blightfx';
+import { blightFx, blightGroup, kingLook } from './blightfx';
 import { legends3Fx, legends3Group, resetLegends3Fx } from './legends3fx';
 import { bridgeLive, guardLive, raidBits, raidFx, raidGroup, raidLive, raidView } from './raidfx';
 import { kingLive, kingZoom } from './kingmodel';
@@ -373,6 +373,7 @@ export function draw(world: World, dt: number) {
     else if (e === hero && hasUnique(world, 'flowWings')) (flashFx(s, e, dt), tickWings(time, frozen ? 0 : dt, e, s, true)); // 흐르는 깃의 갑옷: 구르기 대신 활강(날개·수퍼맨 자세)
     else if (e === hero) (rollFx(s, e, frozen ? 0 : dt), flashFx(s, e, dt), tickWings(time, dt, e, s, false)); // 발도: 일섬·스쳐 베기 질주(iaido.ts, 멈춤은 안에서 따진다)
     if (e === hero && e.phase === 'ride') s.mesh.position.y = rideLift(e.phaseT); // 매 타기: 매가 들어 올린다
+    if (e === hero) kingLook(world, s); // 역병의 왕: 검은 기사 그림·1.3배
     if (e === hero) ghostTick(s, hasUnique(world, 'riftArmor'), frozen ? 0 : dt, world.slowT > 0); // 잔상 흐리기 + 틈에서 나온 자의 걷기 잔상(roll.ts)
     if (e.skin === 'mummy') s.mesh.scale.y = e.downT ? 0.35 : 1; // 그늘에서 쓰러진 붕대 망령: 엎어져 있다가 일어난다
     s.mat.color.copy(TORCH_TINT).multiply(s.tint).multiplyScalar(e === hero ? (view.day ? 1.05 : 1.15 * flicker) : light(e.x, e.z));
