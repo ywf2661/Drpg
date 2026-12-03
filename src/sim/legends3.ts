@@ -1,5 +1,6 @@
 // 3막 전설(진열대 빼고)의 sim. 설계: docs/superpowers/specs/2026-12-01-act3-legends-design.md 2절. 수치는 LEGEND3
 // tickLegends3는 world.step이 틱마다 부르고, core.hurt가 heroHurt3·robeSave를 부른다
+import { potionMax } from './light';
 import { BONE_KINDS, BONES, DT, LEGEND3, POTION, type Entity, type World } from './rules';
 import { hasUnique, heroMax, hurt, knock, makeEntity, roll } from './core';
 
@@ -83,7 +84,7 @@ function tickLantern(w: World, hero: Entity) {
   }
   p.carry = null;
   const wanted = w.items
-    .filter((it) => (it.kind === 'gold' || it.kind === 'rune' || (it.kind === 'potion' && w.potions < POTION.max)) && Math.hypot(it.x - hero.x, it.z - hero.z) <= L.reach && Math.hypot(it.x - hero.x, it.z - hero.z) > POTION.pickup)
+    .filter((it) => (it.kind === 'gold' || it.kind === 'rune' || (it.kind === 'potion' && w.potions < potionMax(w, POTION.max))) && Math.hypot(it.x - hero.x, it.z - hero.z) <= L.reach && Math.hypot(it.x - hero.x, it.z - hero.z) > POTION.pickup)
     .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
   if (!wanted) return void walkTo(home[0], home[1]);
   if (walkTo(wanted.x, wanted.z) <= 0.3) p.carry = wanted.id;

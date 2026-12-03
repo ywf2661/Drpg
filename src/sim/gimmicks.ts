@@ -55,7 +55,7 @@ export const canSummonKnight = (w: World) => !isHub(w.land) && (!!w.stairs || w.
 
 // 특별한 상자를 눌렀다. true = 처리했다(평소처럼 열지 않는다)
 export function touchChest(w: World, ch: Chest): boolean {
-  if (ch.kind === 'elder' || ch.kind === 'merchant' || ch.kind === 'villager' || ch.kind === 'asker' || ch.kind === 'clue' || ch.kind === 'stash' || ch.kind === 'smith' || ch.kind === 'pyre' || ch.kind === 'citizen' || ch.kind === 'king' || ch.kind === 'guard' || ch.kind === 'blacksmith' || ch.kind === 'bellringer' || ch.kind === 'herbalist' || ch.kind === 'litter') {
+  if (ch.kind === 'elder' || ch.kind === 'merchant' || ch.kind === 'villager' || ch.kind === 'asker' || ch.kind === 'clue' || ch.kind === 'stash' || ch.kind === 'smith' || ch.kind === 'pyre' || ch.kind === 'citizen' || ch.kind === 'king' || ch.kind === 'guard' || ch.kind === 'blacksmith' || ch.kind === 'bellringer' || ch.kind === 'herbalist' || ch.kind === 'litter' || ch.kind === 'prayer') {
     if (ch.kind === 'citizen') holdHand(w, ch); // 퍼레이드: 손을 잡아 준다(parade.ts)
     // NPC는 몇 번이든 다시 말을 건다. 흔적은 읽으면 끝(의뢰 하나)
     if (ch.kind === 'clue') {

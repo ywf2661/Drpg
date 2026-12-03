@@ -13,6 +13,7 @@ import { mummyFalls } from './temple';
 import { KEEPER, keeperShielded } from './keeper';
 import { wardenGuard, wardenSlow } from './warden';
 import { FOREMAN } from './foreman';
+import { haloBlock, popBrand } from './light';
 
 // 레벨·경험치를 정하고 주인공 체력을 그 레벨의 최대치로(main이 층을 만들 때)
 export function setLevel(w: World, level: number, xp: number) {
@@ -143,6 +144,7 @@ export function skillHit(w: World, e: Entity, raw: number) {
   const alive = e.state !== 'dead';
   hurt(w, e, kind ? Math.round(raw * r * COMBO[kind]) : r === 1 ? raw : Math.round(raw * r), w.entities[0]);
   if (alive && e.state === 'dead' && hasUnique(w, 'fireworks')) w.fireworks.push({ id: w.nextItem++, x: e.x, z: e.z, t: LEGEND3.fireworks.rise, dmg: Math.round(raw * LEGEND3.fireworks.mult) }); // 잔치의 불꽃 지팡이
+  if (w.lit?.brands[e.id]) popBrand(w, e); // 빛의 낙인: 다른 스킬에 맞으면 터진다
   if (w.elem >= 0 && hasUnique(w, 'elemStaff')) elemHit(w, e, raw);
   if (w.cls === 'wizard' && hasUnique(w, 'wellScepter')) wellHit(w, e, raw);
   if (setCount(w, 'rift') >= 2) iceTrail(w, e);
@@ -572,6 +574,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
     w.combos.push({ id: w.nextItem++, x: t.x, z: t.z, kind: 'dodge', age: 0 }); // 구르는 중: 무적
     return 0;
   }
+  if (t.kind === 'hero' && t.state !== 'dead' && haloBlock(w, raw, from)) return 0; // 빛 탭 후광: 공격 하나를 막아 되돌린다
   if (t.skin === 'raider_chief' && !t.openT && t.state !== 'dead') {
     if (!w.combos.some((c) => c.kind === 'ward' && c.age < 0.4)) w.combos.push({ id: w.nextItem++, x: t.x, z: t.z, kind: 'ward', age: 0 }); // 약탈자 우두머리: 기절한 동안만 맞는다(화약통 들이받기)
     return 0;

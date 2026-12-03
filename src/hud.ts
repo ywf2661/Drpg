@@ -1,6 +1,7 @@
 // 화면 위 HTML: 체력·경험치·레벨, 물약·스킬·장비 칸, 대상·보스 체력바, 층 제목, 알림, 배너. 게임 상태를 읽어 그리기만 한다.
 import { stitchState } from './sim/stitch';
 import { act2Land, SKINS } from './sim/rules';
+import { LIGHT, LIGHT_NAMES, LIGHT_TEXT, lightBlock, potionMax } from './sim/light';
 import gearIcons from './assets/sprites/gear_icons.png';
 import wizardGearIcons from './assets/sprites/wizard_gear_icons.png';
 import wizardSkillIcons from './assets/sprites/wizard_skill_icons.png';
@@ -513,7 +514,7 @@ function showKeys(w: World) {
 
 // 스킬 트리 창: 계열 탭 셋 중 고른 탭의 [1단계, 2단계, 패시브, 궁극기]. 배우기 [+], 칸 끼우기 Q W E R, 모두 되돌리기(금화)
 let treeTab = 0; // 고른 탭(창을 닫았다 열어도 그대로)
-export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: SkillName, id: SkillId): void; respec(): void }) {
+export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: SkillName, id: SkillId): void; respec(): void; learnLight(i: number): void }) {
   learned = w.ranks;
   const dlg = document.querySelector<HTMLDialogElement>('#tree')!;
   const el = (tag: string, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
@@ -529,7 +530,39 @@ export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: Skil
     });
     bar.append(b);
   });
-  $('#tree-tabs').replaceChildren(
+  // 빛 루트: 칸 강화 탭(sim/light.ts) — 직업 탭 뒤에 하나 더
+  const lightTab = w.route === 'light' ? TREES[w.cls].length : -1;
+  if (treeTab >= TREES[w.cls].length && treeTab !== lightTab) treeTab = 0;
+  if (lightTab >= 0) {
+    const n = [0, 1, 2, 3].filter((i) => ((w.light ?? 0) >> i) & 1).length;
+    const b = el('button', `light${treeTab === lightTab ? ' on' : ''}`, `빛${n ? ` · ${n}` : ''}${[0, 1, 2, 3].some((i) => !lightBlock(w, i)) ? ' ●' : ''}`);
+    b.addEventListener('click', () => ((treeTab = lightTab), showTree(w, h)));
+    bar.append(b);
+  }
+  if (treeTab === lightTab) {
+    const col = el('section', 'light-tab');
+    col.append(el('p', 'light-note', '그 칸에 무엇을 끼우든, 그 칸의 스킬을 쓰면 빛이 함께 나간다. 빈 칸에는 없다.'));
+    for (let i = 0; i < 4; i++) {
+      const on = !!(((w.light ?? 0) >> i) & 1);
+      const block = lightBlock(w, i);
+      const card = el('div', `sk light${on ? '' : ' unlearned'}`);
+      const icon = el('div', 'ic light-ic', KEY_LABEL[KEYS[i]]);
+      const body = el('div', 'body');
+      const head = el('div', 'head');
+      head.append(el('b', '', LIGHT_NAMES[i]), el('span', 'lv', on ? '배움' : `레벨 ${LIGHT.levels[i]}`), el('i', '', `${KEY_LABEL[KEYS[i]]} 칸`));
+      if (!block) {
+        const up = el('button', 'up', '+');
+        up.title = '배우기 (스킬 포인트 1)';
+        up.addEventListener('click', () => h.learnLight(i));
+        head.append(up);
+      }
+      body.append(head, el('small', '', LIGHT_TEXT[i]));
+      if (block && block !== '스킬 포인트 없음' && block !== '배움') body.append(el('small', 'why', `🔒 ${block}`));
+      card.append(icon, body);
+      col.append(card);
+    }
+    $('#tree-tabs').replaceChildren(bar, col);
+  } else $('#tree-tabs').replaceChildren(
     bar,
     ...[TREES[w.cls][treeTab]].map((tab) => {
       const col = el('section');
@@ -1211,13 +1244,14 @@ export function showShop(c: Wallet & { cls: HeroClass }, onBuy: (item: ShopItem)
   $('#shop-stay').textContent = camp ? '닫기' : '◀ 여기 남기';
   $('#shop-leave').textContent = `${dest}으로 ▶`; // 층·구역 모두 받침으로 끝난다
   shopGold.textContent = String(c.gold);
-  const flasks = mk('div', 'flasks');
-  for (let k = 0; k < POTION.max; k++) flasks.append(Object.assign(document.createElement('img'), { src: potionIcon, alt: '', className: k < c.potions ? 'on' : '' }));
+  const flasks = mk('div', c.route === 'light' ? 'flasks holy-flask' : 'flasks');
+  const max = potionMax(c, POTION.max);
+  for (let k = 0; k < max; k++) flasks.append(Object.assign(document.createElement('img'), { src: potionIcon, alt: '', className: k < c.potions ? 'on' : '' }));
   shopItems.replaceChildren(
     Object.assign(document.createElement('img'), { src: potionIcon, alt: '', className: 'pot' }),
-    mk('b', '', '체력 물약'),
+    mk('b', '', c.route === 'light' ? '성수' : '체력 물약'),
     flasks,
-    mk('small', '', `지금 ${c.potions} / ${POTION.max}`),
+    mk('small', '', `지금 ${c.potions} / ${max}`),
     ...offers(c).map((o) => {
       const b = document.createElement('button');
       b.append('사기 · ', mk('i', 'coin'), ` ${o.price}`);
@@ -1451,6 +1485,7 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
   showKeys(world);
   showAllies(world);
   potionCount.textContent = String(world.potions);
+  if (potionBtn.classList.toggle('holy', world.route === 'light')) potionBtn.title = `성수 (1) — 체력을 채우고 둘레 적을 빛으로 밀어낸다`;
   $('#potion i').style.height = `${world.healing ? (1 - world.healing.t / POTION.time) * 100 : 0}%`; // 차는 동안은 다시 못 마신다
   goldLabel.textContent = String(world.gold);
   oreLabel.hidden = !act2Land(world.land) && world.land !== 'tent' && !world.ore;

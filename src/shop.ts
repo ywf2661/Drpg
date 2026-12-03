@@ -1,12 +1,14 @@
 // 층 사이 상점: 물약 구매, 장비 팔기. 장비 단계는 드롭으로만 오른다(강화는 2026-11-16에 뺐다). 상태를 바꾸지 않는 순수 함수.
+import { potionMax } from './sim/light';
+import type { Route } from './sim/loop2';
 import { LEGEND_DROP, plainAffixes, pocket, POTION, uniqueOf, type BagItem, type Gear, type GearItem, type World } from './sim/world';
 
-export type Wallet = { potions: number; gear: Gear; gold: number; bag: BagItem[]; runes?: World['runes'] };
+export type Wallet = { route?: Route; potions: number; gear: Gear; gold: number; bag: BagItem[]; runes?: World['runes'] };
 export type ShopItem = 'potion';
 const PRICE = 25;
 
 export function offers(c: Wallet): { item: ShopItem; price: number; ok: boolean }[] {
-  return [{ item: 'potion', price: PRICE, ok: c.potions < POTION.max && c.gold >= PRICE }];
+  return [{ item: 'potion', price: PRICE, ok: c.potions < potionMax(c, POTION.max) && c.gold >= PRICE }];
 }
 
 // 죽은 뒤 남는 금화: 절반(내림)

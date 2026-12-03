@@ -276,7 +276,7 @@ export type Gate = { id: number; x: number; z: number; axis: 'x' | 'z'; open: bo
 export const SEAL = { radius: 10, min: 3 };
 
 // 보물 상자(칸 좌표). 한 번 열면 끝
-export type Chest = { id: number; x: number; z: number; open: boolean; guards?: number[]; kind?: 'tub' | 'shrine' | 'trial' | 'ice' | 'elder' | 'merchant' | 'villager' | 'asker' | 'clue' | 'beacon' | 'keeper' | 'seal' | 'altar' | 'stash' | 'wheel' | 'well' | 'sick' | 'priest' | 'keg' | 'crystal' | 'smith' | 'handle' | 'pyre' | 'citizen' | 'king' | 'guard' | 'blacksmith' | 'bellringer' | 'herbalist' | 'litter'; wave?: number }; // litter = 왕도 다리 건너편에서 기다리는 가마(누르면 오른다) // blacksmith·bellringer·herbalist = 왕도 잔치의 대장장이·종지기·약초방 주인(wave = 이야기를 나눴다) // citizen·king·guard = 왕도 퍼레이드의 시민(wave = 손잡은 순서, open = 흩어졌다)·국왕·근위대장(parade.ts), pyre = 왕도 봉화(누르면 다음 웨이브 — main이 act3로 정한다) // handle = 사암 신전 자칼 손잡이(고리를 돌린다 — temple.ts) // smith = 원정대 천막 대장장이(담금질 창) // keg = 약탈자 진지 화약통(누르면 불이 붙는다 — powder.ts) // wheel·well = 호숫가 퍼즐의 바퀴·우물(sluice가 그린다), sick = 앓는 주민(정화하면 낫고 open, wave = 물약을 줬다), priest = 사제 // stash = 야영지 창고(열리지 않고 누르면 창고 창) // altar = 무너진 성소 5층의 성소(열림 = 꺼짐) // beacon·keeper·seal(+ clue) = 지역 의뢰 대상 // elder·merchant·villager(주민)·asker(의뢰인 주민) = 야영지 NPC(열리지 않고 말을 건다), clue = 이야기 단서. guards: 야영지 상자를 지키는 몬스터 id(모두 쓰러져야 열린다)
+export type Chest = { id: number; x: number; z: number; open: boolean; guards?: number[]; kind?: 'tub' | 'shrine' | 'trial' | 'ice' | 'elder' | 'merchant' | 'villager' | 'asker' | 'clue' | 'beacon' | 'keeper' | 'seal' | 'altar' | 'stash' | 'wheel' | 'well' | 'sick' | 'priest' | 'keg' | 'crystal' | 'smith' | 'handle' | 'pyre' | 'citizen' | 'king' | 'guard' | 'blacksmith' | 'bellringer' | 'herbalist' | 'litter' | 'prayer'; wave?: number }; // prayer = 빛 루트 천막의 기도하는 자(sim/loop2.ts) // litter = 왕도 다리 건너편에서 기다리는 가마(누르면 오른다) // blacksmith·bellringer·herbalist = 왕도 잔치의 대장장이·종지기·약초방 주인(wave = 이야기를 나눴다) // citizen·king·guard = 왕도 퍼레이드의 시민(wave = 손잡은 순서, open = 흩어졌다)·국왕·근위대장(parade.ts), pyre = 왕도 봉화(누르면 다음 웨이브 — main이 act3로 정한다) // handle = 사암 신전 자칼 손잡이(고리를 돌린다 — temple.ts) // smith = 원정대 천막 대장장이(담금질 창) // keg = 약탈자 진지 화약통(누르면 불이 붙는다 — powder.ts) // wheel·well = 호숫가 퍼즐의 바퀴·우물(sluice가 그린다), sick = 앓는 주민(정화하면 낫고 open, wave = 물약을 줬다), priest = 사제 // stash = 야영지 창고(열리지 않고 누르면 창고 창) // altar = 무너진 성소 5층의 성소(열림 = 꺼짐) // beacon·keeper·seal(+ clue) = 지역 의뢰 대상 // elder·merchant·villager(주민)·asker(의뢰인 주민) = 야영지 NPC(열리지 않고 말을 건다), clue = 이야기 단서. guards: 야영지 상자를 지키는 몬스터 id(모두 쓰러져야 열린다)
 // kind: shrine = 성소(누르면 버프, 'Y'), trial = 시련의 제단(누르면 몬스터가 waves번 몰려오고 다 막으면 열린다, 'Q' — guards가 지금 물결), ice = 얼어붙은 보물('I', 늘 장비)
 
 // 성소: 누르면 time초 동안 버프 하나(무작위). fury 공격 배율 +, guard 받는 피해 −, haste 이동·공격 속도 +, wisdom 경험치 +
@@ -365,6 +365,10 @@ export type World = {
   wreck?: import('./act3end').Wreck; // 무너진 천막 장면(3막 엔딩)
   stroll?: number; // 연출 걷기: 주인공 이동 속도 배율(국왕 뒤 천막으로 천천히)
   calm?: string; // 싸움 없이 끝난 구역(이미 쓰러진 기도하는 자): 클리어 배너 대신 이 한 줄
+  route?: import('./loop2').Route; // 2회차 루트(main이 넣는다. 성수·빛 탭·역병 칸)
+  light?: number; // 빛 탭에서 찍은 칸(비트 0~3 = Q W E R)
+  lightOpen?: number; // 천막의 기도하는 자가 열어 준 빛 칸 수(0~4)
+  lit?: import('./light').Lit; // 빛 칸 효과(재발동 간격·사슬·기둥·후광·낙인)
   hold?: boolean; // 연출(레터박스) 중: 주인공 말고는 아무도 생각하지도 움직이지도 않는다
   cls: HeroClass;
   grid: Grid;
@@ -374,7 +378,7 @@ export type World = {
   toStairs: boolean;
   exits: Exit[]; // 바깥 지역 가장자리의 출구 칸(들어서면 다음 구역)
   locked: Exit[]; // 아직 안 열린 지역으로 가는 출구 칸(막혀 있다, 이름표만)
-  talk: 'elder' | 'merchant' | 'villager' | 'asker' | 'clue' | 'stash' | 'well' | 'sick' | 'priest' | 'smith' | 'pyre' | 'citizen' | 'king' | 'guard' | 'blacksmith' | 'bellringer' | 'herbalist' | 'litter' | null; // 방금 말을 건 NPC·읽은 단서. main이 창을 열고 지운다
+  talk: 'elder' | 'merchant' | 'villager' | 'asker' | 'clue' | 'stash' | 'well' | 'sick' | 'priest' | 'smith' | 'pyre' | 'citizen' | 'king' | 'guard' | 'blacksmith' | 'bellringer' | 'herbalist' | 'litter' | 'prayer' | null; // 방금 말을 건 NPC·읽은 단서. main이 창을 열고 지운다
   roads: Cell[]; // 바깥 지역의 길 칸(그림만 다르다)
   fords: Cell[]; // 여울(호숫가 'v': 걸을 수 있지만 느리다, 그림은 얕은 물)
   planks: Cell[]; // 나루·다리 판자(호숫가 '_', 그림만 다르다)

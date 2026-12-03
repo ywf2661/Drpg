@@ -34,6 +34,7 @@ import { BLINK, BREATH, FORM, FORM_SKILLS, FINALE, GEAR_SKILLS, FIERCE, XP_CAP, 
 
 import { rackSwing, tickRack, wearsRack } from './rack';
 import { tickLegends3 } from './legends3';
+import { holyWave, lightCast, lightCount, potionMax, tickLight } from './light';
 export * from './rules';
 export { hookStuck } from './abilities';
 export { afterimageStat, lingerStat, retraceStat, swapStat } from './afterimage';
@@ -70,7 +71,7 @@ export const newSkills = (cls: HeroClass): Pick<World, 'ranks' | 'keys'> => ({ r
 // 사암 신전: '(' 도는 고리 돌, ')' 자칼 손잡이(누른다), '/' 봉인(빛이 닿으면 열리는 출구), '`' 해 틈, '"' 천막 → 신전 출구
 const SPAWN: Record<string, Kind | undefined> = { H: 'hero', m: 'minion', w: 'warrior', W: 'warrior', a: 'archer', g: 'mage', N: 'minion', A: 'archer', G: 'mage', K: 'king', M: 'boss', Z: 'minion', j: 'minion', U: 'warrior', T: 'minion', X: 'minion' };
 const SPAWN_SKIN: Record<string, Skin | undefined> = { U: 'antlion_small', T: 'treasure', X: 'grave' }; // 지역 스킨 대신
-const CHEST_KIND: Record<string, Chest['kind']> = { Y: 'shrine', Q: 'trial', I: 'ice', E: 'elder', V: 'merchant', P: 'villager', q: 'asker', L: 'clue', J: 'beacon', k: 'keeper', O: 'seal', $: 'altar', h: 'stash', '5': 'wheel', '6': 'wheel', '8': 'wheel', '9': 'well', p: 'sick', t: 'priest', b: 'keg', d: 'crystal', '}': 'smith', ')': 'handle', Φ: 'pyre', Θ: 'tub' };
+const CHEST_KIND: Record<string, Chest['kind']> = { Y: 'shrine', Q: 'trial', I: 'ice', E: 'elder', V: 'merchant', P: 'villager', q: 'asker', L: 'clue', J: 'beacon', k: 'keeper', O: 'seal', $: 'altar', h: 'stash', '5': 'wheel', '6': 'wheel', '8': 'wheel', '9': 'well', p: 'sick', t: 'priest', b: 'keg', d: 'crystal', '}': 'smith', ')': 'handle', Φ: 'pyre', Θ: 'tub', '†': 'prayer' };
 const EXIT_TO: Record<string, Exit['to'] | undefined> = { F: 'field', S: 'snow', R: 'ruins', '*': 'sanctum', x: 'tent', y: 'camp', l: 'lake', '&': 'raid', z: 'mine', '"': 'temple', Ω: 'warp', Ψ: 'capital' };
 const LOCKED_TO: Record<string, Exit['to'] | undefined> = { s: 'snow', r: 'ruins', '%': 'sanctum', '!': 'lake' };
 
@@ -259,6 +260,7 @@ export function step(w: World, cmds: Command[]): void {
     if (w.curses.length) tickCurses(w, hero);
     tickCuts(w, hero);
     tickEdge(w);
+    if (w.lit) tickLight(w, hero);
   }
   if (w.queued && hero.phase === 'none') {
     cmds = [w.queued, ...cmds]; // 구르기·돌진 중에 누른 이동·공격을 이제 따른다
@@ -372,7 +374,7 @@ function pickup(w: World, hero: Entity) {
       return false;
     }
     if (it.kind === 'potion') {
-      if (w.potions >= POTION.max) return true;
+      if (w.potions >= potionMax(w, POTION.max)) return true;
       w.potions++;
       return false;
     }
@@ -434,8 +436,9 @@ export function bind(w: World, key: SkillName, id: SkillId) {
 
 // 금화 RESPEC으로 스킬 포인트를 모두 되돌린다(새 판처럼 첫 스킬만 1단계로 Q에). 연계·거인의 칼·눈보라·칼 강화는 멈춘다
 export function respec(w: World) {
-  const spent = Object.values(w.ranks).reduce((s, r) => s + (r ?? 0), 0) - 1;
+  const spent = Object.values(w.ranks).reduce((s, r) => s + (r ?? 0), 0) - 1 + lightCount(w); // 빛 칸도 되돌린다
   if (w.gold < RESPEC || spent <= 0) return;
+  w.light = 0;
   w.gold -= RESPEC;
   Object.assign(w, newSkills(w.cls), { points: w.points + spent, form: { last: null, t: 0, n: 0 }, sky: null, bigT: 0, auraT: 0, ghosts: [], memos: [], hawk: null, flock: [] });
   clearEdge(w);
@@ -447,6 +450,7 @@ function drink(w: World, hero: Entity) {
   if (stitchBlocksPotion(w)) return; // 2막 엔딩: 틈을 꿰매는 동안은 못 마신다
   w.healing = { total: Math.round(hero.maxHp * POTION.heal), given: 0, t: 0 };
   w.potions--;
+  if (w.route === 'light') holyWave(w, hero); // 성수: 둘레에 빛 파동
 }
 
 // 주인공이 서 있는 바깥 출구 칸(없으면 null)
@@ -555,6 +559,7 @@ function cast(w: World, hero: Entity, c: Command) {
     w.riftPrev = id;
     if (FORM_SKILLS.includes(id)) combo(w, id);
     remember(w, id, hero, x, z); // 지나온 길
+    if (w.light) lightCast(w, hero, key); // 빛 탭: 이 칸의 강화
   }
 }
 

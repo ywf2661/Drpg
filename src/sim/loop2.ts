@@ -33,5 +33,16 @@ export const LOOP2_NO: Line = [WHO, '그렇다면 어쩔 수 없구려. 그 길,
 export const LIGHT_EPILOGUE = ['기도하는 자가 손을 거두자, 성소 넷의 빛이 하나씩 잦아들었다.', '빛기둥만이 맑게 남았다.', '그는 금 간 빛 고리를 벗어 건넸다.', '"북쪽 원정대 천막에서 기다리겠소."'];
 // 빛 루트로 돌아왔을 때 순찰대장(뒤에 2막 여는 말)
 export const SANCTUM_LIGHT = '땅 밑에서 들리던 웅얼거림이 그쳤네. …{name}, 무슨 일이 있었는지는 모르겠네만, 자네 얼굴이 한결 가벼워 보이는군.';
+// 빛 루트: 천막의 기도하는 자(마당 북동쪽, 순찰대장과 상인 사이). 맵 글자 '†'
+export function withPrayer(map: string[]): string[] {
+  const c = Math.floor(map.length / 2);
+  const spots = [[3, -3], [4, -2], [2, -4], [3, -2], [2, -3]];
+  const [dx, dz] = spots.find(([dx, dz]) => map[c + dz]?.[c + dx] === '=') ?? [0, 0];
+  if (!dx) return map;
+  return map.map((row, z) => (z === c + dz ? row.slice(0, c + dx) + '†' + row.slice(c + dx + 1) : row));
+}
+export const PRAYER_IDLE = ['그분께 닿는 길을 찾고 있소. 서두르지는 않겠소. 백 년도 기다렸으니.', '…그대가 본 앞날을, 나도 밤마다 떠올리오. 이번엔 다르게 흘러가야 하오.'];
+export const PRAYER_OPEN = '그대의 손에 빛을 얹어 드리겠소.';
+export const PRAYER_ALL = '내가 가진 빛은 모두 건넸소. 나머지는 그대의 몫이오.';
 // 빛 루트에서 성소 5층에 다시 왔을 때 한 줄
 export const SANCTUM_EMPTY = '빛기둥이 맑게 서 있다. 기도하던 자리는 비어 있다';

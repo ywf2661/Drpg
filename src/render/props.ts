@@ -76,7 +76,9 @@ import palanquinInfo from '../assets/sprites/palanquin.json';
 import palanquinUrl from '../assets/sprites/palanquin.png';
 import { walkable } from '../sim/path';
 import { resetWard, syncWard, updateWard, wardFx } from './ward';
-import { cardGeometry, dirIndex, frameAt, loadSheet, type Clip, type SheetInfo } from './sprites';
+import { cardGeometry, COS30, dirIndex, frameAt, loadSheet, ringTexture, type Clip, type SheetInfo } from './sprites';
+import paladinInfo from '../assets/sprites/fallen_paladin.json';
+import paladinUrl from '../assets/sprites/fallen_paladin.png';
 import { BUILDINGS, BUILDING_SIZE, CX } from '../sim/capitalmap';
 import { bandSpots, bearerSpots, litterSpot } from './parade';
 import { inReach } from '../sim/parade';
@@ -243,6 +245,7 @@ function vomitFx(x: number, z: number, face: number, t: number | undefined) {
 let runaways: Card[] = []; // 도망 행렬(sim/flight.ts flightSpots): 0 국왕, 1 근위대장, 나머지 시민
 let guardSwings = 0;
 const guardSheet: Sheet = { info: guardInfo as SheetInfo, url: guardUrl };
+const prayerSheet: Sheet = { info: paladinInfo as SheetInfo, url: paladinUrl }; // 빛 루트: 천막에 머무는 기도하는 자(성기사 그림)
 const kingSheet: Sheet = { info: kingInfo as SheetInfo, url: kingUrl }; // 국왕(사람 크기): 붉은 망토·담비털·금관·홀
 const WHITE = new THREE.Color(1, 1, 1);
 let refugeeWorld: World | null = null;
@@ -639,7 +642,7 @@ export function wallVariant(x: number, z: number, n: number): number {
 }
 
 export async function loadProps() {
-  for (const s of [...Object.values(npcs), guardSheet, kingSheet, ruin, tents, raidSheet, lakeTrees, lakePlants, ...Object.values(capital), ...runners, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
+  for (const s of [...Object.values(npcs), guardSheet, kingSheet, prayerSheet, ruin, tents, raidSheet, lakeTrees, lakePlants, ...Object.values(capital), ...runners, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
     s.tex = await loadSheet(s.url);
     s.geo = cardGeometry(s.info);
   }
@@ -1195,10 +1198,17 @@ export function buildProps(world: World): THREE.Group {
     return c;
   });
   chestCards = world.chests.map((ch) => {
-    const npc = ch.kind === 'blacksmith' ? npcs.villager3 : ch.kind === 'bellringer' ? npcs.guild : ch.kind === 'herbalist' ? npcs.villager4 : ch.kind === 'king' ? kingSheet : ch.kind === 'guard' ? guardSheet : ch.kind === 'elder' ? npcs.captain : ch.kind === 'citizen' ? npcs[CROWD_LOOKS[cellHash(ch.x, ch.z) % CROWD_LOOKS.length]] : ch.kind === 'merchant' || ch.kind === 'smith' ? npcs.merchant : ch.kind === 'asker' || ch.kind === 'priest' ? npcs.villager1 : ch.kind === 'villager' || ch.kind === 'sick' ? npcs.villager2 : null;
+    const npc = ch.kind === 'blacksmith' ? npcs.villager3 : ch.kind === 'bellringer' ? npcs.guild : ch.kind === 'herbalist' ? npcs.villager4 : ch.kind === 'king' ? kingSheet : ch.kind === 'prayer' ? prayerSheet : ch.kind === 'guard' ? guardSheet : ch.kind === 'elder' ? npcs.captain : ch.kind === 'citizen' ? npcs[CROWD_LOOKS[cellHash(ch.x, ch.z) % CROWD_LOOKS.length]] : ch.kind === 'merchant' || ch.kind === 'smith' ? npcs.merchant : ch.kind === 'asker' || ch.kind === 'priest' ? npcs.villager1 : ch.kind === 'villager' || ch.kind === 'sick' ? npcs.villager2 : null;
     if (npc) {
       const c = Object.assign(card(npc, 'stance', ch.x + 0.5, ch.z + 0.5, false), { dir: NPC_DIR });
       if (ch.kind === 'priest') c.tint = PRIEST_ROBE;
+      if (ch.kind === 'prayer') {
+        // 머리 뒤 후광(엔딩 고리 그림): 판자에 붙여 함께 선다
+        const ring = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.36 / COS30), new THREE.MeshBasicMaterial({ map: ringTexture(), transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+        ring.position.set(0, 1.62 / COS30, -0.05);
+        ring.renderOrder = 1;
+        c.mesh.add(ring);
+      }
       if (ch.kind === 'sick') c.tint = SICK_SKIN; // 낫기 전엔 웅크린다(syncChests)
       if (ch.kind === 'blacksmith') (c.tint = SMITH_APRON), c.mesh.scale.setScalar(1.12); // 대장장이: 그을린 가죽 앞치마, 덩치 크게
       if (ch.kind === 'herbalist') c.tint = HERB_GREEN;
