@@ -1,5 +1,8 @@
 // 테스트용 봇: sim만으로 1~5층을 끝까지 플레이한다(밸런스 회귀 테스트·조정용).
-import { bossScale, cyclePower, FLOORS, floorPower, hitScale } from './dungeon';
+import { bossScale, cyclePower, FLOORS, floorPower, hitScale, loopBossBars, loopCycle, loopPower } from './dungeon';
+import { kingOn } from './blight';
+import { learnLight, potionMax } from './light';
+import { PLAGUE_MAX, type Route } from './loop2';
 import { makeMap, opposite, type Side } from './wilds';
 import { buy, deathGold, sell } from '../shop';
 import { act2Land, depthOf, LAND_LIST, MAX_LEVEL, tierOf, isPassive, MARK_LETTER, markBit, openLands, STORY } from './rules';
@@ -64,7 +67,9 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
   const ok = (x: number, z: number) => !seen || seen[Math.floor(z) * w.grid.w + Math.floor(x)] === 1;
   const foes = w.entities.filter((e) => e.kind !== 'hero' && e.state !== 'dead' && ok(e.x, e.z)).sort((a, b) => d(a.x, a.z) - d(b.x, b.z));
   const near = (r: number) => foes.filter((e) => d(e.x, e.z) < r).length;
-  const ready = (k: SkillName) => !!w.keys[k] && w[KEY_CD[k]] <= 0 && canAfford(w, w.keys[k]!); // 칸에 스킬이 있고 재사용 대기가 끝났고 기력·마나가 된다
+  const ready = (k: SkillName) => !!w.keys[k] && w.keys[k] !== 'plagueKing' && w[KEY_CD[k]] <= 0 && canAfford(w, w.keys[k]!); // 칸에 스킬이 있고 재사용 대기가 끝났고 기력·마나가 된다(역병의 왕은 따로)
+  const plague = w.route === 'plague';
+  const king = plague && kingOn(w); // 검은 기사: Q W E R가 검은 기사 스킬이다
   const wiz = w.cls === 'wizard';
   const rng = w.cls === 'ranger';
   const nec = w.cls === 'necromancer';
@@ -76,8 +81,10 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
     if (can.length) cmds.push({ type: 'learn', skill: can.reduce((a, b) => ((w.ranks[b] ?? 0) < (w.ranks[a] ?? 0) ? b : a)) });
   }
   // 예전 스킬 넷은 예전 칸에(봇의 판단이 칸 이름을 스킬로 본다)
-  const slots = SLOTS[build] ?? BASIC[w.cls];
-  if (skills) KEYS.forEach((k, i) => w.ranks[slots[i]] && w.keys[k] !== slots[i] && cmds.push({ type: 'bind', key: k, skill: slots[i] }));
+  // 역병 루트: 넷째 칸(R)은 역병의 왕, 다섯째 칸은 검은 손톱(회복). 검은 기사인 동안은 칸을 건드리지 않는다
+  const slots = plague ? [...(SLOTS[build] ?? BASIC[w.cls]).slice(0, 3), 'plagueKing' as SkillId] : SLOTS[build] ?? BASIC[w.cls];
+  if (skills && !king) KEYS.forEach((k, i) => w.ranks[slots[i]] && w.keys[k] !== slots[i] && cmds.push({ type: 'bind', key: k, skill: slots[i] }));
+  if (skills && plague && !king && w.ranks.blackClaw && w.keys.fifth !== 'blackClaw') cmds.push({ type: 'bind', key: 'fifth', skill: 'blackClaw' });
   // 예고된 위험 구역 안이면 다른 일은 접고 바깥으로 걸어 나간다
   const zone = dodge && w.zones.find((z) => d(z.x, z.z) < z.r + 0.3);
   if (zone) {
@@ -93,7 +100,21 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
     if (ROLL.on && w.rollCd <= 0 && swings.some((e) => e.attackT >= TELL[e.kind]! - 0.3)) return [...cmds, { type: 'roll' }];
   }
   if (dodge && ROLL.on && w.rollCd <= 0 && hero.phase === 'none' && w.shots.some((s) => (s.kind === 'arrow' || s.kind === 'fire') && d(s.x, s.z) < 2.5)) return [...cmds, { type: 'roll' }];
-  if (wiz) {
+  if (skills && plague && !king) {
+    // 역병 루트: 붙은 적은 검은 손톱으로 할퀴어 체력을 채우고, 게이지가 가득하면 보스·해골 왕 앞이나 셋 넘게 모였을 때 검은 기사로
+    const f = foes[0];
+    if (f && d(f.x, f.z) < 2.5 && ready('fifth')) cmds.push({ type: 'fifth', x: f.x, z: f.z });
+    const big = foes.some((e) => (e.kind === 'boss' || e.kind === 'king') && d(e.x, e.z) < 7);
+    if ((w.plague ?? 0) >= PLAGUE_MAX && w.keys.throw === 'plagueKing' && (big || near(5) >= 3)) cmds.push({ type: 'throw' });
+  }
+  if (king) {
+    // 검은 기사: 붙으면 검붉은 베기, 떨어진 적에겐 검은 돌진, 셋 넘게 둘러싸면 검은 실, 1초 남으면 역병의 군주로 끝낸다
+    const f = foes[0];
+    if (skills && f && d(f.x, f.z) < 3.4 && ready('cleave')) cmds.push({ type: 'skill', x: f.x, z: f.z });
+    else if (skills && f && d(f.x, f.z) > 2.5 && d(f.x, f.z) < 7 && ready('dash')) cmds.push({ type: 'dash', x: f.x, z: f.z });
+    if (skills && near(6) >= 3 && ready('shout')) cmds.push({ type: 'shout' });
+    if (skills && w.blight!.king!.t < 1 && near(4.5) >= 1 && ready('throw')) cmds.push({ type: 'throw' });
+  } else if (wiz) {
     // 마법사: 화염구는 가까운 적에게, 낙뢰는 보스·해골 왕 또는 가까운 적에게, 붙으면 서리 고리, 맞고 있으면 방패
     const t = foes.find((e) => d(e.x, e.z) < 8);
     const big = foes.find((e) => (e.kind === 'boss' || e.kind === 'king') && d(e.x, e.z) < 8);
@@ -136,7 +157,9 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
     if (skills && t && ready('dash')) cmds.push({ type: 'dash' });
     if (skills && ready('throw') && (big || near(6) >= 3)) cmds.push({ type: 'throw' });
   } else if (build !== 'iaido' && near(2) >= 2) cmds.push({ type: 'skill' });
-  if (skills && w.cls === 'knight' && build === 'iaido') {
+  if (king) {
+    // 검은 기사는 위에서
+  } else if (skills && w.cls === 'knight' && build === 'iaido') {
     // 발도: 무리면 일섬, 가까운 적은 스쳐 베기로 지나가고, 붙은 적엔 그어두기, 둘 넘게 붙으면 가르기(칼의 여운이 실린다)
     const f = foes[0];
     if (near(6) >= 3 && ready('shout')) cmds.push({ type: 'shout' });
@@ -198,7 +221,7 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
       }
     }
   }
-  const wanted = w.items.find((i) => ok(i.x, i.z) && (i.kind === 'gold' ? true : i.kind === 'potion' ? w.potions < 8 : isBetter(w, i)));
+  const wanted = w.items.find((i) => ok(i.x, i.z) && (i.kind === 'gold' ? true : i.kind === 'potion' ? w.potions < potionMax(w, 8) : isBetter(w, i)));
   if (foes.length && (d(foes[0].x, foes[0].z) < 9 || !wanted)) {
     if (hero.target !== foes[0].id) cmds.push({ type: 'attack', targetId: foes[0].id });
   } else if (wanted) cmds.push(wanted.kind === 'gold' || wanted.kind === 'potion' ? { type: 'move', x: wanted.x, z: wanted.z } : { type: 'take', itemId: wanted.id });
@@ -371,6 +394,44 @@ export function probe(seed: number, cls: HeroClass, land: Land, n: number, cycle
   }
   const boss = w.entities.find((e) => e.kind === 'boss');
   return { kills, taken, dead: hero.state === 'dead', time: t * DT, maxHp: hero.maxHp, boss: boss ? boss.hp / boss.maxHp : -1, left: w.entities.filter((e) => e !== hero && e.state !== 'dead' && e.id >= 0).length };
+}
+
+// 2회차 루트 측정(밸런스): 그 구역을 게임과 같은 세기(main.ts makeFloor: 회차 배율·한 방 %·보스 깊이 배율·2회차 보스 체력 세 줄)로 만들고
+// 레벨 50·장비 4단계(옵션 없음) 봇을 time초 둔다. route: 빛(빛 탭 넷 + 성수 넷), 역병(물약 없음, 역병의 왕 1 + 검은 손톱·검은 피), null(루트 없이)
+// 결과: probe와 같은 처치·받은 피해에 더해, 채운 체력(물약·성수·흡수·재생 모두)과 검은 기사로 변신한 횟수
+export const PLAGUE_PICK: SkillId[] = ['blackClaw', 'shadowStep', 'blackBlood', 'plagueKing', 'blackClaw', 'blackBlood', 'blackClaw', 'blackBlood', 'blackClaw', 'blackBlood']; // 역병 탭에 먼저 넣는 10점(아래 단계부터: 손톱 → 걸음 → 검은 피 → 왕)
+export function probeLoop(seed: number, cls: HeroClass, land: Land, n: number, loop: number, route: Route, time = 180, level = MAX_LEVEL) {
+  const depth = depthOf(land, n);
+  const w = createWorld(seed, makeMap(seed, n, land, 'w', LAND_LIST), floorPower(depth) * loopPower(depth, loop), loopPower(depth, loop), LANDS[land].skins, depth > FLOORS);
+  w.hitScale = hitScale(depth, loopCycle(depth, loop));
+  loadCarry(w, { ...START(cls), gear: { weapon: 4, armor: 4, helm: 4, boots: 4 }, level, points: level - 1 }, land, tierOf(depth));
+  Object.assign(w, { route, loop, light: 0, lightOpen: 4, plague: route === 'plague' ? PLAGUE_MAX : 0 }); // 역병: 게이지를 채워 온 채로(한 층에 한 번 변신하는 셈)
+  w.potions = potionMax(w, 8);
+  toughenBoss(w, bossScale(depth));
+  if (loopBossBars(loop) > 1) for (const e of w.entities) if (e.kind === 'boss' && !e.skin?.startsWith('raid_')) [e.hp, e.maxHp, e.bars] = [e.hp * 3, e.maxHp * 3, 3];
+  // 루트 탭에 먼저 찍고 남은 포인트를 직업 스킬에
+  if (route === 'light') for (let i = 0; i < 4; i++) learnLight(w, i);
+  if (route === 'plague') for (const id of PLAGUE_PICK) learn(w, id);
+  for (let c = think(w, true, true, land).find((c) => c.type === 'learn'); c?.type === 'learn'; c = think(w, true, true, land).find((c) => c.type === 'learn')) learn(w, c.skill);
+  const hero = w.entities[0];
+  const first = new Map<number, number>();
+  const kills: Kill[] = [];
+  let [taken, healed, kings, t] = [0, 0, 0, 0];
+  for (; t < time / DT && hero.state !== 'dead' && outcome(w) !== 'clear'; t++) {
+    const hp = new Map(w.entities.map((e) => [e.id, e.hp]));
+    const wasKing = kingOn(w);
+    step(w, t % THINK === 0 ? think(w, true, true, land) : []);
+    const dh = hero.hp - hp.get(hero.id)!;
+    [taken, healed] = [taken + Math.max(0, -dh), healed + Math.max(0, dh)];
+    if (!wasKing && kingOn(w)) kings++;
+    for (const e of w.entities) {
+      if (e === hero || e.id < 0 || !hp.has(e.id)) continue;
+      if (e.hp < hp.get(e.id)! && !first.has(e.id)) first.set(e.id, t * DT);
+      if (e.state === 'dead' && hp.get(e.id)! > 0 && first.has(e.id)) kills.push({ kind: e.kind, elite: !!e.elite, hp: e.maxHp, ttk: t * DT - first.get(e.id)! });
+    }
+  }
+  const boss = w.entities.find((e) => e.kind === 'boss');
+  return { kills, taken, healed, kings, dead: hero.state === 'dead', time: t * DT, maxHp: hero.maxHp, boss: boss ? boss.hp / boss.maxHp : -1, left: w.entities.filter((e) => e !== hero && e.state !== 'dead' && e.id >= 0).length, ranks: w.ranks };
 }
 
 // 호숫가 4구역 웅덩이 섬: 웅덩이 둘레에 세운 봇이 사공과 싸운다(궁수·레벨 50·4단계, 4구역 세기). true = 사공을 쓰러뜨렸다

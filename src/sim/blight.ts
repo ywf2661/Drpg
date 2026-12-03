@@ -17,7 +17,7 @@ import { aimDir, stun } from './wizard';
 // step: 검은 안개로 dist m를 speed m/s로 미끄러진다(구르기처럼 무적), 지나치며 r m 안의 적에게 무기 피해 × mult(+단계마다 per) 한 번씩
 export const BLIGHT = {
   gain: { mob: 2, elite: 10, boss: 25 },
-  blood: { dmg: 0.3, hp: 0.3, kill: 0.02, killPer: 0.004 },
+  blood: { dmg: 0.3, hp: 0.3, kill: 0.02, killPer: 0.004, leech: 0.03, leechPer: 0.01 }, // leech: 준 피해 흡수(물약 없는 루트의 회복 — 봇 측정: 원거리 직업은 손톱만으로 못 버틴다)
   claw: { cd: 4, cdPer: 0.2, reach: 2.6, arc: (2 * Math.PI) / 3, swipes: 3, gap: 0.16, mult: 0.6, per: 0.08, leech: 0.25, leechPer: 0.03 },
   step: { cd: 7, cdPer: 0.4, dist: 6, speed: 16, r: 1.1, mult: 1.3, per: 0.18 },
   // 역병의 왕. per: 역병의 왕 단계마다 검은 기사의 피해 +
@@ -48,7 +48,9 @@ export const kingKeys = (w: Pick<World, 'keys'> & { blight?: World['blight'] }):
 
 export const clawStat = (w: World) => ({ cd: BLIGHT.claw.cd - BLIGHT.claw.cdPer * cdExt(w, 'blackClaw'), mult: (BLIGHT.claw.mult + BLIGHT.claw.per * ext(w, 'blackClaw')) * syn(w, 'blackClaw'), leech: BLIGHT.claw.leech + BLIGHT.claw.leechPer * ext(w, 'blackClaw') });
 export const stepStat = (w: World) => ({ cd: BLIGHT.step.cd - BLIGHT.step.cdPer * cdExt(w, 'shadowStep'), mult: (BLIGHT.step.mult + BLIGHT.step.per * ext(w, 'shadowStep')) * syn(w, 'shadowStep') });
-export const bloodStat = (w: World) => ({ kill: BLIGHT.blood.kill + BLIGHT.blood.killPer * ext(w, 'blackBlood') });
+export const bloodStat = (w: World) => ({ kill: BLIGHT.blood.kill + BLIGHT.blood.killPer * ext(w, 'blackBlood'), leech: BLIGHT.blood.leech + BLIGHT.blood.leechPer * ext(w, 'blackBlood') });
+// 검은 피: 준 피해 중 빨아들이는 몫(역병 루트에서 배웠을 때만)
+export const bloodLeech = (w: World) => (w.route === 'plague' && rank(w, 'blackBlood') ? bloodStat(w).leech : 0);
 
 // 검은 피: 게이지 비율(배웠을 때만)
 const bloodFill = (w: World) => (w.route === 'plague' && rank(w, 'blackBlood') ? Math.min(1, (w.plague ?? 0) / PLAGUE_MAX) : 0);

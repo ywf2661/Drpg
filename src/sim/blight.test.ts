@@ -111,6 +111,25 @@ test('검은 피: 게이지가 찰수록 피해 ↑ 체력 상한 ↓(가득이�
   expect(hero.hp).toBeGreaterThan(10);
 });
 
+test('검은 피: 때릴 때 준 피해의 일부를 빨아들인다(단계마다 더), 빛 루트·안 배웠으면 없다', () => {
+  const w = plagueWorld(['H.m'], true);
+  const hero = w.entities[0];
+  const hit = () => {
+    hero.hp = 10;
+    const dealt = hurt(w, w.entities[1], 200, hero);
+    return [dealt, hero.hp - 10];
+  };
+  expect(hit()[1]).toBe(0); // 안 배움
+  Object.assign(w, { ranks: { ...w.ranks, blackClaw: 1, shadowStep: 1, blackBlood: 1 } });
+  const [d1, h1] = hit();
+  expect(h1).toBe(Math.round(d1 * BLIGHT.blood.leech));
+  w.ranks.blackBlood = 3;
+  const [d3, h3] = hit();
+  expect(h3).toBe(Math.round(d3 * (BLIGHT.blood.leech + 2 * BLIGHT.blood.leechPer)));
+  w.route = 'light';
+  expect(hit()[1]).toBe(0);
+});
+
 // 역병의 왕을 배우고 게이지를 채운 판(다섯째 칸에 끼움)
 function kingWorld(map: string[]) {
   const w = plagueWorld(map);

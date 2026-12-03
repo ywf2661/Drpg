@@ -14,7 +14,7 @@ import { KEEPER, keeperShielded } from './keeper';
 import { wardenGuard, wardenSlow } from './warden';
 import { FOREMAN } from './foreman';
 import { flipGlass, glassDmg, glassHurt, sandHold, timePick } from './timelegends';
-import { BLIGHT, blightKill, bloodDmg, bloodHp, kingOn } from './blight';
+import { BLIGHT, blightKill, bloodDmg, bloodHp, bloodLeech, kingOn } from './blight';
 import { haloBlock, popBrand } from './light';
 
 // 레벨·경험치를 정하고 주인공 체력을 그 레벨의 최대치로(main이 층을 만들 때)
@@ -659,7 +659,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = fal
   if (t.kind === 'hero' && !t.hp && rewind(w, t)) return dealt; // 「금 간 빛 고리」: 쓰러지는 대신 되감긴다
   if (t.kind === 'hero' && !t.hp && robeSave(w, t)) return dealt; // 「무너진 왕의 예복」: 고리가 먼저, 그다음 예복
   const hero = w.entities[0];
-  const leech = from?.kind === 'hero' ? Math.round((dealt * worn(w, 'leech')) / 100) + Math.round(dealt * DRAIN.per * rank(w, 'drain')) + (w.trophies.vampiric ? Math.round(dealt * SET_HUNTER.leech) : 0) + (w.robe.t > 0 ? Math.round(dealt * LEGEND3.robe.leech) : 0) + (kingOn(w) ? Math.round(dealt * BLIGHT.king.leech) : 0) : 0; // 검은 기사도 빨아들인다 // 무기 흡혈 + 생명 흡수(강령술사. 해골이 준 피해도)
+  const leech = from?.kind === 'hero' ? Math.round((dealt * worn(w, 'leech')) / 100) + Math.round(dealt * DRAIN.per * rank(w, 'drain')) + (w.trophies.vampiric ? Math.round(dealt * SET_HUNTER.leech) : 0) + (w.robe.t > 0 ? Math.round(dealt * LEGEND3.robe.leech) : 0) + (kingOn(w) ? Math.round(dealt * BLIGHT.king.leech) : 0) + Math.round(dealt * bloodLeech(w)) : 0; // 검은 기사도 빨아들인다 // 무기 흡혈 + 생명 흡수(강령술사. 해골이 준 피해도)
   if (leech > 0 && hero.state !== 'dead') hero.hp = Math.min(hero.maxHp, hero.hp + leech);
   const thorns = t.kind === 'hero' && from && from.state !== 'dead' ? Math.round((dealt * worn(w, 'thorns')) / 100) : 0;
   if (thorns > 0) hurt(w, from!, thorns);
