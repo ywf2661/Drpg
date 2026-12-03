@@ -107,7 +107,7 @@ test('R 빛의 낙인: 둘레 적에 낙인, 다른 스킬로 맞히면 터진�
 
 test('성수: 빛 루트는 최대 4개, 마시면 둘레 적을 밀어내고 피해', () => {
   expect(potionMax({ route: 'light' }, 8)).toBe(4);
-  expect(potionMax({ route: 'plague' }, 8)).toBe(8);
+  expect(potionMax({ route: 'plague' }, 8)).toBe(0); // 역병 루트: 물약 칸이 다섯째 스킬 칸
   expect(potionMax({}, 8)).toBe(8);
   const w = lightWorld(['Hm....'], 0);
   const [hero, foe] = w.entities;

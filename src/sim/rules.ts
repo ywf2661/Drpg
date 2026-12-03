@@ -16,7 +16,8 @@ export type SkillId =
   | 'flameEdge' | 'frostEdge' | 'reforge' | 'unleash'
   | 'afterimage' | 'swap' | 'lingering' | 'retrace'
   | 'swoop' | 'ride' | 'assist' | 'flock'
-  | 'finale' | 'graveKing' | 'march' | 'banner'; // 전설 무기가 주는 스킬(GEAR_SKILLS, 트리 밖)
+  | 'finale' | 'graveKing' | 'march' | 'banner' // 전설 무기가 주는 스킬(GEAR_SKILLS, 트리 밖)
+  | 'blackClaw' | 'shadowStep' | 'blackBlood' | 'plagueKing'; // 역병 탭(2회차 역병 루트, 직업 없이 누구나 — PLAGUE_TAB, sim/blight.ts)
 export type Tab = { name: string; skills: [SkillId, SkillId, SkillId, SkillId] };
 export const TREES: Record<HeroClass, Tab[]> = {
   knight: [
@@ -55,10 +56,17 @@ export const GEAR_SKILLS: Partial<Record<SkillId, { cls: HeroClass; tab: number;
   banner: { cls: 'knight', tab: 1, u: 'bannerSpear' },
 };
 export const GEAR_SKILL_LIST = Object.keys(GEAR_SKILLS) as SkillId[];
+// 역병 탭: 2회차 성소 5층에서 기도하는 자의 손을 뿌리치면 생긴다. 직업과 상관없이 같은 스킬(SKILLS의 cls = 'plague'). 스킬 창에서는 직업 탭 뒤
+export const PLAGUE_TAB: Tab = { name: '역병', skills: ['blackClaw', 'shadowStep', 'blackBlood', 'plagueKing'] };
+export type SkillCls = HeroClass | 'plague';
 export const SKILLS = Object.fromEntries([
   ...(Object.keys(TREES) as HeroClass[]).flatMap((cls) => TREES[cls].flatMap((t, tab) => t.skills.map((id, tier) => [id, { cls, tab, tier }]))),
   ...GEAR_SKILL_LIST.map((id) => [id, { cls: GEAR_SKILLS[id]!.cls, tab: GEAR_SKILLS[id]!.tab, tier: 3 }]), // 비용은 궁극기(3단계)만큼
-]) as Record<SkillId, { cls: HeroClass; tab: number; tier: number }>;
+  ...PLAGUE_TAB.skills.map((id, tier) => [id, { cls: 'plague', tab: -1, tier }]), // tab −1: 탭 옵션(+N 그 탭)은 붙지 않는다
+]) as Record<SkillId, { cls: SkillCls; tab: number; tier: number }>;
+export const tabOf = (cls: SkillCls, tab: number) => (cls === 'plague' ? PLAGUE_TAB : TREES[cls][tab]);
+// 이 판의 주인공이 쓸 수 있는 스킬: 제 직업의 스킬, 역병 루트면 역병 탭도
+export const ownSkill = (w: Pick<World, 'cls' | 'route'>, id: SkillId) => SKILLS[id]?.cls === w.cls || (SKILLS[id]?.cls === 'plague' && w.route === 'plague');
 export const isPassive = (id: SkillId) => SKILLS[id].tier === 2 || id === 'chainAxe'; // 사슬 도끼는 궁극기지만 가르기를 바꾸는 패시브
 // 단계별로 배울 수 있는 레벨. 아래 단계(같은 탭)를 1 이상 배워야 다음 단계가 열린다
 export const TIER_LEVEL = [1, 4, 8, 12];
@@ -81,14 +89,17 @@ export type Command =
   | { type: 'shout'; x?: number; z?: number } // 전투의 함성(기사) · 낙뢰(마법사, (x, z)가 있으면 그 지점)
   | { type: 'roll'; x?: number; z?: number } // 구르기(무적). (x, z)가 있으면 그쪽으로, 없으면 가까운 적의 반대쪽
   | { type: 'throw'; x?: number; z?: number } // 도끼 던지기. (x, z)가 있으면 그쪽으로
+  | { type: 'fifth'; x?: number; z?: number } // 다섯째 칸(역병 루트, 물약 칸 자리)
   | { type: 'learn'; skill: SkillId } // 스킬 포인트로 단계 올리기(처음 배운 액티브는 빈 칸에 끼운다)
   | { type: 'bind'; key: SkillName; skill: SkillId } // 스킬을 칸에 끼운다(다른 칸에 있었으면 맞바꾼다)
   | { type: 'respec' }; // 금화 RESPEC으로 스킬 포인트를 모두 되돌린다
 // 스킬 칸 Q W E R(코드 이름은 명령 skill·dash·shout·throw에 맞춘 옛 이름). 칸마다 재사용 대기 필드가 따로다(KEY_CD)
-export type SkillName = 'cleave' | 'dash' | 'shout' | 'throw';
+// fifth: 역병 루트에서 물약 칸 자리에 생기는 다섯째 칸(단축키 1). KEYS는 늘 Q W E R 넷, ALL_KEYS가 다섯째까지
+export type SkillName = 'cleave' | 'dash' | 'shout' | 'throw' | 'fifth';
 export const KEYS: SkillName[] = ['cleave', 'dash', 'shout', 'throw'];
-export const KEY_CD = { cleave: 'skillCd', dash: 'dashCd', shout: 'shoutCd', throw: 'throwCd' } as const;
-export const KEY_LABEL: Record<SkillName, string> = { cleave: 'Q', dash: 'W', shout: 'E', throw: 'R' };
+export const ALL_KEYS: SkillName[] = [...KEYS, 'fifth'];
+export const KEY_CD = { cleave: 'skillCd', dash: 'dashCd', shout: 'shoutCd', throw: 'throwCd', fifth: 'fifthCd' } as const;
+export const KEY_LABEL: Record<SkillName, string> = { cleave: 'Q', dash: 'W', shout: 'E', throw: 'R', fifth: '1' };
 
 export type Point = [x: number, z: number];
 // 칼선(발도): 바닥의 선분들. t초 뒤 베인다. 그을 때 벤 적(hit)은 어디 있든, 그 순간 선 가까이 있는 적도 맞는다. src = 남긴 스킬
@@ -369,6 +380,8 @@ export type World = {
   light?: number; // 빛 탭에서 찍은 칸(비트 0~3 = Q W E R)
   lightOpen?: number; // 천막의 기도하는 자가 열어 준 빛 칸 수(0~4)
   lit?: import('./light').Lit; // 빛 칸 효과(재발동 간격·사슬·기둥·후광·낙인)
+  plague?: number; // 역병 게이지 0~PLAGUE_MAX(역병 루트. main이 층 사이로 넘긴다)
+  blight?: import('./blight').Blight; // 역병 탭 스킬의 진행(할퀴기·그림자 걸음·그림)
   hold?: boolean; // 연출(레터박스) 중: 주인공 말고는 아무도 생각하지도 움직이지도 않는다
   cls: HeroClass;
   grid: Grid;
@@ -538,13 +551,14 @@ export type World = {
   ghostScale: number; // 잔상 몫으로 쓰는 동안 주인공 굴림에 곱하는 배율(평소 1)
   swaps: { id: number; x0: number; z0: number; x1: number; z1: number; age: number }[]; // 자리 바꾸기 빛줄기(렌더용)
   throwCd: number; // 도끼 던지기 재사용까지(초)
+  fifthCd: number; // 다섯째 칸(역병 루트) 재사용까지(초)
   rollCd: number; // 구르기 재사용까지(초)
   pity: number; // 고유 장비 운 보정: 정예를 잡고 못 얻을 때마다 쌓이는 확률(얻으면 0). 층·저장으로 넘긴다
   trophies: Partial<Record<EliteKind, number>>; // 정예 사냥꾼 4부위: 잡은 정예에게서 얻은 특성의 남은 초
   res: number; // 기력·마나(직업에 따라 RESOURCE). 스킬 비용을 내고 저절로 찬다. 층 시작·레벨업 때 가득
   ranks: Partial<Record<SkillId, number>>; // 배운 스킬의 단계 1~RANK_MAX(없으면 안 배움). 새 판은 첫 탭 1단계 스킬만 1(startSkill)
   points: number; // 남은 스킬 포인트(레벨업마다 1)
-  keys: Record<SkillName, SkillId | null>; // 칸 Q W E R에 끼운 액티브 스킬
+  keys: Record<Exclude<SkillName, 'fifth'>, SkillId | null> & { fifth?: SkillId | null }; // 칸 Q W E R(+ 역병 루트의 다섯째)에 끼운 액티브 스킬
   cdFull: Record<SkillName, number>; // 칸마다 마지막으로 건 재사용 대기(HUD의 남은 비율)
   trail: number; // 지금 구르기가 늘이는 불길(「불꽃 걸음」, fires의 id, -1 = 없음)
   unbowed: { t: number; dealt: number }; // 불굴(철벽 궁극): 남은 시간(초), 그동안 준 피해

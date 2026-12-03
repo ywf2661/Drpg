@@ -27,7 +27,7 @@ let takeLabel: number | null = null; // 누른 바닥 장비 이름표(data-item
 export const commands: Command[] = [];
 export let hovered: number | null = null;
 // 조준 중인 스킬(롤의 일반 시전): 궤적을 보여 주다가 좌클릭에 발사, 우클릭·Esc에 취소
-export type AimCmd = 'skill' | 'dash' | 'shout' | 'throw' | 'roll'; // 조준할 수 있는 명령(Q W E R, 구르기는 터치로 끌 때만)
+export type AimCmd = 'skill' | 'dash' | 'shout' | 'throw' | 'fifth' | 'roll'; // 조준할 수 있는 명령(Q W E R·다섯째 칸, 구르기는 터치로 끌 때만)
 export let aiming: AimCmd | null = null;
 let fire = false; // 조준 중 좌클릭: 다음 pollInput에서 발사
 // 공격 이동(스타크래프트의 A): A를 누른 뒤 좌클릭한 곳으로 가면서 가까운 적을 공격. 우클릭·Esc에 취소

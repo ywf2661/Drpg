@@ -7,7 +7,7 @@ import { ACT2_MAX } from './sim/act2';
 import { ACT3_MAX } from './sim/act3';
 import { CROWD } from './sim/parade';
 import { awakeOf } from './sim/forge';
-import { FORGE, isHub, GEAR_SKILLS, runeAffix, type Rune, LAND_LIST, STORY, TREES, type Land, UNIQUES, LANTERN_SKINS, type UniqueId, AFFIXES, BAG, STASH, bagFits, bagSpot, isPassive, KEYS, newSkills, POTION, RANK_MAX, SKILLS, SLOTS, type Affix, type AffixKind, type BagItem, type Gear, type GearItem, type HeroClass, type SkillId, type Slot, type World } from './sim/world';
+import { FORGE, isHub, GEAR_SKILLS, runeAffix, type Rune, LAND_LIST, STORY, TREES, type Land, UNIQUES, LANTERN_SKINS, type UniqueId, AFFIXES, BAG, STASH, bagFits, bagSpot, isPassive, KEYS, ALL_KEYS, newSkills, POTION, RANK_MAX, SKILLS, SLOTS, type Affix, type AffixKind, type BagItem, type Gear, type GearItem, type HeroClass, type SkillId, type Slot, type World } from './sim/world';
 
 export type Stats = { time: number; kills: number; deaths: number }; // 이번 판 기록(초, 처치, 사망)
 export type Mods = Record<Slot, Affix[]>;
@@ -108,6 +108,7 @@ function bagItems(v: unknown, cls: HeroClass, grid = BAG): { bag: BagItem[]; ref
 // 스킬 트리: 단계(그 직업의 스킬, 1~RANK_MAX)·포인트·칸(배운 액티브, 겹치지 않게). 아니면 null.
 // 트리 이전 저장(칸이 없음)은 새 판의 스킬로 돌리고 레벨만큼의 포인트(레벨 − 1)를 돌려준다
 function skillTree(d: Record<string, unknown>, cls: HeroClass): Pick<Run, 'ranks' | 'points' | 'keys'> | null {
+  const plagued = d.route === 'plague'; // 역병 루트: 역병 탭 스킬과 다섯째 칸
   if (d.keys === undefined) return { ...newSkills(cls), points: (d.level as number) - 1 };
   const r = d.ranks as Record<string, unknown>;
   const k = d.keys as Record<string, unknown>;
@@ -120,11 +121,14 @@ function skillTree(d: Record<string, unknown>, cls: HeroClass): Pick<Run, 'ranks
   for (const key of KEYS) if (k[key] === 'axeStorm') k[key] = null;
   const ranks: Ranks = {};
   for (const [id, n] of Object.entries(r)) {
-    if (SKILLS[id as SkillId]?.cls !== cls || !int(n, 1, RANK_MAX)) return null;
+    const c = SKILLS[id as SkillId]?.cls;
+    if ((c !== cls && !(plagued && c === 'plague')) || !int(n, 1, RANK_MAX)) return null;
     ranks[id as SkillId] = n as number;
   }
-  const keys = Object.fromEntries(KEYS.map((key) => [key, GEAR_SKILLS[k[key] as SkillId] ? null : (k[key] ?? null)])) as Keys; // 전설 스킬 칸은 비운다(입고 있으면 gearKeys가 다시 끼운다)
-  const used = KEYS.map((key) => keys[key]).filter((id): id is SkillId => id !== null);
+  const slots = plagued ? ALL_KEYS : KEYS;
+  const keys = Object.fromEntries(slots.map((key) => [key, GEAR_SKILLS[k[key] as SkillId] ? null : (k[key] ?? null)])) as Keys; // 전설 스킬 칸은 비운다(입고 있으면 gearKeys가 다시 끼운다)
+  if (!keys.fifth) delete keys.fifth; // 다섯째 칸은 끼웠을 때만
+  const used = slots.map((key) => keys[key]).filter((id): id is SkillId => !!id);
   if (used.some((id) => !ranks[id] || isPassive(id)) || new Set(used).size !== used.length) return null;
   return { ranks, points: d.points as number, keys };
 }

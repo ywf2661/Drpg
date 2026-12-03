@@ -74,9 +74,16 @@
       #allies .hp { height: 3px; margin-top: 2px; background: #0c0505; border: 1px solid #000; }
       #allies .hp i { display: block; height: 100%; background: linear-gradient(#ff7a5e, var(--blood)); }
       /* 아이콘 칸: 움푹 들어간 쇠 틀 */
-      #potion, #skill, #dash, #shout, #throw, #roll, .slot, #bag-btn, #tree-btn { position: relative; width: 40px; height: 40px; padding: 0; background-color: var(--iron); border: 2px solid #4a3a26; border-top-color: #2a2016; border-left-color: #2a2016; border-radius: 3px; box-shadow: inset 0 0 6px #000, 0 0 0 1px #000; cursor: inherit; box-sizing: content-box; }
-      #potion:hover, #skill:hover, #dash:hover, #shout:hover, #throw:hover, #roll:hover, #hud .slot:hover, #bag-btn:hover, #tree-btn:hover { border-color: var(--gold); }
-      #skill, #dash, #shout, #throw { background-size: 40px 40px; image-rendering: pixelated; overflow: visible; }
+      #potion, #skill, #dash, #shout, #throw, #fifth, #roll, .slot, #bag-btn, #tree-btn { position: relative; width: 40px; height: 40px; padding: 0; background-color: var(--iron); border: 2px solid #4a3a26; border-top-color: #2a2016; border-left-color: #2a2016; border-radius: 3px; box-shadow: inset 0 0 6px #000, 0 0 0 1px #000; cursor: inherit; box-sizing: content-box; }
+      #potion:hover, #skill:hover, #dash:hover, #shout:hover, #throw:hover, #fifth:hover, #roll:hover, #hud .slot:hover, #bag-btn:hover, #tree-btn:hover { border-color: var(--gold); }
+      #skill, #dash, #shout, #throw, #fifth { background-size: 40px 40px; image-rendering: pixelated; overflow: visible; }
+      /* 역병 루트의 다섯째 칸: 테두리에 역병 게이지(검붉은 테, --g = 0~100)가 시계 방향으로 찬다. 가득하면 맥박 */
+      #fifth { --g: 0; border: 3px solid; border-image: conic-gradient(#d0203a calc(var(--g) * 1%), #2a0a0e 0) 1; }
+      #fifth.full { animation: plague-full 0.9s infinite alternate; }
+      @keyframes plague-full { to { box-shadow: 0 0 10px 3px #c0182a, inset 0 0 8px #000; } }
+      #fifth::before { content: attr(data-gauge); position: absolute; right: 2px; top: 0; font-size: 10px; color: #ff8a96; text-shadow: 0 1px 2px #000; pointer-events: none; z-index: 1; }
+      .plague-ic, #hud .plague-ic { background-color: #3a0a12; background-blend-mode: luminosity; } /* 역병 탭: 기사 그림을 검붉게(테두리의 게이지는 그대로) */
+      #tree-tabs .tabbar button.plague { color: #ff8a96; }
       #hud .charges { position: absolute; right: 2px; bottom: 0; font: bold 11px var(--serif); font-style: normal; color: #fff; text-shadow: 0 0 3px #f80, 0 1px 2px #000; pointer-events: none; z-index: 1; }
       #hud .rank { position: absolute; left: 2px; top: 0; font-size: 10px; color: var(--gold-hi); text-shadow: 0 1px 2px #000; pointer-events: none; }
       #hud .rank.boost, #tree em.boost { color: var(--boost); font-style: normal; }
@@ -84,7 +91,7 @@
       #hud .up { position: absolute; right: -8px; top: -10px; width: 18px; height: 18px; line-height: 16px; font-size: 14px; font-weight: bold; color: #1a1006; background: radial-gradient(circle at 35% 30%, #fff1b8, var(--gold) 60%, #7a5a1c); border: 1px solid #000; border-radius: 50%; text-align: center; cursor: pointer; z-index: 1; }
       [data-tag]:not([data-tag=""])::after { content: attr(data-tag); position: absolute; left: 0; right: 0; bottom: 1px; font-size: 10px; line-height: 1; text-align: center; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; pointer-events: none; } /* 빌린 그림 위의 스킬 이름 */
       @keyframes trait-new { to { box-shadow: 0 0 8px 2px var(--gold-hi); } }
-      #skill i, #dash i, #shout i, #throw i, #potion i, #roll i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #000b; }
+      #skill i, #dash i, #shout i, #throw i, #fifth i, #potion i, #roll i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #000b; }
       #roll { font-size: 11px; color: var(--ink); }
       #hud .locked { filter: grayscale(1) brightness(0.45); } /* 아직 안 배운 스킬 */
       #hud .locked.can { filter: none; border-color: var(--gold-hi); animation: trait-new 0.8s infinite alternate; } /* 포인트가 있어 지금 배울 수 있다 */
@@ -576,13 +583,13 @@
       /* 터치 화면: 스킬·구르기·물약을 오른쪽 아래 엄지 자리에 크게. 모서리에 구르기, 그 둘레 반지름 120px 부채꼴에 Q W E R, 바깥에 물약
          (스킬 그림 크기는 hud.ts의 SKILL_PX와 맞출 것) */
       @media (pointer: coarse) {
-        #skill, #dash, #shout, #throw, #roll, #potion { position: fixed; width: 56px; height: 56px; }
+        #skill, #dash, #shout, #throw, #roll, #potion, #fifth { position: fixed; width: 56px; height: 56px; }
         #roll { right: 18px; bottom: 18px; font-size: 13px; }
         #skill { right: 138px; bottom: 18px; }
         #dash { right: 122px; bottom: 78px; }
         #shout { right: 78px; bottom: 122px; }
         #throw { right: 18px; bottom: 138px; }
-        #potion { right: 148px; bottom: 148px; }
+        #potion, #fifth { right: 148px; bottom: 148px; }
         #hud { max-width: calc(100vw - 250px); } /* 버튼 무리와 겹치지 않게 */
         /* 알림·힌트: 버튼 무리(위 끝 204px)와 HUD 위로 올리고, 전투 화면 위에서도 읽히게 어두운 바탕 */
         #toast { bottom: 216px; width: fit-content; max-width: calc(100vw - 32px); margin: 0 auto; padding: 6px 14px; font-size: 16px; line-height: 1.4; background: #000b; border: 1px solid var(--gold-lo); border-radius: 4px; }
@@ -611,6 +618,7 @@
       <button id="throw" title="도끼 던지기 (R): 처음 닿는 적에게 120%, 2.5초"><i></i></button>
       <button id="roll" title="구르기 (스페이스): 3m 구르는 동안 무적, 2.5초">구르기<i></i></button>
       <button id="potion" title="물약 마시기 (1): 4초에 걸쳐 최대 체력 50% 회복"><img alt="물약" /><i></i><span>0</span></button>
+      <button id="fifth" hidden><i></i></button>
       <div id="weapon" class="slot"></div>
       <div id="armor" class="slot"></div>
       <div id="helm" class="slot"></div>

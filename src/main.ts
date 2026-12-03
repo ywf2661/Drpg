@@ -20,6 +20,7 @@ import { setHeroDark, setHeroPose } from './render/sprites';
 import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, tickBack, vanishPatrol } from './render/patrol';
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
+import { BLIGHT } from './sim/blight';
 import { LIGHT, LIGHT_NAMES, learnLight, lightDue, potionMax } from './sim/light';
 import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
 import { startHoles, startStitch, stitchState, STITCH } from './sim/stitch';
@@ -244,7 +245,7 @@ function makeFloor(n: number, carry: Carry): World {
   w.hitScale = hitScale(depth, loopCycle(depth, loop)); // 2막·2회차 이상: 몬스터 한 방을 기준 체력의 %로
   w.rest = land === 'field' || land === 'lake' || land === 'raid' || land === 'capital' || isHub(land); // 초원·호숫가·거점 모닥불에서 쉴 수 있다
   w.land = land;
-  Object.assign(w, { route, light: carry.light ?? 0, lightOpen });
+  Object.assign(w, { route, light: carry.light ?? 0, lightOpen, plague });
   w.potions = Math.min(carry.potions, potionMax(w, POTION.max)); // 빛 루트: 성수는 넷까지
   w.gear = { ...carry.gear };
   w.mods = copyMods(carry.mods);
@@ -304,6 +305,7 @@ function enterFloor(n: number, carry: Carry) {
   clearT = 0;
   stayed = false;
   entry = carryOf(carry);
+  if (world?.route === 'plague') plague = world.plague ?? 0;
   if (!finale) saveRun(progress()); // 층에 들어갈 때마다 자동 저장(3막 엔딩 도중은 빼고)
   world = makeFloor(n, entry);
   spawnDrop();
@@ -750,7 +752,7 @@ const learn = (key: SkillName) => {
   const id = world.keys[key];
   if (id) commands.push({ type: 'learn', skill: id });
 };
-const CMD_SKILL: Record<Exclude<AimCmd, 'roll'>, SkillName> = { skill: 'cleave', dash: 'dash', shout: 'shout', throw: 'throw' };
+const CMD_SKILL: Record<Exclude<AimCmd, 'roll'>, SkillName> = { skill: 'cleave', dash: 'dash', shout: 'shout', throw: 'throw', fifth: 'fifth' };
 // 빈 칸을 누르면: 포인트가 있으면 스킬 창, 없으면 알림
 const emptyKey = (key: SkillName) => (world.points ? openTree() : sayLocked(key));
 // 스킬 버튼: 끼운 스킬은 쓰고, 빈 칸이면 emptyKey
@@ -791,6 +793,7 @@ const AIM: Partial<Record<SkillId, (w: World) => AimShape>> = {
   plague: (w) => ({ kind: 'circle', range: PLAGUE.range, r: plagueStat(w).radius }),
   corpseBlast: () => ({ kind: 'circle', range: CORPSE.range, r: CORPSE.radius }),
   prison: (w) => ({ kind: 'circle', range: PRISON.range, r: prisonStat(w).radius }),
+  shadowStep: () => ({ kind: 'line', len: BLIGHT.step.dist, width: BLIGHT.step.r * 2 }),
 };
 // 칸에 끼운 스킬의 조준 모양(표에 없으면 null = 누르면 바로 쓴다)
 function aimShape(cmd: AimCmd): AimShape | null {
@@ -803,7 +806,7 @@ function dragShape(cmd: AimCmd): AimShape | null {
   if (world.keys[CMD_SKILL[cmd]] === 'cleave' || world.keys[CMD_SKILL[cmd]] === 'mark') return { kind: 'line', len: SKILL.radius, width: SKILL.radius * 2 };
   return aimShape(cmd);
 }
-const COOLDOWN: Record<AimCmd, 'skillCd' | 'dashCd' | 'shoutCd' | 'throwCd' | 'rollCd'> = { skill: KEY_CD.cleave, dash: KEY_CD.dash, shout: KEY_CD.shout, throw: KEY_CD.throw, roll: 'rollCd' };
+const COOLDOWN: Record<AimCmd, 'skillCd' | 'dashCd' | 'shoutCd' | 'throwCd' | 'fifthCd' | 'rollCd'> = { skill: KEY_CD.cleave, dash: KEY_CD.dash, shout: KEY_CD.shout, throw: KEY_CD.throw, fifth: KEY_CD.fifth, roll: 'rollCd' };
 const canDrag = (cmd: AimCmd) => !!dragShape(cmd) && world[COOLDOWN[cmd]] <= 0 && world.entities[0].state !== 'dead' && (cmd === 'roll' || (!!world.keys[CMD_SKILL[cmd]] && canAfford(world, world.keys[CMD_SKILL[cmd]]!)));
 // 스마트 키(설정): 켜면 조준 없이 누르는 순간 커서 쪽으로 쓴다
 const SMART_KEY = 'drpg-smart';
@@ -874,6 +877,7 @@ initHud({
   dash: tap('dash', () => dash(false)),
   shout: tap('shout', shout),
   throwAxe: tap('throw', () => throwAxe(false)),
+  fifth: tap('fifth', () => commands.push({ type: 'fifth' })),
   roll,
   learn,
   bag: openBag,
@@ -924,7 +928,7 @@ initHud({
 });
 initInput();
 setSkillGate((cmd) => cmd === 'roll' || !short(cmd)); // 우클릭·조준 발사도 기력·마나가 모자라면 알린다
-for (const [sel, cmd] of [['#skill', 'skill'], ['#dash', 'dash'], ['#shout', 'shout'], ['#throw', 'throw'], ['#roll', 'roll']] as const) dragAim($(sel), cmd, () => canDrag(cmd));
+for (const [sel, cmd] of [['#skill', 'skill'], ['#dash', 'dash'], ['#shout', 'shout'], ['#throw', 'throw'], ['#fifth', 'fifth'], ['#roll', 'roll']] as const) dragAim($(sel), cmd, () => canDrag(cmd));
 initAutomap(document.querySelector<HTMLCanvasElement>('#automap')!);
 initLabels($('#labels'));
 initEcho($('#labels'));
@@ -936,7 +940,7 @@ showFloor(floor, land, goalLine());
 // 스킬 Q W E R(하단 버튼 순서), 물약 1. R은 사망 화면에서는 다시 시작(클리어 화면은 버튼으로만).
 // e.code: 한글 입력 상태에서도 물리 키
 const ended = () => outcome(world) === 'dead'; // 클리어 뒤 R(도끼 키 연타)로 '처음부터'가 눌리지 않게 — 클리어는 버튼으로만
-const SKILL_KEYS: Record<string, SkillName> = { KeyQ: 'cleave', KeyW: 'dash', KeyE: 'shout', KeyR: 'throw' };
+const SKILL_KEYS: Record<string, SkillName> = { KeyQ: 'cleave', KeyW: 'dash', KeyE: 'shout', KeyR: 'throw', Digit1: 'fifth' };
 addEventListener('keydown', (e) => {
   if ((e.target as Element).matches?.('input[type=text], input:not([type])')) return; // 아이디를 치는 동안은 게임 키가 아니다
   if (e.code === 'KeyI') {
@@ -948,7 +952,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (document.querySelector('dialog[open]')) return; // 창을 보는 동안은 게임 키를 쌓지 않는다
-  if (e.shiftKey && SKILL_KEYS[e.code]) return learn(SKILL_KEYS[e.code]); // Shift + 스킬 키 = 포인트로 단계 올리기
+  if (e.shiftKey && SKILL_KEYS[e.code] && (e.code !== 'Digit1' || world.route === 'plague')) return learn(SKILL_KEYS[e.code]); // Shift + 스킬 키 = 포인트로 단계 올리기
   if (e.code === 'KeyQ') skillKey('skill');
   else if (e.code === 'KeyW') skillKey('dash');
   else if (e.code === 'KeyE') skillKey('shout');
@@ -956,7 +960,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'Escape') cancelAim();
   else if (e.code === 'KeyA' && !e.ctrlKey && !e.metaKey && world.entities[0].state !== 'dead') startAmove(); // 공격 이동: 다음 좌클릭 지점으로
   else if (e.code === 'Space') (e.preventDefault(), roll());
-  else if (e.code === 'Digit1') drink();
+  else if (e.code === 'Digit1') (world.route === 'plague' ? skillKey('fifth') : drink()); // 역병 루트: 물약 칸이 다섯째 스킬 칸
   else if (e.code === 'KeyM') toggleAutomap();
 });
 // 테스터 모드: 주소 끝에 ?test를 붙이면 왼쪽 위에 레벨 +5·다음 층 버튼(배포판에서도 폰으로 시험할 수 있게)
@@ -1431,8 +1435,11 @@ async function askPrayer() {
   const pick = await showChoice(LOOP2_ASK, LOOP2_PICK);
   if (pick === 1) {
     route = 'plague';
+    Object.assign(world, { route, plague }); // 역병 루트: 물약 칸이 다섯째 스킬 칸으로, 역병 탭이 생긴다(sim/blight.ts)
     showTalks([LOOP2_NO]);
     intro = 'talk';
+    await until(() => !talking(), 600);
+    say('물약 칸이 검게 물들었다 — 다섯째 스킬 칸(1). 스킬 창(T)에 역병 탭이 생겼다');
     return;
   }
   showTalks([LOOP2_YES]);
@@ -1512,6 +1519,7 @@ requestAnimationFrame(function frame(now) {
   renderer.domElement.classList.toggle('aiming', !!aiming || amoving);
   if (paused || hitstop > 0) acc = 0; // 타격 멈춤 동안은 sim이 서 있다(명령은 큐에 남는다)
   else for (acc += dt; acc >= DT; acc -= DT) step(world, commands.splice(0));
+  if (world.route === 'plague') plague = world.plague ?? 0; // 역병 게이지는 층에 들어올 때로 되돌리지 않는다(죽어도 이어진다)
   if (world.talk) {
     const t = world.talk;
     world.talk = null;

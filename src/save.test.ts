@@ -266,3 +266,10 @@ test('옛 2회차 저장: 깬 지역 비트(beat)는 지운다 — 성물을 놓
   expect(decodeSave(encodeSave({ ...run, cycle: 2, beat: 15, relics: 0b0101 }))?.beat).toBe(0b0101); // 성물을 가진 지역만 남는다
   expect(decodeSave(encodeSave({ ...run, cycle: 1, beat: 6, relics: 0b1111 }))?.beat).toBe(6);
 });
+
+test('역병 루트: 역병 탭 단계·다섯째 칸·게이지가 남는다. 다른 루트에서 역병 탭 단계는 깨진 저장', () => {
+  const r = { ...run, ranks: { ...run.ranks, blackClaw: 2 }, keys: { ...run.keys, fifth: 'blackClaw' as const }, route: 'plague' as const, plague: 40 };
+  expect(decodeSave(encodeSave(r))).toEqual(r);
+  expect(decodeSave(encodeSave({ ...r, route: 'light' }))).toBeNull();
+  expect(decodeSave(encodeSave({ ...r, route: 'plague', keys: { ...run.keys, fifth: 'cleave' as const } }))).toBeNull(); // 안 배운 스킬
+});

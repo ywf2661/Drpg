@@ -36,7 +36,7 @@ export const FX_AGE = 0.6;
 const lit = (w: World): Lit => (w.lit ??= { cd: [0, 0, 0, 0], chains: [], pillars: [], halo: 0, brands: {}, fx: [] });
 const bits = (n: number) => [0, 1, 2, 3].filter((i) => (n >> i) & 1).length;
 export const lightCount = (w: World) => bits(w.light ?? 0);
-export const potionMax = (w: Pick<World, 'route'>, base: number) => (w.route === 'light' ? LIGHT.water.max : base);
+export const potionMax = (w: Pick<World, 'route'>, base: number) => (w.route === 'light' ? LIGHT.water.max : w.route === 'plague' ? 0 : base); // 역병 루트: 물약 칸이 다섯째 스킬 칸이 된다
 
 // 빛 칸 i를 찍을 수 없는 까닭(찍을 수 있으면 null)
 export function lightBlock(w: World, i: number): string | null {

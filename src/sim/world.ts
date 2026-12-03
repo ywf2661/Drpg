@@ -30,11 +30,12 @@ import { warden } from './warden';
 import { stitchBlocksPotion } from './stitch';
 import { PALADIN } from './sanctum';
 import { paladin } from './paladin';
-import { BLINK, BREATH, FORM, FORM_SKILLS, FINALE, GEAR_SKILLS, FIERCE, XP_CAP, GRAVE, ICICLE, type Point, type Skin, CAMP, REST, LEGEND_DROP, AGGRO, AMOVE, CAST, CHEST, COMBO, DT, ELITE_KIND_LIST, GOLD_CHEST, HIT_AT, isPassive, KEY_CD, KEYS, MAGE, POTION, RADIUS, RANK_MAX, REPATH, RESPEC, SEAL, SKILLS, TELL, TEMPER, TIER_LEVEL, TREES, startSkill, type Chest, type Ferry, type Keg, type Gate, type HeroClass, type SkillId, type SkillName, type Command, type Entity, type Exit, type Item, type Kind, type Prop, type World, LEGEND2 } from './rules';
+import { BLINK, BREATH, FORM, FORM_SKILLS, FINALE, GEAR_SKILLS, FIERCE, XP_CAP, GRAVE, ICICLE, type Point, type Skin, CAMP, REST, LEGEND_DROP, AGGRO, AMOVE, CAST, CHEST, COMBO, DT, ELITE_KIND_LIST, GOLD_CHEST, HIT_AT, isPassive, KEY_CD, KEYS, ALL_KEYS, ownSkill, tabOf, MAGE, POTION, RADIUS, RANK_MAX, REPATH, RESPEC, SEAL, SKILLS, TELL, TEMPER, TIER_LEVEL, startSkill, type Chest, type Ferry, type Keg, type Gate, type HeroClass, type SkillId, type SkillName, type Command, type Entity, type Exit, type Item, type Kind, type Prop, type World, LEGEND2 } from './rules';
 
 import { rackSwing, tickRack, wearsRack } from './rack';
 import { tickLegends3 } from './legends3';
 import { holyWave, lightCast, lightCount, potionMax, tickLight } from './light';
+import { blackClaw, shadowStep, tickBlight } from './blight';
 export * from './rules';
 export { hookStuck } from './abilities';
 export { afterimageStat, lingerStat, retraceStat, swapStat } from './afterimage';
@@ -152,7 +153,7 @@ export function createWorld(seed: number, map: string[], power = 1, bossPower = 
   for (const e of entities) if (e.elite) e.eliteKind = pick(e, pool);
   for (const e of entities) if (deep && e.kind === 'boss') e.eliteKind = pick(e, FIERCE);
   // 기본 장비(롱소드·천옷) = 장비 도입 전 주인공 수치. 게임은 main이 시작 장비를 넣는다
-  return { cls: 'knight', res: 100, pity: 0, trophies: {}, wardHp: 0, wardT: 0, wardBroke: false, storm: [], volleys: [], focusT: 0, grapple: null, grappleSpare: false, grappleRefill: 0, kick: null, slowT: 0, slowAcc: 0, breathFlash: 0, momentumT: 0, flipFrom: null, rollSpeed: 0, flashQ: [], flashHit: -1, flashPath: [], flashHits: [], cuts: [], snapped: [], echo: 0, echoOn: null, echoHit: [], echoFrom: [0, 0], grazeFrom: [0, 0], grazeHit: [], allies: [], curses: [], raised: [], grid, entities, skins, rng: seed, stairs, toStairs: false, exits, locked, talk: null, roads, fords, planks, logs, ferries, ride: null, ferryLock: -1, sluice, puddles: [], cleansed: false, kegs, powder, sparks: [], stakes, broken: new Set(), amove: null, queued: null, castT: 0, props, chests, gates, opening: null, taking: null, picked: null, items: [], shots: [], blasts: [], zones: [], combos: [], fires: [], healing: null, nextItem: 0, potions: 0, gold: 0, power, xpCap: XP_CAP * bossPower, gear: { weapon: 3, armor: 1, helm: 1, boots: 1 }, mods: { weapon: [], armor: [], helm: [], boots: [] }, bag: [], runes: {}, runeRng: seed ^ 0x5bd1e995, autoEquip: true, regenAcc: 0, rest: false, land: 'dungeon', buff: null, sand, pits, spikes, spikeT: 0, portals, portalLock: false, icicleT: ICICLE.every, bossRaised: false, marked: false, sureLegend: false, relics: 0, relicDrop: -1, relicGot: -1, offer: null, bareT: 0, knightsUp: false, haloDrop: 0, horseDrop: false, past: [], haloCd: 0, pal: { rain: PALADIN.rainFirst, judge: -1, quiet: 0, burn: {}, link: {} }, swords: [], calmT: 0, lastHp: 0, rested: 0, maxTier: 2, level: 1, xp: 0, skillCd: 0, cleaves: 0, markSlashes: 0, dashCd: 0, dashHit: [], dashes: 0, shoutCd: 0, shoutT: 0, shouts: 0, casts: 0, ghosts: [], memos: [], riftPrev: null, ghostScale: 1, swaps: [], hawk: null, elem: -1, finales: [], flock: [], rideHit: [], throwCd: 0, rollCd: 0, ranks: { cleave: 1, dash: 1, shout: 1, throw: 1 }, points: 0, keys: { cleave: 'cleave', dash: 'dash', shout: 'shout', throw: 'throw' }, cdFull: { cleave: 1, dash: 1, shout: 1, throw: 1 }, trail: -1, unbowed: { t: 0, dealt: 0 }, auraT: 0, auraAcc: 0, form: { last: null, t: 0, n: 0 }, sky: null, bigT: 0, cutFx: { n: 0, seg: [0, 0, 0, 0], full: false }, reeled: {}, slash: 'cleave', edge: { kind: null, left: 0, t: 0 }, edgeSwings: 0, edgeSlashes: 0, edgeHits: [], impacts: 0, hitScale: 0, stashLegends: [], ore: 0, hearts: 0, sack: 0, twinT: 0, gales: [], pools: [], mine, temple, warp, siege: makeSiege(map), rack: { weapon: 'greatsword', t: 0, spin: 0, next: null, queued: [] }, molten: { heat: 0, fuse: 0 }, robe: { t: 0, cd: 0 }, plant: { x: 0, z: 0, t: 0 }, flagKills: 0, lantern: null, fireworks: [], threaded: [], threads: [], sheath: { t: 0, boost: 0, used: false }, palanquin: null, infection: null };
+  return { cls: 'knight', res: 100, pity: 0, trophies: {}, wardHp: 0, wardT: 0, wardBroke: false, storm: [], volleys: [], focusT: 0, grapple: null, grappleSpare: false, grappleRefill: 0, kick: null, slowT: 0, slowAcc: 0, breathFlash: 0, momentumT: 0, flipFrom: null, rollSpeed: 0, flashQ: [], flashHit: -1, flashPath: [], flashHits: [], cuts: [], snapped: [], echo: 0, echoOn: null, echoHit: [], echoFrom: [0, 0], grazeFrom: [0, 0], grazeHit: [], allies: [], curses: [], raised: [], grid, entities, skins, rng: seed, stairs, toStairs: false, exits, locked, talk: null, roads, fords, planks, logs, ferries, ride: null, ferryLock: -1, sluice, puddles: [], cleansed: false, kegs, powder, sparks: [], stakes, broken: new Set(), amove: null, queued: null, castT: 0, props, chests, gates, opening: null, taking: null, picked: null, items: [], shots: [], blasts: [], zones: [], combos: [], fires: [], healing: null, nextItem: 0, potions: 0, gold: 0, power, xpCap: XP_CAP * bossPower, gear: { weapon: 3, armor: 1, helm: 1, boots: 1 }, mods: { weapon: [], armor: [], helm: [], boots: [] }, bag: [], runes: {}, runeRng: seed ^ 0x5bd1e995, autoEquip: true, regenAcc: 0, rest: false, land: 'dungeon', buff: null, sand, pits, spikes, spikeT: 0, portals, portalLock: false, icicleT: ICICLE.every, bossRaised: false, marked: false, sureLegend: false, relics: 0, relicDrop: -1, relicGot: -1, offer: null, bareT: 0, knightsUp: false, haloDrop: 0, horseDrop: false, past: [], haloCd: 0, pal: { rain: PALADIN.rainFirst, judge: -1, quiet: 0, burn: {}, link: {} }, swords: [], calmT: 0, lastHp: 0, rested: 0, maxTier: 2, level: 1, xp: 0, skillCd: 0, cleaves: 0, markSlashes: 0, dashCd: 0, dashHit: [], dashes: 0, shoutCd: 0, shoutT: 0, shouts: 0, casts: 0, ghosts: [], memos: [], riftPrev: null, ghostScale: 1, swaps: [], hawk: null, elem: -1, finales: [], flock: [], rideHit: [], throwCd: 0, fifthCd: 0, rollCd: 0, ranks: { cleave: 1, dash: 1, shout: 1, throw: 1 }, points: 0, keys: { cleave: 'cleave', dash: 'dash', shout: 'shout', throw: 'throw' }, cdFull: { cleave: 1, dash: 1, shout: 1, throw: 1, fifth: 1 }, trail: -1, unbowed: { t: 0, dealt: 0 }, auraT: 0, auraAcc: 0, form: { last: null, t: 0, n: 0 }, sky: null, bigT: 0, cutFx: { n: 0, seg: [0, 0, 0, 0], full: false }, reeled: {}, slash: 'cleave', edge: { kind: null, left: 0, t: 0 }, edgeSwings: 0, edgeSlashes: 0, edgeHits: [], impacts: 0, hitScale: 0, stashLegends: [], ore: 0, hearts: 0, sack: 0, twinT: 0, gales: [], pools: [], mine, temple, warp, siege: makeSiege(map), rack: { weapon: 'greatsword', t: 0, spin: 0, next: null, queued: [] }, molten: { heat: 0, fuse: 0 }, robe: { t: 0, cd: 0 }, plant: { x: 0, z: 0, t: 0 }, flagKills: 0, lantern: null, fireworks: [], threaded: [], threads: [], sheath: { t: 0, boost: 0, used: false }, palanquin: null, infection: null };
 }
 
 // 보스를 k배로(체력·피해 배율). 경험치 상한(xpCap)은 그대로 둔다 — createWorld의 bossPower를 키우면 상한도 같이 커진다
@@ -236,6 +237,7 @@ export function step(w: World, cmds: Command[]): void {
   if (mastered(w, 'grapple') && !w.grappleSpare && (w.grappleRefill -= DT) <= 0) w.grappleSpare = true; // 갈고리 5단계 여분
   for (const k of Object.keys(w.trophies) as (keyof World['trophies'])[]) if ((w.trophies[k]! -= DT) <= 0) delete w.trophies[k]; // 정예 사냥꾼 특성 시간
   w.throwCd = Math.max(0, w.throwCd - DT);
+  w.fifthCd = Math.max(0, w.fifthCd - DT);
   w.rollCd = Math.max(0, w.rollCd - DT);
   w.haloCd = Math.max(0, w.haloCd - DT);
   recordPast(w, hero);
@@ -261,6 +263,7 @@ export function step(w: World, cmds: Command[]): void {
     tickCuts(w, hero);
     tickEdge(w);
     if (w.lit) tickLight(w, hero);
+    if (w.route === 'plague') tickBlight(w, hero);
   }
   if (w.queued && hero.phase === 'none') {
     cmds = [w.queued, ...cmds]; // 구르기·돌진 중에 누른 이동·공격을 이제 따른다
@@ -397,14 +400,18 @@ function pickup(w: World, hero: Entity) {
   if (w.taking !== null && (!t || (!hero.path.length && Math.hypot(t.x - hero.x, t.z - hero.z) > POTION.pickup))) w.taking = null;
 }
 
+// 이 판의 칸: Q W E R, 역병 루트면 다섯째까지
+export const slotsOf = (w: World) => (w.route === 'plague' ? ALL_KEYS : KEYS);
+
 // 배울 수 없는 까닭(배울 수 있으면 null): 다른 직업, 최고 단계, 레벨, 같은 탭 아래 단계, 포인트
 export function learnBlock(w: World, id: SkillId): string | null {
   const { cls, tab, tier } = SKILLS[id];
-  if (cls !== w.cls) return '다른 직업의 스킬';
+  if (!ownSkill(w, id)) return cls === 'plague' ? '역병 루트에서만' : '다른 직업의 스킬';
   if (GEAR_SKILLS[id]) return '전설 장비가 주는 스킬';
+  if (id === 'plagueKing') return '아직 깨어나지 않은 힘'; // 검은 기사(다음 조각)
   if (baseRank(w, id) >= RANK_MAX) return '최고 단계';
   if (w.level < TIER_LEVEL[tier]) return `레벨 ${TIER_LEVEL[tier]}부터 배울 수 있음`;
-  const below = tier ? TREES[cls][tab].skills[tier - 1] : null;
+  const below = tier ? tabOf(cls, tab).skills[tier - 1] : null;
   if (below && !rank(w, below)) return '바로 아래 단계 스킬을 먼저 배워야 함';
   if (w.points <= 0) return '스킬 포인트 없음';
   return null;
@@ -416,17 +423,17 @@ export function learn(w: World, id: SkillId) {
   if (learnBlock(w, id)) return;
   w.ranks[id] = baseRank(w, id) + 1;
   w.points--;
-  const free = KEYS.find((k) => !w.keys[k]);
+  const free = slotsOf(w).find((k) => !w.keys[k]);
   if (w.ranks[id] === 1 && !isPassive(id) && free) w.keys[free] = id;
 }
 
 // 배운 액티브 스킬을 칸에 끼운다. 다른 칸에 있었으면 맞바꾸고, 두 칸의 재사용 대기는 긴 쪽으로 맞춘다(바꿔 끼워 대기를 건너뛰지 못하게)
 export function bind(w: World, key: SkillName, id: SkillId) {
-  if (SKILLS[id]?.cls !== w.cls || isPassive(id) || !rank(w, id) || !KEYS.includes(key)) return;
-  const from = KEYS.find((k) => w.keys[k] === id);
+  if (!ownSkill(w, id) || isPassive(id) || !rank(w, id) || !slotsOf(w).includes(key)) return;
+  const from = slotsOf(w).find((k) => w.keys[k] === id);
   if (from === key) return;
   if (from) {
-    w.keys[from] = w.keys[key];
+    w.keys[from] = w.keys[key] ?? null;
     const cd = Math.max(w[KEY_CD[from]], w[KEY_CD[key]]);
     w[KEY_CD[from]] = w[KEY_CD[key]] = cd;
     w.cdFull[from] = w.cdFull[key] = Math.max(w.cdFull[from], w.cdFull[key]);
@@ -446,7 +453,7 @@ export function respec(w: World) {
 
 // 즉시 회복. 이동·공격·계단 의도는 그대로 둔다
 function drink(w: World, hero: Entity) {
-  if (hero.state === 'dead' || w.potions <= 0 || hero.hp >= hero.maxHp || w.healing) return; // 차는 중에는 다시 못 마신다
+  if (hero.state === 'dead' || w.potions <= 0 || hero.hp >= hero.maxHp || w.healing || w.route === 'plague') return; // 차는 중에는 다시 못 마신다
   if (stitchBlocksPotion(w)) return; // 2막 엔딩: 틈을 꿰매는 동안은 못 마신다
   w.healing = { total: Math.round(hero.maxHp * POTION.heal), given: 0, t: 0 };
   w.potions--;
@@ -491,10 +498,10 @@ function command(w: World, hero: Entity, c: Command) {
     return;
   }
   if (!going) {
-    const cd = w.skillCd + w.dashCd + w.shoutCd + w.throwCd;
+    const cd = w.skillCd + w.dashCd + w.shoutCd + w.throwCd + w.fifthCd;
     cast(w, hero, c);
     if (hero.phase !== 'none') w.castT = 0; // 구르기·돌진은 시전을 끊는다
-    else if (w.skillCd + w.dashCd + w.shoutCd + w.throwCd > cd && !hero.skill) w.castT = CAST; // 스킬이 나갔다(재사용 대기가 돌기 시작): 서서 시전
+    else if (w.skillCd + w.dashCd + w.shoutCd + w.throwCd + w.fifthCd > cd && !hero.skill) w.castT = CAST; // 스킬이 나갔다(재사용 대기가 돌기 시작): 서서 시전
     return;
   }
   w.opening = null; // 다른 명령은 상자로 가던 것을 취소한다
@@ -525,9 +532,10 @@ const CASTS: Partial<Record<SkillId, Cast>> = {
   fireball, firefield, comet, frost, ward, blizzard, lightning, chain: chainLightning, tempest, afterimage, swap, retrace, swoop, ride, flock,
   pierce, spread: spreadShot, focus, grapple, flip, breath, rain, fireRain, arrowStorm,
   bones, giant, lord, curse, plague, corpseBlast, spear, boneArmor, prison,
+  blackClaw, shadowStep,
 };
 const recast: Recast = (w, id, p, x, z) => CASTS[id]?.(w, p, x, z) ?? 0; // 잔상이 주문을 다시 쓰는 길
-const CMD_KEY: Partial<Record<Command['type'], SkillName>> = { skill: 'cleave', dash: 'dash', shout: 'shout', throw: 'throw' };
+const CMD_KEY: Partial<Record<Command['type'], SkillName>> = { skill: 'cleave', dash: 'dash', shout: 'shout', throw: 'throw', fifth: 'fifth' };
 
 // 명령 skill·dash·shout·throw = 칸 Q W E R에 끼운 스킬. 재사용 대기는 칸마다(KEY_CD). 가던 길·상자·계단은 쓴 뒤에 이어 간다
 function cast(w: World, hero: Entity, c: Command) {
@@ -540,6 +548,7 @@ function cast(w: World, hero: Entity, c: Command) {
     return;
   }
   const key = CMD_KEY[c.type];
+  if (key === 'fifth' && w.route !== 'plague') return; // 다섯째 칸은 역병 루트에만
   const id = key && w.keys[key];
   if (key && id === 'breath' && w.slowT > 0) return releaseBreath(w, key);
   if (w.ride && (id === 'grapple' || id === 'flip')) return; // 배 위에서는 날아가거나 구르지 않는다 // 숨 멈춤 중 다시 누르면 바로 풀린다
@@ -553,7 +562,7 @@ function cast(w: World, hero: Entity, c: Command) {
     if (id === 'grapple' && w.slowT > 0) w[KEY_CD[key]] = 0; // 숨 멈춤 중 갈고리는 대기 없이
     else if (id === 'grapple' && mastered(w, 'grapple') && w.grappleSpare) [w[KEY_CD[key]], w.grappleSpare, w.grappleRefill] = [0, false, w.cdFull[key]]; // 5단계: 여분을 쓴다
     if (!pulling) pay(w, id); // 나갔을 때만 비용
-    if (w.cls === 'wizard') w.elem = SKILLS[id].tab; // 엘리멘탈 스태프의 색·추가 피해 속성
+    if (w.cls === 'wizard' && SKILLS[id].cls === 'wizard') w.elem = SKILLS[id].tab; // 엘리멘탈 스태프의 색·추가 피해 속성
     if (w.ghosts.length) copyCast(w, hero, id, x, z, recast); // 잔상이 따라 쓴다
     if (w.riftPrev && w.riftPrev !== id && setCount(w, 'rift') >= 4) riftEcho(w, hero, w.riftPrev, x, z, recast); // 틈에서 나온 자 4부위: 직전 스킬도 함께
     w.riftPrev = id;
