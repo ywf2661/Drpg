@@ -4,8 +4,8 @@ import { decodeSave, encodeSave, type Run } from '../save';
 import { newSkills } from './world';
 import { createWorld } from './world';
 
-test('이어하기 지점: 국왕 뒤(8)는 들판이면 걷기부터, 천막·야영지면 바로 무너진 천막, 9는 깨달음부터', () => {
-  expect(finResume(8, 'outskirts')).toBe('walk');
+test('이어하기 지점: 국왕 뒤(8)는 들판이면 그대로(직접 걸어간다), 천막·야영지면 무너진 천막, 9는 깨달음부터', () => {
+  expect(finResume(8, 'outskirts')).toBeNull();
   expect(finResume(8, 'tent')).toBe('wreck');
   expect(finResume(8, 'camp')).toBe('wreck');
   expect(finResume(9, 'wreck')).toBe('realize');

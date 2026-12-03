@@ -98,7 +98,6 @@ const smithSaid = new Set<string>(); // 대장장이 실마리 한 줄씩(판마
 let pendingDrop: GearItem[] = []; // 2회차로 넘어올 때 야영지 바닥에 떨군 장비 — 주울 때까지 저장에 남긴다
 let finale = false; // 3막 엔딩(깨달음 → 엔딩 → 패트롤) 진행 중: 저장하지 않는다(새로고침하면 act3 9 — 깨달음부터)
 let finWalk: { x: number; z: number } | null = null; // 엔딩 연출: 주인공을 여기까지 천천히 걷게 한다
-let fin: { phase: 'wait' | 'walk'; t: number } | null = null; // 국왕 뒤: 잠시 뒤 들판 서쪽(천막 쪽)으로 천천히 걷는다(3막 엔딩)
 let kingTalked = false; // 들판의 국왕과 이야기했다 — 창이 닫히면 변한다
 let kingReady = false; // 들판의 국왕이 멈춰 섰다(이름표를 다시 단다)
 let mono: { t: number; text: string } | null = null; // 보스 쓰러짐 한 줄 뒤 주인공 속마음(t초 뒤 대화창)
@@ -159,7 +158,7 @@ let ending = false; // 엔딩 2(검은 화면·후일담·크레딧)를 보는 �
 const letterbox = (on: boolean) => ($('#letterbox').classList.toggle('on', on), document.body.classList.toggle('cine', on)); // 연출: 띠 + UI 숨김
 let riftCine = false; // 틈이 벌어질 때(꿰매기 안내 전까지)·다 꿰맨 뒤 닫히는 연출
 // 지금 연출 중인가: 매 프레임 이것으로 띠를 켜고 끈다(여러 연출이 겹쳐도 하나가 끝났다고 띠가 걷히지 않게). 연출 동안 적은 제자리에 선다(world.hold)
-const cineOn = () => (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0 || flightCine(world.flight ?? null) || fin?.phase === 'walk' || wreckCine(world.wreck) || finale; // 웨이브 시작: 주민들이 성당으로 피신하는 장면
+const cineOn = () => (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0 || flightCine(world.flight ?? null) || wreckCine(world.wreck) || finale; // 웨이브 시작: 주민들이 성당으로 피신하는 장면
 let entry: Carry = startOf('knight'); // 이 층에 들어올 때의 물약·장비·레벨(사망 후 다시 시작하면 이것으로)
 // 지역 의뢰: 지금 이야기 단계의 지역에서만. 이 구역에 놓을 대상 글자(2·3·4구역, 아직 안 끝낸 구역)
 const questHere = () => STORY[stage].land === land;
@@ -327,7 +326,6 @@ function enterFloor(n: number, carry: Carry) {
   if (land === 'outskirts' && act3 === ACT3_WAVE0 + 4) hint(FIELD_ARRIVE);
   if (land === 'capital' && act3 >= ACT3_WAVE0 + 4 && act3 <= ACT3_WAVE0 + 5) say(PREP_HINT); // 국왕에게 가기 전 채비 // 성문 앞에서 띄운 한 줄이 아직 떠 있어도 덮는다
   [flightSeen, ambushSeen, kingHeard] = [null, 0, 0];
-  fin = land === 'outskirts' && finResume(act3, land) === 'walk' ? { phase: 'wait', t: 2 } : null; // 들판에서 이어하면 걷기부터
   if (land === 'wreck' && act3 === ACT3_WAVE0 + 6) hint(WRECK_ARRIVE);
   handHint = ceremony = alighted = infectSaid = false;
   smithSeen = 0;
@@ -1200,14 +1198,8 @@ addEventListener('pointerdown', () => {
 // 3막 엔딩: 국왕 뒤 들판 걷기 → 무너진 천막(걸어 들어옴 → 둘러봄 → 돌아섬 → 싸움 → 이기면 act3 9 저장)
 function finStep(dt: number, paused: boolean) {
   const hero = world.entities[0];
-  world.stroll = fin?.phase === 'walk' || world.wreck?.phase === 'enter' || finWalk ? 0.5 : 1;
+  world.stroll = world.wreck?.phase === 'enter' || finWalk ? 0.5 : 1;
   if (finWalk && !hero.path.length && Math.hypot(hero.x - finWalk.x, hero.z - finWalk.z) > 0.4) commands.push({ type: 'move', x: finWalk.x, z: finWalk.z });
-  if (fin && !paused) {
-    fin.t += dt;
-    if (fin.phase === 'wait' && fin.t >= 3) Object.assign(fin, { phase: 'walk', t: 0 }), commands.length = 0;
-    const ex = world.exits.find((e) => e.to === 'tent');
-    if (fin.phase === 'walk' && ex && !hero.path.length) commands.push({ type: 'move', x: ex.x + 0.5, z: ex.z + 0.5 });
-  }
   const k = world.wreck;
   if (!k) return;
   if (k.phase === 'enter' && !hero.path.length) commands.push({ type: 'move', x: WRECK.spot[0], z: WRECK.spot[1] });
@@ -1418,7 +1410,7 @@ requestAnimationFrame(function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.25); // 탭 전환 후 복귀 시 수천 틱 몰아서 돌지 않게
   last = now;
   const paused = credits.open || help.open || bag.open || tree.open || talking() || choosing || shopping !== null || ending || wIntro !== null || bIntro !== null; // 결전장 첫 연출 동안도 sim이 서 있다 // 크레딧·조작법·보관함·상점·이어하기 고르는 동안은 멈춘다
-  const cut = intro === 'walk' || intro === 'look' || outroOn() || wIntro !== null || bIntro !== null || world.flight?.phase === 'cut' || fin?.phase === 'walk' || world.wreck?.phase === 'enter' || world.wreck?.phase === 'look' || world.wreck?.phase === 'turn' || finale; // 다리 끊기·3막 엔딩 걷기: 주인공은 대본대로
+  const cut = intro === 'walk' || intro === 'look' || outroOn() || wIntro !== null || bIntro !== null || world.flight?.phase === 'cut' || world.wreck?.phase === 'enter' || world.wreck?.phase === 'look' || world.wreck?.phase === 'turn' || finale; // 다리 끊기·3막 엔딩 걷기: 주인공은 대본대로
   pollInput(world, dt, paused || cut);
   // 대화창(타임패트롤·엔딩 대사 등)이 떠 있거나 엔딩 연출 중이면 주인공은 선다 — 멈춘 sim 속에서 달리기 그림만 돌지 않게
   const me = world.entities[0];
@@ -1585,7 +1577,6 @@ requestAnimationFrame(function frame(now) {
       entry = carryOf(world);
       saveRun(progress());
       hint(KING_FELL);
-      fin = { phase: 'wait', t: 0 }; // 약 3초 뒤 천막 쪽으로 걷는다
     }
     flightSeen = fl.phase;
   }
