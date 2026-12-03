@@ -76,22 +76,18 @@ export const TRACES = [
 export type Line = [string, string, string?]; // 셋째 = 대화창 꾸밈(class)
 const WHO = '기도하는 자';
 export const PRAYER_RISE = '"선대여, 일어나소서. 한 번만 더 지켜 주소서."'; // 체력 절반, 해골 기사 왕이 일어날 때(화면 한 줄)
-export const prayerMeet = (first: boolean): Line[] =>
-  (first
-    ? ['…그대였소. 넷을 모두 거둬 간 이가.', '들판과 눈밭, 땅 밑 미궁과 무너진 성채. 모두 내가 하나씩 놓아 둔 것이오. 그분께서 돌아오실 길이었소.', '백 년을 이어 온 기도였소. 그대는 그것을 길가의 돌 줍듯 거둬 갔지.', '칼을 뽑으시오. 그것들은 그대의 것이 아니오.']
-    : ['…또 왔소.']
-  ).map((t) => [WHO, t]);
-export const prayerFall = (first: boolean): Line[] =>
-  first
-    ? [
+// 기도하는 자는 회차에 한 번만 쓰러진다(3막 엔딩 설계 §8): 목마(처음 쓰러뜨리면 받는 귀중품)가 있으면 이번 회차엔 이미 쓰러뜨렸다.
+// 그 뒤 성소 5층엔 빛기둥 아래 쓰러져 있다. 2회차로 넘어가면 귀중품(relics)이 비워지니 저절로 다시 일어난다
+export const prayerDone = hasHorse;
+export const PRAYER_MEET: Line[] = ['…그대였소. 넷을 모두 거둬 간 이가.', '들판과 눈밭, 땅 밑 미궁과 무너진 성채. 모두 내가 하나씩 놓아 둔 것이오. 그분께서 돌아오실 길이었소.', '백 년을 이어 온 기도였소. 그대는 그것을 길가의 돌 줍듯 거둬 갔지.', '칼을 뽑으시오. 그것들은 그대의 것이 아니오.'].map((t) => [WHO, t]);
+export const PRAYER_FALL: Line[] = [
         [WHO, '…왕국을 다시 일으키겠다고 말해 왔소. 선대들에게도, 나 자신에게도.'],
         [WHO, '옛날 한 왕이 그분께 빌었다 하오. 죽어 가는 아이를 살려 달라고. 그분은 왕국의 시간을 통째로 멈춰 주셨소.'],
         [WHO, '나도 그렇게 빌고 싶었을 뿐이오. 그 아이가 숨을 거두기 사흘 전으로만, 돌려 달라고.'],
         [WHO, '…그 왕의 아이는, 살았소?'],
         ['', '대답할 말이 없다.'],
         [WHO, '그분은… 끝내 오시지 않는구려.'],
-      ]
-    : [[WHO, '그분은… 끝내 오시지 않는구려.']];
+      ];
 // 엔딩(설계: docs/superpowers/specs/2026-11-23-prayer-ending-design.md). 처음 쓰러뜨릴 때만
 // 시간의 마녀: 이름 없이 두 줄(셋째 칸 = 대화창 꾸밈. 지문과 구별되게)
 export const WITCH_LINES: Line[] = [

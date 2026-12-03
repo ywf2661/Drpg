@@ -3,7 +3,7 @@ import { FERRYMAN } from './sim/ferryman';
 import { snapshot, soundEvents } from './audio/events';
 import * as sound from './audio/sound';
 import { gearGain } from './sim/core';
-import { $, hint, initHud, setHeroName, say, sayLocked, sayShort, showBag, showPick, showTalk, showTalks, showTitle, showTree, showFloor, showLoadError, showShop, showSound, talking, updateHud, showForge } from './hud';
+import { $, hint, initHud, monoLines, showChoice, setHeroName, say, sayLocked, sayShort, showBag, showPick, showTalk, showTalks, showTitle, showTree, showFloor, showLoadError, showShop, showSound, talking, updateHud, showForge } from './hud';
 import { awaken, temper } from './sim/forge';
 import { aim, aiming, amoving, cancelAim, commands, dragAim, fireAim, setSkillGate, hovered, initInput, pollInput, startAim, startAmove, type AimCmd } from './input';
 import { drawAutomap, initAutomap, resetAutomap, toggleAutomap } from './render/automap';
@@ -31,7 +31,7 @@ import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear,
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, RIFT_CLOSED, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
-import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, CUT_GO, CUT_WINGS, CUT_ROPE, CHASE, FIELD_ARRIVE, PREP_HINT, REJOIN, KING_TURN, KING_GOAL, KING_WARD, KING_ROAR, KING_FRENZY, KING_FELL, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
+import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, GUARD_MONO, SMITH_MONO, CUT_GO, CUT_WINGS, CUT_ROPE, CHASE, FIELD_ARRIVE, PREP_HINT, REJOIN, KING_TURN, KING_GOAL, KING_WARD, KING_ROAR, KING_FRENZY, KING_FELL, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
 import { smithState } from './sim/blacksmith';
 import { guardState } from './sim/guardcap';
 import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, PALANQUIN, startInfection, startRide, talkedCount } from './sim/parade';
@@ -39,7 +39,7 @@ import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CANAL, CX } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
 import { flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight, type FlightPhase } from './sim/flight';
-import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerFall, prayerMeet, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
+import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerDone, PRAYER_FALL, PRAYER_MEET, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
 
 const credits = document.querySelector<HTMLDialogElement>('#credits')!;
 const help = document.querySelector<HTMLDialogElement>('#help')!;
@@ -93,6 +93,7 @@ let kingHeard = 0; // 국왕 사건 중 소리를 낸 수
 let flightSeen: FlightPhase | null = null; // 도망 행렬 단계가 바뀌면 한 줄씩
 let ambushSeen = 0; // 대장장이 사건을 읽은 데까지
 const smithSaid = new Set<string>(); // 대장장이 실마리 한 줄씩(판마다)
+let mono: { t: number; text: string } | null = null; // 보스 쓰러짐 한 줄 뒤 주인공 속마음(t초 뒤 대화창)
 const MIDNIGHT_BELLS = [0.6, 1.9, 3.2]; // 자정 종(초)
 const BELL_CUT = 4; // 넷째 종이 울릴 자리에서 끊긴다
 const SHARPEN_TIME = 600; // 대장장이가 갈아 준 칼(분노 버프)이 가는 초
@@ -128,6 +129,16 @@ const BI = { pan: 1.8, title: 2 };
 const BOSS_CARD: Partial<Record<Skin, string>> = { plague_ferryman: '검은 물을 건너는 자', raider_chief: '화약 진지의 주인', mine_foreman: '결정을 두른 자', temple_keeper: '해를 섬기는 자', time_warden: '틈을 지키는 자', raid_smith: '꺼지지 않는 화덕', raid_guard: '다리를 지키던 자' };
 const bossCard = (skin: Skin) => $('#boss-title').replaceChildren(Object.assign(document.createElement('b'), { textContent: SKINS[skin].name }), Object.assign(document.createElement('span'), { textContent: BOSS_CARD[skin] ?? '' }));
 let introT = 0;
+let stillSanctum = false; // 성소 5층이 엔딩 1이 끝난 모습(이번 회차엔 이미 쓰러뜨렸다)
+// 성소 5층을 1막 엔딩이 끝난 모습으로: 빛기둥 아래 기도하는 자가 쓰러져 있고 싸움·몬스터·조우 연출이 없다(3막 엔딩 설계 §8). 짊어진다 엔딩도 이 모습을 쓴다
+function fallenSanctum() {
+  const boss = world.entities.find((e) => e.kind === 'boss');
+  world.entities = world.entities.filter((e) => e.kind === 'hero' || e === boss);
+  for (const c of world.chests) if (c.kind === 'altar') c.open = true;
+  Object.assign(world, { horseDrop: false, haloDrop: 0, sureLegend: false, calm: '빛기둥 아래, 기도하는 자가 잠들어 있다' });
+  if (boss) Object.assign(boss, { state: 'dead', target: null, path: [] }); // 체력은 그대로(줄이면 피해 숫자가 뜬다)
+  [stillSanctum, fell, outro] = [true, true, OUTRO.end];
+}
 const INTRO_LOOK = 1.5; // 바라보는 시간(초)
 // 엔딩 1(처음 쓰러뜨릴 때): 쓰러진 뒤 대사를 닫으면 흐르는 연출 시간(render/ending.ts OUTRO). 대화창이 열린 동안은 멈춘다. null = 없음
 let outro: number | null = null;
@@ -274,7 +285,8 @@ function enterFloor(n: number, carry: Carry) {
   $('#stitch-rule').hidden = true;
   setStitchDemo(null);
   sound.setWind(0);
-  intro = land === 'sanctum' && n === FLOORS ? 'wait' : null;
+  intro = land === 'sanctum' && n === FLOORS && !prayerDone(relics) ? 'wait' : null;
+  stillSanctum = false;
   wIntro = land === 'warp' && n === FLOORS ? { t: 0, short: wardenMet || act2 >= 7, talked: false } : null;
   if (wIntro) wardenMet = true, bossCard('time_warden');
   const act2Boss = (land === 'lake' || land === 'raid' || land === 'mine' || land === 'temple') && n === FLOORS ? world.entities.find((e) => e.kind === 'boss' && e.skin) : undefined;
@@ -285,6 +297,7 @@ function enterFloor(n: number, carry: Carry) {
   outro = null;
   setOutro(null);
   setHoldHalo(world.horseDrop); // 처음 쓰러뜨리는 판: 빛 고리는 마녀 앞에서 떨어질 때 나타난다
+  if (land === 'sanctum' && n === FLOORS && prayerDone(relics)) fallenSanctum();
   riftCine = false;
   letterbox(false);
   setGaze(null);
@@ -300,6 +313,7 @@ function enterFloor(n: number, carry: Carry) {
   handHint = ceremony = alighted = infectSaid = false;
   smithSeen = 0;
   smithSaid.clear();
+  mono = null;
   midnight = -1;
 }
 
@@ -584,7 +598,7 @@ function goCamp() {
     [marks, took] = [0, cycle > 0];
     marksBy[stage] = 0;
   }
-  if (land === 'sanctum') [news, captainLine] = [true, world.horseDrop && !act2 ? [SANCTUM_DONE, ACT2_OPEN] : [SANCTUM_DONE]];
+  if (land === 'sanctum' && !stillSanctum) [news, captainLine] = [true, world.horseDrop && !act2 ? [SANCTUM_DONE, ACT2_OPEN] : [SANCTUM_DONE]];
   if (land === 'lake') [act2, news, captainLine] = [Math.max(act2, 3), true, [LAKE_DONE]];
   if (land === 'raid') [act2, news, captainLine] = [Math.max(act2, 4), true, [RAID_DONE]];
   if (land === 'temple') [act2, news, captainLine] = [Math.max(act2, 6), true, [TEMPLE_DONE]]; // 문지기 사제: 틈 너머 이야기
@@ -1086,13 +1100,13 @@ if (new URLSearchParams(location.search).has('test')) {
       const it = makeUnique(world, u, hero.x, hero.z, 4);
       wearGear(world, { kind: it.kind as Slot, tier: it.tier, affixes: it.affixes! });
     }
-    relics |= ALL_RELICS; // 성물 넷(작은 목마는 처음 쓰러뜨릴 때 받게 둔다)
+    relics = ALL_RELICS; // 성물 넷, 목마는 뺀다(기도하는 자는 회차에 한 번 — 목마가 있으면 쓰러져 있으니까)
     land = 'sanctum';
     enterFloor(FLOORS, carryOf(world));
   }
 }
 // 헤드리스 확인용: 현재 world, 명령 큐, 층 바로 가기
-if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, choice: showChoice, mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
 
 // 뒤틀린 차원 결전장 첫 연출 한 프레임(wIntro 참고). 연출 중엔 sim이 서 있고 명령을 버린다. 클릭하면 이름 카드로 건너뛴다
 function wardenIntroStep(dt: number) {
@@ -1157,7 +1171,7 @@ function introStep(dt: number, cut: boolean) {
     say('성소 넷이 기도하는 자를 감싸고 있다');
   } else if (intro === 'look' && (introT += dt) >= INTRO_LOOK) {
     intro = 'talk';
-    showTalks(prayerMeet(!hasHorse(relics))); // 열려 있는 동안 싸움은 멈춘다
+    showTalks(PRAYER_MEET); // 열려 있는 동안 싸움은 멈춘다
   } else if (intro === 'talk' && !talking()) {
     intro = null;
     setGaze(null);
@@ -1320,6 +1334,7 @@ requestAnimationFrame(function frame(now) {
     if (fl.phase === 'breach') hint(GUARD_BREACH);
     if (fl.phase === 'duel' && flightSeen === 'breach') setGaze(null), smithSaid.delete('bridge'), hint(GUARD_RETRY);
     if (fl.phase === 'fallen') {
+      if (act3 < ACT3_WAVE0 + 4) mono = { t: 2, text: GUARD_MONO };
       act3 = Math.max(act3, ACT3_WAVE0 + 4); // 근위대장을 쓰러뜨렸다(다리 끊기는 다음 조각)
       entry = carryOf(world);
       saveRun(progress());
@@ -1341,7 +1356,8 @@ requestAnimationFrame(function frame(now) {
     }
     flightSeen = fl.phase;
   }
-  if (fl?.phase === 'fallen' && fl.t > 4 && !smithSaid.has('cutgo')) smithSaid.add('cutgo'), hint(CUT_GO);
+  if (mono && !talking() && (mono.t -= dt) <= 0) showTalks(monoLines([mono.text])), (mono = null);
+  if (fl?.phase === 'fallen' && fl.t > 4 && !mono && !talking() && !smithSaid.has('cutgo')) smithSaid.add('cutgo'), hint(CUT_GO);
   if (fl?.phase === 'cut' && fl.snap !== undefined && !smithSaid.has('snap')) smithSaid.add('snap'), (signs = signsOf(world)), hint(fl.wings ? CUT_WINGS : CUT_ROPE); // 성문 끝 출구가 들판으로 바뀌었다
   const ks = kingState(world);
   if (ks) for (; kingHeard < ks.events.length; kingHeard++) if (ks.events[kingHeard] === 'inhale' || ks.events[kingHeard] === 'roar') sound.synth(ks.events[kingHeard] as 'inhale' | 'roar'); // 울부짖음 소리
@@ -1352,7 +1368,10 @@ requestAnimationFrame(function frame(now) {
   const ss = smithState(world);
   if (ss) {
     for (; smithSeen < ss.events.length; smithSeen++) if (ss.events[smithSeen] === 'quench' && !smithSaid.has('quench')) smithSaid.add('quench'), hint(SMITH_QUENCH);
-    if (world.entities.some((e) => e.skin === 'raid_smith' && e.state === 'dead') && !smithSaid.has('fell')) smithSaid.add('fell'), hint(SMITH_FELL);
+    if (world.entities.some((e) => e.skin === 'raid_smith' && e.state === 'dead') && !smithSaid.has('fell')) {
+      smithSaid.add('fell'), hint(SMITH_FELL);
+      if (act3 < ACT3_WAVE0 + 3) mono = { t: 2, text: SMITH_MONO }; // 처음 쓰러뜨린 판만(그 뒤엔 진행 번호가 넘어가 있다)
+    }
   }
   if (land === 'outskirts' && questText !== goalLine()) $('#quest').textContent = `임무: ${(questText = goalLine())}`; // 성문 밖 들판(웨이브 없음): 따라잡으면 바뀐다
   // 왕도: 웨이브 진행을 임무 줄에, 끝나면 한 줄(이기면 체력·물약을 채우고 저장)
@@ -1509,7 +1528,7 @@ requestAnimationFrame(function frame(now) {
     const boss = world.entities.find((e) => e.kind === 'boss');
     if (o === 'clear' && !fell && clearT >= SANCTUM.fallTalk) {
       [fell, clearT] = [true, 0];
-      showTalks(prayerFall(world.horseDrop)); // 처음 쓰러뜨린 판(목마를 떨군 판)이면 긴 대화 → 엔딩 1
+      showTalks(PRAYER_FALL); // 긴 대화 → 엔딩 1(기도하는 자는 회차에 한 번만 싸운다)
       if (world.horseDrop && boss) {
         outro = 0;
         setGaze({ x: boss.x, z: boss.z });

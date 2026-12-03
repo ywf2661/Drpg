@@ -361,6 +361,7 @@ export type Exit = { x: number; z: number; to: 'field' | 'snow' | 'ruins' | 'san
 // potions: 허리띠의 물약 수, nextItem: 다음 아이템 id, maxTier: 이 층에서 떨어지는 장비의 최고 단계
 // level·xp: 주인공 레벨과 현재 레벨에서 쌓인 경험치
 export type World = {
+  calm?: string; // 싸움 없이 끝난 구역(이미 쓰러진 기도하는 자): 클리어 배너 대신 이 한 줄
   hold?: boolean; // 연출(레터박스) 중: 주인공 말고는 아무도 생각하지도 움직이지도 않는다
   cls: HeroClass;
   grid: Grid;

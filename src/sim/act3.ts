@@ -105,4 +105,7 @@ export const KING_ROAR = '국왕이 울부짖는다! 몸에 붙어 있던 것들
 export const KING_FRENZY = '국왕이 주먹을 움켜쥐고 땅을 마구 내리친다!';
 export const KING_FELL = '국왕이 무너진다. "그대 어깨에 손을 얹던 그때… 차갑더구려."';
 export const GUARD_GOAL = '검게 변해 버린 근위대장을 쓰러뜨린다';
+// 주인공 속마음(3막 엔딩 설계 §1): 보스 쓰러짐 한 줄 약 2초 뒤, 처음 쓰러뜨린 판만
+export const SMITH_MONO = '(분명 틈은 닫았을 텐데…? 왜 다시 역병이 도는 거지?)';
+export const GUARD_MONO = '(이 비극을 끝내려면 병의 근원을 찾아야 해… 하지만 어디서?)';
 export const GUARD_FELL = '근위대장이 무릎을 꿇고 칼에 기댄다. "폐하를… 부탁…" 그 말을 끝으로 고개가 떨어진다.';

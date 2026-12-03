@@ -214,6 +214,34 @@ function showLine([who, text, look]: Line) {
   talkBtn.textContent = talkQueue.length ? '다음' : '닫기';
   if (!talkDlg.open) talkDlg.showModal();
 }
+// 주인공 속마음(글에 괄호가 들어 있다): 말하는 이 = 주인공 이름, 흐린 기울임꼴
+export const monoLines = (texts: string[]): Line[] => texts.map((t) => [heroName, t, 'mono']);
+// 선택지: 대화창 아래 버튼을 늘어놓고 고른 번호를 돌려준다. 고르기 전엔 닫히지 않는다(Esc로 닫히면 다시 연다)
+const pickBox = $('#talk-pick');
+let picking = false;
+talkDlg.addEventListener('cancel', (e) => picking && e.preventDefault());
+talkDlg.addEventListener('close', () => picking && talkDlg.showModal());
+export function showChoice(line: Line, options: string[]): Promise<number> {
+  return new Promise((done) => {
+    talkQueue = [];
+    picking = true;
+    talkBtn.hidden = true;
+    pickBox.replaceChildren(
+      ...options.map((text, i) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text });
+        b.addEventListener('click', () => {
+          picking = false;
+          pickBox.replaceChildren();
+          talkBtn.hidden = false;
+          talkDlg.close();
+          done(i);
+        });
+        return b;
+      }),
+    );
+    showLine(line);
+  });
+}
 export function showTalks(lines: Line[]) {
   talkQueue = lines.slice(1);
   if (lines.length) showLine(lines[0]);
@@ -1517,10 +1545,10 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
   if (o === 'dead') bannerText.textContent = '사망했습니다' + (lostGold ? ` — 금화 ${lostGold}을 잃었습니다` : '');
   if (o === 'clear') {
     const name = bossName(world.skins);
-    bannerText.textContent = `${name}${(name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '을' : '를'} 쓰러뜨렸습니다! 클리어!`;
+    bannerText.textContent = world.calm ?? `${name}${(name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '을' : '를'} 쓰러뜨렸습니다! 클리어!`;
     summary.textContent = `플레이 시간 ${formatTime(stats.time)} · 처치 ${stats.kills} · 사망 ${stats.deaths} · Lv ${world.level}`;
   }
-  summary.hidden = o !== 'clear';
+  summary.hidden = o !== 'clear' || !!world.calm;
   nextCycleBtn.hidden = !(o === 'clear' && clearReady);
   restartBtn.textContent = '야영지로 (R)';
   nextCycleBtn.textContent = '야영지로';

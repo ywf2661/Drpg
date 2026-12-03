@@ -5,7 +5,7 @@ import { clearLine, hurt } from './core';
 import { spawnNear, touchChest } from './gimmicks';
 import { landSword, litBeams, paladin, tickPaladin } from './paladin';
 import { makeMap } from './wilds';
-import { hasAllRelics, hasHorse, prayerFall, prayerMeet, RELIC_FROM, RELIC_TEXT, RELICS, TRACES, ALL_RELICS, ARENA, generateArena, missAfter, PALADIN, relicCount, relicDue, relicRoll, SANCTUM } from './sanctum';
+import { hasAllRelics, hasHorse, prayerDone, PRAYER_FALL, PRAYER_MEET, RELIC_FROM, RELIC_TEXT, RELICS, TRACES, ALL_RELICS, ARENA, generateArena, missAfter, PALADIN, relicCount, relicDue, relicRoll, SANCTUM } from './sanctum';
 import { stun } from './wizard';
 
 // 회차 c마다 네 보스를 처음 깬다고 치고 성물을 모은다. 돌려주는 값 = 넷이 다 모인 회차(0부터)
@@ -282,9 +282,8 @@ test('이야기: 귀중품마다 설명, 성소 1~4층마다 흔적, 처음 쓰�
   expect(TRACES).toHaveLength(4);
   expect(hasAllRelics(0b11111) && hasAllRelics(0b1111) && !hasAllRelics(0b10111)).toBe(true);
   expect(hasHorse(0b1111)).toBe(false);
-  expect(prayerFall(true).some(([, t]) => t.includes('그 왕의 아이는'))).toBe(true);
-  expect(prayerFall(false)).toHaveLength(1);
-  expect(prayerMeet(true).length).toBeGreaterThan(prayerMeet(false).length);
+  expect(PRAYER_FALL.some(([, t]) => t.includes('그 왕의 아이는'))).toBe(true);
+  expect(PRAYER_MEET.length).toBeGreaterThan(1);
 });
 
 test('성소 1~4층에는 어느 시드든 흔적(L)이 하나씩 놓인다', () => {
@@ -314,4 +313,9 @@ test('처음 쓰러뜨리면 빛 고리는 바닥(시체 머리 쪽)에, 다시 
     expect(w.bag.some((b) => uniqueOf(b) === 'crackedHalo')).toBe(!first);
     if (floor) expect(floor.z).toBeLessThan(boss.z);
   }
+});
+
+test('기도하는 자는 회차에 한 번: 목마(처음 쓰러뜨린 표시)가 있으면 다시 일어나지 않는다', () => {
+  expect(prayerDone(0b01111)).toBe(false);
+  expect(prayerDone(0b11111)).toBe(true);
 });
