@@ -15,8 +15,9 @@ import { rumble } from './render/feel';
 import { setIntroGhost, setWardenHold } from './render/wardenfx';
 import { setWarpFrozen } from './render/warp';
 import { RAID_KINDS, RAID_NAME, raidShown, showRaid } from './render/raidfx';
-import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setOverview, setPatrol, setWorld } from './render/render';
-import { dismissPatrol, patrolGone, vanishPatrol } from './render/patrol';
+import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setOverview, setPatrol, setVoid, setWorld } from './render/render';
+import { setHeroDark, setHeroPose } from './render/sprites';
+import { dismissPatrol, patrolGone, setPatrolLook, vanishPatrol } from './render/patrol';
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
 import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
@@ -38,6 +39,7 @@ import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, 
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CANAL, CX } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
+import { BEAR, BEAR_TITLE, CHOOSE, finResume, GIVE, GIVE_EPILOGUE, GIVE_TITLE, nextLoop, PATROL_A, PATROL_B, PATROL_END, PATROL_PICK, PATROL_REPLY, PATROL_SHAKE, REALIZE, startWreck, stepWreck, WRECK, WRECK_ARRIVE, wreckCine } from './sim/act3end';
 import { flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight, type FlightPhase } from './sim/flight';
 import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerDone, PRAYER_FALL, PRAYER_MEET, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
 
@@ -93,6 +95,9 @@ let kingHeard = 0; // 국왕 사건 중 소리를 낸 수
 let flightSeen: FlightPhase | null = null; // 도망 행렬 단계가 바뀌면 한 줄씩
 let ambushSeen = 0; // 대장장이 사건을 읽은 데까지
 const smithSaid = new Set<string>(); // 대장장이 실마리 한 줄씩(판마다)
+let finale = false; // 3막 엔딩(깨달음 → 엔딩 → 패트롤) 진행 중: 저장하지 않는다(새로고침하면 act3 9 — 깨달음부터)
+let finWalk: { x: number; z: number } | null = null; // 엔딩 연출: 주인공을 여기까지 천천히 걷게 한다
+let fin: { phase: 'wait' | 'walk'; t: number } | null = null; // 국왕 뒤: 잠시 뒤 들판 서쪽(천막 쪽)으로 천천히 걷는다(3막 엔딩)
 let mono: { t: number; text: string } | null = null; // 보스 쓰러짐 한 줄 뒤 주인공 속마음(t초 뒤 대화창)
 const MIDNIGHT_BELLS = [0.6, 1.9, 3.2]; // 자정 종(초)
 const BELL_CUT = 4; // 넷째 종이 울릴 자리에서 끊긴다
@@ -133,11 +138,15 @@ let stillSanctum = false; // 성소 5층이 엔딩 1이 끝난 모습(이번 회
 // 성소 5층을 1막 엔딩이 끝난 모습으로: 빛기둥 아래 기도하는 자가 쓰러져 있고 싸움·몬스터·조우 연출이 없다(3막 엔딩 설계 §8). 짊어진다 엔딩도 이 모습을 쓴다
 function fallenSanctum() {
   const boss = world.entities.find((e) => e.kind === 'boss');
-  world.entities = world.entities.filter((e) => e.kind === 'hero' || e === boss);
+  clearFoes(boss);
   for (const c of world.chests) if (c.kind === 'altar') c.open = true;
   Object.assign(world, { horseDrop: false, haloDrop: 0, sureLegend: false, calm: '빛기둥 아래, 기도하는 자가 잠들어 있다' });
   if (boss) Object.assign(boss, { state: 'dead', target: null, path: [] }); // 체력은 그대로(줄이면 피해 숫자가 뜬다)
   [stillSanctum, fell, outro] = [true, true, OUTRO.end];
+}
+// 연출용으로 몬스터를 치운다: 번호(상자 guards 등)가 어긋나지 않게 배열에서 빼지 않고, 죽은 채로 화면 밖에 둔다
+function clearFoes(keep?: unknown) {
+  for (const e of world.entities) if (e.kind !== 'hero' && e !== keep) Object.assign(e, { state: 'dead', hp: 0, x: -60, z: -60, target: null, path: [] });
 }
 const INTRO_LOOK = 1.5; // 바라보는 시간(초)
 // 엔딩 1(처음 쓰러뜨릴 때): 쓰러진 뒤 대사를 닫으면 흐르는 연출 시간(render/ending.ts OUTRO). 대화창이 열린 동안은 멈춘다. null = 없음
@@ -147,7 +156,7 @@ let ending = false; // 엔딩 2(검은 화면·후일담·크레딧)를 보는 �
 const letterbox = (on: boolean) => ($('#letterbox').classList.toggle('on', on), document.body.classList.toggle('cine', on)); // 연출: 띠 + UI 숨김
 let riftCine = false; // 틈이 벌어질 때(꿰매기 안내 전까지)·다 꿰맨 뒤 닫히는 연출
 // 지금 연출 중인가: 매 프레임 이것으로 띠를 켜고 끈다(여러 연출이 겹쳐도 하나가 끝났다고 띠가 걷히지 않게). 연출 동안 적은 제자리에 선다(world.hold)
-const cineOn = () => (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0 || flightCine(world.flight ?? null); // 웨이브 시작: 주민들이 성당으로 피신하는 장면
+const cineOn = () => (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0 || flightCine(world.flight ?? null) || fin?.phase === 'walk' || wreckCine(world.wreck) || finale; // 웨이브 시작: 주민들이 성당으로 피신하는 장면
 let entry: Carry = startOf('knight'); // 이 층에 들어올 때의 물약·장비·레벨(사망 후 다시 시작하면 이것으로)
 // 지역 의뢰: 지금 이야기 단계의 지역에서만. 이 구역에 놓을 대상 글자(2·3·4구역, 아직 안 끝낸 구역)
 const questHere = () => STORY[stage].land === land;
@@ -245,7 +254,9 @@ function makeFloor(n: number, carry: Carry): World {
     if (act3 === ACT3_WAVE0 + 3) restoreFlight(w); // 도망 중에 다시 온 판: 행렬은 이미 다리를 건넜다(웨이브 3부터)
     if (act3 >= ACT3_WAVE0 + 4) restoreChase(w, act3 >= ACT3_WAVE0 + 5); // 다리는 끊겼고 남은 행렬은 성문 밖
   }
-  if (land === 'outskirts' && act3 >= ACT3_WAVE0 + 4) startField(w, act3 >= ACT3_WAVE0 + 5); // 성문 밖 들판: 남은 행렬
+  if (land === 'outskirts' && act3 >= ACT3_WAVE0 + 4 && act3 < ACT3_WAVE0 + 6) startField(w, act3 >= ACT3_WAVE0 + 5); // 국왕을 쓰러뜨린 뒤엔 아무도 없다
+  if (land === 'wreck' && act3 === ACT3_WAVE0 + 6) startWreck(w); // 무너진 천막: 좀비가 된 천막 사람들
+  if (land === 'wreck' && act3 > ACT3_WAVE0 + 6) w.wreck = { phase: 'won', t: 0 }; // 이미 이겼다: 깨달음부터 // 성문 밖 들판: 남은 행렬
   // 보스 약화 의뢰: 끝낸 만큼 이 지역 보스가 약하다. 셋 다 끝냈으면 전설 확정
   if (questHere() && n === FLOORS && STORY[stage].quest.reward === 'weaken') {
     const k = markCount(marks);
@@ -268,12 +279,14 @@ function makeFloor(n: number, carry: Carry): World {
 }
 
 function enterFloor(n: number, carry: Carry) {
+  const end = finResume(act3, land);
+  if (!finale && ((end === 'wreck' && isHub(land)) || (end === 'realize' && land !== 'wreck'))) [land, n] = ['wreck', 1]; // 국왕 뒤 천막·야영지로 온 판·엔딩 도중 새로고침: 무너진 천막으로
   floor = n;
   lostGold = null;
   clearT = 0;
   stayed = false;
   entry = carryOf(carry);
-  saveRun(progress()); // 층에 들어갈 때마다 자동 저장
+  if (!finale) saveRun(progress()); // 층에 들어갈 때마다 자동 저장(3막 엔딩 도중은 빼고)
   world = makeFloor(n, entry);
   signs = signsOf(world);
   kegsBlown = 0;
@@ -310,6 +323,8 @@ function enterFloor(n: number, carry: Carry) {
   if (land === 'outskirts' && act3 === ACT3_WAVE0 + 4) hint(FIELD_ARRIVE);
   if (land === 'capital' && act3 >= ACT3_WAVE0 + 4 && act3 <= ACT3_WAVE0 + 5) say(PREP_HINT); // 국왕에게 가기 전 채비 // 성문 앞에서 띄운 한 줄이 아직 떠 있어도 덮는다
   [flightSeen, ambushSeen, kingHeard] = [null, 0, 0];
+  fin = land === 'outskirts' && finResume(act3, land) === 'walk' ? { phase: 'wait', t: 2 } : null; // 들판에서 이어하면 걷기부터
+  if (land === 'wreck' && act3 === ACT3_WAVE0 + 6) hint(WRECK_ARRIVE);
   handHint = ceremony = alighted = infectSaid = false;
   smithSeen = 0;
   smithSaid.clear();
@@ -342,6 +357,7 @@ function leave() {
     ({ land, from } = next);
     enterFloor(next.floor, carryOf(world));
   };
+  if (to === 'tent' && act3 === ACT3_WAVE0 + 6) return void epilogue(go, [], false); // 국왕 뒤 천막으로: 어두워졌다 밝아지며 무너진 천막
   if (to === 'tent' && act2 === 1 && card < 2) return void ((card = 2), epilogue(go, [ACT2_TITLE], false)); // 원정길 첫 천막: 검은 화면에 「2막 짊어지는 자」
   go();
 }
@@ -542,20 +558,22 @@ function backToCamp() {
 
 // 엔딩 2: 화면이 어두워지면 go(야영지로) → 후일담 한 줄씩 → 크레딧이 올라간다(아무 키나 누르면 건너뜀) → 밝아진다
 // 새 게임 머리말도 이것으로(credits = false: 크레딧 없이 바로 밝아진다)
-async function epilogue(go: () => void, lines: string[] = EPILOGUE, credits = true) {
+async function epilogue(go: () => void, lines: string[] = EPILOGUE, credits = true, keep = false, onLine?: (i: number) => void) {
   const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
   const [box, line, roll] = [$('#ending'), $('#ending-line'), $('#ending-roll')];
   ending = true;
   box.classList.add('on');
   await wait(1.2);
   go();
-  for (const text of lines) {
+  for (const [i, text] of lines.entries()) {
     line.textContent = text;
     line.classList.add('show');
+    onLine?.(i);
     await wait(Math.max(2.4, text.length * 0.08)); // 긴 장은 오래(후일담 한 줄은 2.4초 그대로)
     line.classList.remove('show');
     await wait(0.9);
   }
+  if (keep) return; // 검은 화면 그대로(3막 엔딩: 막 제목·패트롤이 이어받는다)
   if (!credits) return void (box.classList.remove('on'), await wait(1), (ending = false));
   roll.innerHTML = `<h2>The Prayer</h2>${[...$('#credits').querySelectorAll('p')].map((p) => p.outerHTML).join('')}`;
   roll.classList.add('go');
@@ -856,6 +874,12 @@ initHud({
     relicMiss = [...saved.relicMiss];
     stash = [...saved.stash];
     begin(saved.floor, saved);
+    if (saved.drop?.length) {
+      // 2회차로 넘어올 때 가방·창고에 자리가 없던 장비: 야영지 주인공 둘레 바닥에 떨군다(한 번만 — 바로 저장해 칸을 비운다)
+      const hero = world.entities[0];
+      saved.drop.forEach((g, i) => world.items.push({ ...g, id: world.nextItem++, x: hero.x + Math.sin(i * 1.6) * 1.2, z: hero.z + Math.cos(i * 1.6) * 1.2 }));
+      saveRun(progress());
+    }
   },
   pick: pickClass,
   smart: (on) => {
@@ -1062,6 +1086,14 @@ if (new URLSearchParams(location.search).has('test')) {
     const k = flightSpots(world)[0];
     Object.assign(world.entities[0], { x: k.x + 4, z: k.z });
   });
+  // 3막 엔딩: 국왕을 쓰러뜨린 직후(act3 8)의 들판 — 잠시 뒤 천막 쪽으로 걷기부터
+  $('#test-ending3').addEventListener('click', () => {
+    endings.hidden = true;
+    if (!playing()) return;
+    for (let i = 0; i < 50 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
+    [act2, act3, land, hands, came] = [7, ACT3_WAVE0 + 6, 'outskirts', [], 'capital'];
+    enterFloor(1, carryOf(world));
+  });
   // 3막 레이드 보스 그림 미리보기: 누를 때마다 다음 보스(마지막 다음은 끔)
   $('#test-raid').addEventListener('click', (e) => {
     const next = RAID_KINDS[RAID_KINDS.indexOf(raidShown()!) + 1] ?? null;
@@ -1106,7 +1138,7 @@ if (new URLSearchParams(location.search).has('test')) {
   }
 }
 // 헤드리스 확인용: 현재 world, 명령 큐, 층 바로 가기
-if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, choice: showChoice, mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
 
 // 뒤틀린 차원 결전장 첫 연출 한 프레임(wIntro 참고). 연출 중엔 sim이 서 있고 명령을 버린다. 클릭하면 이름 카드로 건너뛴다
 function wardenIntroStep(dt: number) {
@@ -1153,6 +1185,177 @@ addEventListener('pointerdown', () => {
   if (wIntro && !talking() && !wIntro.short && wIntro.t < WI.talk && wIntro.t > 0) [wIntro.t, wIntro.talked] = [WI.talk, true]; // 건너뛰기: 이름 카드로(패트롤 대사도 건너뛴다)
 });
 
+// 3막 엔딩: 국왕 뒤 들판 걷기 → 무너진 천막(걸어 들어옴 → 둘러봄 → 돌아섬 → 싸움 → 이기면 act3 9 저장)
+function finStep(dt: number, paused: boolean) {
+  const hero = world.entities[0];
+  world.stroll = fin?.phase === 'walk' || world.wreck?.phase === 'enter' || finWalk ? 0.5 : 1;
+  if (finWalk && !hero.path.length && Math.hypot(hero.x - finWalk.x, hero.z - finWalk.z) > 0.4) commands.push({ type: 'move', x: finWalk.x, z: finWalk.z });
+  if (fin && !paused) {
+    fin.t += dt;
+    if (fin.phase === 'wait' && fin.t >= 3) Object.assign(fin, { phase: 'walk', t: 0 }), commands.length = 0;
+    const ex = world.exits.find((e) => e.to === 'tent');
+    if (fin.phase === 'walk' && ex && !hero.path.length) commands.push({ type: 'move', x: ex.x + 0.5, z: ex.z + 0.5 });
+  }
+  const k = world.wreck;
+  if (!k) return;
+  if (k.phase === 'enter' && !hero.path.length) commands.push({ type: 'move', x: WRECK.spot[0], z: WRECK.spot[1] });
+  if (k.phase === 'look') setGaze(k.t < WRECK.look / 2 ? { x: WRECK.captain[0], z: WRECK.captain[1] } : { x: WRECK.smith[0], z: WRECK.smith[1] });
+  if (k.phase === 'turn' && k.t === 0) setGaze(null);
+  const was = k.phase;
+  if (!paused) stepWreck(world, dt);
+  if (was === 'turn' && k.phase === 'fight') setGaze(null);
+  if (was === 'fight' && k.phase === 'won') {
+    act3 = Math.max(act3, ACT3_WAVE0 + 7); // 천막 사람들을 쓰러뜨렸다 → 깨달음·선택(새로고침해도 여기부터)
+    entry = carryOf(world);
+    saveRun(progress());
+  }
+  if (k.phase === 'won' && !finale) (finale = true), void finaleRun();
+}
+
+// 3막 엔딩(설계 §2 깨달음 ~ §6 2회차). 연출은 타이머로 엮고, 도중엔 저장하지 않는다
+const sleep = (s: number) => new Promise<void>((r) => setTimeout(r, s * 1000));
+const until = (f: () => boolean, limit = 30) => new Promise<void>((r) => { const t0 = performance.now(); const k = () => (f() || performance.now() - t0 > limit * 1000 ? r() : requestAnimationFrame(k)); k(); });
+const near = (x: number, z: number, d: number) => Math.hypot(world.entities[0].x - x, world.entities[0].z - z) <= d;
+async function walkTo(x: number, z: number, limit = 14) {
+  finWalk = { x, z };
+  await until(() => near(x, z, 0.5), limit);
+  finWalk = null;
+  Object.assign(world.entities[0], { path: [], state: 'idle' });
+}
+async function blackOut(go?: () => void) {
+  ending = true;
+  $('#ending').classList.add('on');
+  await sleep(1.2);
+  go?.();
+}
+async function blackIn() {
+  $('#ending').classList.remove('on');
+  await sleep(1);
+  ending = false;
+}
+// 막 제목 두 박자: 「3막」 → (쉬고) 아래 줄 「○○하는 자」. 검은 화면 그대로 끝난다
+async function actCard([top, bottom]: [string, string]) {
+  const line = $('#ending-line');
+  line.textContent = top;
+  line.classList.add('show');
+  await sleep(1.5);
+  const sub = Object.assign(document.createElement('span'), { className: 'sub', textContent: bottom });
+  line.append(sub);
+  requestAnimationFrame(() => sub.classList.add('on'));
+  await sleep(3.2);
+  line.classList.remove('show');
+  await sleep(1);
+  line.textContent = '';
+}
+async function finaleRun() {
+  await sleep(1.5);
+  for (const t of REALIZE) {
+    showTalks(monoLines([t]));
+    await until(() => !talking(), 600);
+    await sleep(1.2);
+  }
+  const pick = await showChoice(['', CHOOSE], [BEAR, GIVE]);
+  await (pick === 0 ? bear() : giveUp());
+  await patrolScene();
+}
+// 짊어진다: 초원 1구역 성소 입구 → 성소 5층, 쓰러진 기도하는 자 곁에 무릎 꿇고 기도 → 「3막 / 기도하는 자」
+async function bear() {
+  await blackOut(() => {
+    relics |= 31; // 성물 넷·목마: 성소 입구가 열려 있고 5층엔 기도하는 자가 쓰러져 있다
+    [land, came] = ['field', 'wreck'];
+    enterFloor(1, carryOf(world));
+    clearFoes(); // 몬스터 없이
+    const ex = world.exits.find((e) => e.to === 'sanctum');
+    const hero = world.entities[0];
+    if (ex) {
+      const spot = [[0, 6], [6, 0], [0, -6], [-6, 0], [4, 4], [-4, 4], [4, -4], [-4, -4]].find(([dx, dz]) => walkable(world.grid, ex.x + dx, ex.z + dz)) ?? [0, 0];
+      Object.assign(hero, { x: ex.x + spot[0] + 0.5, z: ex.z + spot[1] + 0.5, path: [] });
+    }
+  });
+  await blackIn();
+  const ex = world.exits.find((e) => e.to === 'sanctum');
+  if (ex) {
+    const hero = world.entities[0];
+    const d = Math.hypot(hero.x - ex.x - 0.5, hero.z - ex.z - 0.5) || 1;
+    await walkTo(ex.x + 0.5 + ((hero.x - ex.x - 0.5) / d) * 1.4, ex.z + 0.5 + ((hero.z - ex.z - 0.5) / d) * 1.4); // 입구 바로 앞까지(밟으면 성소 1층으로 내려간다)
+  }
+  await blackOut(() => {
+    land = 'sanctum';
+    enterFloor(FLOORS, carryOf(world)); // 회차에 한 번: 이미 쓰러진 모습(fallenSanctum)
+    Object.assign(world.entities[0], { x: ARENA.center[0] + 0.5, z: ARENA.center[1] + 6.5, path: [] });
+  });
+  await blackIn();
+  const body = world.entities.find((e) => e.kind === 'boss');
+  if (body) {
+    await walkTo(body.x - 0.3, body.z + 0.8); // 쓰러진 몸 곁(몸은 발에서 화면 오른쪽으로 누워 있다)
+    world.entities[0].facing = Math.atan2(body.x - world.entities[0].x, body.z - world.entities[0].z);
+  }
+  setHeroPose('kneel');
+  await sleep(4);
+  await blackOut();
+  setHeroPose(null);
+  await actCard(BEAR_TITLE);
+}
+// 포기한다: 천막에 등을 돌려 몇 걸음 → 손끝부터 검게 물들어 쓰러진다 → 후일담 → 「3막 / 슬피 우는 자」
+async function giveUp() {
+  const hero = world.entities[0];
+  const to = [hero.x + 2.5, hero.z + 1.5];
+  if (walkable(world.grid, Math.floor(to[0]), Math.floor(to[1]))) await walkTo(to[0], to[1], 5);
+  await sleep(1.2); // 멈춰서 손을 내려다본다
+  for (let k = 0; k <= 1; k += 0.05) {
+    setHeroDark(k);
+    if (Math.round(k * 20) % 4 === 0) world.blasts.push({ id: world.nextItem++, x: hero.x, z: hero.z, age: 0, kind: 'curse' }); // 검은 불티
+    await sleep(0.12);
+  }
+  setHeroPose('fall');
+  await sleep(1.6);
+  await epilogue(() => {}, GIVE_EPILOGUE, false, true, (i) => i === 2 && sound.synth('wail'));
+  setHeroDark(0);
+  setHeroPose(null);
+  await actCard(GIVE_TITLE);
+}
+// 패트롤(§5): 칠흑 속에 패트롤만. 화면 밖의 플레이어에게 말을 건다 → 흔들림 → 시간이 뒤틀려 2회차 저장 → 타이틀
+async function patrolScene() {
+  const hero = world.entities[0];
+  const at = { x: hero.x, z: hero.z };
+  setVoid(true);
+  setPatrolLook({ x: at.x - 6, z: at.z - 6 }); // 등을 보인다(카메라 반대쪽을 본다)
+  setPatrol(at);
+  sound.synth('static');
+  $('#ending').classList.remove('on');
+  await sleep(2.2);
+  const talk = async (lines: string[]) => (showTalks(lines.map((l): [string, string] => ['???', l])), await until(() => !talking(), 600));
+  await talk(PATROL_A);
+  setPatrolLook({ x: at.x + 6, z: at.z + 6 }); // 화면 쪽으로 돌아선다 — 플레이어를 본다
+  await sleep(1.2);
+  await talk(PATROL_B);
+  const pick = await showChoice(['???', PATROL_B.at(-1)!], PATROL_PICK);
+  await talk([PATROL_REPLY[pick]]);
+  rumble(1.2);
+  sound.synth('static');
+  await talk(PATROL_SHAKE.slice(0, 1));
+  rumble(1.2);
+  sound.synth('static');
+  await talk(PATROL_SHAKE.slice(1));
+  setPatrol(null);
+  setPatrolLook(null);
+  ending = true;
+  $('#ending').classList.add('on');
+  await sleep(0.8);
+  await talk([PATROL_END]);
+  await sleep(3);
+  // 시간이 뒤틀린다: 저장 칸을 2회차로 되감고 타이틀로(이어하기 = 1막 야영지)
+  const next = nextLoop({ ...progress(), ...carryOf(world), floor: 0 }, startOf(world.cls));
+  saveRun(next);
+  slots.splice(0, slots.length, ...loadSlots());
+  setVoid(false);
+  [act3, world.wreck] = [0, undefined]; // 타이틀 뒤에서 깨달음이 다시 시작되지 않게(이어하기가 저장에서 다시 읽는다)
+  finale = false;
+  showTitle(true, slots);
+  $('#ending').classList.remove('on');
+  ending = false;
+}
+
 // 5층 첫 만남 연출 한 프레임(intro 참고). 연출 중엔 플레이어 명령을 버린다
 function introStep(dt: number, cut: boolean) {
   const hero = world.entities[0];
@@ -1187,7 +1390,7 @@ requestAnimationFrame(function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.25); // 탭 전환 후 복귀 시 수천 틱 몰아서 돌지 않게
   last = now;
   const paused = credits.open || help.open || bag.open || tree.open || talking() || choosing || shopping !== null || ending || wIntro !== null || bIntro !== null; // 결전장 첫 연출 동안도 sim이 서 있다 // 크레딧·조작법·보관함·상점·이어하기 고르는 동안은 멈춘다
-  const cut = intro === 'walk' || intro === 'look' || outroOn() || wIntro !== null || bIntro !== null || world.flight?.phase === 'cut'; // 다리 끊기: 주인공은 대본대로
+  const cut = intro === 'walk' || intro === 'look' || outroOn() || wIntro !== null || bIntro !== null || world.flight?.phase === 'cut' || fin?.phase === 'walk' || world.wreck?.phase === 'enter' || world.wreck?.phase === 'look' || world.wreck?.phase === 'turn' || finale; // 다리 끊기·3막 엔딩 걷기: 주인공은 대본대로
   pollInput(world, dt, paused || cut);
   // 대화창(타임패트롤·엔딩 대사 등)이 떠 있거나 엔딩 연출 중이면 주인공은 선다 — 멈춘 sim 속에서 달리기 그림만 돌지 않게
   const me = world.entities[0];
@@ -1196,6 +1399,7 @@ requestAnimationFrame(function frame(now) {
   if (intro) introStep(dt, cut);
   if (wIntro) wardenIntroStep(dt);
   if (bIntro) bossIntroStep(dt);
+  finStep(dt, paused);
   world.hold = cineOn();
   letterbox(world.hold);
   if (aiming && world.entities[0].state === 'dead') cancelAim();
@@ -1353,6 +1557,7 @@ requestAnimationFrame(function frame(now) {
       entry = carryOf(world);
       saveRun(progress());
       hint(KING_FELL);
+      fin = { phase: 'wait', t: 0 }; // 약 3초 뒤 천막 쪽으로 걷는다
     }
     flightSeen = fl.phase;
   }
@@ -1393,9 +1598,9 @@ requestAnimationFrame(function frame(now) {
   if (!paused && !o) stats.time += dt;
   if (o === 'dead' && lostGold === null) {
     // 죽는 순간 금화 절반을 잃고 야영지로 저장(새로고침으로 '1구역부터' 벌칙을 피할 수 없게)
-    lostGold = entry.gold - deathGold(entry.gold);
+    lostGold = land === 'wreck' ? 0 : entry.gold - deathGold(entry.gold); // 무너진 천막: 금화를 잃지 않고 입구에서 다시
     // 레벨·경험치는 지금 값으로 남긴다. 그 구역에서 오른 레벨만큼 스킬 포인트도(찍은 스킬은 구역에 들어설 때로 돌아가므로 이 셈이 맞다)
-    entry = { ...entry, gold: deathGold(entry.gold), level: world.level, xp: world.xp, points: entry.points + world.level - entry.level };
+    entry = { ...entry, gold: land === 'wreck' ? entry.gold : deathGold(entry.gold), level: world.level, xp: world.xp, points: entry.points + world.level - entry.level };
     saveRun({ ...progress(), land: hubOf(land), floor: isHub(hubOf(land)) ? 0 : 1, from: 'w' });
   }
   // 사암 신전 결전: 문지기 사제를 처음 쓰러뜨리면 타임패트롤 신호 2(저장에 한 번). 대화가 끝나야 전리품 시간이 흐른다

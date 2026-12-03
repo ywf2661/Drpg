@@ -155,6 +155,8 @@ let yaw = 0;
 let look = 0;
 export const setPatrol = (p: { x: number; z: number } | null) => ((at = p), (leave = -1), (noisy = false));
 let noisy = false; // 인사 없이 지직거리며 꺼진다
+let lookAt: { x: number; z: number } | null = null; // 주인공 대신 이쪽을 본다(3막 엔딩: 등을 보이다가 화면 쪽으로 돌아선다)
+export const setPatrolLook = (p: { x: number; z: number } | null) => (lookAt = p);
 // 작별: 오른손을 들어 인사하고(BYE.wave초) 위에서부터 흩어지듯 사라진다(BYE.fade초). 다 사라지면 at = null
 const BYE = { wave: 1.1, fade: 1.0 };
 let leave = -1; // 작별을 시작한 뒤 흐른 초(-1 = 아님)
@@ -166,7 +168,8 @@ const CAM_YAW = Math.PI / 4; // 카메라가 있는 쪽(+x +z): 몸을 조금 �
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const bump = (t: number, a: number, b: number) => THREE.MathUtils.smoothstep(t, a, a + 0.3) * (1 - THREE.MathUtils.smoothstep(t, b - 0.3, b));
 
-export function patrolFx(hx: number, hz: number, time: number, dt: number) {
+export function patrolFx(hx0: number, hz0: number, time: number, dt: number) {
+  const [hx, hz] = lookAt ? [lookAt.x, lookAt.z] : [hx0, hz0];
   patrolGroup.visible = !!at;
   if (!at) return void (shownAt = -1);
   if (shownAt < 0) {

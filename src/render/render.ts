@@ -48,7 +48,7 @@ import { buildParade, paradeGroup, updateParade } from './parade';
 import { EDGE_COLOR, splitLost } from './edge';
 import type { EdgeHit } from '../sim/rules';
 import { edgeColor, mixColor } from './edge';
-import { ALLY_TINT, soldierSprite, CAST_SHOW, loadSheet, loadSprites, looksOf, makeSprite, heroRingLevel, setHaloGoal, setHeroRing, setHeroGear, updateSprite, viewHalf, type Sprite } from './sprites';
+import { heroDarkness, ALLY_TINT, soldierSprite, CAST_SHOW, loadSheet, loadSprites, looksOf, makeSprite, heroRingLevel, setHaloGoal, setHeroRing, setHeroGear, updateSprite, viewHalf, type Sprite } from './sprites';
 import { warded } from '../sim/sanctum';
 import { outroFx, outroGroup, outroLight } from './ending';
 import { patrolFx, patrolGroup, setPatrol } from './patrol';
@@ -82,6 +82,7 @@ const SUN_AT = new THREE.Vector3(-6, 14, -3); // 주인공에서 해 쪽
 const SUN_BOX = 20; // 그림자를 그리는 범위(m, 화면보다 넉넉히)
 const WINDUP = new THREE.Color(2.2, 0.2, 0.12); // 공격 준비(평타·내려찍기·돌진 예고) 색
 const STUNNED = new THREE.Color(0.45, 0.6, 1.1); // 함성에 기절한 적
+const CHARRED = new THREE.Color(0.06, 0.04, 0.05);
 const BLOOD = new THREE.Color(3, 0.25, 0.2); // 종언: 체력을 내준 순간 주인공이 붉게
 const GOLD = new THREE.Color(2.6, 1.9, 0.6); // 거인의 칼
 const SCARED = new THREE.Color(0.5, 1.1, 0.5); // 공포로 도망치는 적
@@ -386,6 +387,7 @@ export function draw(world: World, dt: number) {
     if (e.skin === 'mummy' && e.state !== 'dead' && inLight(world, e)) s.mat.color.lerp(BURN, 0.55 + 0.25 * Math.sin(time * 30)); // 햇빛에 타는 망령
     if (e === hero && world.finales.some((f) => f.age < 0.15)) s.mat.color.lerp(BLOOD, 0.6);
     if (e === hero && world.bigT > 0) s.mat.color.lerp(GOLD, 0.2); // 거인의 칼
+    if (e === hero && heroDarkness() > 0) s.mat.color.lerp(CHARRED, heroDarkness()); // 포기한다: 손끝부터 검게
     if (e === hero && world.unbowed.t > 0) s.mat.color.lerp(GOLD, 0.35 + 0.15 * Math.sin(time * 10)); // 불굴: 금빛으로 맥박친다
   }
   const warden = world.warp ? world.entities.find((e) => e.skin === 'time_warden') ?? null : null;
@@ -459,8 +461,18 @@ export function draw(world: World, dt: number) {
   impact(hits);
   snapToPixel();
   outroFx(camera, renderer.domElement); // 엔딩 1: 빛·마녀·색 빠짐(카메라가 정해진 뒤)
+  if (!voidOn) return void renderer.render(scene, camera);
+  // 칠흑 속에 패트롤만(3막 엔딩): 다른 것은 잠깐 감추고 그린다
+  const [shown, bg] = [scene.children.map((c) => c.visible), scene.background];
+  scene.children.forEach((c) => (c.visible = c === patrolGroup));
+  scene.background = VOID_BG;
   renderer.render(scene, camera);
+  scene.children.forEach((c, i) => (c.visible = shown[i]));
+  scene.background = bg;
 }
+let voidOn = false;
+const VOID_BG = new THREE.Color(0x000000);
+export const setVoid = (on: boolean) => (voidOn = on);
 
 // 카메라를 렌더 픽셀 격자에 맞춘다. 안 맞추면 이동할 때 벽·바닥 픽셀이 지글거린다.
 function snapToPixel() {

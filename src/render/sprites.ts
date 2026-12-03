@@ -599,6 +599,14 @@ function updateHalo(h: NonNullable<Sprite['halo']>, dead: boolean, dt: number, a
 }
 
 // interval: 이 캐릭터의 휘두르기 시간(주인공은 무기마다 다름)
+// 3막 엔딩 연출: 주인공 그림만 바꾼다(sim은 그대로). kneel = 쓰러짐(die) 앞 칸에 멈춰 무릎 꿇은 모습, fall = 쓰러짐을 처음부터
+// ponytail: 무릎 꿇기 전용 그림이 없어 쓰러짐 칸(KNEEL_FRAME)을 쓴다 — 어색하면 tools/sprites.py로 직업마다 한 장 굽는다
+export const KNEEL_FRAME = 2;
+let heroPose: 'kneel' | 'fall' | null = null;
+export const setHeroPose = (p: 'kneel' | 'fall' | null) => (heroPose = p);
+let heroDark = 0; // 0 → 1: 주인공이 검게 물든다(포기한다 엔딩)
+export const setHeroDark = (k: number) => (heroDark = k);
+export const heroDarkness = () => heroDark;
 export function updateSprite(s: Sprite, e: Entity, dt: number, interval: number) {
   if (e.hp < s.hp && e.maxHp === s.maxHp && e.state !== 'attack') s.hitT = HIT_SHOW; // 갑옷 교체로 줄어든 것은 맞은 것이 아니다
   s.hp = e.hp;
@@ -606,7 +614,8 @@ export function updateSprite(s: Sprite, e: Entity, dt: number, interval: number)
   s.hitT -= dt;
   s.castT -= dt;
   const casting = s.castT > 0 && e.state !== 'dead';
-  const anim = casting ? 'attack' : animFor(e, s.hitT);
+  const pose = e.kind === 'hero' && e.id === 0 ? heroPose : null;
+  const anim = pose ? 'die' : casting ? 'attack' : animFor(e, s.hitT);
   if (anim !== s.anim) {
     s.anim = anim;
     s.t = 0;
@@ -614,7 +623,7 @@ export function updateSprite(s: Sprite, e: Entity, dt: number, interval: number)
   s.t += anim === 'move' ? (dt * STATS[e.kind].speed) / STATS.hero.speed : dt; // 느린 몬스터는 걸음도 느리게
   const c = s.info.anims[anim];
   // 공격 프레임은 sim의 휘두르기 진행도에 맞춘다(스킬 시전은 시전 시간에 맞춘다)
-  const f = casting ? Math.min(c.frames - 1, Math.floor((1 - s.castT / CAST_SHOW) * c.frames)) : anim === 'attack' ? Math.min(c.frames - 1, Math.floor((e.attackT / interval) * c.frames)) : frameAt(c, s.t);
+  const f = pose === 'kneel' ? Math.min(KNEEL_FRAME, c.frames - 1) : casting ? Math.min(c.frames - 1, Math.floor((1 - s.castT / CAST_SHOW) * c.frames)) : anim === 'attack' ? Math.min(c.frames - 1, Math.floor((e.attackT / interval) * c.frames)) : frameAt(c, s.t);
   const row = c.row + dirIndex(e.facing);
   s.mat.map!.offset.set(f / s.info.cols, 1 - (row + 1) / s.info.rows);
   // 광산: 허공에 떨어진 몬스터는 아래로 떨어지며 사라지고, 매달린 정예·보스는 hangPose
