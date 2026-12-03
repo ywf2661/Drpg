@@ -134,15 +134,14 @@ function reset(world: World): Fx {
 }
 
 // 시각 h → 바닥 위 각(rotation.y: +z를 그쪽으로)
-const yawOf = (h: number) => {
+export const yawOf = (h: number) => {
   const [dx, dz] = hourDir(h);
   return Math.atan2(dx, dz);
 };
 
 // 문자판 눈금: 캔버스(위 = 12시)에 그려 바닥에 눕힌다
-function buildDial(cx: number, cz: number): THREE.Group {
+export function buildDial(cx: number, cz: number, R = DIAL.r): THREE.Group {
   const g = new THREE.Group();
-  const R = DIAL.r;
   const size = 1024;
   const c = Object.assign(document.createElement('canvas'), { width: size, height: size });
   const x = c.getContext('2d')!;
@@ -187,8 +186,7 @@ function buildDial(cx: number, cz: number): THREE.Group {
 }
 
 // 시곗바늘: 축에서 발판 고리 조금 안쪽까지 뻗은 빛 홈(마름모), +z가 끝
-function buildHand(cx: number, cz: number): THREE.Mesh {
-  const len = DIAL.pad - 2.4;
+export function buildHand(cx: number, cz: number, len = DIAL.pad - 2.4): THREE.Mesh {
   const s = new THREE.Shape();
   s.moveTo(0, -2.2);
   s.lineTo(0.75, 0);

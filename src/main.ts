@@ -17,7 +17,7 @@ import { setWarpFrozen } from './render/warp';
 import { RAID_KINDS, RAID_NAME, raidShown, showRaid } from './render/raidfx';
 import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setOverview, setPatrol, setVoid, setWorld } from './render/render';
 import { setHeroDark, setHeroPose } from './render/sprites';
-import { dismissPatrol, patrolGone, setPatrolLook, vanishPatrol } from './render/patrol';
+import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, tickBack, vanishPatrol } from './render/patrol';
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
 import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
@@ -1340,6 +1340,7 @@ async function patrolScene() {
   setVoid(true);
   setPatrolLook({ x: at.x - 6, z: at.z - 6 }); // 등을 보인다(카메라 반대쪽을 본다)
   setPatrol(at);
+  setVoidClock(at); // 칠흑 속 발밑에 시계(초침이 째깍 간다)
   sound.synth('static');
   $('#ending').classList.remove('on');
   await sleep(2.2);
@@ -1352,12 +1353,17 @@ async function patrolScene() {
   await talk([PATROL_REPLY[pick]]);
   rumble(1.2);
   sound.synth('static');
+  await sleep(0.5);
+  tickBack(); // 초침이 띡 하고 거꾸로 한 칸 — 누군가 시간을 건드렸다
+  sound.synth('untick');
+  await sleep(0.7);
   await talk(PATROL_SHAKE.slice(0, 1));
   rumble(1.2);
   sound.synth('static');
   await talk(PATROL_SHAKE.slice(1));
   setPatrol(null);
   setPatrolLook(null);
+  setVoidClock(null);
   ending = true;
   $('#ending').classList.add('on');
   await sleep(0.8);

@@ -3,6 +3,7 @@
 // 제자리에 서서 숨 쉬고, 무게를 옮기고, 고개를 주인공 쪽으로 돌리고, 가끔 팔목 장치를 내려다본다(툴툴).
 // 그림: 푸른 빛 셰이더(가로 주사선, 가장자리 빛, 아래에서 위로 훑는 띠). 나타날 땐 발부터 쌓이고, 지지직은 드물게.
 import * as THREE from 'three';
+import { buildDial, buildHand, yawOf } from './wardenfx';
 
 const H = { hips: 0.95, revealTime: 0.7, top: 1.9 };
 const COL = { body: new THREE.Color(0x3a8cff), glow: new THREE.Color(0xe0fbff) };
@@ -157,6 +158,29 @@ export const setPatrol = (p: { x: number; z: number } | null) => ((at = p), (lea
 let noisy = false; // 인사 없이 지직거리며 꺼진다
 let lookAt: { x: number; z: number } | null = null; // 주인공 대신 이쪽을 본다(3막 엔딩: 등을 보이다가 화면 쪽으로 돌아선다)
 export const setPatrolLook = (p: { x: number; z: number } | null) => (lookAt = p);
+// 3막 엔딩의 칠흑 속 시계(시간의 파수꾼 문자판을 작게): 초침이 1초마다 째깍 가다가, tickBack에 한 칸 거꾸로 튀고 멈춘다
+const CLOCK = { r: 6, hand: 4.4, step: 0.2, move: 0.12 }; // step = 초침 한 칸(시각 단위: 12시간 = 60칸), move = 넘어가는 시간(초)
+let clock: { dial: THREE.Group; hand: THREE.Mesh; pos: number; from: number; to: number; t: number; next: number; stopped: boolean } | null = null;
+export function setVoidClock(p: { x: number; z: number } | null) {
+  if (clock) patrolGroup.remove(clock.dial, clock.hand);
+  clock = null;
+  if (!p) return;
+  const [dial, hand] = [buildDial(p.x, p.z, CLOCK.r), buildHand(p.x, p.z, CLOCK.hand)];
+  dial.traverse((o) => o instanceof THREE.Mesh && ((o.material as THREE.MeshBasicMaterial).opacity = 0.55)); // 배경이니 파수꾼 문자판보다 흐리게
+  patrolGroup.add(dial, hand);
+  clock = { dial, hand, pos: 9, from: 9, to: 9, t: 1, next: 1, stopped: false };
+}
+export const tickBack = () => void (clock && Object.assign(clock, { from: clock.pos, to: clock.to - CLOCK.step, t: 0, stopped: true }));
+function clockFx(dt: number) {
+  if (!clock) return;
+  if (!clock.stopped && (clock.next -= dt) <= 0) Object.assign(clock, { from: clock.to, to: clock.to + CLOCK.step, t: 0, next: 1 });
+  clock.t += dt;
+  const k = Math.min(1, clock.t / CLOCK.move);
+  const wob = k >= 1 ? 0.06 * Math.sin((clock.t - CLOCK.move) * 45) * Math.exp(-(clock.t - CLOCK.move) * (clock.stopped ? 5 : 9)) : 0; // 째깍 뒤 떨림(거꾸로 튀면 더 오래)
+  clock.pos = clock.from + (clock.to - clock.from) * k * k + wob;
+  clock.hand.rotation.y = yawOf(clock.pos);
+  if (import.meta.env.DEV) (window as unknown as { __clock: number[] }).__clock = [clock.pos, clock.to]; // 헤드리스 확인용
+}
 // 작별: 오른손을 들어 인사하고(BYE.wave초) 위에서부터 흩어지듯 사라진다(BYE.fade초). 다 사라지면 at = null
 const BYE = { wave: 1.1, fade: 1.0 };
 let leave = -1; // 작별을 시작한 뒤 흐른 초(-1 = 아님)
@@ -169,6 +193,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const bump = (t: number, a: number, b: number) => THREE.MathUtils.smoothstep(t, a, a + 0.3) * (1 - THREE.MathUtils.smoothstep(t, b - 0.3, b));
 
 export function patrolFx(hx0: number, hz0: number, time: number, dt: number) {
+  clockFx(dt);
   const [hx, hz] = lookAt ? [lookAt.x, lookAt.z] : [hx0, hz0];
   patrolGroup.visible = !!at;
   if (!at) return void (shownAt = -1);
