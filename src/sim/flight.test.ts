@@ -199,6 +199,10 @@ test('성문 밖 들판: 남은 넷이 길을 따라 서쪽으로 걷다 멈춰 
   startField(met, true);
   expect(met.flight!.phase).toBe('rejoin');
   expect(flightSpots(met)[0].moving).toBe(false); // 멈춰 선 자리에서
+  const talk = met.chests.find((c) => c.kind === 'king')!;
+  expect(talk).toBeTruthy();
+  expect([talk.x, talk.z]).toEqual([Math.floor(flightSpots(met)[0].x), Math.floor(flightSpots(met)[0].z)]); // 멈춘 국왕 자리
+  expect(w.chests.find((c) => c.kind === 'king')!.open).toBe(true); // 걸어가는 동안은 말을 걸 수 없다
 });
 
 test('성문 앞 광장 남쪽의 부서진 대장간(모루)과 창고는 다리를 끊은 뒤에도 성문에서 걸어서 닿는다(국왕전 채비)', () => {

@@ -5,7 +5,7 @@ import { createWorld, hurt, moveSpeed, step, type Ally, type World } from './wor
 import { generateOutskirts } from './capitalmap';
 import { kingState, ROYAL } from './kingraid';
 import { spawnNear } from './gimmicks';
-import { FLIGHT, flightCine, flightSpots, startField } from './flight';
+import { FLIGHT, flightCine, flightSpots, startField, turnKing } from './flight';
 
 const field = () => {
   const w = createWorld(7, generateOutskirts());
@@ -102,14 +102,20 @@ test('체력이 문턱 아래면 광폭화: 몇 초 동안 주먹이 잇따라 �
   expect(s.phase).toBe('idle');
 });
 
-test('들판: 따라잡고 잠시 뒤 국왕이 변하고(레터박스), 레이드 보스가 되며 남은 셋은 달아난다. 쓰러뜨리면 end', () => {
+test('들판: 따라잡아도 저절로 변하지 않는다 — 멈춰 선 국왕에게 말을 걸어야(turnKing) 변하고(레터박스·토하기), 레이드 보스가 되며 남은 셋은 달아난다. 쓰러뜨리면 end', () => {
   const w = createWorld(7, generateOutskirts());
   w.land = 'outskirts';
   Object.assign(w.entities[0], { maxHp: 1e9, hp: 1e9 });
   startField(w, true);
   const f = w.flight!;
-  until(w, () => f.phase !== 'rejoin', FLIGHT.crownAfter + 0.5);
+  const talk = w.chests.find((c) => c.kind === 'king')!;
+  until(w, () => false, 6);
+  expect(f.phase).toBe('rejoin'); // 기다려도 그대로
+  expect(talk.open).toBe(false); // 멈춰 섰다: 말을 걸 수 있다
+  turnKing(w);
   expect(f.phase).toBe('crown');
+  expect(talk.open).toBe(true); // 변하는 동안·뒤엔 말을 걸 수 없다
+  expect(flightSpots(w)[0].vomit).toBe(0); // 검은 것을 토한다(렌더)
   expect(flightCine(f)).toBe(true);
   until(w, () => f.phase !== 'crown', FLIGHT.crown + 0.5);
   expect(f.phase).toBe('king');

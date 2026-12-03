@@ -11,7 +11,7 @@
 // 성문 밖 들판에서 따라잡으면 국왕과 몇 사람만 남았다(설계서 4절 — 줄어든 까닭은 보여 주지 않고, 실력으로 늘거나 줄지 않는다).
 // 남은 행렬은 성문 밖으로 빠져나가고(쫓아가기가 시작되면 성문 앞 광장에서 걸어 나간다), 주인공은 성문 밖 들판(outskirts)에서 따라잡는다(사용자 2026-12-02).
 // 들판에선 행렬이 길을 따라 지친 걸음으로 서쪽으로 가다 멈춰 선다. 국왕에게 다가가면 따라잡았다(rejoin).
-// 따라잡고 잠시 뒤(crownAfter초) 레터박스(crown): 국왕이 멈춰 손을 문지르다 무릎을 꿇고 검게 물들며 거인이 된다 — 남은 셋은 물러선다.
+// 따라잡은 뒤 멈춰 선 국왕에게 말을 걸면(몇 마디 — main) turnKing → 레터박스(crown): 국왕이 검은 것을 토하고 검게 물들며 거인이 된다 — 남은 셋은 물러선다(사용자 2026-12-03).
 // → 레이드 보스 국왕(king, kingraid.ts). 셋은 들판 서쪽으로 달아나 사라진다. 쓰러뜨리면 end(아무도 남지 않았다).
 import { BRIDGE_SQUARE, CANAL, CX, OUTSKIRTS, roadAt } from './capitalmap';
 import { spawnNear } from './gimmicks';
@@ -41,7 +41,6 @@ export const FLIGHT = {
   marks: [[21, 20.6], [19.2, 22.3], [17.4, 21], [15.1, 22.6], [13.6, 20.4], [12.2, 21.9]] as [number, number][], // 사라진 사람 자리: 검은 자국과 버려진 짐
   meet: 5, // 국왕에게 이만큼 다가가면 따라잡았다(m)
   field: { from: OUTSKIRTS.w - 30, to: 18, speed: 1.1 },
-  crownAfter: 4, // 따라잡고 국왕이 변하기 시작할 때까지(초)
   crown: 4.5, // 국왕이 변하는 연출(초) // 성문 밖 들판: 국왕이 길 위 x = from에서 to까지 지친 걸음(m/s)으로 간다
   people: 13, // 국왕·근위대장 + 시민 열하나(사용자 2026-12-02: 근위대장과 싸울 때까진 열 명 넘게 있어야 한다)
   path: [[CX + 33.5, 15.6], [CX + 33.5, 21.5], [HEAD, 21.5], [9.5, 21.5]] as [number, number][], // 성당 문 → 큰길 → 다리 머리 → 성문 앞 광장
@@ -75,6 +74,16 @@ const GONE = 60; // 쫓아가기가 이만큼(초) 지났으면 행렬은 성문
 export function startField(w: World, met: boolean) {
   const F = FLIGHT.field;
   w.flight = { phase: met ? 'rejoin' : 'chase', t: 0, d: met ? F.from - F.to : 0, wait: false, ambushed: FLIGHT.ambush.length, field: true };
+  // 국왕에게 말을 거는 자리: 행렬이 멈춰 서는 곳(그림은 행렬 카드가 그린다). 열림 = 아직(걸어가는 중)·이미 말을 걸었다
+  w.chests.push({ id: w.chests.length, x: Math.floor(F.to), z: Math.floor(roadAt(F.to) + 0.5), open: true, kind: 'king' });
+}
+// 멈춰 선 국왕과 이야기를 마쳤다: 변하기 시작한다(crown)
+export function turnKing(w: World) {
+  const f = w.flight;
+  if (!f?.field || f.phase !== 'rejoin') return;
+  Object.assign(f, { phase: 'crown', t: 0 });
+  const ch = w.chests.find((c) => c.kind === 'king');
+  if (ch) ch.open = true;
 }
 export const flightCine = (f: Flight | null) => !!f && (f.phase === 'out' || f.phase === 'bridge' || f.phase === 'turn' || f.phase === 'breach' || f.phase === 'cut' || f.phase === 'crown');
 export const bridgeCells = (w: World) => Array.from({ length: CANAL.w * (CANAL.bridge[1] - CANAL.bridge[0]) }, (_, i) => (CANAL.bridge[0] + Math.floor(i / CANAL.w)) * w.grid.w + CANAL.x + (i % CANAL.w));
@@ -98,7 +107,7 @@ function at(d: number): { x: number; z: number; dx: number; dz: number } {
 }
 
 // 사람마다 자리(0 = 국왕, 1 = 근위대장, 나머지 시민). out 전엔 성당 문 안(보이지 않음), 다리 앞부터 근위대장은 다리 머리에
-export type Runner = { x: number; z: number; face: number; moving: boolean; shown: boolean; dark?: number; swings?: number }; // dark = 검게 물드는 정도(근위대장이 변할 때)
+export type Runner = { x: number; z: number; face: number; moving: boolean; shown: boolean; dark?: number; swings?: number; vomit?: number }; // dark = 검게 물드는 정도(근위대장이 변할 때), vomit = 국왕이 검은 것을 토하기 시작한 뒤 초
 export function flightSpots(w: World): Runner[] {
   const f = w.flight;
   if (!f) return [];
@@ -137,7 +146,7 @@ function fieldSpots(f: Flight): Runner[] {
     const x = F.from - f.d + k * FLIGHT.gap * 1.2;
     const side = k ? (k % 2 ? 0.6 : -0.6) : 0;
     const [kx, kz] = [F.from - f.d, roadAt(F.from - f.d) + 0.5];
-    if (!k) return { x: kx, z: kz, face: -Math.PI / 2, moving: f.d < F.from - F.to, shown: f.phase !== 'king' && f.phase !== 'end', dark: f.phase === 'crown' ? Math.min(1, f.t / FLIGHT.crown) : 0 }; // 변하면 보스가 그 자리를 잇는다
+    if (!k) return { x: kx, z: kz, face: f.phase === 'crown' ? Math.PI / 4 : -Math.PI / 2, /* 토할 땐 화면 쪽으로 몸을 돌린다 */ moving: f.d < F.from - F.to, shown: f.phase !== 'king' && f.phase !== 'end', dark: f.phase === 'crown' ? Math.min(1, f.t / FLIGHT.crown) : 0, ...(f.phase === 'crown' && { vomit: f.t }) }; // 변하면 보스가 그 자리를 잇는다
     const z = roadAt(x) + 0.5 + side;
     if (f.phase === 'crown') { const back = Math.min(f.t, 1.6) * 0.9, n = Math.hypot(x - kx, z - kz) || 1; return { x: x + ((x - kx) / n) * back, z: z + ((z - kz) / n) * back, face: Math.atan2(kx - x, kz - z), moving: f.t < 1.6, shown: true }; } // 놀라 물러선다
     if (f.phase === 'king' || f.phase === 'end') { const gx = x - f.t * 4; return { x: gx, z: roadAt(gx) + 0.5 + side, face: -Math.PI / 2, moving: true, shown: f.phase === 'king' && gx > 3 }; } // 들판 서쪽으로 달아난다
@@ -155,7 +164,8 @@ export function tickFlight(w: World) {
     f.d = Math.min(F.from - F.to, f.d + F.speed * DT);
     const king = flightSpots(w)[0];
     if (f.phase === 'chase' && Math.hypot(king.x - hero.x, king.z - hero.z) <= FLIGHT.meet) Object.assign(f, { phase: 'rejoin', t: 0 }); // 따라잡았다
-    if (f.phase === 'rejoin' && f.t >= FLIGHT.crownAfter) Object.assign(f, { phase: 'crown', t: 0 });
+    const talk = w.chests.find((c) => c.kind === 'king');
+    if (talk && f.phase === 'rejoin' && f.d >= F.from - F.to) talk.open = false; // 멈춰 섰다: 말을 걸 수 있다
     if (f.phase === 'crown' && f.t >= FLIGHT.crown) {
       const e = spawnNear(w, 'boss', king.x, king.z, 0.01, -1, 'raid_king');
       if (e) e.facing = Math.atan2(hero.x - e.x, hero.z - e.z);

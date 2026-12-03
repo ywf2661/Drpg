@@ -211,6 +211,35 @@ function updateParadeCards() {
 let refugees: { c: Card; from: [number, number]; delay: number }[] = [];
 const SOOT = new THREE.Color(0.5, 0.42, 0.42); // 그을린 벽
 let runWorld: World | null = null; // 행렬을 그리는 판(왕도·성문 밖 들판)
+let vomit: { drops: THREE.Points; pool: THREE.Mesh } | null = null; // 들판의 국왕이 변할 때 토하는 검은 것(flightSpots vomit)
+// 검은 토: 입(머리 앞)에서 쏟아져 땅에 떨어지고 발 앞에 웅덩이가 번진다. t = 토하기 시작한 뒤 초
+const VOMIT = { from: 0.3, len: 1.8, drops: 120, head: 1.45, reach: 0.55, pool: 1.3 };
+function vomitFx(x: number, z: number, face: number, t: number | undefined) {
+  if (!vomit) {
+    const drops = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(VOMIT.drops * 3), 3)), new THREE.PointsMaterial({ color: 0x050204, size: 7, sizeAttenuation: false, depthWrite: false }));
+    const pool = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({ color: 0x070306, transparent: true, opacity: 0.9, depthWrite: false }));
+    drops.frustumCulled = false;
+    vomit = { drops, pool };
+    group.add(drops, pool);
+  }
+  const on = t !== undefined && t >= VOMIT.from;
+  if (t === undefined || !on) return void (vomit.drops.visible = vomit.pool.visible = false);
+  vomit.drops.visible = true;
+  const [dx, dz] = [Math.sin(face), Math.cos(face)];
+  const pos = vomit.drops.geometry.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < VOMIT.drops; i++) {
+    const age = t - VOMIT.from - (i / VOMIT.drops) * VOMIT.len;
+    const k = Math.max(0, Math.min(age, 0.45));
+    const spread = (hash01(i * 5) - 0.5) * 0.35;
+    const out = VOMIT.reach * (0.4 + k * 2.2);
+    pos.setXYZ(i, x + dx * out - dz * spread, age < 0 || age > 0.45 ? -5 : Math.max(0.02, VOMIT.head - 4.9 * k * k - k * 1.2), z + dz * out + dx * spread);
+  }
+  pos.needsUpdate = true;
+  const grow = Math.min(1, Math.max(0, t - VOMIT.from) / VOMIT.len);
+  vomit.pool.visible = grow > 0;
+  vomit.pool.scale.setScalar(Math.max(0.01, VOMIT.pool * grow));
+  vomit.pool.position.set(x + dx * VOMIT.reach * 1.3, 0.012, z + dz * VOMIT.reach * 1.3);
+}
 let runaways: Card[] = []; // 도망 행렬(sim/flight.ts flightSpots): 0 국왕, 1 근위대장, 나머지 시민
 let guardSwings = 0;
 const guardSheet: Sheet = { info: guardInfo as SheetInfo, url: guardUrl };
@@ -650,7 +679,7 @@ export function syncChests(world: World) {
     if (ch.open && c && ch.kind === 'beacon') Object.assign(c.card, { glow: 1, tint: undefined }); // 켜진 봉화
     if (c && ch.kind === 'tub') c.card.mesh.visible = !ch.open; // 왕도 물통: 모루에 깨지면 사라졌다가 다시 채워진다
     if (c && ch.kind === 'pyre') Object.assign(c.card, ch.open ? { clip: c.open, glow: 1, tint: undefined } : { clip: { ...c.open, ms: 1e9 }, glow: 0, tint: BEACON_COLD }); // 왕도 봉화: 웨이브 동안만 탄다
-    if (c && ['citizen', 'king', 'guard', 'blacksmith', 'bellringer', 'herbalist'].includes(ch.kind ?? '')) c.card.mesh.visible = !ch.open; // 웨이브가 시작되면 흩어진다
+    if (c && ['citizen', 'king', 'guard', 'blacksmith', 'bellringer', 'herbalist'].includes(ch.kind ?? '')) c.card.mesh.visible = !ch.open && !(ch.kind === 'king' && world.land === 'outskirts'); // 웨이브가 시작되면 흩어진다. 들판의 국왕은 행렬 카드가 그린다(이 칸은 말을 거는 자리만)
     if (c && ch.kind === 'citizen') c.card.glow = ch.wave ? HELD_GLOW : inReach(world, ch) ? 0.85 + 0.35 * Math.sin(performance.now() / 120) : 0; // 손잡은 시민은 밝게, 가마에서 손이 닿는 시민은 깜빡인다
     if (c && ch.kind === 'sick') c.card.mesh.scale.y = ch.open ? 1 : 0.62; // 앓는 주민: 웅크려 있다가 정화하면 일어선다
     if (c && ch.kind === 'sick' && ch.open) c.card.tint = undefined;
@@ -1315,6 +1344,7 @@ export function buildProps(world: World): THREE.Group {
   floorAt = (x, z) => walkable(world.grid, Math.floor(x), Math.floor(z));
   coldLight = new THREE.PointLight(0x8cc4ff, 0, ICE.lightRange, 1.5);
   group = new THREE.Group();
+  vomit = null; // 새 구역: 검은 토 그림은 다음에 새 group에 만든다
   group.add(...cards.map((c) => c.mesh), ...lights, coldLight, wardFx, ...extra, ...raidExtra);
   return group;
 }
@@ -1361,6 +1391,7 @@ export function updateProps(dt: number, light: (x: number, z: number) => number)
     if (i !== 1 || c.clip !== c.info.anims.attack || c.t * 1000 >= c.clip.ms) c.clip = c.info.anims[p.moving ? 'move' : 'stance'];
     if (i <= 1) c.tint = p.dark ? WHITE.clone().lerp(GUARD_DARK, p.dark) : undefined; // 근위대장·국왕이 검게 물든다
   });
+  if (runWorld?.land === 'outskirts') vomitFx(spots[0]?.x ?? 0, spots[0]?.z ?? 0, spots[0]?.face ?? 0, spots[0]?.shown ? spots[0].vomit : undefined);
   for (const b of beams) (b.line.material as THREE.LineBasicMaterial).opacity = 0.45 + 0.3 * Math.sin(time * 9 + b.id);
   for (const c of cards) {
     c.t += dt;
