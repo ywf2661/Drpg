@@ -73,6 +73,7 @@ let route: Route = null; // 2회차 루트: 성소 5층에서 기도하는 자�
 let prayerTalks = 0; // 천막의 기도하는 자에게 그냥 말을 건 횟수(한 줄씩 돌아가며)
 let lightOpen = 0; // 빛 루트: 천막의 기도하는 자가 열어 준 빛 칸 수(0~4)
 let plague = 0; // 역병 게이지 0~100(역병 루트, 맵을 옮겨도 이어진다)
+let stalled = false; // 멈칫하는 시계: 지난 프레임에 시간이 느려져 있었다
 let loop = 1; // 회차: 3막 엔딩을 보고 1막부터 다시 하는 판(화면에 표시하지 않음). 몬스터 세기는 이것으로만
 let stage = 0; // 이야기 단계(STORY). 지금 단계 지역의 보스를 잡으면 다음 단계
 let marks = 0; // 지금 단계 지역 의뢰의 진행(비트: 2·3·4구역). 죽어도 남고, 단계가 넘어가면 0
@@ -1590,6 +1591,9 @@ requestAnimationFrame(function frame(now) {
   }
   const events = soundEvents(heard, world);
   sound.play(events, world.entities[0].x, world.entities[0].z);
+  if ((world.stall ?? 0) > 0 && !stalled) sound.synth('tick'); // 멈칫하는 시계: 째깍 하고 시간이 늘어진다
+  stalled = (world.stall ?? 0) > 0;
+  sound.setStretch(stalled ? 0.6 : 1);
   stats.kills += events.filter((e) => e.name === 'skel_die' || e.name === 'boss_die').length;
   // 퍼레이드 군악대: 가마가 가는 동안 큰북·작은북 행진 장단, 여덟 박마다 나팔
   const pq = world.palanquin;

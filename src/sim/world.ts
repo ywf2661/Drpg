@@ -10,7 +10,7 @@ import { hookStuck, thrust, thrustStep, resolve, tickSky, finale, bounceAxe, cha
 import { echoCast, flash, flashStep, graze, grazeStep, markSlash, markStart, tickCuts } from './iaido';
 import { clearEdge, flameEdge, frostEdge, temper, tickEdge, unleash } from './temper';
 import { flock, ride, rideStep, swoop, tickHawks } from './hawk';
-import { momentEcho, recoiling, releaseArrows, runaway, running, tickClock, tickScythe, tickStill } from './timelegends';
+import { aboutToHit, hitch, momentEcho, recoiling, releaseArrows, runaway, running, tickClock, tickSand, tickScythe, tickStill, worldScale } from './timelegends';
 import { afterimage, copyBolt, copyCast, linger, remember, retrace, riftEcho, swap, tickGhosts, type Recast } from './afterimage';
 import { BLOCKS } from './dungeon';
 import { special, specialLoot, tickGimmicks, steerBoat, touchChest } from './gimmicks';
@@ -215,9 +215,11 @@ function unseal(w: World) {
 }
 
 // 숨 멈춤(곡예 궁극) 중에는 세상(적·투사체·화살비·매·불길·구역…)이 BREATH.scale배로만 돈다: 그만큼 쌓여 1이 될 때 한 틱
+// 멈칫하는 시계도 같은 길로(TIME.stall.scale배)
 export function worldTurn(w: World): boolean {
-  if (w.slowT <= 0) return true;
-  if ((w.slowAcc += BREATH.scale) < 1) return false;
+  const scale = w.slowT > 0 ? BREATH.scale : worldScale(w);
+  if (scale >= 1) return true;
+  if ((w.slowAcc += scale) < 1) return false;
   w.slowAcc -= 1;
   return true;
 }
@@ -233,6 +235,8 @@ export function step(w: World, cmds: Command[]): void {
   for (const k of ALL_KEYS) if (!running(w) || k === held) w[KEY_CD[k]] = Math.max(0, w[KEY_CD[k]] - DT);
   tickClock(w);
   tickStill(w); // 멈춘 순간: 세 묶음이 쌓였으면 날아간다
+  if (w.stall) w.stall = w.stall - DT > 1e-9 ? w.stall - DT : 0; // 멈칫하는 시계(주인공 시간으로 흐른다)
+  if (w.sandfall) tickSand(w, hero); // 거꾸로 흐르는 모래
   w.shoutT = Math.max(0, w.shoutT - DT);
   w.focusT = Math.max(0, w.focusT - DT);
   w.momentumT = Math.max(0, w.momentumT - DT);
@@ -541,16 +545,17 @@ const CMD_KEY: Partial<Record<Command['type'], SkillName>> = { skill: 'cleave', 
 // 명령 skill·dash·shout·throw = 칸 Q W E R에 끼운 스킬. 재사용 대기는 칸마다(KEY_CD). 가던 길·상자·계단은 쓴 뒤에 이어 간다
 function cast(w: World, hero: Entity, c: Command) {
   if (c.type === 'roll') {
+    const threat = w.rollCd <= 0 && aboutToHit(w, hero); // 멈칫하는 시계: 맞기 직전에 굴렀나
     if (w.cls !== 'wizard') {
       const ready = w.rollCd <= 0;
       rollStart(w, hero, c.x, c.z);
-      if (ready && w.rollCd > 0) releaseArrows(w); // 멈춘 순간: 구르는 순간 한꺼번에
+      if (ready && w.rollCd > 0) releaseArrows(w), hitch(w, threat); // 멈춘 순간: 구르는 순간 한꺼번에
       return;
     }
     const [x0, z0, ready] = [hero.x, hero.z, w.rollCd <= 0];
     if (hasUnique(w, 'flowWings')) rollStart(w, hero, c.x, c.z); // 흐르는 깃의 갑옷: 순간이동 대신 활강(재사용은 순간이동 그대로)
     else blink(w, hero, c.x, c.z);
-    if (ready && w.rollCd > 0) (w.rollCd = BLINK.cd), linger(w, hero, x0, z0); // 떠난 자리: 활강이면 날아오른 자리
+    if (ready && w.rollCd > 0) (w.rollCd = BLINK.cd), linger(w, hero, x0, z0), hitch(w, threat); // 떠난 자리: 활강이면 날아오른 자리
     return;
   }
   if (recoiling(w)) return; // 시간의 반동(폭주하는 시간이 끝난 뒤): 모든 스킬이 잠긴다

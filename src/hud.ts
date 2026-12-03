@@ -2,7 +2,7 @@
 import { stitchState } from './sim/stitch';
 import { act2Land, SKINS } from './sim/rules';
 import { BLIGHT, bloodStat, clawStat, kingOn, stepStat } from './sim/blight';
-import { recoiling, running, TIME } from './sim/timelegends';
+import { recoiling, running, sandLeft, TIME } from './sim/timelegends';
 import { PLAGUE_MAX } from './sim/loop2';
 import { LIGHT, LIGHT_NAMES, LIGHT_TEXT, lightBlock, potionMax } from './sim/light';
 import gearIcons from './assets/sprites/gear_icons.png';
@@ -42,6 +42,7 @@ import { crownPct } from './sim/core';
 export const $ = (sel: string) => document.querySelector<HTMLElement>(sel)!;
 const heroFill = $('#hp i');
 const heroBound = $('#hp b'); // 생명 묶음: 해골에 묶인 최대 체력
+const heroSand = $('#hp s'); // 거꾸로 흐르는 모래: 흘러내릴 피해
 const xpFill = $('#xp i');
 const resBar = $('#res');
 const resFill = $('#res i');
@@ -1495,6 +1496,9 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
   const full = Math.max(hero.maxHp, heroMax(world)); // 묶이기 전 최대 체력이 바 전체
   heroFill.style.width = `${(hero.hp / full) * 100}%`;
   heroBound.style.width = `${(1 - hero.maxHp / full) * 100}%`;
+  const sand = Math.min(hero.hp, sandLeft(world));
+  heroSand.style.left = `${((hero.hp - sand) / full) * 100}%`;
+  heroSand.style.width = `${(sand / full) * 100}%`;
   showTrophies(world);
   danger.style.opacity = String(hero.state === 'dead' ? 0 : Math.min(1, Math.max(0, 1 - hero.hp / hero.maxHp / DANGER) * 1.5)); // 약 12% 아래에서 가장 짙다
   xpFill.style.width = `${(world.xp / xpToNext(world.level)) * 100}%`;

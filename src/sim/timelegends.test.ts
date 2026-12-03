@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { createWorld, DT, hurt, makeUnique, rollUnique, step, uniqueOf, useClass, type World } from './world';
-import { UNIQUES, type HeroClass, type UniqueId } from './rules';
+import { attackInterval, createWorld, DT, hurt, makeUnique, rollUnique, step, uniqueOf, useClass, worldTurn, type World } from './world';
+import { HIT_AT, TELL, UNIQUES, type HeroClass, type UniqueId } from './rules';
 import { TIME, TIME_LIST } from './timelegends';
 
 const run = (w: World, s: number) => {
@@ -208,4 +208,75 @@ test('시간을 먹는 낫: 소환수가 10초마다 커지고 세진다. 고대
   expect(w.allies).not.toContain(a);
   expect(near).toBe(true); // 해골은 적 곁에서 싸우다 무너진다
   expect(before - foe.hp).toBeGreaterThan(a.mult * 10);
+});
+
+// 멈칫하는 시계: 고블린(m)이 주인공을 노려 휘두르는 중
+function hitchWorld(left: number) {
+  const w = createWorld(1, ['H.m......']);
+  wield(w, 'hitchClock');
+  const [hero, foe] = [w.entities[0], w.entities[1]];
+  Object.assign(foe, { x: hero.x + 1, state: 'attack', target: 0, attackT: (TELL[foe.kind] ?? attackInterval(w, foe) * HIT_AT) - left });
+  return w;
+}
+
+test('멈칫하는 시계: 맞기 직전(0.3초 안)에 구르면 둘레 시간이 2초 동안 느려진다. 일찍 구르면 아무 일 없다', () => {
+  const w = hitchWorld(0.15);
+  step(w, [{ type: 'roll', x: 0.5, z: 5 }]);
+  expect(w.stall).toBeGreaterThan(TIME.stall.time - 0.1);
+  const early = hitchWorld(0.8);
+  step(early, [{ type: 'roll', x: 0.5, z: 5 }]);
+  expect(early.stall ?? 0).toBe(0);
+  const plain = createWorld(1, ['H.m......']); // 시계가 없으면
+  Object.assign(plain.entities[1], { x: plain.entities[0].x + 1, state: 'attack', target: 0, attackT: 0 });
+  step(plain, [{ type: 'roll', x: 0.5, z: 5 }]);
+  expect(plain.stall ?? 0).toBe(0);
+  // 느려진 동안 세상 틱은 0.4배쯤만 돈다(주인공은 제 속도)
+  let turns = 0;
+  for (let i = 0; i < 60; i++) if (worldTurn(w)) turns++;
+  expect(turns).toBeGreaterThan(60 * TIME.stall.scale - 3);
+  expect(turns).toBeLessThan(60 * TIME.stall.scale + 3);
+  run(w, TIME.stall.time);
+  expect(w.stall).toBe(0);
+});
+
+test('멈칫하는 시계: 발밑 예고 구역이 곧 터질 때도', () => {
+  const w = createWorld(1, ['H......']);
+  wield(w, 'hitchClock');
+  const h = w.entities[0];
+  w.zones.push({ id: 99, x: h.x, z: h.z, r: 1.5, t: 0.2, total: 1, dmg: 10, owner: 5 });
+  step(w, [{ type: 'roll', x: 6, z: 0.5 }]);
+  expect(w.stall).toBeGreaterThan(0);
+});
+
+test('거꾸로 흐르는 모래: 받은 피해가 2초에 걸쳐 깎인다. 그사이 때리면 되감긴다', () => {
+  const sand = () => {
+    const w = createWorld(1, ['H.m']);
+    wield(w, 'sandHelm');
+    const h = w.entities[0];
+    Object.assign(w.entities[1], { hp: 1e6, maxHp: 1e6, stunT: 30 });
+    h.hp = h.maxHp = 1000;
+    return w;
+  };
+  const w = sand();
+  const h = w.entities[0];
+  hurt(w, h, 300, w.entities[1]);
+  const took = 1000 - h.hp;
+  expect(took).toBe(0);
+  run(w, TIME.sand.time / 2);
+  const half = 1000 - h.hp;
+  expect(half).toBeGreaterThan(0);
+  run(w, TIME.sand.time / 2 + 0.1);
+  const all = 1000 - h.hp;
+  expect(all).toBeGreaterThan(half * 1.6);
+  expect(w.sandfall).toBeUndefined();
+  // 흘러내리는 동안 세 번 때린다
+  const v = sand();
+  const vh = v.entities[0];
+  hurt(v, vh, 300, v.entities[1]);
+  for (let i = 0; i < 3; i++) {
+    run(v, 0.2);
+    hurt(v, v.entities[1], 10, vh);
+  }
+  run(v, TIME.sand.time + 0.2);
+  expect(1000 - vh.hp).toBeLessThan(all * 0.6);
 });

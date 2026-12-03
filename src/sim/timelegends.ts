@@ -2,8 +2,8 @@
 // 찰나의 검(기사): 스킬을 쓴 자리에 1초 뒤 푸른 잔상이 서서 같은 스킬을 절반 위력으로 — 잔상 몸은 afterimage.ts의 Ghost('moment')
 // 태엽이 풀린 지팡이(마법사): 잔상 탭에 「폭주하는 시간」(GEAR_SKILLS) — 4초 동안 재사용 대기·마력 무시, 끝나면 2초 반동
 // three.js·Math.random 금지.
-import { DT, PIERCE, RANGER, SKILLS, UNIQUE_LIST, UNIQUES, type Ally, type Entity, type Item, type Shot, type SkillId, type World } from './rules';
-import { dist, hasUnique, hurt, makeUnique, rand, rank, roll } from './core';
+import { ARCHER, DT, MAGE, PIERCE, RANGER, TELL, HIT_AT, SKILLS, UNIQUE_LIST, UNIQUES, type Ally, type Entity, type Item, type Shot, type SkillId, type World } from './rules';
+import { attackInterval, dist, hasUnique, hurt, makeUnique, rand, rank, roll } from './core';
 import { cleave, dashStep, thrustStep } from './abilities';
 import { grazeStep, markSlash } from './iaido';
 
@@ -12,9 +12,12 @@ export const TIME = {
   moment: { wait: 1, mult: 0.5, stay: 0.5 }, // 찰나의 검: 잔상이 서기까지(초), 위력, 쓰고 남아 있는 초
   run: { time: 4, cd: 60, recoil: 2 }, // 폭주하는 시간: 지속, 재사용 대기, 시간의 반동(모든 스킬 잠김)
   still: { out: 0.8, groups: 3, max: 6 }, // 멈춘 순간: 날아가다 멈추는 거리(m), 몇 번째 묶음에서 풀리나, 가장 오래 멈춰 있는 초
-  scythe: { every: 10, last: 20, hp: 1.4, mult: 1.4, r: 3, boom: 3 }, // 시간을 먹는 낫: 단계 간격(초), 고대 해골로 버티는 초, 단계마다 체력·피해 배율, 무너질 때 반경·피해 배율
+  scythe: { every: 10, last: 20, hp: 1.4, mult: 1.4, r: 3, boom: 3 },
+  stall: { warn: 0.3, time: 2, scale: 0.4 }, // 멈칫하는 시계: 맞기 몇 초 전까지, 느려지는 초, 세상 빠르기
+  sand: { time: 2, rewind: 0.25 }, // 거꾸로 흐르는 모래: 흘러내리는 초, 때린 틱마다 되감기는 몫 // 시간을 먹는 낫: 단계 간격(초), 고대 해골로 버티는 초, 단계마다 체력·피해 배율, 무너질 때 반경·피해 배율
 };
 export type Clock = { run: number; recoil: number };
+export type Sandfall = { chunks: { left: number; per: number }[]; hit: boolean; acc: number }; // acc: 아직 1이 안 된 흘러내린 몫
 
 export const TIME_LIST = UNIQUE_LIST.filter((id) => UNIQUES[id].time);
 
@@ -119,3 +122,56 @@ export function tickScythe(w: World, hero: Entity) {
 }
 // 고대 해골이 무너지기까지 남은 초(그림이 깜빡일 때 쓴다). 아니면 Infinity
 export const crumbleIn = (a: Ally) => (a.stage === 2 ? 2 * TIME.scythe.every + TIME.scythe.last - (a.age ?? 0) : Infinity);
+
+// ── 멈칫하는 시계 ──
+// 지금 구르면 「맞기 직전」인가: 주인공을 노린 근접 휘두르기가 TIME.stall.warn초 안에 닿는다 / 주인공이 선 예고 구역이 곧 터진다 / 날아오는 화살·불덩이가 곧 닿는다
+export function aboutToHit(w: World, hero: Entity): boolean {
+  const warn = TIME.stall.warn;
+  for (const e of w.entities) {
+    if (e === hero || e.state !== 'attack' || e.target !== hero.id || e.kind === 'archer' || e.kind === 'mage') continue;
+    const at = TELL[e.kind] ?? attackInterval(w, e) * HIT_AT;
+    if (at - e.attackT >= 0 && at - e.attackT <= warn && dist(e, hero) <= 2.5) return true;
+  }
+  if (w.zones.some((z) => z.owner !== hero.id && z.t <= warn && Math.hypot(z.x - hero.x, z.z - hero.z) <= z.r)) return true;
+  return w.shots.some((s) => {
+    if (s.kind !== 'arrow' && s.kind !== 'fire') return false;
+    const [rx, rz] = [hero.x - s.x, hero.z - s.z];
+    const along = rx * s.dx + rz * s.dz; // 화살 길 위로 주인공까지
+    const side = Math.abs(rx * s.dz - rz * s.dx);
+    const speed = s.kind === 'arrow' ? ARCHER.speed : MAGE.speed;
+    return along > 0 && along / speed <= warn && side <= (s.kind === 'arrow' ? ARCHER.hitRadius : MAGE.hitRadius) + 0.3;
+  });
+}
+// 구르기·순간이동을 시작했다(world): 맞기 직전이었으면 시간이 멈칫한다
+export function hitch(w: World, threatened: boolean) {
+  if (threatened && hasUnique(w, 'hitchClock')) w.stall = TIME.stall.time;
+}
+export const worldScale = (w: World) => ((w.stall ?? 0) > 0 ? TIME.stall.scale : 1);
+
+// ── 거꾸로 흐르는 모래 ──
+// 주인공이 받을 피해(갑옷·방패 뒤)를 흘러내리게 미룬다. 쓰고 있으면 true(hurt는 지금 깎지 않는다)
+export function sandHold(w: World, dmg: number): boolean {
+  if (!hasUnique(w, 'sandHelm') || dmg <= 0) return false;
+  (w.sandfall ??= { chunks: [], hit: false, acc: 0 }).chunks.push({ left: dmg, per: dmg / TIME.sand.time });
+  return true;
+}
+export const sandLeft = (w: World) => (w.sandfall?.chunks ?? []).reduce((n, c) => n + c.left, 0);
+// 한 틱: 이번 틱에 적을 때렸으면 되감고, 나머지를 흘려 체력에서 깎는다(쓰러질 수도 있다 — hurt의 sand 길로)
+export function tickSand(w: World, hero: Entity) {
+  const f = w.sandfall;
+  if (!f) return;
+  if (f.hit) for (const c of f.chunks) (c.left *= 1 - TIME.sand.rewind), (c.per *= 1 - TIME.sand.rewind);
+  f.hit = false;
+  let fall = 0;
+  for (const c of f.chunks) {
+    const d = Math.min(c.left, c.per * DT);
+    [c.left, fall] = [c.left - d, fall + d];
+  }
+  f.chunks = f.chunks.filter((c) => c.left > 1e-6);
+  if (hero.state === 'dead') return void (w.sandfall = undefined);
+  f.acc += fall;
+  const n = f.chunks.length ? Math.floor(f.acc) : Math.round(f.acc); // 체력은 정수로 깎는다(다 흘렀으면 남은 몫을 반올림)
+  f.acc -= n;
+  if (n > 0) hurt(w, hero, n, undefined, true);
+  if (!f.chunks.length) w.sandfall = undefined;
+}

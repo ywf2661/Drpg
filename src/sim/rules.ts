@@ -173,7 +173,7 @@ export type UniqueId = 'crackedHalo' | 'boomerang' | 'splitOrb' | 'hawkHood' | '
   | 'powderHammer' | 'bannerSpear' | 'wellScepter' | 'plagueStaff' | 'boneFlute' | 'galeBow' | 'twinBows' | 'collectorCrown' | 'runnerBoots' | 'lootSack' | 'flowWings' // 2막 전설(act2), flowWings = 2막 엔딩 보상
   | 'riftWeapon' | 'riftArmor' | 'riftHelm' | 'riftBoots' // 2막 세트 「틈에서 나온 자」
   | 'rack' | 'moltenMail' | 'wallBow' | 'lantern' | 'loyalFlag' | 'sheath' | 'fireworks' | 'blackThread' | 'kingRobe' // 3막 전설(act3, boss = 주인 레이드 보스)
-  | 'momentBlade' | 'windStaff' | 'stillBow' | 'timeScythe'; // 시간 전설(time, 2회차부터 보스 전설 굴림에 섞인다 — sim/timelegends.ts)
+  | 'momentBlade' | 'windStaff' | 'stillBow' | 'timeScythe' | 'hitchClock' | 'sandHelm'; // 시간 전설(time, 2회차부터 보스 전설 굴림에 섞인다 — sim/timelegends.ts)
 // name의 %는 그 단계의 기본 이름. cls: 그 직업일 때만 떨어진다. fixed: 고정 옵션(tab = 탭 하나 +1, tier1 = 1단계 스킬 하나 +1을 드롭 때 굴림).
 // look: 입으면 그 부위 레이어를 이 원색으로. desc: 고유 효과(세트 조각은 비움 — 세트 효과는 SET_HUNTER). only: 무작위 전설에 안 나온다(정해진 보스만)
 // act2: 2막 땅에서만 나온다(1막 땅은 act2 없는 것만 — rollUnique). act3: 3막 땅(왕도)에서만, boss: 그 레이드 보스에게서 더 잘 나온다(LEGEND3.own)
@@ -231,6 +231,8 @@ export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroCla
   windStaff: { name: '태엽이 풀린 지팡이', slot: 'weapon', cls: 'wizard', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '끼고 있으면 잔상 탭에 「폭주하는 시간」이 생긴다(포인트 없이)', lore: '손잡이 속 태엽이 쉬지 않고 풀린다. 누가 감아 두었는지는 모른다.' },
   stillBow: { name: '멈춘 순간', slot: 'weapon', cls: 'ranger', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '쏜 화살이 조금 날아가다 공중에 멈춰 선다. 세 번째로 쏘거나 구르는 순간 멈춰 있던 화살이 한꺼번에 날아간다', lore: '시위를 놓은 뒤에도 한동안 손끝에 떨림이 남는다.' },
   timeScythe: { name: '시간을 먹는 낫', slot: 'weapon', cls: 'necromancer', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '소환수가 살아 있는 동안 나이를 먹는다. 10초마다 한 단계씩 커지고 세진다(뼈 → 큰 뼈 → 고대 해골). 고대 해골은 20초 뒤 먼지로 무너지며 둘레에 큰 피해를 준다', lore: '날을 오래 들여다보면 거기 비친 얼굴이 조금씩 늙어 간다.' },
+  hitchClock: { name: '멈칫하는 시계', slot: 'boots', time: true, fixed: [{ kind: 'move', value: 8 }], look: '#8fd3ff', desc: '공격을 맞기 직전(0.3초 안)에 구르면 둘레의 시간이 2초 동안 느려진다(적·화살 ×0.4, 나는 그대로)', lore: '태엽이 가끔 한 칸씩 헛돈다. 그때마다 세상이 숨을 멈춘다.' },
+  sandHelm: { name: '거꾸로 흐르는 모래', slot: 'helm', time: true, fixed: [{ kind: 'life', value: 20 }], look: '#8fd3ff', desc: '받은 피해가 바로 깎이지 않고 2초에 걸쳐 모래처럼 흘러내린다. 흘러내리는 동안 적을 때리면 흐르던 피해가 조금씩 되감긴다', lore: '모래가 아래에서 위로 떨어진다. 언제부터 그랬는지는 아무도 모른다.' },
   kingRobe: { name: '무너진 왕의 예복', slot: 'armor', act3: true, boss: 'king', fixed: [{ kind: 'life', value: 20 }], look: '#d8b040', desc: '쓰러질 만큼 맞으면 검은 실이 몸을 붙잡아 5초 동안 쓰러지지 않고 흡혈 +20%(90초에 한 번)' },
 };
 export const UNIQUE_LIST = Object.keys(UNIQUES) as UniqueId[];
@@ -395,6 +397,8 @@ export type World = {
   plague?: number; // 역병 게이지 0~PLAGUE_MAX(역병 루트. main이 층 사이로 넘긴다)
   loop?: number; // 회차(main이 넣는다. 시간 전설은 2회차부터)
   clock?: import('./timelegends').Clock; // 시간 전설의 진행(폭주하는 시간)
+  stall?: number; // 「멈칫하는 시계」: 둘레 시간이 느려진 남은 초(worldTurn)
+  sandfall?: import('./timelegends').Sandfall; // 「거꾸로 흐르는 모래」: 흘러내리는 피해
   still?: { n: number; fresh: boolean }; // 「멈춘 순간」: 멈춘 화살 묶음 번호, 이번 틱에 새 묶음을 열었는가
   blight?: import('./blight').Blight; // 역병 탭 스킬의 진행(할퀴기·그림자 걸음·그림)
   hold?: boolean; // 연출(레터박스) 중: 주인공 말고는 아무도 생각하지도 움직이지도 않는다

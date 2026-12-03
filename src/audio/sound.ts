@@ -186,10 +186,19 @@ export function play(events: SoundEvent[], hx: number, hz: number) {
     const vol = ctx.createGain();
     vol.gain.value = VOLUME * settings.sfx * gain;
     src.buffer = buf;
+    src.playbackRate.value = stretch;
     src.connect(vol).connect(ctx.destination);
     src.start();
     played++;
   }
+}
+
+// 소리가 늘어진다(「멈칫하는 시계」로 시간이 느려진 동안): 음악·효과음을 r배 빠르기로(음높이도 함께 내려간다). 1 = 원래대로
+let stretch = 1;
+export function setStretch(r: number) {
+  if (r === stretch) return;
+  stretch = r;
+  if (music) Object.assign(music, { preservesPitch: r === 1, playbackRate: r });
 }
 
 // 바람(2막 엔딩 — 틈이 빨아들이는 소리): 걸러 낸 노이즈를 돌린다(파일 없음). k = 세기 0~1, 0이면 잦아든다

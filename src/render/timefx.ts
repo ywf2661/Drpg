@@ -103,7 +103,22 @@ function dustFx(world: World, dt: number) {
   }
 }
 
+// 멈칫하는 시계: 화면 가장자리에 푸른 테(빨리 차오르고, 끝날 때 잦아든다)
+let veil: HTMLDivElement | null = null;
+function stallFx(world: World) {
+  if (typeof document === 'undefined') return;
+  const left = world.stall ?? 0;
+  if (!veil) {
+    if (left <= 0) return;
+    veil = document.createElement('div');
+    veil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .12s;box-shadow:inset 0 0 60px 18px rgba(120,200,255,.55), inset 0 0 0 3px rgba(170,225,255,.8);background:radial-gradient(ellipse at center, transparent 55%, rgba(20,60,110,.35) 100%);';
+    document.body.append(veil);
+  }
+  veil.style.opacity = String(left <= 0 ? 0 : Math.min(1, left / 0.4));
+}
+
 export function timeFx(world: World, time: number, dt: number) {
+  stallFx(world);
   stillFx(world, time);
   dustFx(world, dt);
   const c = world.clock;

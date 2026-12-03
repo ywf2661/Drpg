@@ -3,6 +3,7 @@
 // ② 기세: 남은 동안 발밑 금색 고리(착지 글자 "기세"는 render의 COMBO_TEXT)
 // ③ 숨 멈춤: 주인공 화살이 갈 길을 점선으로, 화면엔 푸른 막·가장자리 그늘·위쪽 가운데 남은 시간 막대, 풀릴 때 하얀 번쩍임
 //    (주인공 초록 잔상은 roll.ts ghostTick, 적 그림이 느려지는 것은 render의 timeScale)
+import { worldScale } from '../sim/timelegends';
 import * as THREE from 'three';
 import { BREATH, type World } from '../sim/world';
 import { breathStat, momentumStat } from '../sim/ranger';
@@ -86,4 +87,4 @@ export function acroFx(world: World, hand: THREE.Vector3) {
 }
 
 // 적·투사체 그림이 흐르는 배율(숨 멈춤이면 거의 멈춘다)
-export const timeScale = (world: World) => (world.slowT > 0 ? BREATH.scale : 1);
+export const timeScale = (world: World) => (world.slowT > 0 ? BREATH.scale : worldScale(world)); // 멈칫하는 시계도

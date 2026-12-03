@@ -13,7 +13,7 @@ import { mummyFalls } from './temple';
 import { KEEPER, keeperShielded } from './keeper';
 import { wardenGuard, wardenSlow } from './warden';
 import { FOREMAN } from './foreman';
-import { timePick } from './timelegends';
+import { sandHold, timePick } from './timelegends';
 import { BLIGHT, blightKill, bloodDmg, bloodHp, kingOn } from './blight';
 import { haloBlock, popBrand } from './light';
 
@@ -572,12 +572,13 @@ export function damage(w: World, a: Entity, t: Entity) {
 
 // 피해 적용: 주인공은 갑옷(+단단한)으로 줄이되 최소 1. from이 주인공이면 흡혈, 근접(from)이 주인공을 치면 가시 반사.
 // 몬스터가 죽으면 경험치·드롭. 실제로 준 피해를 돌려준다
-export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
-  if (t.kind === 'hero' && (t.phase === 'roll' || t.phase === 'flash' || t.phase === 'graze' || t.phase === 'ride' || t.phase === 'pull')) {
+// sand: 「거꾸로 흐르는 모래」가 흘려보내는 피해(이미 갑옷 뒤라 무적·감소·흡수를 다시 거치지 않는다)
+export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = false): number {
+  if (t.kind === 'hero' && !sand && (t.phase === 'roll' || t.phase === 'flash' || t.phase === 'graze' || t.phase === 'ride' || t.phase === 'pull')) {
     w.combos.push({ id: w.nextItem++, x: t.x, z: t.z, kind: 'dodge', age: 0 }); // 구르는 중: 무적
     return 0;
   }
-  if (t.kind === 'hero' && t.state !== 'dead' && haloBlock(w, raw, from)) return 0; // 빛 탭 후광: 공격 하나를 막아 되돌린다
+  if (t.kind === 'hero' && !sand && t.state !== 'dead' && haloBlock(w, raw, from)) return 0; // 빛 탭 후광: 공격 하나를 막아 되돌린다
   if (t.skin === 'raider_chief' && !t.openT && t.state !== 'dead') {
     if (!w.combos.some((c) => c.kind === 'ward' && c.age < 0.4)) w.combos.push({ id: w.nextItem++, x: t.x, z: t.z, kind: 'ward', age: 0 }); // 약탈자 우두머리: 기절한 동안만 맞는다(화약통 들이받기)
     return 0;
@@ -627,7 +628,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
   // 주인공: 갑옷(+단단한) 감소, 함성·서리 갑옷 중이면 추가 감소, 마나 방패·뼈 갑옷이 먼저 흡수(마나 방패는 공격자에게 일부 되돌림)
   if (t.kind !== 'hero' && asleep(t)) wake(w, t); // 잠든 몬스터는 맞으면 깬다
   if (t.skin === 'treasure' && !t.cd) Object.assign(t, { cd: 1, fearT: TREASURE.run }); // 보물 고블린: 멀리서 맞아도 도망
-  if (t.kind === 'hero') {
+  if (t.kind === 'hero' && !sand) {
     if (w.buff?.kind === 'guard') dmg = Math.round(dmg * (1 - SHRINE.guard)); // 수호의 성소
     if (w.form.n) dmg = Math.round(dmg * (1 - w.form.n * FORM.guard)); // 기사의 검식: 단마다 덜 아프다
     if (w.trophies.unyielding) dmg = Math.round(dmg * SET_HUNTER.steady); // 불굴의 정예에게서 얻은 특성
@@ -641,12 +642,14 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
       if (rank(w, 'ward') && from && from.state !== 'dead') hurt(w, from, Math.round(absorbed * WARD.reflect));
       if (!w.wardHp) w.wardBroke = true; // 깨짐(5단계 폭발은 wizard.ts가 다음 틱에)
     }
+    if (t.state !== 'dead' && sandHold(w, dmg)) dmg = 0; // 거꾸로 흐르는 모래: 2초에 걸쳐 흘러내린다
   }
   if (t.kind === 'hero' && (w.unbowed.t > 0 || w.robe.t > 0)) dmg = Math.min(dmg, t.hp - 1); // 불굴·왕의 예복: 체력 1은 남는다
   const dealt = Math.min(t.hp, dmg);
   t.hp = Math.max(0, t.hp - dmg);
   if (from?.kind === 'hero' && t.kind !== 'hero' && dealt > 0) {
     if (w.unbowed.t > 0) w.unbowed.dealt += dealt;
+    if (w.sandfall) w.sandfall.hit = true; // 거꾸로 흐르는 모래: 때리면 흐르던 피해가 되감긴다
     if (w.sky && !w.sky.fall && Math.hypot(from.x - w.sky.x, from.z - w.sky.z) <= RESOLVE.near && dist(from, t) <= PLATE.near) w.sky.hit = true; // 하늘의 대검 곁에서 벴다
     if (rank(w, 'plate') && dist(from, t) <= PLATE.near) Object.assign(w, { wardHp: Math.min(Math.round(heroMax(w) * plateStat(w).max), w.wardHp + Math.round(heroMax(w) * PLATE.gain)), wardT: PLATE.keep }); // 철갑: 붙어 벨수록 쌓인다
   }
