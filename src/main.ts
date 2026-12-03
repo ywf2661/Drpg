@@ -39,6 +39,7 @@ import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, 
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CANAL, CX } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
+import { LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, SANCTUM_EMPTY, SANCTUM_LIGHT, type Route } from './sim/loop2';
 import { BEAR, BEAR_TITLE, CHOOSE, finResume, GIVE, GIVE_EPILOGUE, GIVE_TITLE, nextLoop, PATROL_A, PATROL_B, PATROL_END, PATROL_PICK, PATROL_REPLY, PATROL_SHAKE, REALIZE, startWreck, stepWreck, WRECK, WRECK_ARRIVE, wreckCine } from './sim/act3end';
 import { flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight, turnKing, type FlightPhase } from './sim/flight';
 import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerDone, PRAYER_FALL, PRAYER_MEET, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
@@ -66,6 +67,8 @@ let land: Land = 'camp'; // 지역. 한 판은 야영지에서 시작하고, 야
 let from: Side = 'w'; // 바깥 지역에서 들어온 가장자리(나간 출구의 맞은편)
 let next: { land: Land; from: Side; floor: number } = { land, from, floor: 1 }; // 상점을 떠나면 갈 곳(출구를 지날 때 정한다)
 let cycle = 0; // 1 = 1막 이야기를 다 깼다(지역 자유). 회차가 아니다
+let route: Route = null; // 2회차 루트: 성소 5층에서 기도하는 자의 손을 잡았나(light)·뿌리쳤나(plague). 회차마다 다시 고른다(sim/loop2.ts)
+let plague = 0; // 역병 게이지 0~100(역병 루트, 맵을 옮겨도 이어진다)
 let loop = 1; // 회차: 3막 엔딩을 보고 1막부터 다시 하는 판(화면에 표시하지 않음). 몬스터 세기는 이것으로만
 let stage = 0; // 이야기 단계(STORY). 지금 단계 지역의 보스를 잡으면 다음 단계
 let marks = 0; // 지금 단계 지역 의뢰의 진행(비트: 2·3·4구역). 죽어도 남고, 단계가 넘어가면 0
@@ -125,7 +128,7 @@ let captainLine: string[] | null = null;
 // 성소 5층: risen = 체력 절반 한 줄을 했다, fell = 쓰러진 뒤 대화를 했다(층마다 처음부터)
 let [risen, fell] = [false, false];
 // 5층 첫 만남 연출: wait = 통로를 빠져나오길 기다림 → walk = 레터박스, 남쪽 두 성소 사이까지 저절로 걷기 → look = 기도하는 자를 바라봄 → talk = 대화. 대화가 끝나면 기도하는 자가 주인공을 노린다
-let intro: 'wait' | 'walk' | 'look' | 'talk' | null = null;
+let intro: 'wait' | 'walk' | 'look' | 'ask' | 'talk' | null = null; // ask = 2회차: 조우 대사·선택지(askPrayer)
 // 뒤틀린 차원 결전장 첫 연출(경과 초, null = 아님): ① 멈춘 결전장 → ② 째깍 → ③ 잔상이 떨어져 나온다 → ④ 패트롤 → ⑤ 이름 카드. short = ⑤만(다시 도전·2막을 깬 뒤)
 let wIntro: { t: number; short: boolean; talked: boolean } | null = null;
 let wardenMet = false; // 이번 실행에서 첫 연출을 봤다(저장하지 않는다 — 새로고침하면 다시)
@@ -144,6 +147,13 @@ function fallenSanctum() {
   for (const c of world.chests) if (c.kind === 'altar') c.open = true;
   Object.assign(world, { horseDrop: false, haloDrop: 0, sureLegend: false, calm: '빛기둥 아래, 기도하는 자가 잠들어 있다' });
   if (boss) Object.assign(boss, { state: 'dead', target: null, path: [] }); // 체력은 그대로(줄이면 피해 숫자가 뜬다)
+  [stillSanctum, fell, outro] = [true, true, OUTRO.end];
+}
+// 빛 루트로 성소 5층에 다시 왔다: 기도하는 자는 천막으로 갔다. 성소 넷은 꺼져 있고 빛기둥만 맑게 선다
+function emptySanctum() {
+  clearFoes();
+  for (const c of world.chests) if (c.kind === 'altar') c.open = true;
+  Object.assign(world, { horseDrop: false, haloDrop: 0, sureLegend: false, calm: SANCTUM_EMPTY });
   [stillSanctum, fell, outro] = [true, true, OUTRO.end];
 }
 // 연출용으로 몬스터를 치운다: 번호(상자 guards 등)가 어긋나지 않게 배열에서 빼지 않고, 죽은 채로 화면 밖에 둔다
@@ -165,7 +175,9 @@ const questHere = () => STORY[stage].land === land;
 // 성소 1~4층: 층마다 흔적 하나(TRACES, 글자는 단서와 같은 L)
 const markLetter = () => (land === 'sanctum' ? (floor < FLOORS ? 'L' : undefined) : questHere() && questOn(stage, took) && markBit(floor) && !(marks & markBit(floor)) ? MARK_LETTER[STORY[stage].quest.kind] : undefined);
 // 성물이 다 모였고 아직 기도하는 자를 쓰러뜨리지 않았다: 성소로 안내한다
-const sanctumNext = () => cycle > 0 && hasAllRelics(relics) && !hasHorse(relics);
+// 이번 회차엔 기도하는 자와 끝났다: 쓰러뜨렸거나(목마) 손을 잡았다(빛 루트 — 그는 천막으로 갔다)
+const prayerOver = () => prayerDone(relics) || prayerGone(route);
+const sanctumNext = () => cycle > 0 && hasAllRelics(relics) && !prayerOver();
 const goalLine = () => act3Land(land) ? (act3 === 1 ? (world.palanquin?.wait ? BOARD_GOAL : PARADE_GOAL) + (hands.length ? ` · 잡은 손 ${hands.length}` : '') : act3 === 2 ? `${FEAST_GOAL} ${talkedCount(world)}/${FEAST_TALK.length}` : world.flight?.phase === 'out' || world.flight?.phase === 'run' ? FLIGHT_GOAL : world.flight?.phase === 'duel' || world.flight?.phase === 'turn' ? GUARD_GOAL : world.flight?.phase === 'crown' || world.flight?.phase === 'king' ? KING_GOAL : act3Step(act3).goal) : hubOf(land) === 'tent' ? (act3 ? act3Step(act3).goal : act2Step(act2).goal) : sanctumNext() ? RELICS_GOAL : (cycle ? FREE_GOAL : STORY[stage].goal) + (questOn(stage, took) ? ` · ${STORY[stage].quest.name} ${markCount(marks)}/3` : '');
 let world = makeFloor(floor, entry);
 let lostGold: number | null = null; // 이번 죽음에서 잃은 금화(null = 아직 안 죽음)
@@ -214,7 +226,7 @@ function startCeremony() {
   Object.assign(world.entities[0], { path: [], state: 'idle' });
   showTalks(CEREMONY);
 }
-const progress = () => ({ name, floor, ...entry, cycle, loop, stats, land, from, stage, marks, news, took, beat, marksBy: [...marksBy], relics, relicMiss: [...relicMiss], stash, act2, act3, hands: [...hands], heard: signal1, heard2: signal2, smith: smithMet, fieldSeed, card, ...(dropLeft().length > 0 && { drop: [...pendingDrop] }) }); // 저장할 진행
+const progress = () => ({ name, floor, ...entry, cycle, loop, stats, land, from, stage, marks, news, took, beat, marksBy: [...marksBy], relics, relicMiss: [...relicMiss], stash, act2, act3, hands: [...hands], heard: signal1, heard2: signal2, smith: smithMet, fieldSeed, card, route, plague, ...(dropLeft().length > 0 && { drop: [...pendingDrop] }) }); // 저장할 진행
 
 // 층마다 새 시드(sim 밖이라 Math.random 사용). 몬스터 세기·떨어지는 장비 상한은 이야기 깊이(5k + n)로 — 지역을 넘어 이어진다
 function makeFloor(n: number, carry: Carry): World {
@@ -301,7 +313,7 @@ function enterFloor(n: number, carry: Carry) {
   $('#stitch-rule').hidden = true;
   setStitchDemo(null);
   sound.setWind(0);
-  intro = land === 'sanctum' && n === FLOORS && !prayerDone(relics) ? 'wait' : null;
+  intro = land === 'sanctum' && n === FLOORS && !prayerOver() ? 'wait' : null;
   stillSanctum = false;
   wIntro = land === 'warp' && n === FLOORS ? { t: 0, short: wardenMet || act2 >= 7, talked: false } : null;
   if (wIntro) wardenMet = true, bossCard('time_warden');
@@ -313,7 +325,8 @@ function enterFloor(n: number, carry: Carry) {
   outro = null;
   setOutro(null);
   setHoldHalo(world.horseDrop); // 처음 쓰러뜨리는 판: 빛 고리는 마녀 앞에서 떨어질 때 나타난다
-  if (land === 'sanctum' && n === FLOORS && prayerDone(relics)) fallenSanctum();
+  if (land === 'sanctum' && n === FLOORS && prayerGone(route) && !finale) emptySanctum(); // 3막 엔딩(짊어진다)은 아직 쓰러진 모습으로 — 루트 엔딩은 다음 설계
+  else if (land === 'sanctum' && n === FLOORS && prayerDone(relics)) fallenSanctum();
   riftCine = false;
   letterbox(false);
   setGaze(null);
@@ -437,7 +450,7 @@ function talkTo(t: NonNullable<World['talk']>) {
   if (t === 'elder') {
     if (!news) return showTalk('순찰대장', land === 'tent' ? (act3 ? act3Step(act3).again : act2Step(act2).again) : sanctumNext() ? RELICS_AGAIN : cycle ? FREE_AGAIN : STORY[stage].again);
     news = false;
-    const line = stage === 0 && cycle === 1 && hasAllRelics(relics) && !hasHorse(relics) ? RELICS_READY : captainNews(stage, cycle); // 1회차를 막 끝냈다: 성소가 열렸다
+    const line = stage === 0 && cycle === 1 && hasAllRelics(relics) && !prayerOver() ? RELICS_READY : captainNews(stage, cycle); // 1회차를 막 끝냈다: 성소가 열렸다
     showTalks((captainLine ?? [line]).map((t): [string, string] => ['순찰대장', t]));
     captainLine = null;
     return changed();
@@ -620,7 +633,7 @@ function goCamp() {
     [marks, took] = [0, cycle > 0];
     marksBy[stage] = 0;
   }
-  if (land === 'sanctum' && !stillSanctum) [news, captainLine] = [true, world.horseDrop && !act2 ? [SANCTUM_DONE, ACT2_OPEN] : [SANCTUM_DONE]];
+  if (land === 'sanctum' && !stillSanctum) [news, captainLine] = [true, [route === 'light' ? SANCTUM_LIGHT : SANCTUM_DONE, ...(world.horseDrop && !act2 ? [ACT2_OPEN] : [])]]; // 빛 루트: 싸우지 않고 손을 잡고 돌아왔다
   if (land === 'lake') [act2, news, captainLine] = [Math.max(act2, 3), true, [LAKE_DONE]];
   if (land === 'raid') [act2, news, captainLine] = [Math.max(act2, 4), true, [RAID_DONE]];
   if (land === 'temple') [act2, news, captainLine] = [Math.max(act2, 6), true, [TEMPLE_DONE]]; // 문지기 사제: 틈 너머 이야기
@@ -828,6 +841,7 @@ const pickClass = (cls: HeroClass, id: string, n: number) => {
   setHeroName(name);
   stats = newStats();
   pendingDrop = [];
+  [route, plague] = [null, 0];
   [cycle, loop, stage, land, from, marks, news, took, beat, marksBy, relics, relicMiss, stash, act2, signal1, fieldSeed] = [0, 1, 0, 'camp', 'w', 0, true, false, 0, [0, 0, 0, 0], 0, [0, 0, 0, 0], [], 0, false, 0];
   // 검은 화면에 1막 머리말 → 그 아래에서 야영지를 열고 밝아진다(건너뛸 수 없다). 처음 하는 사람에게는 그 뒤 조작법
   card = 1;
@@ -867,6 +881,7 @@ initHud({
     ({ cycle, stage, land, from, marks, news, took, beat, relics, act2 } = saved);
     act3 = saved.act3 ?? 0;
     loop = saved.loop ?? 1;
+    [route, plague] = [saved.route ?? null, saved.plague ?? 0];
     hands = [...(saved.hands ?? [])];
     signal1 = !!saved.heard;
     signal2 = !!saved.heard2;
@@ -1048,6 +1063,12 @@ if (new URLSearchParams(location.search).has('test')) {
   }
   // 결전 준비: 레벨 40(스킬 포인트 포함) + 정예 사냥꾼 세트 4부위(4단계, 입던 것은 사라진다) → 성소 5층
   $('#test-prayer').addEventListener('click', () => playing() && readyPrayer());
+  // 2회차 성소: 결전 준비 + 2회차(루트를 아직 안 고름) → 성소 5층, 기도하는 자가 손을 내민다
+  $('#test-loop2').addEventListener('click', () => {
+    if (!playing()) return;
+    [loop, route, plague] = [Math.max(loop, 2), null, 0];
+    readyPrayer();
+  });
   // 대장장이 결전: 웨이브 1까지 마친 것으로 치고 왕도 광장에 선다(웨이브 2가 저절로 열린다)
   $('#test-smith').addEventListener('click', () => {
     if (!playing()) return;
@@ -1387,6 +1408,42 @@ async function patrolScene() {
   ending = false;
 }
 
+// 2회차 성소 5층(설계 §2): 시간을 건너온 걸 알아챈 기도하는 자가 손을 내민다. 선택지 창이 떠 있는 동안은 저장하지 않는다(층에 들어설 때만 저장)
+// 뿌리치면 한 줄 뒤 지금의 결전(intro 'talk'가 이어받는다), 잡으면 그가 의식을 거두고 검은 화면 → 야영지(「금 간 빛 고리」를 받고 2막이 열린다)
+async function askPrayer() {
+  showTalks(meetLines(false)); // 목마는 2회차로 넘어오며 귀중품과 함께 비워져 남지 않는다(계획서 — 내가 정한 것 1)
+  await until(() => !talking(), 600);
+  await sleep(MEET_HUSH);
+  const pick = await showChoice(LOOP2_ASK, LOOP2_PICK);
+  if (pick === 1) {
+    route = 'plague';
+    showTalks([LOOP2_NO]);
+    intro = 'talk';
+    return;
+  }
+  showTalks([LOOP2_YES]);
+  await until(() => !talking(), 600);
+  for (const c of world.chests) if (c.kind === 'altar') c.open = true; // 그가 의식을 스스로 거둔다: 성소 넷이 꺼진다
+  await sleep(1.5);
+  route = 'light';
+  const it = makeUnique(world, 'crackedHalo', world.entities[0].x, world.entities[0].z, world.maxTier);
+  const g = { kind: it.kind as Slot, tier: it.tier, affixes: it.affixes! };
+  const inBag = bagSpot(world.bag, g);
+  const inStash = inBag ? null : bagSpot(stash, g, STASH);
+  await epilogue(() => {
+    [intro, stillSanctum] = [null, false];
+    setGaze(null);
+    goCamp();
+    if (inBag) world.bag.push({ ...g, x: inBag[0], y: inBag[1] });
+    else if (inStash) stash.push({ ...g, x: inStash[0], y: inStash[1] });
+    entry = carryOf(world);
+    saveRun(progress());
+  }, LIGHT_EPILOGUE, false);
+  const hero = world.entities[0];
+  if (!inBag && !inStash) world.items.push({ ...it, id: world.nextItem++, x: hero.x, z: hero.z });
+  say(`${UNIQUES.crackedHalo.name}를 받았다 — ${inBag ? '가방에 넣었다' : inStash ? '창고에 넣었다' : '가방·창고가 가득 차 발밑에 내려놓았다'}`);
+}
+
 // 5층 첫 만남 연출 한 프레임(intro 참고). 연출 중엔 플레이어 명령을 버린다
 function introStep(dt: number, cut: boolean) {
   const hero = world.entities[0];
@@ -1403,9 +1460,12 @@ function introStep(dt: number, cut: boolean) {
     [intro, introT] = ['look', 0];
     setGaze({ x: (hero.x + cx + 0.5) / 2, z: (hero.z + cz + 0.5) / 2 });
     say('성소 넷이 기도하는 자를 감싸고 있다');
-  } else if (intro === 'look' && (introT += dt) >= INTRO_LOOK) {
+  } else if (intro === 'look' && (introT += dt) >= INTRO_LOOK && prayerAsks(loop, route, relics)) {
+    intro = 'ask';
+    void askPrayer();
+  } else if (intro === 'look' && introT >= INTRO_LOOK) {
     intro = 'talk';
-    showTalks(PRAYER_MEET); // 열려 있는 동안 싸움은 멈춘다
+    showTalks(loop >= 2 && route === 'plague' ? [LOOP2_NO] : PRAYER_MEET); // 열려 있는 동안 싸움은 멈춘다. 2회차에 거절하고 다시 온 판은 한 줄만
   } else if (intro === 'talk' && !talking()) {
     intro = null;
     setGaze(null);
@@ -1421,7 +1481,7 @@ requestAnimationFrame(function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.25); // 탭 전환 후 복귀 시 수천 틱 몰아서 돌지 않게
   last = now;
   const paused = credits.open || help.open || bag.open || tree.open || talking() || choosing || shopping !== null || ending || wIntro !== null || bIntro !== null; // 결전장 첫 연출 동안도 sim이 서 있다 // 크레딧·조작법·보관함·상점·이어하기 고르는 동안은 멈춘다
-  const cut = intro === 'walk' || intro === 'look' || outroOn() || wIntro !== null || bIntro !== null || world.flight?.phase === 'cut' || world.wreck?.phase === 'enter' || world.wreck?.phase === 'look' || world.wreck?.phase === 'turn' || finale; // 다리 끊기·3막 엔딩 걷기: 주인공은 대본대로
+  const cut = intro === 'walk' || intro === 'look' || intro === 'ask' || outroOn() || wIntro !== null || bIntro !== null || world.flight?.phase === 'cut' || world.wreck?.phase === 'enter' || world.wreck?.phase === 'look' || world.wreck?.phase === 'turn' || finale; // 다리 끊기·3막 엔딩 걷기: 주인공은 대본대로
   pollInput(world, dt, paused || cut);
   // 대화창(타임패트롤·엔딩 대사 등)이 떠 있거나 엔딩 연출 중이면 주인공은 선다 — 멈춘 sim 속에서 달리기 그림만 돌지 않게
   const me = world.entities[0];
