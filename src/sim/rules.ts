@@ -173,7 +173,7 @@ export type UniqueId = 'crackedHalo' | 'boomerang' | 'splitOrb' | 'hawkHood' | '
   | 'powderHammer' | 'bannerSpear' | 'wellScepter' | 'plagueStaff' | 'boneFlute' | 'galeBow' | 'twinBows' | 'collectorCrown' | 'runnerBoots' | 'lootSack' | 'flowWings' // 2막 전설(act2), flowWings = 2막 엔딩 보상
   | 'riftWeapon' | 'riftArmor' | 'riftHelm' | 'riftBoots' // 2막 세트 「틈에서 나온 자」
   | 'rack' | 'moltenMail' | 'wallBow' | 'lantern' | 'loyalFlag' | 'sheath' | 'fireworks' | 'blackThread' | 'kingRobe' // 3막 전설(act3, boss = 주인 레이드 보스)
-  | 'momentBlade' | 'windStaff' | 'stillBow' | 'timeScythe' | 'hitchClock' | 'sandHelm'; // 시간 전설(time, 2회차부터 보스 전설 굴림에 섞인다 — sim/timelegends.ts)
+  | 'momentBlade' | 'windStaff' | 'stillBow' | 'timeScythe' | 'hitchClock' | 'sandHelm' | 'fallingGlass' | 'otherEcho'; // 시간 전설(time, 2회차부터 보스 전설 굴림에 섞인다 — sim/timelegends.ts)
 // name의 %는 그 단계의 기본 이름. cls: 그 직업일 때만 떨어진다. fixed: 고정 옵션(tab = 탭 하나 +1, tier1 = 1단계 스킬 하나 +1을 드롭 때 굴림).
 // look: 입으면 그 부위 레이어를 이 원색으로. desc: 고유 효과(세트 조각은 비움 — 세트 효과는 SET_HUNTER). only: 무작위 전설에 안 나온다(정해진 보스만)
 // act2: 2막 땅에서만 나온다(1막 땅은 act2 없는 것만 — rollUnique). act3: 3막 땅(왕도)에서만, boss: 그 레이드 보스에게서 더 잘 나온다(LEGEND3.own)
@@ -233,6 +233,8 @@ export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroCla
   timeScythe: { name: '시간을 먹는 낫', slot: 'weapon', cls: 'necromancer', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '소환수가 살아 있는 동안 나이를 먹는다. 10초마다 한 단계씩 커지고 세진다(뼈 → 큰 뼈 → 고대 해골). 고대 해골은 20초 뒤 먼지로 무너지며 둘레에 큰 피해를 준다', lore: '날을 오래 들여다보면 거기 비친 얼굴이 조금씩 늙어 간다.' },
   hitchClock: { name: '멈칫하는 시계', slot: 'boots', time: true, fixed: [{ kind: 'move', value: 8 }], look: '#8fd3ff', desc: '공격을 맞기 직전(0.3초 안)에 구르면 둘레의 시간이 2초 동안 느려진다(적·화살 ×0.4, 나는 그대로)', lore: '태엽이 가끔 한 칸씩 헛돈다. 그때마다 세상이 숨을 멈춘다.' },
   sandHelm: { name: '거꾸로 흐르는 모래', slot: 'helm', time: true, fixed: [{ kind: 'life', value: 20 }], look: '#8fd3ff', desc: '받은 피해가 바로 깎이지 않고 2초에 걸쳐 모래처럼 흘러내린다. 흘러내리는 동안 적을 때리면 흐르던 피해가 조금씩 되감긴다', lore: '모래가 아래에서 위로 떨어진다. 언제부터 그랬는지는 아무도 모른다.' },
+  fallingGlass: { name: '떨어지는 모래시계', slot: 'armor', time: true, fixed: [{ kind: 'guard', value: 8 }], look: '#8fd3ff', desc: '머리 위에 모래시계가 뜬다. 모래가 떨어지는 8초 동안 주는 피해 +40%, 다 떨어지면 받는 피해 +20%. 적을 쓰러뜨릴 때마다 다시 뒤집힌다', lore: '다 떨어지기 전에 뒤집어야 한다고 새겨져 있다. 왜인지는 적혀 있지 않다.' },
+  otherEcho: { name: '다른 시간의 메아리', slot: 'helm', time: true, fixed: [{ kind: 'life', value: 20 }], look: '#8fd3ff', desc: '스킬을 쓸 때 15% 확률로 다른 직업의 스킬 하나가 잔상으로 함께 나간다(위력 70%)', lore: '가끔 투구 안에서 낯선 목소리가 기합을 넣는다.' },
   kingRobe: { name: '무너진 왕의 예복', slot: 'armor', act3: true, boss: 'king', fixed: [{ kind: 'life', value: 20 }], look: '#d8b040', desc: '쓰러질 만큼 맞으면 검은 실이 몸을 붙잡아 5초 동안 쓰러지지 않고 흡혈 +20%(90초에 한 번)' },
 };
 export const UNIQUE_LIST = Object.keys(UNIQUES) as UniqueId[];
@@ -397,6 +399,7 @@ export type World = {
   plague?: number; // 역병 게이지 0~PLAGUE_MAX(역병 루트. main이 층 사이로 넘긴다)
   loop?: number; // 회차(main이 넣는다. 시간 전설은 2회차부터)
   clock?: import('./timelegends').Clock; // 시간 전설의 진행(폭주하는 시간)
+  glass?: { t: number; flips: number }; // 「떨어지는 모래시계」: 남은 모래(초), 뒤집힌 횟수(그림이 돈다)
   stall?: number; // 「멈칫하는 시계」: 둘레 시간이 느려진 남은 초(worldTurn)
   sandfall?: import('./timelegends').Sandfall; // 「거꾸로 흐르는 모래」: 흘러내리는 피해
   still?: { n: number; fresh: boolean }; // 「멈춘 순간」: 멈춘 화살 묶음 번호, 이번 틱에 새 묶음을 열었는가
@@ -1125,7 +1128,7 @@ export const BLINK = { cd: 3, dist: 5, guard: 0.25 };
 export const AFTERIMAGE = { cd: 10, time: 6, mult: 0.5, max: 1, swapCd: 6, width: 0.6, swap: 1.5, stun: 0.5, linger: 2, retraceCd: 16, memory: 4, retrace: 0.8, group: 1, spread: 1, stay: 1.5, flash: 0.25, swapAge: 0.5 };
 // 잔상: leave = 잔상 남기기, linger = 떠난 자리, retrace = 지나온 길. t 남은 시간, full 처음 시간, aura·auraAcc 잔상 몫 눈보라,
 // flash 따라 쓴 반짝임 남은 시간, wait·queue 지나온 길 잔상이 설 때까지와 그때 다시 쓸 기록(서기 전엔 queue가 차 있다)
-export type Ghost = { id: number; x: number; z: number; facing: number; kind: 'leave' | 'linger' | 'retrace' | 'rift' | 'moment'; t: number; full: number; mult?: number; aura: number; auraAcc: number; flash: number; wait: number; queue: Memo[] };
+export type Ghost = { id: number; x: number; z: number; facing: number; kind: 'leave' | 'linger' | 'retrace' | 'rift' | 'moment' | 'echo'; t: number; full: number; mult?: number; cls?: HeroClass; aura: number; auraAcc: number; flash: number; wait: number; queue: Memo[] };
 export type Memo = { id: SkillId; x: number; z: number; ax?: number; az?: number; age: number }; // 주인공이 쓴 주문: 쓴 자리, 조준점(없으면 없음), 흐른 시간
 
 // 궁수. 화살(평타): 사거리, 속도, 비행 거리, 맞는 반경. 명사수: far m 넘게 떨어진 적에게 주는 피해 ×farMult

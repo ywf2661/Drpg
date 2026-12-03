@@ -10,7 +10,7 @@ import { hookStuck, thrust, thrustStep, resolve, tickSky, finale, bounceAxe, cha
 import { echoCast, flash, flashStep, graze, grazeStep, markSlash, markStart, tickCuts } from './iaido';
 import { clearEdge, flameEdge, frostEdge, temper, tickEdge, unleash } from './temper';
 import { flock, ride, rideStep, swoop, tickHawks } from './hawk';
-import { aboutToHit, hitch, momentEcho, recoiling, releaseArrows, runaway, running, tickClock, tickSand, tickScythe, tickStill, worldScale } from './timelegends';
+import { aboutToHit, hitch, momentEcho, otherEcho, tickGlass, recoiling, releaseArrows, runaway, running, tickClock, tickSand, tickScythe, tickStill, worldScale } from './timelegends';
 import { afterimage, copyBolt, copyCast, linger, remember, retrace, riftEcho, swap, tickGhosts, type Recast } from './afterimage';
 import { BLOCKS } from './dungeon';
 import { special, specialLoot, tickGimmicks, steerBoat, touchChest } from './gimmicks';
@@ -237,6 +237,7 @@ export function step(w: World, cmds: Command[]): void {
   tickStill(w); // 멈춘 순간: 세 묶음이 쌓였으면 날아간다
   if (w.stall) w.stall = w.stall - DT > 1e-9 ? w.stall - DT : 0; // 멈칫하는 시계(주인공 시간으로 흐른다)
   if (w.sandfall) tickSand(w, hero); // 거꾸로 흐르는 모래
+  tickGlass(w); // 떨어지는 모래시계
   w.shoutT = Math.max(0, w.shoutT - DT);
   w.focusT = Math.max(0, w.focusT - DT);
   w.momentumT = Math.max(0, w.momentumT - DT);
@@ -584,6 +585,7 @@ function cast(w: World, hero: Entity, c: Command) {
     if (FORM_SKILLS.includes(id)) combo(w, id);
     remember(w, id, hero, x, z); // 지나온 길
     momentEcho(w, hero, id, x0, z0, x, z); // 찰나의 검: 1초 뒤 쓴 자리에서 잔상이 한 번 더
+    otherEcho(w, hero, x, z); // 다른 시간의 메아리: 가끔 다른 직업의 스킬이 함께
     if (w.light) lightCast(w, hero, key); // 빛 탭: 이 칸의 강화
   }
 }

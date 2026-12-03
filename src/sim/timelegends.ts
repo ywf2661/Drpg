@@ -2,10 +2,11 @@
 // 찰나의 검(기사): 스킬을 쓴 자리에 1초 뒤 푸른 잔상이 서서 같은 스킬을 절반 위력으로 — 잔상 몸은 afterimage.ts의 Ghost('moment')
 // 태엽이 풀린 지팡이(마법사): 잔상 탭에 「폭주하는 시간」(GEAR_SKILLS) — 4초 동안 재사용 대기·마력 무시, 끝나면 2초 반동
 // three.js·Math.random 금지.
-import { ARCHER, DT, MAGE, PIERCE, RANGER, TELL, HIT_AT, SKILLS, UNIQUE_LIST, UNIQUES, type Ally, type Entity, type Item, type Shot, type SkillId, type World } from './rules';
+import { CLASSES, ARCHER, DT, MAGE, PIERCE, RANGER, TELL, HIT_AT, SKILLS, UNIQUE_LIST, UNIQUES, type Ally, type HeroClass, type Entity, type Item, type Shot, type SkillId, type World } from './rules';
 import { attackInterval, dist, hasUnique, hurt, makeUnique, rand, rank, roll } from './core';
 import { cleave, dashStep, thrustStep } from './abilities';
 import { grazeStep, markSlash } from './iaido';
+import { walkable } from './path';
 
 export const TIME = {
   mix: 0.3, // 2회차 이상: 보스 전설 굴림이 시간 전설로 바뀔 확률
@@ -14,7 +15,9 @@ export const TIME = {
   still: { out: 0.8, groups: 3, max: 6 }, // 멈춘 순간: 날아가다 멈추는 거리(m), 몇 번째 묶음에서 풀리나, 가장 오래 멈춰 있는 초
   scythe: { every: 10, last: 20, hp: 1.4, mult: 1.4, r: 3, boom: 3 },
   stall: { warn: 0.3, time: 2, scale: 0.4 }, // 멈칫하는 시계: 맞기 몇 초 전까지, 느려지는 초, 세상 빠르기
-  sand: { time: 2, rewind: 0.25 }, // 거꾸로 흐르는 모래: 흘러내리는 초, 때린 틱마다 되감기는 몫 // 시간을 먹는 낫: 단계 간격(초), 고대 해골로 버티는 초, 단계마다 체력·피해 배율, 무너질 때 반경·피해 배율
+  sand: { time: 2, rewind: 0.25 },
+  glass: { time: 8, dmg: 0.4, hurt: 0.2 }, // 떨어지는 모래시계: 모래 초, 떨어지는 동안 주는 피해, 다 떨어진 뒤 받는 피해
+  echo: { p: 0.15, mult: 0.7, side: 1, stay: 0.6 }, // 다른 시간의 메아리: 확률, 위력, 옆 거리(m), 보이는 초 // 거꾸로 흐르는 모래: 흘러내리는 초, 때린 틱마다 되감기는 몫 // 시간을 먹는 낫: 단계 간격(초), 고대 해골로 버티는 초, 단계마다 체력·피해 배율, 무너질 때 반경·피해 배율
 };
 export type Clock = { run: number; recoil: number };
 export type Sandfall = { chunks: { left: number; per: number }[]; hit: boolean; acc: number }; // acc: 아직 1이 안 된 흘러내린 몫
@@ -40,7 +43,7 @@ export function momentEcho(w: World, hero: Entity, id: SkillId, x0: number, z0: 
 }
 // 잔상 사본 p가 시작한 휘두르기·돌진·스쳐 베기를 그 자리에서 끝까지 해낸다(주인공 것은 틱마다 world가 한다).
 // 주인공이 쓰던 같은 기록(돌진·스쳐 베기에 맞은 적, 베기 종류)은 건드리지 않게 되돌린다
-export function settle(w: World, p: Entity, mult: number) {
+export function settle(w: World, p: Entity, mult: number) { // 다른 시간의 메아리도
   const keep = { dashHit: w.dashHit, grazeHit: w.grazeHit, grazeFrom: w.grazeFrom, slash: w.slash, echoOn: w.echoOn };
   const cuts = w.cuts.length;
   w.echoOn = null; // 칼의 여운은 주인공 몫
@@ -174,4 +177,35 @@ export function tickSand(w: World, hero: Entity) {
   f.acc -= n;
   if (n > 0) hurt(w, hero, n, undefined, true);
   if (!f.chunks.length) w.sandfall = undefined;
+}
+
+// ── 떨어지는 모래시계 ──
+// 입고 있으면 모래가 떨어진다(처음 입으면 가득). 벗으면 없앤다
+export function tickGlass(w: World) {
+  if (!hasUnique(w, 'fallingGlass')) return void (w.glass = undefined);
+  if (!w.glass) w.glass = { t: TIME.glass.time, flips: 0 };
+  else w.glass.t = w.glass.t - DT > 1e-9 ? w.glass.t - DT : 0;
+}
+// 적이 쓰러졌다(무엇에든): 다시 뒤집힌다
+export function flipGlass(w: World) {
+  if (w.glass && hasUnique(w, 'fallingGlass')) [w.glass.t, w.glass.flips] = [TIME.glass.time, w.glass.flips + 1];
+}
+export const glassDmg = (w: World) => (w.glass && w.glass.t > 0 ? 1 + TIME.glass.dmg : 1);
+export const glassHurt = (w: World) => (w.glass && w.glass.t <= 0 ? 1 + TIME.glass.hurt : 1);
+
+// ── 다른 시간의 메아리 ──
+// 다른 직업마다 잔상이 쓰는 스킬(배우지 않았어도 1단계 그대로 — 혼자 끝나는 것들)
+const ECHO_SKILLS: Record<HeroClass, SkillId[]> = { knight: ['cleave', 'throw', 'dash'], wizard: ['fireball', 'lightning', 'frost'], ranger: ['pierce', 'spread'], necromancer: ['spear', 'curse'] };
+export function otherEcho(w: World, hero: Entity, x?: number, z?: number) {
+  if (!hasUnique(w, 'otherEcho') || rand(w) >= TIME.echo.p) return;
+  const others = (Object.keys(CLASSES) as HeroClass[]).filter((c) => c !== w.cls);
+  const cls = others[Math.floor(rand(w) * others.length)];
+  const list = ECHO_SKILLS[cls];
+  const id = list[Math.floor(rand(w) * list.length)];
+  // 주인공 옆(벽이면 제자리)
+  const side = rand(w) < 0.5 ? -1 : 1;
+  const [sx, sz] = [hero.x + Math.cos(hero.facing) * TIME.echo.side * side, hero.z - Math.sin(hero.facing) * TIME.echo.side * side];
+  const [gx, gz] = walkable(w.grid, Math.floor(sx), Math.floor(sz)) ? [sx, sz] : [hero.x, hero.z];
+  const E = TIME.echo;
+  w.ghosts.push({ id: w.nextItem++, x: gx, z: gz, facing: hero.facing, kind: 'echo', cls, t: E.stay, full: E.stay, aura: 0, auraAcc: 0, flash: 0, wait: DT / 2, queue: [{ id, x: gx, z: gz, ax: x, az: z, age: 0 }], mult: E.mult });
 }

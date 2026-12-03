@@ -117,7 +117,48 @@ function stallFx(world: World) {
   veil.style.opacity = String(left <= 0 ? 0 : Math.min(1, left / 0.4));
 }
 
+// 떨어지는 모래시계: 머리 위에 유리 둘(위·아래 원뿔), 위 모래가 줄고 아래가 찬다. 다 떨어지면 붉게 맥박친다. 뒤집히면 0.3초 동안 한 바퀴 반 돈다
+const GLASS_Y = 2.35; // 머리 위(m)
+const glass = new THREE.Group();
+const cone = (h: number, up: boolean) => new THREE.ConeGeometry(0.16, h, 16, 1, true).translate(0, up ? -h / 2 : h / 2, 0).rotateX(up ? 0 : Math.PI);
+const glassMat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+const shell = [new THREE.Mesh(cone(0.24, false), glassMat(BLUE, 0.35)), new THREE.Mesh(cone(0.24, true), glassMat(BLUE, 0.35))];
+shell[0].position.y = 0.24;
+const sandTop = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.22, 16).rotateX(Math.PI).translate(0, 0.11, 0), glassMat(0xf0d48a, 0.95)); // 꼭짓점이 아래(가운데 목)
+const sandLow = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.22, 16).translate(0, 0.11, 0), glassMat(0xf0d48a, 0.95));
+sandLow.position.y = -0.24;
+const caps = [0.25, -0.25].map((y) => {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 16), glassMat(GOLD, 0.95));
+  m.position.y = y;
+  return m;
+});
+const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6).translate(0, -0.12, 0), glassMat(0xf0d48a, 0.9));
+glass.add(...shell, sandTop, sandLow, ...caps, stream);
+glass.visible = false;
+glass.renderOrder = 4;
+timeGroup.add(glass);
+let flipSeen = 0;
+let flipT = 1;
+const RED = new THREE.Color(0xff4040);
+function glassFx(world: World, time: number, dt: number) {
+  const g = world.glass;
+  const hero = world.entities[0];
+  glass.visible = !!g && hero.state !== 'dead';
+  if (!g || !glass.visible) return;
+  if (g.flips !== flipSeen) [flipSeen, flipT] = [g.flips, 0];
+  flipT = Math.min(1, flipT + dt / 0.3);
+  glass.position.set(hero.x, GLASS_Y, hero.z);
+  glass.rotation.set(0, 0, Math.PI * (1 - flipT) * 3); // 뒤집힐 때 빙글
+  const k = g.t / TIME.glass.time; // 위에 남은 몫
+  sandTop.scale.setScalar(Math.max(0.001, Math.cbrt(k)));
+  sandLow.scale.setScalar(Math.max(0.001, Math.cbrt(1 - k)));
+  stream.visible = k > 0;
+  const empty = k <= 0;
+  for (const m of shell) (m.material as THREE.MeshBasicMaterial).color.set(BLUE).lerp(RED, empty ? 0.6 + 0.4 * Math.sin(time * 8) : 0);
+}
+
 export function timeFx(world: World, time: number, dt: number) {
+  glassFx(world, time, dt);
   stallFx(world);
   stillFx(world, time);
   dustFx(world, dt);

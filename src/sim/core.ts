@@ -13,7 +13,7 @@ import { mummyFalls } from './temple';
 import { KEEPER, keeperShielded } from './keeper';
 import { wardenGuard, wardenSlow } from './warden';
 import { FOREMAN } from './foreman';
-import { sandHold, timePick } from './timelegends';
+import { flipGlass, glassDmg, glassHurt, sandHold, timePick } from './timelegends';
 import { BLIGHT, blightKill, bloodDmg, bloodHp, kingOn } from './blight';
 import { haloBlock, popBrand } from './light';
 
@@ -538,7 +538,7 @@ export function roll(w: World, a: Entity) {
   // 주인공의 무기 옵션: 데미지%, 치명타(옵션이 있을 때만 굴림 → 옵션 없는 판은 난수열이 그대로)
   // 몬스터: hitScale이 있으면 기준 체력 × 종류 비율(굴림은 평균 대비 비율로만 쓴다), 없으면 층 배율 공식
   const mob = w.hitScale > 0 ? (hitBase(w.cls) * HIT[a.kind] * w.hitScale) / ((lo + hi) / 2) : (1 + (a.power - 1) * DMG_SCALE) * MONSTER_DMG;
-  const scale = a.kind === 'hero' ? (1 + 0.05 * (w.level - 1) + (w.cls === 'knight' ? KNIGHT_LATE.dmg * Math.max(0, w.level - KNIGHT_LATE.from) : 0)) * (1 + worn(w, 'dmg') / 100) * (w.trophies.warlord ? SET_HUNTER.aura : 1) * (w.buff?.kind === 'fury' ? 1 + SHRINE.fury : w.buff?.kind === 'sharp' ? 1 + SHRINE.sharp : 1) * (1 + crownBonus(w)) * formMult(w) * bloodDmg(w) : mob * (a.elite ? ELITE.dmg : 1) * (led(w, a) ? ELITE_FX.auraDmg : 1);
+  const scale = a.kind === 'hero' ? (1 + 0.05 * (w.level - 1) + (w.cls === 'knight' ? KNIGHT_LATE.dmg * Math.max(0, w.level - KNIGHT_LATE.from) : 0)) * (1 + worn(w, 'dmg') / 100) * (w.trophies.warlord ? SET_HUNTER.aura : 1) * (w.buff?.kind === 'fury' ? 1 + SHRINE.fury : w.buff?.kind === 'sharp' ? 1 + SHRINE.sharp : 1) * (1 + crownBonus(w)) * formMult(w) * bloodDmg(w) * glassDmg(w) : mob * (a.elite ? ELITE.dmg : 1) * (led(w, a) ? ELITE_FX.auraDmg : 1);
   const crit = a.kind === 'hero' ? worn(w, 'crit') + rackCrit(w) : 0; // 진열대 도끼: 치명 +
   const twice = crit > 0 && rand(w) < crit / 100 ? 2 : 1;
   return Math.round((lo + Math.floor(rand(w) * (hi - lo + 1))) * scale * (a.kind === 'hero' ? w.ghostScale : 1)) * twice; // 잔상 몫이면 줄인다
@@ -633,6 +633,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = fal
     if (w.form.n) dmg = Math.round(dmg * (1 - w.form.n * FORM.guard)); // 기사의 검식: 단마다 덜 아프다
     if (w.trophies.unyielding) dmg = Math.round(dmg * SET_HUNTER.steady); // 불굴의 정예에게서 얻은 특성
     if (kingOn(w)) dmg = Math.round(dmg * (1 - BLIGHT.king.guard)); // 검은 기사
+    if (w.glass) dmg = Math.round(dmg * glassHurt(w)); // 떨어지는 모래시계: 다 떨어지면 더 아프다
     dmg = Math.max(1, Math.round(dmg * (1 - Math.min(0.75, CLASSES[w.cls].armors[w.gear.armor - 1].reduce + worn(w, 'guard') / 100)) * (w.shoutT > 0 ? 1 - (w.cls === 'wizard' ? FROST_ARMOR.reduce + FROST_ARMOR.per * ext(w, 'frostArmor') : shoutStat(w).reduce) : 1)));
     if (hasUnique(w, 'lootSack')) dmg = Math.max(1, Math.round(dmg * (1 - w.sack / 100))); // 전리품 자루
     const absorbed = Math.min(w.wardHp, dmg);
@@ -670,6 +671,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = fal
   t.target = null;
   if (t.kind === 'hero' || t.id < 0) return dealt; // 해골 병사는 경험치도 드롭도 없다(tickAllies가 치운다)
   if (w.route === 'plague') blightKill(w, t); // 역병 게이지: 무엇에 쓰러졌든
+  if (w.glass) flipGlass(w); // 떨어지는 모래시계: 무엇에 쓰러졌든 다시 뒤집힌다
   if (w.land === 'wreck') return dealt; // 3막 엔딩의 무너진 천막: 천막 사람들이었다 — 장비·금화·물약을 떨구지 않는다(사용자 2026-12-03)
   if (from?.kind === 'hero' && w.focusT > 0 && mastered(w, 'focus')) cutCd(w, 'focus', FOCUS.kill); // 집중 5단계: 처치하면 재사용이 준다
   if (from?.kind === 'hero') trophyKill(w, t);

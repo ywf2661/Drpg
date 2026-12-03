@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { roll } from './core';
 import { attackInterval, createWorld, DT, hurt, makeUnique, rollUnique, step, uniqueOf, useClass, worldTurn, type World } from './world';
 import { HIT_AT, TELL, UNIQUES, type HeroClass, type UniqueId } from './rules';
 import { TIME, TIME_LIST } from './timelegends';
@@ -279,4 +280,54 @@ test('거꾸로 흐르는 모래: 받은 피해가 2초에 걸쳐 깎인다. 그
   }
   run(v, TIME.sand.time + 0.2);
   expect(1000 - vh.hp).toBeLessThan(all * 0.6);
+});
+
+test('떨어지는 모래시계: 8초 동안 주는 피해 +40%, 다 떨어지면 받는 피해 +20%, 쓰러뜨리면 다시 뒤집힌다', () => {
+  const make = (worn: boolean) => {
+    const w = createWorld(1, ['H.m', '...', 'm..']);
+    if (worn) wield(w, 'fallingGlass');
+    w.entities[0].hp = w.entities[0].maxHp = 10000;
+    step(w, []);
+    return w;
+  };
+  const [w, plain] = [make(true), make(false)];
+  expect(w.glass!.t).toBeGreaterThan(TIME.glass.time - 0.1);
+  const avg = (v: World) => {
+    let n = 0;
+    for (let i = 0; i < 400; i++) n += roll(v, v.entities[0]);
+    return n / 400;
+  };
+  expect(avg(w) / avg(plain)).toBeCloseTo(1 + TIME.glass.dmg, 1);
+  run(w, TIME.glass.time);
+  expect(w.glass!.t).toBe(0);
+  const [h, ph] = [w.entities[0], plain.entities[0]];
+  hurt(w, h, 500, w.entities[1]);
+  hurt(plain, ph, 500, plain.entities[1]);
+  expect(10000 - h.hp).toBeGreaterThan((10000 - ph.hp) * 1.1);
+  hurt(w, w.entities[2], 1e9, h); // 쓰러뜨리면 다시 가득
+  expect(w.glass!.t).toBe(TIME.glass.time);
+  expect(w.glass!.flips).toBe(1);
+});
+
+test('다른 시간의 메아리: 스킬을 쓰면 가끔 다른 직업 잔상이 그 직업 스킬을 함께 쓴다', () => {
+  let seen = 0;
+  const kinds = new Set<string>();
+  for (let s = 1; s <= 120; s++) {
+    const w = createWorld(s, ['.....m', 'H.....', '.....m']);
+    useClass(w, 'knight');
+    Object.assign(w, { res: 999 });
+    wield(w, 'otherEcho');
+    for (const e of w.entities.slice(1)) Object.assign(e, { hp: 1e6, maxHp: 1e6, stunT: 30 });
+    step(w, [{ type: 'shout' }]);
+    const g = w.ghosts.find((g) => g.kind === 'echo');
+    if (!g) continue;
+    seen++;
+    expect(g.cls).not.toBe('knight');
+    kinds.add(g.cls!);
+    run(w, 0.1);
+    expect(g.queue.length).toBe(0); // 바로 썼다
+  }
+  expect(seen).toBeGreaterThan(120 * TIME.echo.p * 0.5);
+  expect(seen).toBeLessThan(120 * TIME.echo.p * 1.8);
+  expect(kinds.size).toBe(3);
 });

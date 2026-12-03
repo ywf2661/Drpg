@@ -20,7 +20,7 @@ const NO_COPY: SkillId[] = [...OWN, 'ward']; // 잔상이 따라 하지 않는 �
 const NO_MEMO: SkillId[] = [...NO_COPY, 'blizzard']; // 지나온 길이 기억하지 않는 것
 
 // 주인공 주문을 따라 쓰는 잔상: 남기기·떠난 자리(지나온 길 잔상은 아니다)
-const copying = (w: World) => w.ghosts.filter((g) => g.kind !== 'retrace' && g.kind !== 'rift' && g.kind !== 'moment' && g.t > 0);
+const copying = (w: World) => w.ghosts.filter((g) => g.kind !== 'retrace' && g.kind !== 'rift' && g.kind !== 'moment' && g.kind !== 'echo' && g.t > 0);
 // 잔상 자리에 선 주인공 사본
 const stand = (hero: Entity, g: Ghost): Entity => ({ ...hero, x: g.x, z: g.z, facing: g.facing, path: [] });
 
@@ -152,7 +152,7 @@ export function tickGhosts(w: World, hero: Entity, recast: Recast) {
       for (const m of q)
         asGhost(w, hero, g, mult, (p) => {
           recast(w, m.id, p, m.ax, m.az);
-          if (g.kind === 'moment') settle(w, p, mult), ([g.x, g.z] = [p.x, p.z]); // 찰나의 검: 휘두르기·돌진을 그 자리에서 끝낸다
+          if (g.kind === 'moment' || g.kind === 'echo') settle(w, p, mult), ([g.x, g.z] = [p.x, p.z]); // 찰나의 검: 휘두르기·돌진을 그 자리에서 끝낸다
         });
       continue;
     }

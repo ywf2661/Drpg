@@ -519,10 +519,19 @@ export function soldierSprite(a: Entity): Sprite {
 const SOLDIER_TINT = new THREE.Color(0.85, 0.95, 1.2); // 원정대의 푸른빛
 
 // 잔상(마법사): 지금 주인공 시트를 복제한 반투명 판자. 주인공 판자로 기억하지 않고, 후광·고리도 달지 않는다
-export function ghostSprite(hero: Entity): Sprite {
+// 다른 직업 주인공 시트(「다른 시간의 메아리」 잔상): 직업마다 3단계 장비로 한 번 굽는다. 아직이면 null(굽기 시작)
+const echoSheets = new Map<HeroClass, THREE.Texture | null>();
+export function echoTexture(cls: HeroClass): THREE.Texture | null {
+  if (!echoSheets.has(cls)) {
+    echoSheets.set(cls, null);
+    void heroSheet({ weapon: 3, armor: 3, helm: 3, boots: 3 }, cls, {}).then((t) => echoSheets.set(cls, t));
+  }
+  return echoSheets.get(cls) ?? null;
+}
+export function ghostSprite(hero: Entity, sheet?: THREE.Texture): Sprite {
   const info = SHEETS.hero.info;
   if (!geometries.has('hero')) geometries.set('hero', cardGeometry(info));
-  const map = textures.get('hero')!.clone();
+  const map = (sheet ?? textures.get('hero')!).clone();
   map.repeat.set(1 / info.cols, 1 / info.rows);
   const mat = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.05, depthWrite: false, toneMapped: false });
   const mesh = new THREE.Mesh(geometries.get('hero')!, mat);
