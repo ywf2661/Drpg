@@ -13,6 +13,7 @@ import { mummyFalls } from './temple';
 import { KEEPER, keeperShielded } from './keeper';
 import { wardenGuard, wardenSlow } from './warden';
 import { FOREMAN } from './foreman';
+import { timePick } from './timelegends';
 import { BLIGHT, blightKill, bloodDmg, bloodHp, kingOn } from './blight';
 import { haloBlock, popBrand } from './light';
 
@@ -433,7 +434,7 @@ export function rollUnique(w: World, x: number, z: number, tier: number): Item {
   let u: UniqueId;
   if (act3Land(w.land)) return rollAct3(w, null, x, z, tier); // 왕도: 3막 풀만(세트 없음)
   const act2 = act2Land(w.land);
-  const pool = UNIQUE_LIST.filter((id) => !UNIQUES[id].only && !UNIQUES[id].act3 && !!UNIQUES[id].act2 === act2); // 정해진 보스만 떨구는 것은 빼고, 그 막의 것만
+  const pool = UNIQUE_LIST.filter((id) => !UNIQUES[id].only && !UNIQUES[id].act3 && !UNIQUES[id].time && !!UNIQUES[id].act2 === act2); // 정해진 보스만 떨구는 것·시간 전설은 빼고, 그 막의 것만
   const sets = pool.filter((id) => UNIQUES[id].set);
   if (sets.length && rand(w) < LEGEND_DROP.set) {
     const owned = new Set([...SLOTS.map((s) => uniqueOf({ affixes: w.mods[s] })), ...w.bag.map((it) => uniqueOf(it))]);
@@ -461,9 +462,10 @@ export function makeUnique(w: World, u: UniqueId, x: number, z: number, tier: nu
 }
 
 // 고유 장비 판정(확률 p). 성공하면 바닥에(toBag면 보관함 먼저 — 층이 끝나 바닥 것을 못 줍는 보스)
-function dropUnique(w: World, t: Entity, p: number, toBag = false): boolean {
+// boss: 보스 굴림이면 2회차부터 시간 전설이 섞인다(timePick)
+function dropUnique(w: World, t: Entity, p: number, toBag = false, boss = false): boolean {
   if (rand(w) >= p) return false;
-  const it = rollUnique(w, t.x, t.z, w.maxTier);
+  const it = (boss && timePick(w, t.x, t.z)) || rollUnique(w, t.x, t.z, w.maxTier);
   if (toBag) toBagOrFloor(w, it);
   else w.items.push(it);
   return true;
@@ -675,7 +677,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
     // 해골 왕: 최고 단계 장비(마법 이상)·금화·물약 확정
     gainXp(w, Math.round(XP.king * Math.min(t.power, w.xpCap)));
     w.items.push(rollGear(w, t.x, t.z, randSlot(w), Math.min(4, w.maxTier + 1), true));
-    dropUnique(w, t, LEGEND_DROP.boss);
+    dropUnique(w, t, LEGEND_DROP.boss, false, true);
     w.items.push({ id: w.nextItem++, x: t.x - 0.3, z: t.z, kind: 'potion', tier: 0 });
     dropGold(w, t.x + 0.3, t.z, KING.gold[0], KING.gold[1], t.power);
     return dealt;
@@ -686,8 +688,8 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity): number {
   if (t.skin === 'raider_chief' && w.cls === 'knight' && rand(w) < LEGEND_DROP.boss) toBagOrFloor(w, makeUnique(w, 'powderHammer', t.x + 0.6, t.z + 0.3, w.maxTier)); // 따로 굴려 화약 망치(기사만)
   if (t.kind === 'boss' && w.haloDrop > 0 && rand(w) < LEGEND_DROP.prayer) prize(makeUnique(w, PRAYER_WEAPON[w.cls], t.x + 0.6, t.z + 0.3, w.maxTier)); // 따로 굴려 전설 무기(그가 지키던 무기)
   if (t.kind === 'boss' && w.haloDrop > 0 && rand(w) < w.haloDrop) prize(makeUnique(w, 'crackedHalo', t.x, t.z - 0.6, w.maxTier));
-  else if (t.kind === 'boss' && t.skin && RAID_OWNER[t.skin]) prize(rollAct3(w, RAID_OWNER[t.skin]!, t.x, t.z)); // 레이드 보스: 3막 전설 확정
-  else if (t.kind === 'boss') dropUnique(w, t, w.sureLegend ? 1 : LEGEND_DROP.boss, true);
+  else if (t.kind === 'boss' && t.skin && RAID_OWNER[t.skin]) prize(timePick(w, t.x, t.z) ?? rollAct3(w, RAID_OWNER[t.skin]!, t.x, t.z)); // 레이드 보스: 3막 전설 확정(2회차부터 시간 전설이 섞인다)
+  else if (t.kind === 'boss') dropUnique(w, t, w.sureLegend ? 1 : LEGEND_DROP.boss, true, true);
   // 기도하는 자가 쓰러지면 그가 일으킨 해골 기사·졸개도 함께 무너진다(드롭·경험치 없이)
   if (t.kind === 'boss' && w.land === 'sanctum')
     for (const e of w.entities) if (e !== t && e.kind !== 'hero' && e.state !== 'dead') Object.assign(e, { hp: 0, state: 'dead', path: [], target: null });

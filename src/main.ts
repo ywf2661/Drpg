@@ -245,7 +245,7 @@ function makeFloor(n: number, carry: Carry): World {
   w.hitScale = hitScale(depth, loopCycle(depth, loop)); // 2막·2회차 이상: 몬스터 한 방을 기준 체력의 %로
   w.rest = land === 'field' || land === 'lake' || land === 'raid' || land === 'capital' || isHub(land); // 초원·호숫가·거점 모닥불에서 쉴 수 있다
   w.land = land;
-  Object.assign(w, { route, light: carry.light ?? 0, lightOpen, plague });
+  Object.assign(w, { route, light: carry.light ?? 0, lightOpen, plague, loop }); // loop: 시간 전설은 2회차부터
   w.potions = Math.min(carry.potions, potionMax(w, POTION.max)); // 빛 루트: 성수는 넷까지
   w.gear = { ...carry.gear };
   w.mods = copyMods(carry.mods);

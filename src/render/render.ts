@@ -42,6 +42,7 @@ import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
 import { lightFx, lightGroup } from './lightfx';
 import { blightFx, blightGroup, kingLook } from './blightfx';
+import { timeFx, timeGroup } from './timefx';
 import { legends3Fx, legends3Group, resetLegends3Fx } from './legends3fx';
 import { bridgeLive, guardLive, raidBits, raidFx, raidGroup, raidLive, raidView } from './raidfx';
 import { kingLive, kingZoom } from './kingmodel';
@@ -228,7 +229,7 @@ export async function initRender(world: World, theme: Theme) {
   sun.shadow.bias = -0.002;
   Object.assign(sun.shadow.camera, { left: -SUN_BOX, right: SUN_BOX, top: SUN_BOX, bottom: -SUN_BOX, near: 1, far: 40 });
   scene.add(sun, sun.target);
-  scene.add(rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, hawkGroup, acroGroup, legendGroup, lightGroup, blightGroup, legends3Group, raidGroup, paradeGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
+  scene.add(rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, hawkGroup, acroGroup, legendGroup, lightGroup, blightGroup, timeGroup, legends3Group, raidGroup, paradeGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
   addEventListener('resize', resize);
   resize();
   const [f, w, cf, cw, ff, fw, sf, sw, rf, rw, pk, lg, kf] = await Promise.all([loadSheet(floorUrl), loadSheet(wallUrl), loadSheet(caveFloorUrl), loadSheet(caveWallUrl), loadSheet(fieldFloorUrl), loadSheet(fieldWallUrl), loadSheet(snowFloorUrl), loadSheet(snowWallUrl), loadSheet(ruinsFloorUrl), loadSheet(ruinsWallUrl), loadSheet(plankUrl), loadSheet(logUrl), loadSheet(capitalFloorUrl), loadSprites(), loadProps(), setHeroGear(world.gear, world.cls, looksOf(world))]);
@@ -435,6 +436,7 @@ export function draw(world: World, dt: number) {
   acroFx(world, sprites[0].mesh.position); // 곡예: 갈고리 줄·기세 고리·숨 멈춤 막
   lightFx(world, time); // 빛 루트: 사슬·빛기둥·후광·낙인·성수 파동
   blightFx(world, time); // 역병 루트: 할퀸 자국·그림자 걸음 안개·처치 흡수
+  timeFx(world, time, frozen ? 0 : dt); // 시간 전설: 폭주하는 시간의 시계 문자판
   legendFx(world, frozen ? 0 : dt, time); // 전설 무기: 무덤 왕·종언 검기·천둥새
   legends3Fx(world, frozen ? 0 : dt, time); // 3막 전설: 진열대·쇳물·성벽·칼집·불꽃·검은 실·예복
   raidFx(frozen ? 0 : dt); // 3막 레이드 보스(지금은 테스트 미리보기만)

@@ -27,8 +27,17 @@ type Shown = { s: Sprite; ring: THREE.Mesh; flash: number };
 const shown = new Map<number, Shown>();
 let swapSeen = -1;
 
+// 찰나의 검(시간 전설)의 잔상: 어두운 갑옷도 푸르게 읽히도록 색을 하늘색 쪽으로 크게 섞는다(마법사 잔상은 그대로)
+function silhouette(mat: THREE.MeshBasicMaterial) {
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.62, 0.88, 1.0) * 1.25, 0.65);');
+  };
+  mat.customProgramCacheKey = () => 'moment-ghost';
+}
+
 function show(world: World, g: Ghost): Shown {
   const s = ghostSprite(world.entities[0]);
+  if (g.kind === 'moment') silhouette(s.mat);
   const geo = new THREE.RingGeometry(RING.inner, RING.outer, RING.segs, 1, Math.PI / 2, Math.PI * 2);
   const ring = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: GHOST_COLOR, transparent: true, opacity: RING.opacity, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
   ring.rotation.x = -Math.PI / 2;

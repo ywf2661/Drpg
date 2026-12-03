@@ -2,6 +2,7 @@
 import { stitchState } from './sim/stitch';
 import { act2Land, SKINS } from './sim/rules';
 import { BLIGHT, bloodStat, clawStat, kingOn, stepStat } from './sim/blight';
+import { recoiling, running, TIME } from './sim/timelegends';
 import { PLAGUE_MAX } from './sim/loop2';
 import { LIGHT, LIGHT_NAMES, LIGHT_TEXT, lightBlock, potionMax } from './sim/light';
 import gearIcons from './assets/sprites/gear_icons.png';
@@ -443,6 +444,7 @@ const SKILL_TEXT: Record<SkillId, SkillText> = {
   // 전설 무기가 주는 스킬(GEAR_SKILLS) — 수치 줄은 효과를 넣을 때
   finale: { name: '종언', desc: '최대 체력의 일부를 잃고(체력 1은 남는다) 앞쪽 넓은 부채꼴로 불길한 검붉은 검기를 날린다', stat: (w) => { const s = finaleStat(w); return `최대 체력 ${pct(FINALE.hp)}를 잃고 반경 ${m(FINALE.radius)} · ${FINALE.arc}° 안의 적 모두에게 ${wd(s.mult)}${cd(s.cd)}`; } },
   march: { name: '행진', desc: '해골 병사들을 한 줄로 세워 가리킨 쪽으로 돌격시킨다. 지나가며 닿는 적을 들이받는다. 해골이 없으면 쓸 수 없다', stat: () => `재사용 ${LEGEND2.marchCd}초` },
+  runaway: { name: '폭주하는 시간', desc: '시간을 풀어 놓는다. 그동안은 재사용 대기도 마력도 보지 않고 스킬을 쓴다. 끝나면 시간의 반동으로 모든 스킬이 잠긴다', stat: () => `${TIME.run.time}초 동안 · 반동 ${TIME.run.recoil}초 · 재사용 ${TIME.run.cd}초` },
   banner: { name: '깃발 꽂기', desc: '가리킨 곳에 원정대 깃발을 꽂는다. 원정대 병사 둘이 달려와 함께 싸운다', stat: () => `${LEGEND2.bannerLife}초 · 재사용 ${LEGEND2.bannerCd}초` },
   graveKing: { name: '무덤 왕의 귀환', desc: '땅을 가르고 거대한 해골 왕의 상반신을 불러낸다. 곁을 따라다니며 다가오는 적을 양팔로 번갈아 내리친다', stat: (w) => { const s = graveKingStat(w); return `${sec(GRAVE_KING.life)} 동안 따라다님 · 체력 ${s.hp} · 둘레 ${m(GRAVE_KING.reach)} 안의 적 모두에게 ${wd(s.mult)}${cd(s.cd)}`; } },
   prison: { name: '뼈 감옥', desc: '지정한 곳 주변의 적을 뼈 감옥에 가둔다', stat: (w) => { const s = prisonStat(w); return `반경 ${m(s.radius)} 안의 적에게 ${wd(s.mult)} · ${sec(s.time)} 속박(보스 ${sec(PRISON.big)})${cd(s.cd)}`; } },
@@ -469,13 +471,13 @@ const ICON: Record<SkillId, number> = {
   bones: 0, giant: 1, boneMastery: 0, lord: 3, curse: 2, plague: 2, curseMastery: 2, corpseBlast: 2, spear: 0, boneArmor: 1, drain: 2, prison: 2,
   mark: 0, graze: 1, echo: 0, flash: 1,
   flameEdge: 0, frostEdge: 0, reforge: 0, unleash: 1,
-  finale: 0, graveKing: 3, march: 0, banner: 2, // 가르기·해골 왕 그림 + 이름 두 글자
+  finale: 0, graveKing: 3, march: 0, banner: 2, runaway: 5, // 가르기·해골 왕 그림 + 이름 두 글자. 폭주하는 시간: 잔상 그림
 };
 const KNIGHT_ICONS = [skillIcon, dashIcon, shoutIcon, throwIcon];
 const SKILL_STRIPS: Partial<Record<HeroClass, string>> = { wizard: wizardSkillIcons, ranger: rangerSkillIcons, necromancer: necroSkillIcons };
 const STRIP_LEN: Partial<Record<HeroClass, number>> = { wizard: 9, ranger: 5, necromancer: 5 }; // 띠의 아이콘 수(tools/sprites.py의 *_SKILL_ICONS)
 const ORIGINAL = new Set<SkillId>(['cleave', 'dash', 'shout', 'throw', 'fireball', 'frost', 'lightning', 'ward', 'pierce', 'rain', 'focus', 'bones', 'giant', 'curse', 'lord', 'afterimage', 'swap', 'lingering', 'retrace']); // 제 그림이 있는 스킬(나머지는 탭 그림 위에 이름 두 글자)
-const TAG: Partial<Record<SkillId, string>> = { blackClaw: '손톱', shadowStep: '안개', blackBlood: '검은 피', plagueKing: '왕', kingSlash: '베기', kingCharge: '돌진', kingThread: '실', kingEnd: '군주' }; // 이름 앞 두 글자가 겹치는 스킬
+const TAG: Partial<Record<SkillId, string>> = { blackClaw: '손톱', shadowStep: '안개', blackBlood: '검은 피', plagueKing: '왕', kingSlash: '베기', kingCharge: '돌진', kingThread: '실', kingEnd: '군주', runaway: '폭주' }; // 이름 앞 두 글자가 겹치는 스킬
 function paintIcon(el: HTMLElement, id: SkillId | null, size: number) {
   const c = id && SKILLS[id].cls;
   const strip = c && c !== 'plague' ? SKILL_STRIPS[c] : undefined;
@@ -714,6 +716,7 @@ function gearParts(it: GearItem) {
   return {
     base,
     desc: u ? UNIQUES[u].desc + (u === 'collectorCrown' && shownWorld ? ` — 지금 +${crownPct(shownWorld)}%` : '') : '',
+    lore: (u && UNIQUES[u].lore) || '', // 시간 전설: 설명 아래 한 줄
     affixes: plainAffixes(it.affixes).map((a) => AFFIX_TEXT[a.kind](a.value, a)).filter(Boolean),
     sockets: socketLines(it.affixes),
     forge: forgeLines(it.affixes),
@@ -757,7 +760,9 @@ function tint(color?: string): string {
   return `url(#${id})`;
 }
 // 아이콘 칸(.slot)에 그 장비의 그림 색: 칸의 ::before가 같은 그림을 이 필터로 다시 그린다(테두리는 물들지 않는다)
-const paintSlot = (el: HTMLElement, it: GearItem) => el.style.setProperty('--tint', tint(iconColor(it)));
+// 시간 전설: 칸에 푸른 잔광·시계 문양(.time)
+const timeMark = (el: HTMLElement, it: GearItem) => el.classList.toggle('time', !!UNIQUES[uniqueOf(it)!]?.time);
+const paintSlot = (el: HTMLElement, it: GearItem) => (el.style.setProperty('--tint', tint(iconColor(it))), timeMark(el, it));
 
 // 장비 툴팁(디아블로식): 마우스를 올리면 커서 옆에. 터치는 누르면 아래에 설명이 나오므로 띄우지 않는다
 const tip = $('#tip');
@@ -772,6 +777,7 @@ function fillTip(it: GearItem, note: string, foot: string) {
   head.append(mk('b', '', nameOf(it.kind, it.tier, it.affixes)), mk('small', '', `${Q_NAME[q]} ${SLOT_NAME[it.kind]} · ${it.tier}단계`));
   const parts = [head, mk('section', 'base', p.base)];
   if (p.desc) parts.push(mk('section', 'uniq', p.desc));
+  if (p.lore) parts.push(mk('section', 'lore', p.lore));
   if (p.affixes.length) {
     const s = mk('section', 'aff');
     s.append(...p.affixes.map((a) => mk('div', '', a)));
@@ -982,6 +988,7 @@ function gearEl(it: GearItem, cell: number, className: string, cmp = 0): HTMLEle
   if (artOf(it)) Object.assign(icon.style, { width: `${size[0] * cell - 4}px`, height: `${size[1] * cell - 4}px`, margin: `${-(size[1] * cell - 4) / 2}px 0 0 ${-(size[0] * cell - 4) / 2}px` });
   else icon.style.scale = String((Math.min(...size) * cell - 4) / 40);
   icon.style.filter = tint(iconColor(it));
+  timeMark(el, it);
   el.append(icon);
   const n = socketsOf(it.affixes);
   if (n) {
@@ -1508,6 +1515,8 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
     btn.style.borderColor = pulling ? '#ffd36a' : '';
     btn.classList.toggle('short', !!id && (!canAfford(world, id) || (world.edge.kind === 'both' && (id === 'flameEdge' || id === 'frostEdge')))); // 기력·마나 부족, 해방 중의 벼림(어둡게)
     btn.querySelector<HTMLElement>('.charges')!.textContent = String(edgeLeft(world, k) ?? '');
+    btn.classList.toggle('rush', running(world) && !!id && id !== 'runaway'); // 폭주하는 시간: 대기가 금빛으로 멈춘다
+    btn.classList.toggle('recoil', recoiling(world)); // 시간의 반동
   }
   $('#roll i').style.height = `${(world.rollCd / (world.cls === 'wizard' ? BLINK.cd : ROLL.cd)) * 100}%`;
   showKeys(world);

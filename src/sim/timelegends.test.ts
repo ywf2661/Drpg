@@ -1,0 +1,139 @@
+import { expect, test } from 'vitest';
+import { createWorld, DT, hurt, makeUnique, rollUnique, step, uniqueOf, useClass, type World } from './world';
+import { UNIQUES, type HeroClass, type UniqueId } from './rules';
+import { TIME, TIME_LIST } from './timelegends';
+
+const run = (w: World, s: number) => {
+  for (let i = 0; i < Math.round(s / DT); i++) step(w, []);
+};
+const uOf = (it: { affixes?: Parameters<typeof uniqueOf>[0]['affixes'] }) => uniqueOf({ affixes: it.affixes ?? [] });
+const CLASSES: HeroClass[] = ['knight', 'wizard', 'ranger', 'necromancer'];
+const wield = (w: World, u: UniqueId) => (w.mods[UNIQUES[u].slot] = makeUnique(w, u, 0, 0, 4).affixes!);
+
+// 지역 보스를 쓰러뜨려 나온 전설(전설 확정 판)
+function bossLegend(seed: number, cls: HeroClass, loop: number) {
+  const w = createWorld(seed, ['H.M']);
+  Object.assign(w, { land: 'field', cls, loop, sureLegend: true });
+  const b = w.entities.find((e) => e.kind === 'boss')!;
+  b.hp = 1;
+  hurt(w, b, 999, w.entities[0]);
+  return [...w.items, ...w.bag].map(uOf).filter((u) => u && UNIQUES[u].time);
+}
+
+test('시간 전설: 1회차 보스·2회차라도 정예·상자 굴림엔 없다. 2회차 보스는 가끔, 지금 직업 것만', () => {
+  let seen = 0;
+  for (let s = 1; s <= 300; s++) {
+    const cls = CLASSES[s % 4];
+    expect(bossLegend(s, cls, 1)).toEqual([]);
+    const got = bossLegend(s, cls, 2);
+    seen += got.length;
+    for (const u of got) expect([undefined, cls]).toContain(UNIQUES[u!].cls);
+    const w = createWorld(s, ['H']);
+    Object.assign(w, { land: 'field', cls, loop: 2 });
+    expect(UNIQUES[uOf(rollUnique(w, 0, 0, 4))!].time).toBeUndefined();
+  }
+  // 직업 무기만 있는 지금은 기사·마법사 판의 TIME.mix 정도
+  expect(seen).toBeGreaterThan(300 * 0.5 * TIME.mix * 0.5);
+  expect(TIME_LIST).toContain('momentBlade');
+});
+
+// 기사, 찰나의 검. 적은 체력을 크게·기절
+function knight(map: string[]) {
+  const w = createWorld(1, map);
+  useClass(w, 'knight');
+  Object.assign(w, { res: 999, level: 30 });
+  wield(w, 'momentBlade');
+  for (const e of w.entities.slice(1)) Object.assign(e, { hp: 1e6, maxHp: 1e6, stunT: 30 });
+  return w;
+}
+const lost = (w: World) => w.entities.slice(1).map((e) => 1e6 - e.hp);
+
+test('찰나의 검: 1초 뒤 쓴 자리에서 잔상이 같은 스킬을 절반 위력으로', () => {
+  const w = knight(['.m.', '.H.', '...']);
+  const foe = w.entities[1];
+  step(w, [{ type: 'skill', x: foe.x, z: foe.z }]);
+  run(w, 0.5);
+  const first = lost(w)[0];
+  expect(first).toBeGreaterThan(0);
+  expect(w.ghosts.some((g) => g.kind === 'moment')).toBe(true);
+  run(w, 0.8);
+  const echo = lost(w)[0] - first;
+  expect(echo).toBeGreaterThan(first * 0.2);
+  expect(echo).toBeLessThan(first * 0.9);
+  run(w, 1);
+  expect(w.ghosts.length).toBe(0);
+});
+
+test('찰나의 검: 그사이 자리를 옮겨도 잔상은 옛 자리에서 휘두른다', () => {
+  const w = knight(['.m.......', '.H.......', '.........']);
+  const [hero, foe] = [w.entities[0], w.entities[1]];
+  step(w, [{ type: 'skill', x: foe.x, z: foe.z }]);
+  run(w, 0.4);
+  const first = lost(w)[0];
+  Object.assign(hero, { x: 7.5, z: 2.5 }); // 멀리 옮긴다
+  run(w, 0.9);
+  expect(lost(w)[0]).toBeGreaterThan(first);
+});
+
+test('찰나의 검: 돌진은 잔상도 옛 자리에서 같은 길로 달린다', () => {
+  const w = knight(['H..m....']);
+  const foe = w.entities[1];
+  step(w, [{ type: 'dash', x: foe.x, z: foe.z }]);
+  run(w, 0.5);
+  const first = lost(w)[0];
+  expect(first).toBeGreaterThan(0);
+  run(w, 0.8);
+  expect(lost(w)[0]).toBeGreaterThan(first);
+});
+
+// 마법사, 태엽이 풀린 지팡이
+function wizard() {
+  const w = createWorld(1, ['H......m']);
+  useClass(w, 'wizard');
+  Object.assign(w, { level: 30 });
+  wield(w, 'windStaff');
+  for (const e of w.entities.slice(1)) Object.assign(e, { hp: 1e6, maxHp: 1e6, stunT: 30 });
+  step(w, []);
+  return w;
+}
+
+test('태엽이 풀린 지팡이: 끼면 「폭주하는 시간」이 빈 칸에(포인트 없이), 벗으면 사라진다', () => {
+  const w = createWorld(1, ['H']);
+  useClass(w, 'wizard');
+  w.keys.throw = null;
+  wield(w, 'windStaff');
+  step(w, []);
+  expect(w.keys.throw).toBe('runaway');
+  w.mods.weapon = [];
+  step(w, []);
+  expect(w.keys.throw ?? null).toBeNull();
+});
+
+test('폭주하는 시간: 4초 동안 대기·마력 없이, 다른 칸의 대기는 멈춘다. 끝나면 2초 반동', () => {
+  const w = wizard();
+  w.keys.throw = 'runaway';
+  w.shoutCd = 3;
+  step(w, [{ type: 'throw' }]);
+  expect(w.clock?.run).toBeGreaterThan(0);
+  expect(w.throwCd).toBe(TIME.run.cd);
+  const [mana, held] = [w.res, w.shoutCd];
+  const shots = () => w.shots.length;
+  step(w, [{ type: 'skill' }]);
+  run(w, 0.3);
+  step(w, [{ type: 'skill' }]);
+  expect(shots()).toBeGreaterThanOrEqual(2);
+  expect(w.skillCd).toBe(0);
+  expect(w.res).toBeGreaterThanOrEqual(mana);
+  expect(w.shoutCd).toBe(held); // 멈춰 있다
+  expect(w.throwCd).toBeLessThan(TIME.run.cd); // 폭주 칸 자신은 돈다
+  run(w, TIME.run.time);
+  expect(w.clock?.recoil).toBeGreaterThan(0);
+  w.res = 999;
+  step(w, [{ type: 'skill' }]);
+  expect(w.skillCd).toBe(0); // 반동: 나가지 않는다
+  run(w, TIME.run.recoil);
+  expect(w.clock).toBeUndefined();
+  step(w, [{ type: 'skill' }]);
+  expect(w.skillCd).toBeGreaterThan(0);
+  expect(w.shoutCd).toBeLessThan(held);
+});

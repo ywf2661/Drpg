@@ -18,6 +18,7 @@ export type SkillId =
   | 'swoop' | 'ride' | 'assist' | 'flock'
   | 'finale' | 'graveKing' | 'march' | 'banner' // 전설 무기가 주는 스킬(GEAR_SKILLS, 트리 밖)
   | 'blackClaw' | 'shadowStep' | 'blackBlood' | 'plagueKing' // 역병 탭(2회차 역병 루트, 직업 없이 누구나 — PLAGUE_TAB, sim/blight.ts)
+  | 'runaway' // 「태엽이 풀린 지팡이」가 주는 스킬(GEAR_SKILLS, 시간 전설 — sim/timelegends.ts)
   | 'kingSlash' | 'kingCharge' | 'kingThread' | 'kingEnd'; // 검은 기사로 변신한 동안의 Q W E R(KING_SKILLS, 배우지 않는다)
 export type Tab = { name: string; skills: [SkillId, SkillId, SkillId, SkillId] };
 export const TREES: Record<HeroClass, Tab[]> = {
@@ -55,6 +56,7 @@ export const GEAR_SKILLS: Partial<Record<SkillId, { cls: HeroClass; tab: number;
   graveKing: { cls: 'necromancer', tab: 0, u: 'graveSkull' },
   march: { cls: 'necromancer', tab: 0, u: 'boneFlute' }, // 2막 전설
   banner: { cls: 'knight', tab: 1, u: 'bannerSpear' },
+  runaway: { cls: 'wizard', tab: 3, u: 'windStaff' }, // 시간 전설: 잔상 탭 끝에
 };
 export const GEAR_SKILL_LIST = Object.keys(GEAR_SKILLS) as SkillId[];
 // 역병 탭: 2회차 성소 5층에서 기도하는 자의 손을 뿌리치면 생긴다. 직업과 상관없이 같은 스킬(SKILLS의 cls = 'plague'). 스킬 창에서는 직업 탭 뒤
@@ -170,7 +172,8 @@ export type Affix = { kind: AffixKind; value: number; skill?: SkillId; tab?: num
 export type UniqueId = 'crackedHalo' | 'boomerang' | 'splitOrb' | 'hawkHood' | 'boneShroud' | 'duelist' | 'emberStep' | 'berserker' | 'crownless' | 'hunterWeapon' | 'hunterArmor' | 'hunterHelm' | 'hunterBoots' | 'caliburx' | 'elemStaff' | 'graveSkull' | 'stormBow' | 'giantBlade'
   | 'powderHammer' | 'bannerSpear' | 'wellScepter' | 'plagueStaff' | 'boneFlute' | 'galeBow' | 'twinBows' | 'collectorCrown' | 'runnerBoots' | 'lootSack' | 'flowWings' // 2막 전설(act2), flowWings = 2막 엔딩 보상
   | 'riftWeapon' | 'riftArmor' | 'riftHelm' | 'riftBoots' // 2막 세트 「틈에서 나온 자」
-  | 'rack' | 'moltenMail' | 'wallBow' | 'lantern' | 'loyalFlag' | 'sheath' | 'fireworks' | 'blackThread' | 'kingRobe'; // 3막 전설(act3, boss = 주인 레이드 보스)
+  | 'rack' | 'moltenMail' | 'wallBow' | 'lantern' | 'loyalFlag' | 'sheath' | 'fireworks' | 'blackThread' | 'kingRobe' // 3막 전설(act3, boss = 주인 레이드 보스)
+  | 'momentBlade' | 'windStaff'; // 시간 전설(time, 2회차부터 보스 전설 굴림에 섞인다 — sim/timelegends.ts)
 // name의 %는 그 단계의 기본 이름. cls: 그 직업일 때만 떨어진다. fixed: 고정 옵션(tab = 탭 하나 +1, tier1 = 1단계 스킬 하나 +1을 드롭 때 굴림).
 // look: 입으면 그 부위 레이어를 이 원색으로. desc: 고유 효과(세트 조각은 비움 — 세트 효과는 SET_HUNTER). only: 무작위 전설에 안 나온다(정해진 보스만)
 // act2: 2막 땅에서만 나온다(1막 땅은 act2 없는 것만 — rollUnique). act3: 3막 땅(왕도)에서만, boss: 그 레이드 보스에게서 더 잘 나온다(LEGEND3.own)
@@ -178,7 +181,7 @@ export type UniqueId = 'crackedHalo' | 'boomerang' | 'splitOrb' | 'hawkHood' | '
 export type SetId = 'hunter' | 'rift';
 export type RaidOwner = 'smith' | 'guard' | 'king';
 export type RackWeapon = 'greatsword' | 'spear' | 'axe' | 'hammer'; // 「대장간 진열대」의 무기 // 대장장이·근위대장·국왕
-export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroClass; set?: SetId; only?: true; act2?: true; act3?: true; boss?: RaidOwner; fixed: (Affix | 'tab' | 'tier1')[]; look?: string; desc: string }> = {
+export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroClass; set?: SetId; only?: true; act2?: true; act3?: true; boss?: RaidOwner; fixed: (Affix | 'tab' | 'tier1')[]; look?: string; desc: string; time?: true; lore?: string }> = {
   crackedHalo: { name: '금 간 빛 고리', slot: 'helm', only: true, fixed: [{ kind: 'life', value: 20 }], desc: '쓰러질 만큼 맞으면 3초 전의 자리와 체력으로 되감긴다(120초에 한 번)' }, // 기도하는 자만
   boomerang: { name: '돌아오는 도끼날', slot: 'weapon', cls: 'knight', fixed: [{ kind: 'skill', value: 2, skill: 'throw' }], desc: '도끼 던지기의 도끼가 끝에서 돌아오며 한 번 더 맞힌다' },
   splitOrb: { name: '쪼개지는 구슬', slot: 'weapon', cls: 'wizard', fixed: [{ kind: 'skill', value: 2, skill: 'fireball' }], look: '#e8261c', desc: '화염구가 터지면 작은 화염구 3개가 사방으로 퍼진다' },
@@ -223,6 +226,9 @@ export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroCla
   sheath: { name: '베지 못한 칼집', slot: 'armor', act3: true, boss: 'guard', fixed: [{ kind: 'life', value: 25 }], look: '#6c7890', desc: '공격하지 않은 시간이 쌓인다(최대 5초). 다음 공격·스킬 한 번의 피해가 1초마다 +40%' },
   fireworks: { name: '잔치의 불꽃 지팡이', slot: 'weapon', cls: 'wizard', act3: true, boss: 'king', fixed: [{ kind: 'skill', value: 2, skill: 'fireball' }], desc: '스킬로 잡은 적이 하늘로 솟아 불꽃놀이처럼 터지며 둘레에 피해를 준다' },
   blackThread: { name: '검은 실타래', slot: 'weapon', cls: 'necromancer', act3: true, boss: 'king', fixed: [{ kind: 'skill', value: 2, skill: 'curse' }], desc: '저주 구역 안에서 적이 죽으면 가까운 적 둘의 발밑으로 저주가 옮는다. 옮은 저주도 또 번진다' },
+  // 시간 전설(time): 틈에서 흘러나온 물건. lore = 설명 아래 한 줄(답을 먼저 말하지 않는다). 설계: docs/superpowers/specs/2026-12-03-loop2-routes-design.md §5
+  momentBlade: { name: '찰나의 검', slot: 'weapon', cls: 'knight', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '스킬을 쓰면 1초 뒤 그 자리에 푸른 잔상이 나타나 같은 스킬을 한 번 더 쓴다(위력 50%). 그사이 자리를 옮겨도 잔상은 옛 자리에서 휘두른다', lore: '칼날에 비친 내가 한 박자 늦게 따라온다.' },
+  windStaff: { name: '태엽이 풀린 지팡이', slot: 'weapon', cls: 'wizard', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '끼고 있으면 잔상 탭에 「폭주하는 시간」이 생긴다(포인트 없이)', lore: '손잡이 속 태엽이 쉬지 않고 풀린다. 누가 감아 두었는지는 모른다.' },
   kingRobe: { name: '무너진 왕의 예복', slot: 'armor', act3: true, boss: 'king', fixed: [{ kind: 'life', value: 20 }], look: '#d8b040', desc: '쓰러질 만큼 맞으면 검은 실이 몸을 붙잡아 5초 동안 쓰러지지 않고 흡혈 +20%(90초에 한 번)' },
 };
 export const UNIQUE_LIST = Object.keys(UNIQUES) as UniqueId[];
@@ -385,6 +391,8 @@ export type World = {
   lightOpen?: number; // 천막의 기도하는 자가 열어 준 빛 칸 수(0~4)
   lit?: import('./light').Lit; // 빛 칸 효과(재발동 간격·사슬·기둥·후광·낙인)
   plague?: number; // 역병 게이지 0~PLAGUE_MAX(역병 루트. main이 층 사이로 넘긴다)
+  loop?: number; // 회차(main이 넣는다. 시간 전설은 2회차부터)
+  clock?: import('./timelegends').Clock; // 시간 전설의 진행(폭주하는 시간)
   blight?: import('./blight').Blight; // 역병 탭 스킬의 진행(할퀴기·그림자 걸음·그림)
   hold?: boolean; // 연출(레터박스) 중: 주인공 말고는 아무도 생각하지도 움직이지도 않는다
   cls: HeroClass;
@@ -943,7 +951,7 @@ export const TIER_COST: Record<ResourceKind, { tier1: number; tier2: number; ult
   energy: { tier1: 16, tier2: 24, ultimate: 36 }, // 봇 30판: 시작값(20·30·45 / 25·40·70)이면 마법사 클리어 21 → 2, ×0.8로 11
   mana: { tier1: 20, tier2: 32, ultimate: 56 },
 };
-export const COST_OVERRIDE: Partial<Record<SkillId, number>> = { mark: 12, plagueKing: 0, kingSlash: 0, kingCharge: 0, kingThread: 0, kingEnd: 0 }; // 역병의 왕: 게이지로 쓴다
+export const COST_OVERRIDE: Partial<Record<SkillId, number>> = { mark: 12, plagueKing: 0, kingSlash: 0, kingCharge: 0, kingThread: 0, kingEnd: 0, runaway: 0 }; // 역병의 왕: 게이지로 쓴다. 폭주하는 시간: 지팡이만 있으면
 // 근접 평타의 준비 시간(초): 휘두르기 시작 후 이만큼 지나야 맞는다. 남은 휘두르기 시간이 빈틈. 없는 종류는 간격 × HIT_AT
 export const TELL: Partial<Record<Kind, number>> = { minion: 0.5, warrior: 0.8, king: 0.9, boss: 0.9 };
 
@@ -1110,7 +1118,7 @@ export const BLINK = { cd: 3, dist: 5, guard: 0.25 };
 export const AFTERIMAGE = { cd: 10, time: 6, mult: 0.5, max: 1, swapCd: 6, width: 0.6, swap: 1.5, stun: 0.5, linger: 2, retraceCd: 16, memory: 4, retrace: 0.8, group: 1, spread: 1, stay: 1.5, flash: 0.25, swapAge: 0.5 };
 // 잔상: leave = 잔상 남기기, linger = 떠난 자리, retrace = 지나온 길. t 남은 시간, full 처음 시간, aura·auraAcc 잔상 몫 눈보라,
 // flash 따라 쓴 반짝임 남은 시간, wait·queue 지나온 길 잔상이 설 때까지와 그때 다시 쓸 기록(서기 전엔 queue가 차 있다)
-export type Ghost = { id: number; x: number; z: number; facing: number; kind: 'leave' | 'linger' | 'retrace' | 'rift'; t: number; full: number; aura: number; auraAcc: number; flash: number; wait: number; queue: Memo[] };
+export type Ghost = { id: number; x: number; z: number; facing: number; kind: 'leave' | 'linger' | 'retrace' | 'rift' | 'moment'; t: number; full: number; mult?: number; aura: number; auraAcc: number; flash: number; wait: number; queue: Memo[] };
 export type Memo = { id: SkillId; x: number; z: number; ax?: number; az?: number; age: number }; // 주인공이 쓴 주문: 쓴 자리, 조준점(없으면 없음), 흐른 시간
 
 // 궁수. 화살(평타): 사거리, 속도, 비행 거리, 맞는 반경. 명사수: far m 넘게 떨어진 적에게 주는 피해 ×farMult

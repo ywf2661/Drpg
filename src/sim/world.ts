@@ -2,7 +2,7 @@
 // 수치·타입은 rules.ts, 공용 전투 도구는 core.ts, 스킬·보스 패턴·투사체는 abilities.ts. 바깥은 이 파일만 import하면 된다.
 import { walkable, type Cell, type Grid } from './path';
 import type { Side } from './wilds';
-import { mastered, gearKeys, keyCut, recordPast, rollUnique, baseRank, canAfford, pay, resMax, resRegen, attackInterval, bagSpot, byId, gearGain, canHit, clearLine, damage, dist, dress, dropGold, face, friends, isBetter, makeEntity, pathTo, rand, randSlot, rank, rollGear, walk, wear, worn, hasUnique, setCount } from './core';
+import { keyOf, mastered, gearKeys, keyCut, recordPast, rollUnique, baseRank, canAfford, pay, resMax, resRegen, attackInterval, bagSpot, byId, gearGain, canHit, clearLine, damage, dist, dress, dropGold, face, friends, isBetter, makeEntity, pathTo, rand, randSlot, rank, rollGear, walk, wear, worn, hasUnique, setCount } from './core';
 import { arrowStorm, breath, releaseBreath, fireRain, flip, focus, grapple, tickGrapple, pierce, rain, shaft, spreadShot, tickVolleys, tickGales, tickTwin } from './ranger';
 import { graveKing, boneArmor, bones, corpseBlast, curse, giant, lord, plague, prison, spear, tickAllies, bindLife, tickCurses, banner, march, casterHunter } from './necro';
 import { blink, blizzard, bolt, chainLightning, comet, fireball, firefield, frost, lightning, tempest, tickAura, tickStorm, tickWard, ward } from './wizard';
@@ -10,6 +10,7 @@ import { hookStuck, thrust, thrustStep, resolve, tickSky, finale, bounceAxe, cha
 import { echoCast, flash, flashStep, graze, grazeStep, markSlash, markStart, tickCuts } from './iaido';
 import { clearEdge, flameEdge, frostEdge, temper, tickEdge, unleash } from './temper';
 import { flock, ride, rideStep, swoop, tickHawks } from './hawk';
+import { momentEcho, recoiling, runaway, running, tickClock } from './timelegends';
 import { afterimage, copyBolt, copyCast, linger, remember, retrace, riftEcho, swap, tickGhosts, type Recast } from './afterimage';
 import { BLOCKS } from './dungeon';
 import { special, specialLoot, tickGimmicks, steerBoat, touchChest } from './gimmicks';
@@ -228,16 +229,14 @@ export function step(w: World, cmds: Command[]): void {
   const turn = worldTurn(w); // 주인공 몫(대기·입력·주인공 행동·갈고리)은 매 틱, 나머지는 turn일 때만
   if (w.slowT > 0 && (w.slowT = Math.max(0, w.slowT - DT)) === 0) w.breathFlash = 0.3; // 저절로 풀려도 번쩍인다
   gearKeys(w); // 전설 스킬: 장비를 바꾸는 길이 여럿이라 여기 한 곳에서 칸을 맞춘다
-  w.skillCd = Math.max(0, w.skillCd - DT);
-  w.dashCd = Math.max(0, w.dashCd - DT);
-  w.shoutCd = Math.max(0, w.shoutCd - DT);
+  const held = running(w) ? keyOf(w, 'runaway') : undefined; // 폭주하는 시간: 다른 칸의 대기는 멈춰 있다
+  for (const k of ALL_KEYS) if (!running(w) || k === held) w[KEY_CD[k]] = Math.max(0, w[KEY_CD[k]] - DT);
+  tickClock(w);
   w.shoutT = Math.max(0, w.shoutT - DT);
   w.focusT = Math.max(0, w.focusT - DT);
   w.momentumT = Math.max(0, w.momentumT - DT);
   if (mastered(w, 'grapple') && !w.grappleSpare && (w.grappleRefill -= DT) <= 0) w.grappleSpare = true; // 갈고리 5단계 여분
   for (const k of Object.keys(w.trophies) as (keyof World['trophies'])[]) if ((w.trophies[k]! -= DT) <= 0) delete w.trophies[k]; // 정예 사냥꾼 특성 시간
-  w.throwCd = Math.max(0, w.throwCd - DT);
-  w.fifthCd = Math.max(0, w.fifthCd - DT);
   w.rollCd = Math.max(0, w.rollCd - DT);
   w.haloCd = Math.max(0, w.haloCd - DT);
   recordPast(w, hero);
@@ -533,6 +532,7 @@ const CASTS: Partial<Record<SkillId, Cast>> = {
   pierce, spread: spreadShot, focus, grapple, flip, breath, rain, fireRain, arrowStorm,
   bones, giant, lord, curse, plague, corpseBlast, spear, boneArmor, prison,
   blackClaw, shadowStep, plagueKing, kingSlash, kingCharge, kingThread, kingEnd,
+  runaway: (w) => runaway(w),
 };
 const recast: Recast = (w, id, p, x, z) => CASTS[id]?.(w, p, x, z) ?? 0; // 잔상이 주문을 다시 쓰는 길
 const CMD_KEY: Partial<Record<Command['type'], SkillName>> = { skill: 'cleave', dash: 'dash', shout: 'shout', throw: 'throw', fifth: 'fifth' };
@@ -547,27 +547,32 @@ function cast(w: World, hero: Entity, c: Command) {
     if (ready && w.rollCd > 0) (w.rollCd = BLINK.cd), linger(w, hero, x0, z0); // 떠난 자리: 활강이면 날아오른 자리
     return;
   }
+  if (recoiling(w)) return; // 시간의 반동(폭주하는 시간이 끝난 뒤): 모든 스킬이 잠긴다
+  const rush = running(w); // 폭주하는 시간: 재사용 대기·마력을 보지 않는다
+  if (rush && hero.state === 'attack' && hero.skill) return; // 휘두르던 스킬은 끝까지(연타로 끊기지 않게)
   const key = CMD_KEY[c.type];
   if (key === 'fifth' && (w.route !== 'plague' || kingOn(w))) return; // 다섯째 칸은 역병 루트에만, 검은 기사인 동안은 잠긴다
   const id = key && w.keys[key];
   if (key && id === 'breath' && w.slowT > 0) return releaseBreath(w, key);
   if (w.ride && (id === 'grapple' || id === 'flip')) return; // 배 위에서는 날아가거나 구르지 않는다 // 숨 멈춤 중 다시 누르면 바로 풀린다
   const pulling = id === 'cleave' && !!hookStuck(w); // 거대적에 박힌 사슬을 당겨 날아간다: 재사용 대기·기력과 상관없이, 기력도 안 든다
-  if (!key || !id || !rank(w, id) || (w[KEY_CD[key]] > 0 && !pulling)) return; // 빈 칸·재사용 대기 중
-  if (!canAfford(w, id) && !pulling) return; // 기력·마나 부족
+  if (!key || !id || !rank(w, id) || (w[KEY_CD[key]] > 0 && !pulling && !rush)) return; // 빈 칸·재사용 대기 중
+  if (!canAfford(w, id) && !pulling && !rush) return; // 기력·마나 부족
   const [x, z] = ['x' in c ? c.x : undefined, 'z' in c ? c.z : undefined];
+  const [x0, z0] = [hero.x, hero.z];
   const cd = echoCast(w, id, () => CASTS[id]?.(w, hero, x, z) ?? 0);
   if (cd > 0) {
-    w[KEY_CD[key]] = w.cdFull[key] = cd * keyCut(w, key); // 칸 룬
+    if (!rush) w[KEY_CD[key]] = w.cdFull[key] = cd * keyCut(w, key); // 칸 룬. 폭주 중에는 대기가 생기지 않는다
     if (id === 'grapple' && w.slowT > 0) w[KEY_CD[key]] = 0; // 숨 멈춤 중 갈고리는 대기 없이
     else if (id === 'grapple' && mastered(w, 'grapple') && w.grappleSpare) [w[KEY_CD[key]], w.grappleSpare, w.grappleRefill] = [0, false, w.cdFull[key]]; // 5단계: 여분을 쓴다
-    if (!pulling) pay(w, id); // 나갔을 때만 비용
+    if (!pulling && !rush) pay(w, id); // 나갔을 때만 비용
     if (w.cls === 'wizard' && SKILLS[id].cls === 'wizard') w.elem = SKILLS[id].tab; // 엘리멘탈 스태프의 색·추가 피해 속성
     if (w.ghosts.length) copyCast(w, hero, id, x, z, recast); // 잔상이 따라 쓴다
     if (w.riftPrev && w.riftPrev !== id && setCount(w, 'rift') >= 4) riftEcho(w, hero, w.riftPrev, x, z, recast); // 틈에서 나온 자 4부위: 직전 스킬도 함께
     w.riftPrev = id;
     if (FORM_SKILLS.includes(id)) combo(w, id);
     remember(w, id, hero, x, z); // 지나온 길
+    momentEcho(w, hero, id, x0, z0, x, z); // 찰나의 검: 1초 뒤 쓴 자리에서 잔상이 한 번 더
     if (w.light) lightCast(w, hero, key); // 빛 탭: 이 칸의 강화
   }
 }

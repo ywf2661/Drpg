@@ -92,6 +92,9 @@
       [data-tag]:not([data-tag=""])::after { content: attr(data-tag); position: absolute; left: 0; right: 0; bottom: 1px; font-size: 10px; line-height: 1; text-align: center; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; pointer-events: none; } /* 빌린 그림 위의 스킬 이름 */
       @keyframes trait-new { to { box-shadow: 0 0 8px 2px var(--gold-hi); } }
       #skill i, #dash i, #shout i, #throw i, #fifth i, #potion i, #roll i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #000b; }
+      #hud .rush i { background: linear-gradient(#ffe08a99, #c8902a99); } /* 폭주하는 시간: 멈춘 대기가 금빛 */
+      #hud .rush { border-color: #ffd36a; box-shadow: 0 0 8px 2px #ffd36a88; }
+      #hud .recoil { filter: grayscale(1) brightness(0.5) sepia(0.6) hue-rotate(170deg); } /* 시간의 반동: 모든 스킬이 잠김 */
       #roll { font-size: 11px; color: var(--ink); }
       #hud .locked { filter: grayscale(1) brightness(0.45); } /* 아직 안 배운 스킬 */
       #hud .locked.can { filter: none; border-color: var(--gold-hi); animation: trait-new 0.8s infinite alternate; } /* 포인트가 있어 지금 배울 수 있다 */
@@ -360,6 +363,11 @@
       /* 장비 칸의 그림 색(아이템마다, hud.ts tint): 같은 그림을 ::before에 다시 그려 필터를 건다 — 테두리(등급 색)는 물들지 않는다 */
       .slot[data-q], .bag-item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } /* iOS: 꾹 누르면 툴팁(hud.ts tipOn), 시스템 메뉴·글자 고르기는 끈다 */
       .slot[data-q]::before { content: ''; position: absolute; inset: 0; background: inherit; border-radius: inherit; box-shadow: inset 0 0 6px #000; filter: var(--tint, none); pointer-events: none; }
+      /* 시간 전설(hud.ts timeMark): 푸른 잔광이 천천히 일렁이고, 왼쪽 위에 작은 시계 문양 */
+      .time { animation: time-glow 2.4s ease-in-out infinite alternate; }
+      @keyframes time-glow { from { box-shadow: inset 0 0 6px #8fd3ff66, 0 0 3px #8fd3ff44; } to { box-shadow: inset 0 0 12px #8fd3ffcc, 0 0 8px #8fd3ff99; } }
+      .time::after { content: ''; position: absolute; left: 2px; top: 2px; width: 10px; height: 10px; border: 1.5px solid #8fd3ff; border-radius: 50%; pointer-events: none; z-index: 1;
+        background: linear-gradient(#ffd36a, #ffd36a) 50% 15% / 1.5px 40% no-repeat, linear-gradient(#8fd3ff, #8fd3ff) 85% 50% / 40% 1.5px no-repeat, #0a1824cc; box-shadow: 0 0 4px #8fd3ff; }
 
       /* 장비 툴팁(디아블로식): 등급 색 테두리·이름, 흰 기본 수치, 파란 옵션, 주황 고유 효과, 초록 세트 */
       #tip { position: fixed; inset: auto; margin: 0; padding: 0; width: max-content; max-width: 300px; overflow: visible; color: var(--ink); font: 13px/1.5 var(--serif); text-align: center; background: linear-gradient(#100c09f4, #070504f4); border: 1px solid var(--q); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000, 0 0 16px color-mix(in srgb, var(--q) 35%, transparent), 0 8px 28px #000e; pointer-events: none; }
@@ -370,6 +378,7 @@
       #tip section + section { border-top: 1px solid #ffffff12; }
       #tip .base { color: #f4efe6; }
       #tip .uniq { color: #ffb05a; font-style: italic; }
+      #tip .lore { color: #8fd3ff; font-style: italic; font-size: 0.92em; opacity: 0.85; } /* 시간 전설: 틈에서 흘러나온 물건의 한 줄 */
       #tip .aff { color: #8fa8ff; }
       #tip .forge { color: var(--gold); }
       #tip .set { color: var(--set); }
