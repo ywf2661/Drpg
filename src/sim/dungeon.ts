@@ -6,7 +6,7 @@ import type { Cell } from './path';
 import { ELITE, STORY } from './rules';
 
 export const FLOORS = 5;
-// 층 배율: 몬스터 체력(전부)·데미지(절반)에 곱한다. 회차(0 = 첫 판)마다 100%씩 더 강하다(2회차 ×2, 3회차 ×3).
+// 층 배율: 몬스터 체력(전부)·데미지(절반)에 곱한다. cycle = 회차 − 1(회차 = 3막 엔딩 뒤 1막부터 다시 하는 판, 저장 loop). 2회차 ×2.5, 3회차 ×4(설계 2026-12-02 §7).
 // n은 이야기 깊이(5k + n). 초원(1~5)을 지나면 구역마다 extra만큼 더 가파르다 — 이어 가는 캐릭터가 깊이보다 빨리 커서(설계서 6-1)
 export const DEPTH_EXTRA = 0.15;
 export const floorPower = (n: number, cycle = 0, extra = DEPTH_EXTRA) => (1 + 0.15 * (n - 1) + extra * Math.max(0, n - FLOORS)) * cyclePower(cycle);
@@ -19,6 +19,14 @@ export const ACT2_HIT = 1.25;
 export const hitScale = (depth: number, cycle: number) =>
   depth < ACT2_FROM && cycle < 1 ? 0 : (depth >= ACT2_FROM ? ACT2_HIT : 1) * (1 + 0.2 * Math.min(1, Math.max(0, depth - ACT2_FROM) / (ACT2_TO - ACT2_FROM))) * (1 + 0.05 * Math.min(4, Math.max(0, cycle - 1)));
 export const cyclePower = (cycle: number) => 1 + cycle;
+// 몬스터 배율(체력·힘, floorPower(depth)에 곱한다): 1막을 깬 뒤에만 가는 곳(성소·2막·3막, 깊이 > 20)은 예전 2회차 세기(×2)로 맞춰져 있어 그대로 두고,
+// 회차(loop)마다 곱한다 — 2회차 ×2.5, 3회차 ×4(같은 자리 1회차 대비). 한 회차 안에서는 다시 가도 세지지 않는다
+export const AFTER_ACT1 = 5 * STORY.length;
+export const loopPower = (depth: number, loop: number) => (depth > AFTER_ACT1 ? 2 : 1) * (1 + 1.5 * (loop - 1));
+// hitScale의 둘째 인자(예전 회차 번호와 같은 뜻): 1막 첫 판 0, 1막을 깬 뒤에만 가는 곳은 1부터
+export const loopCycle = (depth: number, loop: number) => (depth > AFTER_ACT1 ? 1 : 0) + loop - 1;
+// 2회차부터 던전·지역 보스(레이드 보스 말고)는 체력 ×3, 체력바 세 줄
+export const loopBossBars = (loop: number) => (loop >= 2 ? 3 : 1);
 // 보스 깊이 배율: 보스 수치(STATS.boss)는 초원 5구역(이야기 깊이 5) 기준이라, 깊은 지역 보스는 그 구역 몬스터 배율만큼 더 세진다(회차 배율은 따로)
 export const bossScale = (depth: number) => Math.max(1, floorPower(depth) / floorPower(FLOORS));
 // 층의 모습(렌더용): 깊은 층은 동굴

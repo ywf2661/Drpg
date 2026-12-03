@@ -3,7 +3,7 @@ import { decodeSave, encodeSave, formatTime } from './save';
 import { createWorld } from './sim/world';
 import { makeUnique } from './sim/core';
 
-const run = { name: '용사', pity: 0, cls: 'wizard' as const, floor: 3, potions: 4, gear: { weapon: 3, armor: 2, helm: 3, boots: 1 }, level: 6, xp: 12, gold: 133, ore: 0, hearts: 0, cycle: 1, mods: { weapon: [{ kind: 'dmg' as const, value: 20 }], armor: [], helm: [{ kind: 'guard' as const, value: 7 }], boots: [{ kind: 'move' as const, value: 6 }] }, ranks: { fireball: 3, firefield: 1, frost: 2, embers: 5 }, points: 1, keys: { cleave: 'fireball' as const, dash: null, shout: 'frost' as const, throw: 'firefield' as const }, bag: [{ kind: 'armor' as const, tier: 2, affixes: [{ kind: 'thorns' as const, value: 30 }], x: 3, y: 2 }, { kind: 'weapon' as const, tier: 4, affixes: [], x: 0, y: 1 }, { kind: 'boots' as const, tier: 3, affixes: [{ kind: 'move' as const, value: 9 }], x: 6, y: 0 }], autoEquip: false, stats: { time: 754.2, kills: 41, deaths: 2 }, land: 'snow' as const, from: 'e' as const, stage: 2, marks: 5, news: true, took: true, runes: { gale: 3, 'fireball+2': 1, 'key:dash': 1 }, beat: 5, marksBy: [1, 0, 7, 0], relics: 5, relicMiss: [0, 2, 0, 1], stash: [{ kind: 'helm' as const, tier: 1, affixes: [], x: 8, y: 6 }], act2: 0 };
+const run = { name: '용사', pity: 0, cls: 'wizard' as const, floor: 3, potions: 4, gear: { weapon: 3, armor: 2, helm: 3, boots: 1 }, level: 6, xp: 12, gold: 133, ore: 0, hearts: 0, cycle: 1, loop: 1, mods: { weapon: [{ kind: 'dmg' as const, value: 20 }], armor: [], helm: [{ kind: 'guard' as const, value: 7 }], boots: [{ kind: 'move' as const, value: 6 }] }, ranks: { fireball: 3, firefield: 1, frost: 2, embers: 5 }, points: 1, keys: { cleave: 'fireball' as const, dash: null, shout: 'frost' as const, throw: 'firefield' as const }, bag: [{ kind: 'armor' as const, tier: 2, affixes: [{ kind: 'thorns' as const, value: 30 }], x: 3, y: 2 }, { kind: 'weapon' as const, tier: 4, affixes: [], x: 0, y: 1 }, { kind: 'boots' as const, tier: 3, affixes: [{ kind: 'move' as const, value: 9 }], x: 6, y: 0 }], autoEquip: false, stats: { time: 754.2, kills: 41, deaths: 2 }, land: 'snow' as const, from: 'e' as const, stage: 2, marks: 5, news: true, took: true, runes: { gale: 3, 'fireball+2': 1, 'key:dash': 1 }, beat: 5, marksBy: [1, 0, 7, 0], relics: 5, relicMiss: [0, 2, 0, 1], stash: [{ kind: 'helm' as const, tier: 1, affixes: [], x: 8, y: 6 }], act2: 0 };
 
 test('소켓·꽂힌 룬·룬 주머니·2회차 진행을 되읽고, 소켓보다 많은 룬·다른 직업 스킬 룬은 버린다', () => {
   const sock = { ...run, mods: { ...run.mods, weapon: [{ kind: 'dmg' as const, value: 20 }, { kind: 'socket' as const, value: 2 }, { kind: 'move' as const, value: 4, r: 'gale' }, { kind: 'skill' as const, value: 1, skill: 'fireball' as const, r: 'fireball+1' }] } };
@@ -44,6 +44,7 @@ test('손상되거나 범위를 벗어난 저장은 무시한다(null)', () => {
   expect(bad({ gold: -5 })).toBeNull();
   expect(bad({ gold: 1.5 })).toBeNull();
   expect(bad({ cycle: -1 })).toBeNull();
+  expect(bad({ loop: 0 })).toBeNull();
   expect(bad({ stage: 4 })).toBeNull();
   expect(bad({ stage: undefined })).toBeNull();
   expect(bad({ land: 'snow', floor: 0 })).toBeNull(); // 층 0은 야영지만
@@ -253,4 +254,10 @@ test('초원 1구역 시드(fieldSeed): 되읽고, 없거나 이상하면 칸이
   expect(decodeSave(encodeSave(run))?.fieldSeed).toBeUndefined();
   expect(decodeSave(encodeSave({ ...run, fieldSeed: -3 }))?.fieldSeed).toBeUndefined();
   expect(decodeSave(encodeSave({ ...run, fieldSeed: 1.5 }))?.fieldSeed).toBeUndefined();
+});
+
+test('회차: 옛 cycle 2·3은 1(1막 깼음)로, loop 없는 저장은 1회차', () => {
+  expect(decodeSave(encodeSave({ ...run, cycle: 3 }))?.cycle).toBe(1);
+  expect(decodeSave(encodeSave(run))?.loop).toBe(1);
+  expect(decodeSave(encodeSave({ ...run, loop: 2 }))?.loop).toBe(2);
 });

@@ -16,12 +16,12 @@ test('afterClear(1회차): 지금 단계 보스면 다음 단계, 지난 지역�
   expect(afterClear(3, 0, 'ruins')).toEqual({ stage: 0, cycle: 1, beat: 0, advanced: true, newCycle: true });
 });
 
-test('2회차부터: 지역이 모두 열리고, 네 보스를 아무 순서로나 깨면 다음 회차(이미 깬 보스는 전리품만)', () => {
+test('1막을 깬 뒤: 지역이 모두 열리고, 네 보스를 다 깨도 회차는 넘어가지 않는다(회차 = 3막 엔딩 뒤)', () => {
   expect(openLands(0, 1)).toEqual(['field', 'snow', 'dungeon', 'ruins']);
   expect(afterClear(3, 1, 'ruins', 0)).toEqual({ stage: 3, cycle: 1, beat: 8, advanced: true, newCycle: false });
   expect(afterClear(3, 1, 'ruins', 8)).toEqual({ stage: 3, cycle: 1, beat: 8, advanced: false, newCycle: false });
   expect(afterClear(0, 1, 'field', 8)).toMatchObject({ beat: 9, advanced: true });
-  expect(afterClear(1, 1, 'snow', 13)).toEqual({ stage: 0, cycle: 2, beat: 0, advanced: true, newCycle: true });
+  expect(afterClear(1, 1, 'snow', 13)).toEqual({ stage: 1, cycle: 1, beat: 15, advanced: true, newCycle: false });
   expect(afterClear(0, 1, 'camp', 0)).toMatchObject({ advanced: false });
 });
 

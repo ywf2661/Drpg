@@ -16,7 +16,7 @@ import { tickSiege } from './siege';
 import { tickFlight } from './flight';
 import { tickSmith } from './blacksmith';
 import { holdHand, tickInfection, tickRide } from './parade';
-import { bossScale, cyclePower, FLOORS } from './dungeon';
+import { bossScale, FLOORS } from './dungeon';
 import { isHub, depthOf, FIERCE, AGGRO, CHEST, BUFF_LIST, DMG_SCALE, DT, FERRY, LURK, PUDDLE, GOLD_CHEST, GRAVE, ICICLE, MAGE, MONSTER_DMG, HIT, hitBase, PIT, SHRINE, SLEEP, SPIKE, TREASURE, TRIAL, QUEST, type Chest, type Entity, type Kind, type Skin, type World } from './rules';
 
 const LETTER: Record<string, Kind> = { m: 'minion', w: 'warrior', a: 'archer', g: 'mage' };
@@ -39,11 +39,11 @@ export function spawnNear(w: World, kind: Kind, cx: number, cz: number, r: numbe
 
 // ?test 「기사 소환」·「파수꾼 소환」(skin): 주인공 곁에 그 회차의 성소 5층 기도하는 자와 같은 수치(체력·힘·깊은 곳 특성 하나).
 // 어느 구역에서 불러도 실제 결전과 같은 세기로 시험하게(main.ts makeFloor의 보스 배율·성소 체력 배율과 같은 순서로 반올림)
-export function summonKnight(w: World, cycle: number, skin: Skin = 'fallen_paladin'): Entity | null {
+export function summonKnight(w: World, power: number, skin: Skin = 'fallen_paladin'): Entity | null {
   const hero = w.entities[0];
   const k = spawnNear(w, 'boss', hero.x, hero.z, 3, -1, skin);
   if (!k) return null;
-  const base = dress(makeEntity(k.id, 'boss', k.x, k.z, cyclePower(cycle)), { boss: skin });
+  const base = dress(makeEntity(k.id, 'boss', k.x, k.z, power), { boss: skin });
   const s = bossScale(depthOf('sanctum', FLOORS));
   const hp = Math.round(Math.round(base.maxHp * s) * SANCTUM.bossHp);
   return Object.assign(k, { power: base.power * s, hp, maxHp: hp, eliteKind: FIERCE[Math.floor(rand(w) * FIERCE.length)] });

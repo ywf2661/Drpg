@@ -185,12 +185,10 @@ function replay(el: HTMLElement) {
   el.classList.add('show');
 }
 
-// 구역 이름표(늘 회차를 붙인다)와 그 아래 임무 줄
-let shownCycle = 0;
-export function showFloor(n: number, cycle: number, land: Land = 'dungeon', goal = '') {
-  shownCycle = cycle;
+// 구역 이름표와 그 아래 임무 줄(회차는 화면에 표시하지 않는다 — 사용자 2026-12-02)
+export function showFloor(n: number, land: Land = 'dungeon', goal = '') {
   const place = isHub(land) || !LANDS[land].unit ? LANDS[land].name : `${LANDS[land].name} ${n}${LANDS[land].unit}`;
-  floorLabel.textContent = `${place} · ${cycle + 1}회차`;
+  floorLabel.textContent = place;
   floorTitle.textContent = !isHub(land) && n === FLOORS ? `${place} — ${bossName(LANDS[land].skins)}` : floorLabel.textContent;
   $('#quest').textContent = goal && `임무: ${goal}`;
   replay(floorTitle);
@@ -1485,7 +1483,7 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
     const offer = world.offer ? ` · 성물을 바치는 중 ${Math.min(100, Math.round((world.offer.t / SANCTUM.offer) * 100))}%` : '';
     bossLabel.textContent = monsterName(boss) + ward + offer;
     // 레이드 보스(skin raid_*): 체력을 기존 보스 한 마리 몫씩 여러 줄로(사용자: 던파 보스처럼 ×n, 줄마다 색). 그 밖의 보스는 한 줄
-    const n = boss.skin?.startsWith('raid_') ? Math.max(1, Math.round(SKINS[boss.skin].hp)) : 1;
+    const n = boss.bars ?? (boss.skin?.startsWith('raid_') ? Math.max(1, Math.round(SKINS[boss.skin].hp)) : 1);
     const left = (boss.hp / boss.maxHp) * n; // 남은 줄(소수)
     const line = Math.max(1, Math.ceil(left - 1e-9));
     bossLines.classList.toggle('lines', n > 1);
@@ -1520,7 +1518,7 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
   if (o === 'clear') {
     const name = bossName(world.skins);
     bannerText.textContent = `${name}${(name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '을' : '를'} 쓰러뜨렸습니다! 클리어!`;
-    summary.textContent = `${shownCycle + 1}회차 · 플레이 시간 ${formatTime(stats.time)} · 처치 ${stats.kills} · 사망 ${stats.deaths} · Lv ${world.level}`;
+    summary.textContent = `플레이 시간 ${formatTime(stats.time)} · 처치 ${stats.kills} · 사망 ${stats.deaths} · Lv ${world.level}`;
   }
   summary.hidden = o !== 'clear';
   nextCycleBtn.hidden = !(o === 'clear' && clearReady);

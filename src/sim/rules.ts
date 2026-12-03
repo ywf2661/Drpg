@@ -95,6 +95,7 @@ export type Point = [x: number, z: number];
 export type Cut = { id: number; segs: [x0: number, z0: number, x1: number, z1: number][]; t: number; mult: number; hit: number[]; src: SkillId | 'ice' }; // ice = 결빙의 궤적(틈에서 나온 자 2부위)
 
 export type Entity = {
+  bars?: number; // 보스 체력바 줄 수(2회차부터 던전·지역 보스 3). 없으면 hud 규칙(레이드 보스는 SKINS hp)
   id: number;
   kind: Kind;
   x: number;
@@ -741,22 +742,21 @@ export const questOn = (stage: number, took: boolean) => !STORY[stage].quest.ask
 export const captainNews = (stage: number, cycle: number) => (stage === 0 && cycle === 0 ? OPENING : STORY[(stage + STORY.length - 1) % STORY.length].done);
 // 열린 지역: 1회차는 지금 단계까지, 2회차부터는 모두(순서 자유)
 export const openLands = (stage: number, cycle = 0): Land[] => STORY.slice(0, cycle ? STORY.length : stage + 1).map((s) => s.land);
-// 2회차부터: 임무 줄·순찰대장에게 다시 말을 걸면
-export const FREE_GOAL = '네 지역의 우두머리를 쓰러뜨린다';
+// 1막을 깬 뒤: 임무 줄·순찰대장에게 다시 말을 걸면
+export const FREE_GOAL = '어느 지역이든 자유롭게 둘러본다';
 export const FREE_AGAIN = '어디가 먼저든 상관없네. 아직 남은 곳부터 둘러보게.';
 export const beatCount = (beat: number) => STORY.filter((_, i) => beat & (1 << i)).length;
 // 보스를 깬 뒤: 지금 단계의 지역이면 다음 단계(마지막이면 회차 + 1, 이야기는 처음부터). 지난 지역이면 그대로
-// 2회차부터(cycle ≥ 1): 순서 없이 이번 회차에 안 깬 지역 보스면 beat에 켜고(advanced), 넷 다 켜지면 다음 회차(이야기 단계는 0)
+// 1막을 깬 뒤(cycle = 1): 순서 없이 안 깬 지역 보스면 beat에 켠다(advanced — 성물 놓친 횟수용). 넷 다 켜져도 그대로(회차는 3막 엔딩 뒤에만 넘어간다)
 export function afterClear(stage: number, cycle: number, land: Land, beat = 0): { stage: number; cycle: number; beat: number; advanced: boolean; newCycle: boolean } {
   const same = { stage, cycle, beat, advanced: false, newCycle: false };
   if (cycle) {
     const bit = 1 << STORY.findIndex((s) => s.land === land);
     if (bit < 1 || beat & bit) return same;
-    if (beatCount(beat | bit) === STORY.length) return { stage: 0, cycle: cycle + 1, beat: 0, advanced: true, newCycle: true };
     return { ...same, beat: beat | bit, advanced: true };
   }
   if (STORY[stage]?.land !== land) return same;
-  if (stage === STORY.length - 1) return { stage: 0, cycle: cycle + 1, beat: 0, advanced: true, newCycle: true };
+  if (stage === STORY.length - 1) return { stage: 0, cycle: 1, beat: 0, advanced: true, newCycle: true }; // 1막 이야기를 다 깼다
   return { ...same, stage: stage + 1, advanced: true };
 }
 // 이야기 깊이: 이야기 순서 k(초원 0 … 폐허 3)의 n구역 = 5k + n. 몬스터 세기·장비 상한이 지역을 넘어 이어진다(야영지는 0)

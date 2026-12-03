@@ -71,7 +71,7 @@ test('등불 시민 번호는 저장을 지나도 같다', () => {
   }
   expect(seen.size).toBeGreaterThan(1);
   const it = makeUnique(w, 'lantern', 0, 0, 3);
-  const run = { name: '용사', pity: 0, cls: 'knight' as const, floor: 0, potions: 0, gear: { weapon: 1, armor: 1, helm: 3, boots: 1 }, level: 1, xp: 0, gold: 0, ore: 0, hearts: 0, cycle: 1, mods: { weapon: [], armor: [], helm: it.affixes!, boots: [] }, ranks: { cleave: 1 }, points: 0, keys: { cleave: 'cleave' as const, dash: null, shout: null, throw: null }, bag: [{ kind: 'helm' as const, tier: 3, affixes: it.affixes!, x: 0, y: 0 }], autoEquip: false, stats: { time: 0, kills: 0, deaths: 0 }, land: 'camp' as const, from: 'e' as const, stage: 0, marks: 0, news: false, took: false, runes: {}, beat: 0, marksBy: [0, 0, 0, 0], relics: 0, relicMiss: [0, 0, 0, 0], stash: [], act2: 0 };
+  const run = { name: '용사', pity: 0, cls: 'knight' as const, floor: 0, potions: 0, gear: { weapon: 1, armor: 1, helm: 3, boots: 1 }, level: 1, xp: 0, gold: 0, ore: 0, hearts: 0, cycle: 1, loop: 1, mods: { weapon: [], armor: [], helm: it.affixes!, boots: [] }, ranks: { cleave: 1 }, points: 0, keys: { cleave: 'cleave' as const, dash: null, shout: null, throw: null }, bag: [{ kind: 'helm' as const, tier: 3, affixes: it.affixes!, x: 0, y: 0 }], autoEquip: false, stats: { time: 0, kills: 0, deaths: 0 }, land: 'camp' as const, from: 'e' as const, stage: 0, marks: 0, news: false, took: false, runes: {}, beat: 0, marksBy: [0, 0, 0, 0], relics: 0, relicMiss: [0, 0, 0, 0], stash: [], act2: 0 };
   const back = decodeSave(encodeSave(run as never))!;
   expect(back).not.toBeNull();
   expect(back.mods.helm[0]).toEqual(it.affixes![0]);

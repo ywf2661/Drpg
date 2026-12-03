@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { FLOORS, floorPower, generateFloor, themeFor } from './dungeon';
+import { FLOORS, floorPower, generateFloor, loopBossBars, loopCycle, loopPower, themeFor } from './dungeon';
 import { createWorld } from './world';
 
 const count = (map: string[], c: string) => map.join('').split(c).length - 1;
@@ -111,4 +111,11 @@ test('층 배율: 층마다 +15%, 회차마다 ×1.5씩 더해짐', () => {
 
 test('층 테마: 1~3층 벽돌 던전, 4~5층 동굴', () => {
   expect([1, 2, 3, 4, 5].map(themeFor)).toEqual(['dungeon', 'dungeon', 'dungeon', 'cave', 'cave']);
+});
+
+test('회차 세기: 1회차 ×1, 2회차 ×2.5, 3회차 ×4 — 2회차부터 보스 체력 세 줄', () => {
+  expect([1, 2, 3].map((l) => loopPower(5, l))).toEqual([1, 2.5, 4]); // 1막 땅
+  expect([1, 2].map((l) => loopPower(21, l))).toEqual([2, 5]); // 성소·2막·3막은 처음부터 예전 2회차 세기
+  expect([loopCycle(5, 1), loopCycle(30, 1), loopCycle(5, 2)]).toEqual([0, 1, 1]);
+  expect([1, 2, 3].map(loopBossBars)).toEqual([1, 3, 3]);
 });
