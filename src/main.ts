@@ -16,7 +16,7 @@ import { setIntroGhost, setWardenHold } from './render/wardenfx';
 import { setWarpFrozen } from './render/warp';
 import { RAID_KINDS, RAID_NAME, raidShown, showRaid } from './render/raidfx';
 import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setOverview, setPatrol, setWorld } from './render/render';
-import { dismissPatrol, patrolGone } from './render/patrol';
+import { dismissPatrol, patrolGone, vanishPatrol } from './render/patrol';
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
 import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
@@ -30,7 +30,7 @@ import { arriveAt, makeMap, opposite, themeOf, type Side } from './sim/wilds';
 import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear, makeUnique, hurt, bagSpot, type Slot, FREE_AGAIN, FREE_GOAL, runeRow, socketRune, unsocketRune, afterClear, bossHpScale, bossName, MARK_LETTER, markBit, markCount, markGold, captainNews, PROLOGUE, questOn, depthOf, tierOf, openLands, STORY, canAfford, LANDS, LAND_LIST, type Land, BLINK, ROLL, SKILL, CURSE, curseStat, AXE, BOLT, boltStat, PIERCE, RAIN, rainStat, bind, chainStat, COMET, cometStat, copyMods, CORPSE, createWorld, exitAt, sideOf, DASH, GRAZE, dashStat, discardFromBag, DT, equipFromBag, moveGear, BAG, STASH, FIREBALL, FIREFIELD, firefieldStat, fireRainStat, gainXp, KEY_CD, RESOLVE, resolveStat, learn as learnNow, newSkills, PLAGUE, plagueStat, PRISON, prisonStat, respec, TEMPEST, xpToNext, moveInBag, outcome, setLevel, step, type BagItem, type Gear, type HeroClass, type SkillId, type SkillName, type World } from './sim/world';
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
-import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, RIFT_CLOSED, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
+import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, riftClosed, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
 import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, GUARD_MONO, SMITH_MONO, CUT_GO, CUT_WINGS, CUT_ROPE, CHASE, FIELD_ARRIVE, PREP_HINT, REJOIN, KING_TURN, KING_GOAL, KING_WARD, KING_ROAR, KING_FRENZY, KING_FELL, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
 import { smithState } from './sim/blacksmith';
 import { guardState } from './sim/guardcap';
@@ -1106,7 +1106,7 @@ if (new URLSearchParams(location.search).has('test')) {
   }
 }
 // 헤드리스 확인용: 현재 world, 명령 큐, 층 바로 가기
-if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, choice: showChoice, mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, choice: showChoice, mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
 
 // 뒤틀린 차원 결전장 첫 연출 한 프레임(wIntro 참고). 연출 중엔 sim이 서 있고 명령을 버린다. 클릭하면 이름 카드로 건너뛴다
 function wardenIntroStep(dt: number) {
@@ -1421,9 +1421,10 @@ requestAnimationFrame(function frame(now) {
       Object.assign(hero, { path: [], state: 'idle', facing: Math.atan2(1.3, -1.3) });
       Object.assign(r, { phase: 'talk', t: 0 });
       setPatrol({ x: hero.x + 1.3, z: hero.z - 1.3 }); // patrolOn을 켜지 않는다: 대화가 끝나도 바로 끊기지 않고 작별 인사를 한다
-      showTalks(RIFT_CLOSED.map((l): [string, string] => ['???', l]));
+      showTalks(riftClosed(loop).map((l): [string, string] => ['???', l]));
     } else if (r.phase === 'talk' && !talking()) {
-      dismissPatrol();
+      if (loop >= 2) vanishPatrol(), sound.synth('tick');
+      else dismissPatrol();
       Object.assign(r, { phase: 'bye', t: 0 });
     } else if (r.phase === 'bye' && (patrolGone() || r.t > 4)) {
       Object.assign(r, { phase: 'muse', t: 0 });

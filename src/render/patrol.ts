@@ -153,11 +153,13 @@ let at: { x: number; z: number } | null = null;
 let shownAt = -1;
 let yaw = 0;
 let look = 0;
-export const setPatrol = (p: { x: number; z: number } | null) => ((at = p), (leave = -1));
+export const setPatrol = (p: { x: number; z: number } | null) => ((at = p), (leave = -1), (noisy = false));
+let noisy = false; // 인사 없이 지직거리며 꺼진다
 // 작별: 오른손을 들어 인사하고(BYE.wave초) 위에서부터 흩어지듯 사라진다(BYE.fade초). 다 사라지면 at = null
 const BYE = { wave: 1.1, fade: 1.0 };
 let leave = -1; // 작별을 시작한 뒤 흐른 초(-1 = 아님)
 export const dismissPatrol = () => void (at && leave < 0 && (leave = 0));
+export const vanishPatrol = () => void (at && leave < 0 && ((leave = BYE.wave), (noisy = true))); // 인사 없이 바로 흩어지며 내내 지직거린다
 export const patrolGone = () => !at;
 
 const CAM_YAW = Math.PI / 4; // 카메라가 있는 쪽(+x +z): 몸을 조금 이쪽으로 틀어 3/4로 보이게
@@ -174,7 +176,7 @@ export function patrolFx(hx: number, hz: number, time: number, dt: number) {
   const t = time - shownAt;
   // 지지직: 몇 초에 한 번, 아주 잠깐(나타나는 중엔 없다)
   const k = Math.floor(time * 10);
-  const glitch = t > 1.5 && Math.sin(k * 91.7) > 0.93 ? 1 : 0;
+  const glitch = (noisy && leave >= 0) || (t > 1.5 && Math.sin(k * 91.7) > 0.93) ? (noisy && leave >= 0 && Math.sin(k * 91.7) < 0 ? 0.4 : 1) : 0;
   uni.uTime.value = time;
   if (leave >= 0) leave += dt;
   const out = leave < 0 ? 0 : Math.min(1, Math.max(0, leave - BYE.wave) / BYE.fade); // 0 → 1: 흩어진다
