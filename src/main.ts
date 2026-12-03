@@ -42,7 +42,7 @@ import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CANAL, CX } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
 import { PRAYER_ALL, PRAYER_IDLE, PRAYER_OPEN, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route } from './sim/loop2';
-import { BEAR, BEAR_TITLE, CHOOSE, finResume, GIVE, GIVE_EPILOGUE, GIVE_TITLE, nextLoop, PATROL_A, PATROL_B, PATROL_END, PATROL_PICK, PATROL_REPLY, PATROL_SHAKE, REALIZE, startWreck, stepWreck, WRECK, WRECK_ARRIVE, wreckCine } from './sim/act3end';
+import { BEAR, BEAR_TITLE, CHOOSE, finResume, GIVE, GIVE_EPILOGUE, GIVE_TITLE, LOOP_WAKE, nextLoop, PATROL_A, PATROL_B, PATROL_END, PATROL_PICK, PATROL_REPLY, PATROL_SHAKE, REALIZE, startWreck, stepWreck, WRECK, WRECK_ARRIVE, wreckCine } from './sim/act3end';
 import { flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight, turnKing, type FlightPhase } from './sim/flight';
 import { ALL_RELICS, ARENA, hasAllRelics, hasHorse, missAfter, nameSalt, prayerDone, PRAYER_FALL, PRAYER_MEET, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
 
@@ -914,6 +914,7 @@ initHud({
     stash = [...saved.stash];
     pendingDrop = [...(saved.drop ?? [])];
     begin(saved.floor, saved);
+    if (loop >= 2 && card === 0) void loopWake();
   },
   pick: pickClass,
   smart: (on) => {
@@ -1311,6 +1312,17 @@ async function actCard([top, bottom]: [string, string]) {
   line.classList.remove('show');
   await sleep(1);
   line.textContent = '';
+}
+// 2회차 첫 이어하기: 야영지에 서자마자 독백 한 줄씩(한 번만 — card 1로 저장)
+async function loopWake() {
+  card = 1;
+  saveRun(progress());
+  await sleep(1);
+  for (const t of LOOP_WAKE) {
+    showTalks(monoLines([t]));
+    await until(() => !talking(), 600);
+    await sleep(0.8);
+  }
 }
 async function finaleRun() {
   await sleep(1.5);

@@ -81,10 +81,12 @@ export function nextLoop(r: Run, start: Pick<Run, 'potions' | 'gear' | 'mods' | 
     name: r.name, pity: r.pity, cls: r.cls, autoEquip: r.autoEquip, stats: r.stats, fieldSeed: r.fieldSeed, bag, stash, ...(drop.length > 0 && { drop }),
     potions: start.potions, gear: { ...start.gear }, mods: { weapon: [], armor: [], helm: [], boots: [] }, ranks: { ...start.ranks }, points: start.points, keys: { ...start.keys },
     level: 1, xp: 0, gold: 0, ore: 0, hearts: 0, runes: {},
-    cycle: 0, loop: (r.loop ?? 1) + 1, floor: 0, land: 'camp', from: 'w', stage: 0, marks: 0, news: true, took: false, beat: 0, marksBy: [0, 0, 0, 0], relics: 0, relicMiss: [0, 0, 0, 0], act2: 0, card: 1,
+    cycle: 0, loop: (r.loop ?? 1) + 1, floor: 0, land: 'camp', from: 'w', stage: 0, marks: 0, news: true, took: false, beat: 0, marksBy: [0, 0, 0, 0], relics: 0, relicMiss: [0, 0, 0, 0], act2: 0, // card 없음(0) = 2회차 첫 독백(LOOP_WAKE)을 아직 안 했다
   };
 }
 
+// 2회차를 처음 이어할 때 야영지에서 주인공 독백(영겁의 기도·괴물로 보낸 세월 끝에 시간이 돌았다)
+export const LOOP_WAKE = ['…? 여긴?', '처음의 그곳이다. 이 모든 게 시작됐던….', '…다시 한 번 기회를 주시는구나….'];
 // 짊어진다 → 3막 「기도하는 자」 / 포기한다 → 후일담 → 3막 「슬피 우는 자」(§3·§4)
 export const BEAR_TITLE: [string, string] = ['3막', '기도하는 자'];
 export const GIVE_TITLE: [string, string] = ['3막', '슬피 우는 자'];

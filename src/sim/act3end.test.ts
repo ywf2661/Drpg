@@ -50,7 +50,7 @@ test('2회차: 아이템(가방·창고)과 이름·직업·기록·초원 시�
   const r = nextLoop(endRun, start);
   expect(r.loop).toBe(2);
   expect([r.level, r.xp, r.gold, r.ore, r.hearts, r.points, r.potions]).toEqual([1, 0, 0, 0, 0, 0, 2]);
-  expect([r.act3 ?? 0, r.act2, r.relics, r.stage, r.cycle, r.card, r.beat, r.marks]).toEqual([0, 0, 0, 0, 0, 1, 0, 0]);
+  expect([r.act3 ?? 0, r.act2, r.relics, r.stage, r.cycle, r.card ?? 0, r.beat, r.marks]).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
   expect([r.news, r.took, r.heard ?? false, r.heard2 ?? false, r.smith ?? false, r.hands ?? []]).toEqual([true, false, false, false, false, []]);
   expect([r.land, r.floor, r.runes]).toEqual(['camp', 0, {}]);
   expect(r.gear).toEqual(start.gear);
