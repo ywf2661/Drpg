@@ -24,7 +24,7 @@ export const BLIGHT = {
   // sweep: 평타(앞쪽 arc, 사거리 reach). slash(Q): 앞쪽 r·arc를 베고 scar초 뒤 같은 자리가 한 번 더(scarMult). charge(W): dist m를 speed로 들이받으며 길 위의 적을 옆으로 push m
   // thread(E): 둘레 r m 적 max까지 앞 front m로 끌어와 stun초 묶는다(무거운 적은 끌려오지 않는다). end(R): 반지름 r, 무기 피해 × (base + per × 남은 시간 비율), 변신이 끝난다
   king: {
-    time: 12, guard: 0.3, leech: 0.12, reach: 2.4, per: 0.1, look: 1.3, // look: 그림만 1.3배(충돌 반지름은 그대로)
+    time: 120, guard: 0.3, leech: 0.12, reach: 2.4, per: 0.1, look: 1.3, // look: 그림만 1.3배(충돌 반지름은 그대로)
     sweep: { arc: (Math.PI * 8) / 9, mult: 1.1 },
     slash: { cd: 2.5, r: 3.4, arc: (Math.PI * 10) / 9, mult: 2.2, scar: 1, scarMult: 1.2 },
     charge: { cd: 5, dist: 7, speed: 20, r: 1.3, mult: 1.6, push: 2.5 },

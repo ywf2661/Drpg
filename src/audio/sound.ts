@@ -5,11 +5,11 @@ import { FLOORS } from '../sim/dungeon';
 import type { SoundEvent, SoundName } from './events';
 
 const URLS = import.meta.glob('../assets/sounds/*.{ogg,m4a}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const MUSIC = import.meta.glob('../assets/music/*.{ogg,m4a}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const MUSIC = import.meta.glob('../assets/music/*.{ogg,m4a,mp3}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 type Ext = 'm4a' | 'ogg';
 // 먼저 쓸 형식: AAC를 재생할 수 있으면 m4a(아이폰 사파리는 ogg를 못 읽는 버전이 있다)
 const formats = (): Ext[] => (new Audio().canPlayType('audio/mp4; codecs="mp4a.40.2"') ? ['m4a', 'ogg'] : ['ogg', 'm4a']);
-const urlOf = (dir: 'sounds' | 'music', name: string, ext: Ext) => (dir === 'sounds' ? URLS : MUSIC)[`../assets/${dir}/${name}.${ext}`];
+const urlOf = (dir: 'sounds' | 'music', name: string, ext: Ext) => (dir === 'sounds' ? URLS : MUSIC)[`../assets/${dir}/${name}.${ext}`] ?? MUSIC[`../assets/music/${name}.mp3`]; // mp3 하나뿐인 곡(시간의 파수꾼)은 어느 브라우저든 그대로
 const MUSIC_VOLUME = 0.3;
 let music: HTMLAudioElement | null = null; // 스트리밍 재생(곡당 약 3MB). 처음 재생할 때 만든다
 let musicGain: GainNode | null = null;

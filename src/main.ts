@@ -350,7 +350,7 @@ function enterFloor(n: number, carry: Carry) {
   setOverview(null);
   if (riftEnd || renderer.domElement.style.filter.startsWith('brightness(1.45')) Object.assign(renderer.domElement.style, { transition: '', filter: '' }); // 2막 엔딩 뒤풀이의 밝기를 걷는다
   riftEnd = null;
-  sound.playMusic(sound.musicFor(n));
+  sound.playMusic(land === 'warp' && n === FLOORS ? 'timeguardian' : sound.musicFor(n)); // 시간의 파수꾼 결전장
   questText = '';
   if (land === 'capital' && (act3 <= ACT3_WAVE0 + 1 || act3 === ACT3_WAVE0 + 3)) say(act3 === 1 ? GATE_ARRIVE : act3 === 2 ? FEAST_ARRIVE : act3 === ACT3_WAVE0 + 3 ? BRIDGE_ARRIVE : ARRIVE);
   if (land === 'outskirts' && act3 === ACT3_WAVE0 + 4) hint(FIELD_ARRIVE);

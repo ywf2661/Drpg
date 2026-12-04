@@ -346,7 +346,7 @@ const PILLAR_GEO = new THREE.CylinderGeometry(0.1, 0.28, PILLAR.h, 12, 1, true).
   PILLAR_GEO.setAttribute('color', new THREE.BufferAttribute(fade, 3));
 }
 const shots = new Map<number, Card>(); // 날아가는 화살 id → 판자
-let chestCards: { card: Card; open: Clip }[] = []; // 상자 판자(world.chests 순서)와 열린 그림
+let chestCards: { card: Card; open: Clip; pool?: THREE.Mesh }[] = []; // 상자 판자(world.chests 순서)와 열린 그림
 let spikeCards: Card[] = [];
 const MARK_FX = new THREE.Color(1.3 / TINT.r, 1.3 / TINT.g, 1.3 / TINT.b); // 그어두기 칼선: 불빛 색을 지워 하얗게
 const SLASH_RED = new THREE.Color(1.5, 0.16, 0.14); // 검흔 터짐: 폭발 그림을 붉게
@@ -684,6 +684,11 @@ export function syncChests(world: World) {
     if (ch.open && c && ch.kind === 'beacon') Object.assign(c.card, { glow: 1, tint: undefined }); // 켜진 봉화
     if (ch.open && c && ch.kind === 'lamp') Object.assign(c.card, { glow: 1, tint: KEEPER_GOLD }); // 밝힌 제단
     if (c && ch.kind === 'tub') c.card.mesh.visible = !ch.open; // 왕도 물통: 모루에 깨지면 사라졌다가 다시 채워진다
+    if (c?.pool) {
+      // 대장장이전 동안 물통 발밑에 푸른 물빛이 일렁여 시체 더미 속에서도 보인다
+      c.pool.visible = !ch.open && world.entities.some((e) => e.skin === 'raid_smith' && e.state !== 'dead');
+      (c.pool.material as THREE.MeshBasicMaterial).opacity = 0.75 + 0.25 * Math.sin(performance.now() / 300 + i);
+    }
     if (c && ch.kind === 'pyre') Object.assign(c.card, ch.open ? { clip: c.open, glow: 1, tint: undefined } : { clip: { ...c.open, ms: 1e9 }, glow: 0, tint: BEACON_COLD }); // 왕도 봉화: 웨이브 동안만 탄다
     if (c && ['citizen', 'king', 'guard', 'blacksmith', 'bellringer', 'herbalist'].includes(ch.kind ?? '')) c.card.mesh.visible = !ch.open && !(ch.kind === 'king' && world.land === 'outskirts'); // 웨이브가 시작되면 흩어진다. 들판의 국왕은 행렬 카드가 그린다(이 칸은 말을 거는 자리만)
     if (c && ch.kind === 'citizen') c.card.glow = ch.wave ? HELD_GLOW : inReach(world, ch) ? 0.85 + 0.35 * Math.sin(performance.now() / 120) : 0; // 손잡은 시민은 밝게, 가마에서 손이 닿는 시민은 깜빡인다
@@ -1233,7 +1238,12 @@ export function buildProps(world: World): THREE.Group {
     }
     if (ch.kind === 'tub') {
       const c = Object.assign(card(props, 'barrel', ch.x + 0.5, ch.z + 0.5, false), { tint: TUB_WOOD }); // 왕도 물통(대장장이 담금질)
-      return { card: c, open: c.clip };
+      const pool = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x4fb8ff, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+      pool.position.set(ch.x + 0.5, 0.05, ch.z + 0.5);
+      pool.scale.set(1.3, 1, 1.3);
+      pool.renderOrder = 1;
+      pool.visible = false; // 맨 끝에 새 group에 넣는다
+      return { card: c, open: c.clip, pool };
     }
     if (ch.kind === 'beacon' || ch.kind === 'pyre') {
       // 봉화 = 화로 그림(왕도 봉화 pyre도). 꺼진 동안은 불꽃이 멈춘 채 얼음빛, 켜지면 원래 불(syncChests)
@@ -1366,7 +1376,7 @@ export function buildProps(world: World): THREE.Group {
   coldLight = new THREE.PointLight(0x8cc4ff, 0, ICE.lightRange, 1.5);
   group = new THREE.Group();
   vomit = null; // 새 구역: 검은 토 그림은 다음에 새 group에 만든다
-  group.add(...cards.map((c) => c.mesh), ...lights, coldLight, wardFx, ...extra, ...raidExtra);
+  group.add(...cards.map((c) => c.mesh), ...lights, coldLight, wardFx, ...extra, ...raidExtra, ...chestCards.flatMap((c) => c.pool ?? []));
   return group;
 }
 

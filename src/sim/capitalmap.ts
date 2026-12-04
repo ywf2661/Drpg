@@ -33,7 +33,7 @@ export const BUILDINGS: Building[] = [
   { kind: 'house1', x: 28, z: 5, dir: 3 }, { kind: 'shed', x: 35, z: 7, dir: 1 }, { kind: 'tall', x: 28, z: 33, dir: 0 }, { kind: 'house2', x: 34, z: 34, dir: 2 },
 ];
 
-export const TUBS = [[26, 24], [33, 24], [40, 24], [27, 28], [33, 28], [39, 28]].map(([x, z]) => [x + CX, z]);
+export const TUBS = [[27, 17], [39, 17], [33, 18], [26, 26], [40, 26], [33, 28]].map(([x, z]) => [x + CX, z]);
 
 export function generateCapital(): string[] {
   const { w: W, h: H } = CAPITAL;
