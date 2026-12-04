@@ -108,7 +108,7 @@ export const handsOf = (w: World) =>
 
 // ── 잔치(밤, act3 = 2): 광장에서 레이드 보스가 될 사람들과 이야기한다. 넷 다 나누면 자정 종 → 감염(startInfection)
 export const FEAST_HOSTS: { kind: 'blacksmith' | 'bellringer' | 'herbalist'; at: Cell }[] = [
-  { kind: 'blacksmith', at: [CX + 26, 26] },
+  { kind: 'blacksmith', at: [CX + 27, 26] },
   { kind: 'herbalist', at: [CX + 39, 26] },
   { kind: 'bellringer', at: [CX + 30, 15] },
 ];
