@@ -405,7 +405,7 @@ export function probeLoop(seed: number, cls: HeroClass, land: Land, n: number, l
   const w = createWorld(seed, makeMap(seed, n, land, 'w', LAND_LIST), floorPower(depth) * loopPower(depth, loop), loopPower(depth, loop), LANDS[land].skins, depth > FLOORS);
   w.hitScale = hitScale(depth, loopCycle(depth, loop));
   loadCarry(w, { ...START(cls), gear: { weapon: 4, armor: 4, helm: 4, boots: 4 }, level, points: level - 1 }, land, tierOf(depth));
-  Object.assign(w, { route, loop, light: 0, lightOpen: 4, plague: route === 'plague' ? PLAGUE_MAX : 0 }); // 역병: 게이지를 채워 온 채로(한 층에 한 번 변신하는 셈)
+  Object.assign(w, { route, loop, light: 0, lightOpen: 4, shrines: 15, plague: route === 'plague' ? PLAGUE_MAX : 0 }); // 역병: 게이지를 채워 온 채로(한 층에 한 번 변신하는 셈)
   w.potions = potionMax(w, 8);
   toughenBoss(w, bossScale(depth));
   if (loopBossBars(loop) > 1) for (const e of w.entities) if (e.kind === 'boss' && !e.skin?.startsWith('raid_')) [e.hp, e.maxHp, e.bars] = [e.hp * 3, e.maxHp * 3, 3];

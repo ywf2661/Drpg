@@ -4,7 +4,7 @@ import { act2Land, SKINS } from './sim/rules';
 import { BLIGHT, bloodStat, clawStat, kingOn, stepStat } from './sim/blight';
 import { recoiling, running, sandLeft, TIME } from './sim/timelegends';
 import { PLAGUE_MAX } from './sim/loop2';
-import { LIGHT, LIGHT_NAMES, LIGHT_TEXT, lightBlock, potionMax } from './sim/light';
+import { LIGHT_NAMES, LIGHT_TEXT, lightBlock, potionMax } from './sim/light';
 import gearIcons from './assets/sprites/gear_icons.png';
 import wizardGearIcons from './assets/sprites/wizard_gear_icons.png';
 import wizardSkillIcons from './assets/sprites/wizard_skill_icons.png';
@@ -579,7 +579,7 @@ export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: Skil
       const icon = el('div', 'ic light-ic', KEY_LABEL[KEYS[i]]);
       const body = el('div', 'body');
       const head = el('div', 'head');
-      head.append(el('b', '', LIGHT_NAMES[i]), el('span', 'lv', on ? '배움' : `레벨 ${LIGHT.levels[i]}`), el('i', '', `${KEY_LABEL[KEYS[i]]} 칸`));
+      head.append(el('b', '', LIGHT_NAMES[i]), el('span', 'lv', on ? '배움' : i < (w.lightOpen ?? 0) ? '열림' : '제단'), el('i', '', `${KEY_LABEL[KEYS[i]]} 칸`));
       if (!block) {
         const up = el('button', 'up', '+');
         up.title = '배우기 (스킬 포인트 1)';

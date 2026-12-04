@@ -4,7 +4,7 @@ import { slashBurst } from './iaido';
 import * as THREE from 'three';
 import { GREATSWORD, POWDER } from '../sim/rules';
 import { CHEST, COMET, GRADE_COLOR, quality, RUNE_COLOR, runeGrade, runeIcon, SPIKE, UNIQUE_COLOR, uniqueOf, type HeroClass, type Item, type Prop, type World } from '../sim/world';
-import { relicCount, SANCTUM } from '../sim/sanctum';
+import { HEART, relicCount, SANCTUM } from '../sim/sanctum';
 import { litBeams, paladinOf } from '../sim/paladin';
 import { GATE_FIRES } from '../sim/wilds';
 import lootInfo from '../assets/sprites/loot.json';
@@ -355,6 +355,8 @@ const ICE_CHEST = new THREE.Color(1.2, 2.2, 5.5); // 얼음에 갇힌 상자: �
 const BEACON_COLD = new THREE.Color(0.3, 0.4, 0.75); // 의뢰 봉화(꺼짐): 불꽃이 멈춘 채 어둡고 푸르게(곱하기라 주황 불꽃은 밝게 못 바꾼다)
 const SEAL_RED = new THREE.Color(3, 0.7, 0.6); // 의뢰 봉인 제단: 붉게
 const KEEPER_GOLD = new THREE.Color(2.2, 1.7, 0.7); // 의뢰 잠긴 궤: 금빛
+const HEART_TINT = new THREE.Color(0.55, 0.15, 0.8); // 검은 심장: 검보랏빛(빛나게 해서 어둠 속에서도 보인다)
+const LAMP_COLD = new THREE.Color(0.45, 0.45, 0.5); // 꺼진 제단: 잿빛
 const FORGE_TINT = { ore: new THREE.Color(1.6, 0.7, 2.4), heart: new THREE.Color(2.6, 0.5, 0.4) }; // 담금질 재료: 보랏빛 광석·붉은 심장 조각(금화 그림에 물들인다)
 const SPIKE_WARN = new THREE.Color(2.2, 0.5, 0.4);
 const gateCards = new Map<number, Card>(); // 닫힌 사슬 문 id → 판자(열리면 치운다)
@@ -680,6 +682,7 @@ export function syncChests(world: World) {
     const c = chestCards[i];
     if (ch.open && c) c.card.clip = c.open;
     if (ch.open && c && ch.kind === 'beacon') Object.assign(c.card, { glow: 1, tint: undefined }); // 켜진 봉화
+    if (ch.open && c && ch.kind === 'lamp') Object.assign(c.card, { glow: 1, tint: KEEPER_GOLD }); // 밝힌 제단
     if (c && ch.kind === 'tub') c.card.mesh.visible = !ch.open; // 왕도 물통: 모루에 깨지면 사라졌다가 다시 채워진다
     if (c && ch.kind === 'pyre') Object.assign(c.card, ch.open ? { clip: c.open, glow: 1, tint: undefined } : { clip: { ...c.open, ms: 1e9 }, glow: 0, tint: BEACON_COLD }); // 왕도 봉화: 웨이브 동안만 탄다
     if (c && ['citizen', 'king', 'guard', 'blacksmith', 'bellringer', 'herbalist'].includes(ch.kind ?? '')) c.card.mesh.visible = !ch.open && !(ch.kind === 'king' && world.land === 'outskirts'); // 웨이브가 시작되면 흩어진다. 들판의 국왕은 행렬 카드가 그린다(이 칸은 말을 거는 자리만)
@@ -999,7 +1002,7 @@ export function syncItems(world: World) {
     group.add(c.mesh);
     const g = it.kind === 'rune' ? runeGrade(it.rune!) : -1;
     if (g >= 0) c.glow = 1; // 룬 돌은 어둠 속에서도 보이게
-    if (it.kind === 'relic') Object.assign(c, { glow: 1, tint: KEEPER_GOLD });
+    if (it.kind === 'relic') Object.assign(c, { glow: 1, tint: it.relic === HEART ? HEART_TINT : KEEPER_GOLD });
     if (it.forge) Object.assign(c, { glow: 1, tint: FORGE_TINT[it.forge] });
     const q = it.kind === 'relic' ? 3 : it.kind === 'potion' || it.kind === 'gold' || it.kind === 'rune' ? 0 : quality({ affixes: it.affixes ?? [] });
     if (q < 1 && g < 2) continue; // 일반 장비·흔한 룬은 표시 없음
@@ -1237,6 +1240,14 @@ export function buildProps(world: World): THREE.Group {
       const c = card(props, 'brazier', ch.x + 0.5, ch.z + 0.5, false);
       const lit = c.clip;
       if (!ch.open) Object.assign(c, { clip: { ...lit, ms: 1e9 }, glow: 0, tint: BEACON_COLD });
+      return { card: c, open: lit };
+    }
+    if (ch.kind === 'lamp') {
+      // 2회차 빛 루트의 꺼진 제단: 꺼진 동안은 구슬이 꺼진 잿빛, 밝히면 금빛으로 빛난다(syncChests)
+      const c = card(ruin, 'shrine', ch.x + 0.5, ch.z + 0.5, false);
+      const lit = c.clip;
+      if (!ch.open) Object.assign(c, { clip: ruin.info.anims.shrine_off, glow: 0, tint: LAMP_COLD });
+      else Object.assign(c, { glow: 1, tint: KEEPER_GOLD });
       return { card: c, open: lit };
     }
     const [sheet, name] = ch.kind === 'shrine' || ch.kind === 'seal' || ch.kind === 'altar' ? [ruin, 'shrine'] : ch.kind === 'trial' ? [ruin, 'trial'] : [props, cellHash(ch.x, ch.z) % 2 ? 'chest2' : 'chest'];

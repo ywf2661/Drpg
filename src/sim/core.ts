@@ -6,7 +6,7 @@ import { findPath, seeThrough, walkable, type Cell, type Grid } from './path';
 import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BONES, BOUNCE,  DRAIN, FOCUS, FROST_ARMOR, KEY_CD, KEYS, ALL_KEYS, KING_SKILLS, tabOf, PLATE, UNBOWED, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WARD, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, act3Land, LEGEND3, RAID_OWNER, LANTERN_SKINS, type RaidOwner, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
 import { rackCrit, rackSlow } from './rack';
 import { flagKill, heroHurt3, robeSave, sheathMult } from './legends3'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
-import { HORSE, warded } from './sanctum';
+import { HEART, HORSE, warded } from './sanctum';
 import { MINE } from './rules';
 import { edgeFall } from './mine';
 import { mummyFalls } from './temple';
@@ -700,6 +700,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = fal
     for (const e of w.entities) if (e !== t && e.kind !== 'hero' && e.state !== 'dead') Object.assign(e, { hp: 0, state: 'dead', path: [], target: null });
   if (t.kind === 'boss' && w.horseDrop) w.items.push({ id: w.nextItem++, x: t.x - 0.6, z: t.z + 0.3, kind: 'relic', tier: 0, relic: HORSE });
   if (t.kind === 'boss' && w.relicDrop >= 0) w.items.push({ id: w.nextItem++, x: t.x, z: t.z + 0.6, kind: 'relic', tier: 0, relic: w.relicDrop }); // 지역 보스의 성물
+  if (t.eliteKind === 'blackened') w.items.push({ id: w.nextItem++, x: t.x, z: t.z, kind: 'relic', tier: 0, relic: HEART });
   if (t.skin === 'treasure') treasureDrop(w, t);
   gainXp(w, Math.round(XP[t.kind] * Math.min(t.power, w.xpCap) * (t.elite ? ELITE.xp : 1)));
   // 폭발하는 정예: 죽은 자리에 불기둥과 같은 예고 구역. 분열하는 정예: 그 자리에서 졸개들이 일어난다(separate가 떼어 놓는다)

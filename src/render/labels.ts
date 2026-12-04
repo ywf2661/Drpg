@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { AFFIXES, gearTable, isBetter, plainAffixes, quality, runeGrade, UNIQUES, uniqueOf, type Affix, type HeroClass, type Item, type Rune, type Slot, type World } from '../sim/world';
 import { starOf } from '../sim/forge';
-import { RELICS } from '../sim/sanctum';
+import { HEART, HEART_NAME, RELICS } from '../sim/sanctum';
 
 // 룬 이름은 스킬 이름표가 있는 hud가 넣어 준다(hud가 이 파일을 import하므로 거꾸로 import하지 않는다)
 let runeName = (r: Rune) => r;
@@ -30,7 +30,7 @@ export function itemLabel(it: Item, w: World): { text: string; better: boolean; 
   if (it.kind === 'potion') return null;
   if (it.kind === 'gold') return { text: it.forge === 'heart' ? '심장 조각' : it.forge ? `보랏빛 광석 ${it.amount}` : `금화 ${it.amount}`, better: false, quality: it.forge ? 3 : 0 };
   if (it.kind === 'rune') return { text: runeName(it.rune!), better: false, quality: 0, rune: runeGrade(it.rune!) };
-  if (it.kind === 'relic') return { text: RELICS[it.relic!], better: false, quality: 3 };
+  if (it.kind === 'relic') return { text: it.relic === HEART ? HEART_NAME : RELICS[it.relic!], better: false, quality: 3 };
   const affixes = it.affixes ?? [];
   return { text: gearName(it.kind, it.tier, affixes, w.cls), better: isBetter(w, it), quality: quality({ affixes }) };
 }

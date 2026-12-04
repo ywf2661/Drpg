@@ -1,9 +1,13 @@
 import { expect, test } from 'vitest';
-import { LOOP2_PICK, meetLines, prayerAsks, prayerGone } from './loop2';
-import { ALL_RELICS, HORSE } from './sanctum';
+import { ACT1_LANDS, corners, loopFloor, LOOP2_PICK, meetLines, prayerAsks, prayerGone, putAt } from './loop2';
+import { FLOORS } from './dungeon';
+import { makeMap } from './wilds';
+import { ALL_RELICS, HEART, HORSE } from './sanctum';
+import { touchChest } from './gimmicks';
+import { hurt } from './core';
 import { decodeSave, encodeSave, type Run } from '../save';
 import { nextLoop } from './act3end';
-import { newSkills } from './world';
+import { createWorld, newSkills, step } from './world';
 
 const run: Run = { name: '용사', pity: 0, cls: 'knight', floor: 0, potions: 2, gear: { weapon: 1, armor: 1, helm: 1, boots: 1 }, mods: { weapon: [], armor: [], helm: [], boots: [] }, ...newSkills('knight'), points: 0, bag: [], autoEquip: true, level: 1, xp: 0, gold: 0, ore: 0, hearts: 0, cycle: 0, loop: 2, stats: { time: 0, kills: 0, deaths: 0 }, land: 'camp', from: 'w', stage: 0, marks: 0, news: false, took: false, runes: {}, beat: 0, marksBy: [0, 0, 0, 0], relics: 0, relicMiss: [0, 0, 0, 0], stash: [], act2: 0 };
 
@@ -50,4 +54,45 @@ test('다음 회차로 넘어가면 루트와 게이지가 비워진다(회차�
   expect(r.loop).toBe(3);
   expect(r.route ?? null).toBeNull();
   expect(r.plague ?? 0).toBe(0);
+});
+
+test('2회차 지름길: 1막은 곧장 보스 층(야영지→초원은 1구역), 2막은 1·2구역 다음 결전장, 1회차는 그대로', () => {
+  expect(loopFloor(1, 'field', 1, 'field', 2)).toBe(2);
+  expect(loopFloor(2, 'camp', 0, 'field', 1)).toBe(1);
+  expect(loopFloor(2, 'field', 1, 'field', 2)).toBe(FLOORS);
+  expect(loopFloor(2, 'field', 1, 'snow', 1)).toBe(FLOORS);
+  expect(loopFloor(2, 'field', 1, 'sanctum', 1)).toBe(FLOORS);
+  expect(loopFloor(2, 'field', 1, 'dungeon', 1)).toBe(FLOORS);
+  expect(loopFloor(2, 'tent', 0, 'lake', 1)).toBe(1);
+  expect(loopFloor(2, 'lake', 1, 'lake', 2)).toBe(2);
+  expect(loopFloor(2, 'lake', 2, 'lake', 3)).toBe(FLOORS);
+  expect(loopFloor(2, 'field', 5, 'camp', 0)).toBe(0);
+});
+
+test('보스 맵 구석: 1막 네 지역 보스 층마다 주인공·보스에서 먼 트인 자리 둘, 서로 떨어져 있다', () => {
+  for (const land of ACT1_LANDS)
+    for (const seed of [1, 7, 42]) {
+      const map = makeMap(seed, FLOORS, land, 'w', ACT1_LANDS);
+      const spots = corners(map);
+      expect(spots.length).toBe(2);
+      for (const [x, z] of spots) expect(map[z][x]).toBe('.');
+      expect(putAt(map, spots[0], '¤')[spots[0][1]][spots[0][0]]).toBe('¤');
+    }
+});
+
+test('검게 물든 정예는 검은 심장을 떨구고(성물 비트에는 안 들어간다), 꺼진 제단은 누르면 한 번 밝혀진다', () => {
+  const w = createWorld(1, ['H.W', '..¤']);
+  const elite = w.entities[1];
+  elite.eliteKind = 'blackened';
+  hurt(w, elite, elite.maxHp * 10, w.entities[0]);
+  const heart = w.items.find((it) => it.kind === 'relic');
+  expect(heart?.relic).toBe(HEART);
+  for (let i = 0; i < 200 && w.items.includes(heart!); i++) step(w, [{ type: 'move', x: heart!.x, z: heart!.z }]);
+  expect([w.relicGot, w.relics]).toEqual([HEART, 0]);
+  const lamp = w.chests.find((c) => c.kind === 'lamp')!;
+  expect(touchChest(w, lamp)).toBe(true);
+  expect([lamp.open, w.talk]).toEqual([true, 'lamp']);
+  w.talk = null;
+  touchChest(w, lamp);
+  expect(w.talk).toBeNull();
 });

@@ -483,7 +483,7 @@ export function makeSprite(e: Entity): Sprite {
   if (e.eliteKind) {
     // 정예: 특성 색으로 물들이고, 어두운 곳에서도 보이게 발밑에 빛나는 고리(불빛을 받지 않는다)
     const c = new THREE.Color(ELITE_KINDS[e.eliteKind].color);
-    s.tint = new THREE.Color(1, 1, 1).lerp(c, 0.65).multiplyScalar(1.5);
+    s.tint = e.eliteKind === 'blackened' ? new THREE.Color(0.3, 0.22, 0.38) : new THREE.Color(1, 1, 1).lerp(c, 0.65).multiplyScalar(1.5); // 검게 물든 정예는 어둡게(고리만 보랏빛)
     s.ring = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
     s.ring.position.y = 0.03;
     s.ring.renderOrder = 1; // 바닥 다음, 캐릭터 전에

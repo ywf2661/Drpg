@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createWorld, DT, respec, step, type World } from './world';
-import { learnLight, lightBlock, lightDue, LIGHT, potionMax } from './light';
+import { learnLight, lightBlock, LIGHT, potionMax } from './light';
 
 const run = (w: World, s: number) => {
   for (let i = 0; i < Math.round(s / DT); i++) step(w, []);
@@ -20,14 +20,12 @@ test('빛 칸 찍기: 빛 루트, 기도하는 자가 연 칸, 포인트 1 — �
   expect(lightBlock(w, 0)).toBe('빛 루트에서만');
   w.route = 'light';
   expect(lightBlock(w, 0)).toContain('기도하는 자');
-  w.lightOpen = lightDue(w.level);
-  expect(w.lightOpen).toBe(1); // 레벨 25: Q 칸만
+  w.lightOpen = 1; // 제단 하나를 밝혔다: Q 칸만
   learnLight(w, 0);
   expect([w.light, w.points]).toEqual([1, 1]);
   expect(lightBlock(w, 0)).toBe('배움');
   learnLight(w, 1); // 아직 안 열렸다
   expect([w.light, w.points]).toEqual([1, 1]);
-  expect(lightDue(50)).toBe(4);
   Object.assign(w, { gold: 1000, ranks: { cleave: 1 } });
   respec(w); // 빛 칸도 되돌린다
   expect([w.light, w.points]).toEqual([0, 2]);

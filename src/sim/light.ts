@@ -1,17 +1,16 @@
 // 빛 루트(설계: docs/superpowers/specs/2026-12-03-loop2-routes-design.md §3). 2회차 성소 5층에서 기도하는 자의 손을 잡으면:
 // - 성수: 물약이 성수가 된다(최대 LIGHT.water.max). 마시면 지금처럼 차오르고, 그 순간 둘레에 빛 파동(밀치기 + 무기 피해)
 // - 빛 탭: Q·W·E·R "칸" 강화 패시브 넷. 그 칸에 무엇이 끼워져 있든 그 칸의 스킬을 쓰면 효과가 붙는다(빈 칸엔 없다)
-//   칸은 천막의 기도하는 자가 열어 주고(레벨 LIGHT.levels), 스킬 포인트 1로 찍는다(단계 없음)
+//   칸은 천막의 기도하는 자가 열어 주고(1막 보스 맵 구석의 꺼진 제단을 밝힌 만큼 — main shrines), 스킬 포인트 1로 찍는다(단계 없음)
 // three.js·Math.random 금지.
 import { clearLine, dist, hurt, knock, roll } from './core';
 import { DT, KEYS, RADIUS, type Entity, type SkillName, type World } from './rules';
 
-// levels: 칸(Q W E R)이 열리는 레벨. every: 칸마다 재발동 간격(초 — 연타 스킬이 끼워져도 끝없이 겹치지 않게)
+// every: 칸마다 재발동 간격(초 — 연타 스킬이 끼워져도 끝없이 겹치지 않게)
 // chain: 앞으로 len m·폭 width 안 적 max까지 사슬로 잇고 time초 동안 tick초마다 무기 피해 × mult, 사슬에 닿는(touch m) 다른 적도 같은 피해
 // pillar: 선 자리에 delay초 뒤 반지름 r 터짐. halo: time초 동안 공격 하나를 막아 공격한 쪽에 받은 피해 × reflect
 // brand: 둘레 r m 적에 time초 낙인, 다른 스킬로 맞히면 터진다(무기 피해 × mult). water: 성수 최대 개수·파동 반지름·밀치기·피해
 export const LIGHT = {
-  levels: [20, 30, 40, 50],
   every: [2.5, 3, 8, 5],
   chain: { len: 8, width: 1, max: 4, time: 3, tick: 0.5, mult: 0.35, touch: 0.45 },
   pillar: { delay: 1.5, r: 2.2, mult: 2.2 },
@@ -42,7 +41,7 @@ export const potionMax = (w: Pick<World, 'route'>, base: number) => (w.route ===
 export function lightBlock(w: World, i: number): string | null {
   if (w.route !== 'light') return '빛 루트에서만';
   if (((w.light ?? 0) >> i) & 1) return '배움';
-  if (i >= (w.lightOpen ?? 0)) return w.level < LIGHT.levels[i] ? `레벨 ${LIGHT.levels[i]}부터, 천막의 기도하는 자에게서` : '천막의 기도하는 자에게 말을 걸어 열기';
+  if (i >= (w.lightOpen ?? 0)) return '1막 보스 맵 구석의 꺼진 제단을 밝히고, 천막의 기도하는 자에게서';
   if (w.points <= 0) return '스킬 포인트 없음';
   return null;
 }
@@ -52,7 +51,6 @@ export function learnLight(w: World, i: number) {
   w.points--;
 }
 // 천막의 기도하는 자가 열어 줄 수 있는 칸 수(지금 레벨까지)
-export const lightDue = (level: number) => LIGHT.levels.filter((l) => level >= l).length;
 
 const foes = (w: World, hero: Entity) => w.entities.filter((e) => e !== hero && e.state !== 'dead' && e.kind !== 'hero');
 

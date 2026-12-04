@@ -10,7 +10,7 @@ const run = (w: World, s: number) => {
 // 역병 루트, 레벨 50, 포인트 넉넉한 판. 적은 기절시켜 둔다(tough면 체력도 크게)
 function plagueWorld(map: string[], tough = true) {
   const w = createWorld(1, map);
-  Object.assign(w, { route: 'plague', plague: 0, level: 50, points: 20 });
+  Object.assign(w, { route: 'plague', plague: 0, level: 50, points: 20, shrines: 15 });
   if (tough) for (const e of w.entities.slice(1)) Object.assign(e, { hp: 1e6, maxHp: 1e6, stunT: 30 });
   return w;
 }
@@ -49,7 +49,12 @@ test('역병 탭: 역병 루트에서만 배우고, 다섯째 칸(1)에 끼워 �
   const other = createWorld(1, ['H']);
   Object.assign(other, { level: 50, points: 5 });
   expect(learnBlock(other, 'blackClaw')).toBe('역병 루트에서만');
+  w.shrines = 0;
+  expect(learnBlock(w, 'blackClaw')).toBe('검은 심장 1개를 삼켜야 함'); // 2회차 1막 보스 맵 구석의 검게 물든 정예
+  w.shrines = 0b0100;
   expect(learnBlock(w, 'blackClaw')).toBeNull();
+  expect(learnBlock(w, 'shadowStep')).toBe('검은 심장 2개를 삼켜야 함');
+  w.shrines = 0b0101;
   expect(learnBlock(w, 'shadowStep')).toContain('아래 단계');
   w.keys = { cleave: 'cleave', dash: 'dash', shout: 'shout', throw: 'throw', fifth: null };
   w.ranks = { ...w.ranks, dash: 1, shout: 1, throw: 1 };

@@ -2,6 +2,8 @@
 // 2회차 성소 5층에서 기도하는 자가 시간을 건너온 걸 알아채고 손을 내민다: 잡으면 빛 루트, 뿌리치면 역병 루트.
 // three.js·Math.random 금지.
 import { prayerDone, type Line } from './sanctum';
+import { FLOORS } from './dungeon';
+import type { Land } from './rules';
 
 export type Route = 'light' | 'plague' | 'refused' | null; // refused = 손을 뿌리쳤고 아직 그를 쓰러뜨리지 못했다(쓰러뜨리면 plague)
 export const PLAGUE_MAX = 100; // 역병 게이지 상한
@@ -43,6 +45,81 @@ export function withPrayer(map: string[]): string[] {
 }
 export const PRAYER_IDLE = ['그분께 닿는 길을 찾고 있소. 서두르지는 않겠소. 백 년도 기다렸으니.', '…그대가 본 앞날을, 나도 밤마다 떠올리오. 이번엔 다르게 흘러가야 하오.'];
 export const PRAYER_OPEN = '그대의 손에 빛을 얹어 드리겠소.';
+// 아직 열 칸이 남았는데 밝힌 제단이 모자라다: 어디서 찾는지
+export const PRAYER_LAMPS = '이 땅 네 곳, 우두머리가 버티던 자리의 구석마다 꺼진 제단이 있소. 그것을 밝혀 주시오. 밝힌 만큼 그대의 손에 빛을 얹어 드리겠소.';
 export const PRAYER_ALL = '내가 가진 빛은 모두 건넸소. 나머지는 그대의 몫이오.';
 // 빛 루트에서 성소 5층에 다시 왔을 때 한 줄
 export const SANCTUM_EMPTY = '빛기둥이 맑게 서 있다. 기도하던 자리는 비어 있다';
+
+// ── 2회차 지름길(주인공은 길을 기억한다) ──
+// 1막 지역(STORY 순서 = shrines 비트)과 2막 땅
+export const ACT1_LANDS: Land[] = ['field', 'snow', 'dungeon', 'ruins'];
+const ACT2_LANDS: Land[] = ['lake', 'raid', 'mine', 'temple', 'warp'];
+// 다음 구역 번호: 2회차면 1막 지역·성소는 곧장 보스 층(초원은 야영지에서 오면 갈림길 1구역), 2막 땅은 1·2구역 다음 결전장. 아니면 normal
+export function loopFloor(loop: number, here: Land, floor: number, to: Land, normal: number): number {
+  if (loop < 2) return normal;
+  if (ACT1_LANDS.includes(to) || to === 'sanctum') return to === 'field' && here !== 'field' ? 1 : FLOORS;
+  if (ACT2_LANDS.includes(to) && to === here && floor >= 2) return FLOORS;
+  return normal;
+}
+
+// 보스 맵의 구석: 주인공(H)과 보스(M) 양쪽에서 걸어서 가장 먼 트인 바닥 칸들(먼 순서, 서로 SPREAD칸 넘게 떨어진 것만 n개)
+const SPREAD = 8;
+export function corners(map: string[], n = 2): [number, number][] {
+  const H = map.length, W = map[0].length;
+  const pass = (x: number, z: number) => z >= 0 && z < H && x >= 0 && x < W && !'#~U'.includes(map[z][x]);
+  const from = (ch: string) => {
+    const d = new Array<number>(W * H).fill(-1);
+    const q: number[] = [];
+    map.forEach((row, z) => [...row].forEach((c, x) => c === ch && (d[z * W + x] = 0, q.push(z * W + x))));
+    for (let i = 0; i < q.length; i++) {
+      const [x, z] = [q[i] % W, Math.floor(q[i] / W)];
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (pass(x + dx, z + dz) && d[(z + dz) * W + x + dx] < 0) (d[(z + dz) * W + x + dx] = d[q[i]] + 1), q.push((z + dz) * W + x + dx);
+    }
+    return d;
+  };
+  const [dh, dm] = [from('H'), from('M')];
+  const open = (x: number, z: number) => [-1, 0, 1].every((dz) => [-1, 0, 1].every((dx) => map[z + dz]?.[x + dx] === '.'));
+  const cells: [number, number, number][] = [];
+  for (let z = 1; z < H - 1; z++)
+    for (let x = 1; x < W - 1; x++) {
+      const [a, b] = [dh[z * W + x], dm[z * W + x]];
+      if (a > 0 && open(x, z)) cells.push([x, z, b > 0 ? Math.min(a, b) : a]);
+    }
+  cells.sort((p, q) => q[2] - p[2]);
+  const out: [number, number][] = [];
+  for (const [x, z] of cells) if (out.length < n && out.every(([ox, oz]) => Math.max(Math.abs(ox - x), Math.abs(oz - z)) > SPREAD)) out.push([x, z]);
+  return out;
+}
+export const putAt = (map: string[], [x, z]: [number, number], ch: string) => map.map((row, i) => (i === z ? row.slice(0, x) + ch + row.slice(x + 1) : row));
+export const shrineCount = (s: number) => [1, 2, 4, 8].filter((b) => s & b).length;
+
+// 2회차 의뢰: 시간이 돌며 뒤틀렸다. 1회차의 부탁(2~4구역 셋)이 보스 층(5구역)의 물건 하나로 바뀐다(STORY 순서).
+// ask = 의뢰인 주민의 뒤틀린 부탁(1회차에 부탁이 있던 초원·설원만), name·sign = 임무 줄·이름표, text = 찾았을 때
+export const LOOP2_QUESTS: { ask?: string; name: string; sign: string; text: string }[] = [
+  {
+    ask: '오라버니가 정찰을 나간 뒤로 돌아오지… 어라? 오라버니는 어제 돌아왔는데. 제가 왜 이런 말을…. 아, 맞다. 오라버니가 초원 가장 깊은 곳에 정찰 일지를 두고 왔대요. 찾아다 주시겠어요?',
+    name: '두고 온 정찰 일지',
+    sign: '정찰 일지',
+    text: "일지 마지막 장에 낯익은 글씨가 있다. 내 글씨다. '모래가 꺼진 자리. 개미귀신. 이번에도.' 쓴 기억은 없다.",
+  },
+  {
+    ask: '설원 봉화가 하나둘 꺼졌… 아니, 다 잘 타고 있다고 들었는데. 이상하네요. 그런데 가장 깊은 곳 봉화 하나만은 아무리 붙여도 다시 꺼진대요. 한번 봐 주시겠어요?',
+    name: '다시 꺼지는 봉화',
+    sign: '꺼진 봉화',
+    text: '봉화 속 재를 헤치자 타다 만 심지가 나온다. 심지에 감긴 천 조각은 내 망토의 것이다. 망토는 멀쩡한데.',
+  },
+  {
+    name: '맞춰진 열쇠',
+    sign: '잠긴 궤',
+    text: '궤를 열자 녹슨 열쇠가 이미 온전한 모습으로 들어 있다. 조각을 맞춘 자리에 내 손때가 묻어 있다.',
+  },
+  {
+    name: '이미 깨진 봉인',
+    sign: '봉인 제단',
+    text: '봉인 제단은 이미 깨져 있다. 갈라진 돌 위에 내 것과 똑같은 손자국이 찍혀 있다. 언제 깼는지 기억나지 않는다.',
+  },
+];
+// 빛 루트: 꺼진 제단을 밝혔다 / 역병 루트: 검은 심장을 삼켰다
+export const LAMP_LIT = '꺼진 제단에 빛이 돌아왔다 — 천막의 기도하는 자에게 가 보자';
+export const HEART_EAT = '검은 심장을 삼켰다. 몸속에서 무언가가 검게 번진다';

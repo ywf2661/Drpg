@@ -86,6 +86,11 @@ export function touchChest(w: World, ch: Chest): boolean {
     else w.offer = { id: ch.id, t: 0 };
     return true;
   }
+  if (ch.kind === 'lamp') {
+    // 2회차 빛 루트: 꺼진 제단에 빛을 되돌린다(main이 기억하고 천막의 기도하는 자가 칸을 연다)
+    if (!ch.open) Object.assign(ch, { open: true }), (w.talk = 'lamp'), w.blasts.push({ id: w.nextItem++, x: ch.x + 0.5, z: ch.z + 0.5, age: 0, kind: 'heal' });
+    return true;
+  }
   if (ch.kind === 'shrine') {
     ch.open = true;
     w.buff = { kind: BUFF_LIST[Math.floor(rand(w) * BUFF_LIST.length)], t: SHRINE.time };

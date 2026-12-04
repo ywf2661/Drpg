@@ -19,6 +19,8 @@ export const PALADIN = { beamR: 0.4, beamEvery: 1, beamMult: 0.5, beamWarn: 1.2,
 export const RELICS = ['금 간 성배', '서리 낀 기도서', '부러진 성검 자루', '그을린 성유물함', '작은 목마'];
 export const ALL_RELICS = 0b1111;
 export const HORSE = 4;
+export const HEART = 5; // 검은 심장(2회차 역병 루트, 검게 물든 정예가 떨군다): 성물 아이템을 빌리지만 relics 비트에는 넣지 않는다
+export const HEART_NAME = '검은 심장';
 export const hasAllRelics = (relics: number) => (relics & ALL_RELICS) === ALL_RELICS;
 export const hasHorse = (relics: number) => !!((relics >> HORSE) & 1);
 export const relicCount = (relics: number) => [1, 2, 4, 8].filter((b) => relics & b).length;

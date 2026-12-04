@@ -29,9 +29,10 @@ import { foreman } from './foreman';
 import { keeper } from './keeper';
 import { warden } from './warden';
 import { stitchBlocksPotion } from './stitch';
-import { PALADIN } from './sanctum';
+import { HEART, PALADIN } from './sanctum';
 import { paladin } from './paladin';
 import { BLINK, BREATH, FORM, FORM_SKILLS, FINALE, GEAR_SKILLS, FIERCE, XP_CAP, GRAVE, ICICLE, type Point, type Skin, CAMP, REST, LEGEND_DROP, AGGRO, AMOVE, CAST, CHEST, COMBO, DT, ELITE_KIND_LIST, GOLD_CHEST, HIT_AT, isPassive, KEY_CD, KEYS, ALL_KEYS, KING_SKILLS, ownSkill, tabOf, MAGE, POTION, RADIUS, RANK_MAX, REPATH, RESPEC, SEAL, SKILLS, TELL, TEMPER, TIER_LEVEL, startSkill, type Chest, type Ferry, type Keg, type Gate, type HeroClass, type SkillId, type SkillName, type Command, type Entity, type Exit, type Item, type Kind, type Prop, type World, LEGEND2 } from './rules';
+import { shrineCount } from './loop2';
 
 import { rackSwing, tickRack, wearsRack } from './rack';
 import { tickLegends3 } from './legends3';
@@ -73,7 +74,7 @@ export const newSkills = (cls: HeroClass): Pick<World, 'ranks' | 'keys'> => ({ r
 // 사암 신전: '(' 도는 고리 돌, ')' 자칼 손잡이(누른다), '/' 봉인(빛이 닿으면 열리는 출구), '`' 해 틈, '"' 천막 → 신전 출구
 const SPAWN: Record<string, Kind | undefined> = { H: 'hero', m: 'minion', w: 'warrior', W: 'warrior', a: 'archer', g: 'mage', N: 'minion', A: 'archer', G: 'mage', K: 'king', M: 'boss', Z: 'minion', j: 'minion', U: 'warrior', T: 'minion', X: 'minion' };
 const SPAWN_SKIN: Record<string, Skin | undefined> = { U: 'antlion_small', T: 'treasure', X: 'grave' }; // 지역 스킨 대신
-const CHEST_KIND: Record<string, Chest['kind']> = { Y: 'shrine', Q: 'trial', I: 'ice', E: 'elder', V: 'merchant', P: 'villager', q: 'asker', L: 'clue', J: 'beacon', k: 'keeper', O: 'seal', $: 'altar', h: 'stash', '5': 'wheel', '6': 'wheel', '8': 'wheel', '9': 'well', p: 'sick', t: 'priest', b: 'keg', d: 'crystal', '}': 'smith', ')': 'handle', Φ: 'pyre', Θ: 'tub', '†': 'prayer' };
+const CHEST_KIND: Record<string, Chest['kind']> = { Y: 'shrine', Q: 'trial', I: 'ice', E: 'elder', V: 'merchant', P: 'villager', q: 'asker', L: 'clue', J: 'beacon', k: 'keeper', O: 'seal', $: 'altar', h: 'stash', '5': 'wheel', '6': 'wheel', '8': 'wheel', '9': 'well', p: 'sick', t: 'priest', b: 'keg', d: 'crystal', '}': 'smith', ')': 'handle', Φ: 'pyre', Θ: 'tub', '†': 'prayer', '¤': 'lamp' };
 const EXIT_TO: Record<string, Exit['to'] | undefined> = { F: 'field', S: 'snow', R: 'ruins', '*': 'sanctum', x: 'tent', y: 'camp', l: 'lake', '&': 'raid', z: 'mine', '"': 'temple', Ω: 'warp', Ψ: 'capital' };
 const LOCKED_TO: Record<string, Exit['to'] | undefined> = { s: 'snow', r: 'ruins', '%': 'sanctum', '!': 'lake' };
 
@@ -377,7 +378,7 @@ function pickup(w: World, hero: Entity) {
       return false;
     }
     if (it.kind === 'relic') {
-      w.relics |= 1 << it.relic!;
+      if (it.relic !== HEART) w.relics |= 1 << it.relic!;
       w.relicGot = it.relic!; // main이 알리고 저장한다
       return false;
     }
@@ -414,6 +415,7 @@ export function learnBlock(w: World, id: SkillId): string | null {
   if (!ownSkill(w, id)) return cls === 'plague' ? '역병 루트에서만' : '다른 직업의 스킬';
   if (GEAR_SKILLS[id]) return '전설 장비가 주는 스킬';
   if (KING_SKILLS.includes(id)) return '검은 기사의 스킬'; // 변신한 동안만, 단계 없음
+  if (cls === 'plague' && !baseRank(w, id) && tier >= shrineCount(w.shrines ?? 0)) return `검은 심장 ${tier + 1}개를 삼켜야 함`; // 2회차 1막 보스 맵 구석의 검게 물든 정예
   if (baseRank(w, id) >= RANK_MAX) return '최고 단계';
   if (w.level < TIER_LEVEL[tier]) return `레벨 ${TIER_LEVEL[tier]}부터 배울 수 있음`;
   const below = tier ? tabOf(cls, tab).skills[tier - 1] : null;
