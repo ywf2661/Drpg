@@ -7,19 +7,13 @@ import { PLAGUE_MAX } from './sim/loop2';
 import { LIGHT_NAMES, LIGHT_TEXT, lightBlock, potionMax } from './sim/light';
 import gearIcons from './assets/sprites/gear_icons.png';
 import wizardGearIcons from './assets/sprites/wizard_gear_icons.png';
-import wizardSkillIcons from './assets/sprites/wizard_skill_icons.png';
 import rangerGearIcons from './assets/sprites/ranger_gear_icons.png';
-import rangerSkillIcons from './assets/sprites/ranger_skill_icons.png';
-import necroSkillIcons from './assets/sprites/necro_skill_icons.png';
 import potionIcon from './assets/sprites/potion_icon.png';
 import anvilImg from './assets/sprites/anvil.png';
 import hammerImg from './assets/sprites/smith_hammer.png';
 import runesUrl from './assets/sprites/runes.png';
 import runesInfo from './assets/sprites/runes.json';
-import skillIcon from './assets/sprites/skill_icon.png';
-import dashIcon from './assets/sprites/dash_icon.png';
-import shoutIcon from './assets/sprites/shout_icon.png';
-import throwIcon from './assets/sprites/throw_icon.png';
+import skillIcons from './assets/sprites/skill_icons.png';
 import knightPortrait from './assets/sprites/portrait_hero.png';
 import wizardPortrait from './assets/sprites/portrait_wizard.png';
 import rangerPortrait from './assets/sprites/portrait_ranger.png';
@@ -462,31 +456,25 @@ const SKILL_TEXT: Record<SkillId, SkillText> = {
 };
 export const skillName = (id: SkillId) => SKILL_TEXT[id].name;
 
-// 스킬 아이콘: 직업의 아이콘 띠(스킬 4칸 + 스페이스)에서 몇 번째 그림인가. 새 스킬은 같은 계열 그림을 빌리고 이름 두 글자를 얹는다
-// ponytail: 트리 스킬 그림이 생기면 ICON을 그 띠로 바꾸고 이름 글자를 뺄 것
+// 스킬 아이콘: skill_icons.png(64px 8×10, tools/skill_sheet.py)의 몇 번째 칸인가. 줄 순서는 TABS(한 줄에 탭 둘) + 전설 스킬. 23·71번은 빈 칸
 const ICON: Record<SkillId, number> = {
-  blackClaw: 0, shadowStep: 1, blackBlood: 2, plagueKing: 2, kingSlash: 0, kingCharge: 1, kingThread: 2, kingEnd: 3, // 역병 탭·검은 기사: 기사 그림을 검붉게(.plague-ic) + 이름 글자(TAG)
-  cleave: 0, thrust: 0, form: 0, resolve: 0, greatsword: 0, dash: 1, shout: 2, plate: 2, unbowed: 2, throw: 3, bounce: 3, axes: 3, chainAxe: 3,
-  fireball: 0, firefield: 0, embers: 0, comet: 0, frost: 1, ward: 3, frostArmor: 1, blizzard: 1, lightning: 2, chain: 2, static: 2, tempest: 2, afterimage: 5, swap: 6, lingering: 7, retrace: 8,
-  pierce: 0, spread: 0, crit: 0, focus: 3, grapple: 1, flip: 0, momentum: 1, breath: 1, rain: 2, fireRain: 2, downpour: 2, arrowStorm: 2, swoop: 1, ride: 1, assist: 1, flock: 1, // ponytail: 매 탭은 덫 그림 + 이름 두 글자(아이콘은 사용자가 고른 뒤 띠에 붙인다)
-  bones: 0, giant: 1, boneMastery: 0, lord: 3, curse: 2, plague: 2, curseMastery: 2, corpseBlast: 2, spear: 0, boneArmor: 1, drain: 2, prison: 2,
-  mark: 0, graze: 1, echo: 0, flash: 1,
-  flameEdge: 0, frostEdge: 0, reforge: 0, unleash: 1,
-  finale: 0, graveKing: 3, march: 0, banner: 2, runaway: 5, // 가르기·해골 왕 그림 + 이름 두 글자. 폭주하는 시간: 잔상 그림
+  cleave: 0, thrust: 1, form: 2, resolve: 3, dash: 4, shout: 5, plate: 6, unbowed: 7,
+  throw: 8, bounce: 9, axes: 10, chainAxe: 11, mark: 12, graze: 13, echo: 14, flash: 15,
+  flameEdge: 16, frostEdge: 17, reforge: 18, unleash: 19, greatsword: 20, finale: 21, banner: 22,
+  fireball: 24, firefield: 25, embers: 26, comet: 27, frost: 28, ward: 29, frostArmor: 30, blizzard: 31,
+  lightning: 32, chain: 33, static: 34, tempest: 35, afterimage: 36, swap: 37, lingering: 38, retrace: 39,
+  pierce: 40, spread: 41, crit: 42, focus: 43, grapple: 44, flip: 45, momentum: 46, breath: 47,
+  rain: 48, fireRain: 49, downpour: 50, arrowStorm: 51, swoop: 52, ride: 53, assist: 54, flock: 55,
+  bones: 56, giant: 57, boneMastery: 58, lord: 59, curse: 60, plague: 61, curseMastery: 62, corpseBlast: 63,
+  spear: 64, boneArmor: 65, drain: 66, prison: 67, graveKing: 68, march: 69, runaway: 70,
+  blackClaw: 72, shadowStep: 73, blackBlood: 74, plagueKing: 75, kingSlash: 76, kingCharge: 77, kingThread: 78, kingEnd: 79,
 };
-const KNIGHT_ICONS = [skillIcon, dashIcon, shoutIcon, throwIcon];
-const SKILL_STRIPS: Partial<Record<HeroClass, string>> = { wizard: wizardSkillIcons, ranger: rangerSkillIcons, necromancer: necroSkillIcons };
-const STRIP_LEN: Partial<Record<HeroClass, number>> = { wizard: 9, ranger: 5, necromancer: 5 }; // 띠의 아이콘 수(tools/sprites.py의 *_SKILL_ICONS)
-const ORIGINAL = new Set<SkillId>(['cleave', 'dash', 'shout', 'throw', 'fireball', 'frost', 'lightning', 'ward', 'pierce', 'rain', 'focus', 'bones', 'giant', 'curse', 'lord', 'afterimage', 'swap', 'lingering', 'retrace']); // 제 그림이 있는 스킬(나머지는 탭 그림 위에 이름 두 글자)
-const TAG: Partial<Record<SkillId, string>> = { blackClaw: '손톱', shadowStep: '안개', blackBlood: '검은 피', plagueKing: '왕', kingSlash: '베기', kingCharge: '돌진', kingThread: '실', kingEnd: '군주', runaway: '폭주' }; // 이름 앞 두 글자가 겹치는 스킬
 function paintIcon(el: HTMLElement, id: SkillId | null, size: number) {
-  const c = id && SKILLS[id].cls;
-  const strip = c && c !== 'plague' ? SKILL_STRIPS[c] : undefined;
-  el.style.backgroundImage = id ? `url(${strip ?? KNIGHT_ICONS[ICON[id]]})` : 'none';
-  el.style.backgroundSize = strip ? `${size * STRIP_LEN[c as HeroClass]!}px ${size}px` : `${size}px ${size}px`;
-  el.style.backgroundPosition = strip ? `${-ICON[id!] * size}px 0` : '';
-  el.classList.toggle('plague-ic', c === 'plague');
-  el.dataset.tag = id && (!ORIGINAL.has(id) || (id === 'cleave' && learned.chainAxe)) ? (TAG[id] ?? SKILL_TEXT[id].name.replace(/\s/g, '').slice(0, 2)) : '';
+  const i = id && ICON[id === 'cleave' && learned.chainAxe ? 'chainAxe' : id]; // 사슬 도끼를 배우면 가르기 자리에 사슬 그림
+  el.style.backgroundImage = id ? `url(${skillIcons})` : 'none';
+  el.style.backgroundSize = `${size * 8}px ${size * 10}px`;
+  el.style.backgroundPosition = id ? `${-(i! % 8) * size}px ${-((i! / 8) | 0) * size}px` : '';
+  el.classList.toggle('plague-ic', !!id && SKILLS[id].cls === 'plague');
 }
 
 // 직업에 맞게 구르기 글자·장비 칸 아이콘을 바꾼다(스킬 버튼 그림은 끼운 스킬을 따라 showKeys가)
