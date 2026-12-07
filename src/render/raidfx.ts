@@ -4,6 +4,7 @@
 // ponytail: 동작이 시간표(t)에 묶여 있다. sim이 생기면 단계(phase)·단계 안 시간을 넘겨 같은 pose를 부르게 바꾼다.
 import * as THREE from 'three';
 import { rumble } from './feel';
+import { burst, shockwave } from './fxkit';
 import { SMITH, smithState } from '../sim/blacksmith';
 import { cardGeometry, dirIndex, loadSheet, type SheetInfo, type Sprite } from './sprites';
 import smithInfo from '../assets/sprites/raid_smith.json';
@@ -451,28 +452,6 @@ function show(s: Sprite, sh: Sheet, clip: string, k: number, facing: number) {
 }
 const fx = new THREE.Group(); // 예고·쇳물 줄·불티·충격파(월드 좌표)
 raidGroup.add(fx, kingFx);
-type Bit = { m: THREE.Mesh; v: V3; life: number; age: number; spin?: V3; grav: number; fade?: boolean };
-let bits: Bit[] = [];
-const BIT_GEO = new THREE.BoxGeometry(0.06, 0.06, 0.06);
-const sparkMat = (c: number) => new THREE.MeshBasicMaterial({ color: c, transparent: true, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false });
-function burst(x: number, y: number, z: number, n: number, speed: number, colors: number[], grav = 9, up = 0.6) {
-  for (let i = 0; i < n; i++) {
-    const m = new THREE.Mesh(BIT_GEO, sparkMat(colors[i % colors.length]));
-    m.position.set(x, y, z);
-    const a = rnd() * Math.PI * 2, sp = speed * (0.4 + rnd() * 0.8);
-    fx.add(m);
-    bits.push({ m, v: V(Math.cos(a) * sp, speed * (up + rnd() * 0.8), Math.sin(a) * sp), life: 0.5 + rnd() * 0.7, age: 0, grav, fade: true });
-  }
-}
-type Wave = { m: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; age: number; life: number; r: number };
-let waves: Wave[] = [];
-function shockwave(x: number, z: number, r: number, color = 0xffa040) {
-  const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), sparkMat(color));
-  m.rotation.x = -Math.PI / 2;
-  m.position.set(x, 0.06, z);
-  fx.add(m);
-  waves.push({ m, age: 0, life: 0.6, r });
-}
 // 예고: 모루 띠(왼팔 앞쪽), 망치 부채꼴
 const warnStrip = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowMat(0xff3010, 0.45));
 warnStrip.rotation.x = -Math.PI / 2;
@@ -581,24 +560,6 @@ export function raidLive(world: World, dt: number, sp: Sprite | null) {
 // 불티·조각·충격파는 보스와 따로 늙는다
 export function raidBits(dt: number) {
   tickKingFx(dt);
-  for (const p of bits) {
-    p.age += dt;
-    p.v.y -= p.grav * dt;
-    p.m.position.addScaledVector(p.v, dt);
-    if (p.m.position.y < 0.05) (p.m.position.y = 0.05), p.v.multiplyScalar(0.4);
-    if (p.spin) (p.m.rotation.x += p.spin.x * dt), (p.m.rotation.y += p.spin.y * dt);
-    if (p.fade) (p.m.material as THREE.MeshBasicMaterial).opacity = 1 - p.age / p.life;
-  }
-  for (const p of bits.filter((p) => p.age >= p.life)) fx.remove(p.m), p.fade && (p.m.material as THREE.Material).dispose();
-  bits = bits.filter((p) => p.age < p.life);
-  for (const w of waves) {
-    w.age += dt;
-    const k = w.age / w.life;
-    w.m.scale.setScalar(0.5 + k * w.r);
-    w.m.material.opacity = 1 - k;
-  }
-  for (const w of waves.filter((w) => w.age >= w.life)) fx.remove(w.m), w.m.geometry.dispose();
-  waves = waves.filter((w) => w.age < w.life);
 }
 
 // ======================= 근위대장(sim/guardcap.ts) =======================
