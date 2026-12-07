@@ -1,4 +1,6 @@
 // 발도 탭(기사 넷째): 바닥에 칼선을 긋고, 1초 뒤 한꺼번에 베인다. 설계: docs/superpowers/specs/2026-11-18-iaido-cutline-design.md
+import { darkOn } from './blight';
+import { darkGraze } from './dark';
 import { swingCleave } from './abilities';
 import { clearLine, cutCd, dist, echoStat, flashStat, grazeStat, markStat, mastered, rank, roll, skillHit, hurt } from './core';
 import { walkable } from './path';
@@ -140,7 +142,9 @@ export function grazeStep(w: World, hero: Entity): void {
   }
   if ((hero.phaseT -= step) > 0) return;
   Object.assign(hero, { phase: 'none', path: [] });
-  addCut(w, [[w.grazeFrom[0], w.grazeFrom[1], hero.x, hero.z]], grazeStat(w).cut, w.entities.filter((e) => w.grazeHit.includes(e.id)), 'graze');
+  const passed = w.entities.filter((e) => w.grazeHit.includes(e.id));
+  addCut(w, [[w.grazeFrom[0], w.grazeFrom[1], hero.x, hero.z]], grazeStat(w).cut, passed, 'graze');
+  if (darkOn(w, 'graze')) darkGraze(w, hero, passed); // 그림자 베기: 0.5초 뒤 검은 잔상이 한 번 더
 }
 
 // 칼의 여운: 베는 스킬은 칸을 채우고, 칸이 가득하면 다음 다른 탭 베기(TAKES)가 벤 모양 그대로 칼선을 남긴다

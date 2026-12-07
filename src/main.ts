@@ -1219,7 +1219,7 @@ if (new URLSearchParams(location.search).has('test')) {
   }
 }
 // 헤드리스 확인용: 현재 world, 명령 큐, 층 바로 가기
-if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, get gifts() { return gifts; }, set gifts(v: number) { gifts = world.gifts = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, get gifts() { return gifts; }, set slow(v: number) { devSlow = v; }, set gifts(v: number) { gifts = world.gifts = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
 
 // 뒤틀린 차원 결전장 첫 연출 한 프레임(wIntro 참고). 연출 중엔 sim이 서 있고 명령을 버린다. 클릭하면 이름 카드로 건너뛴다
 function wardenIntroStep(dt: number) {
@@ -1580,6 +1580,7 @@ let acc = 0;
 let last = performance.now();
 // 역병의 왕(설계 §7-3): 변신 장면 동안 시간이 0.3배로 흐르고(약 1.5초), 포효와 함께 곡이 검은 기사 곡(결전 곡)으로. 끝나면 원래 곡
 const KING_SLOW = 0.3;
+let devSlow = 1; // 개발용(window.__game.slow): 스크린샷이 순간을 잡도록 시간을 느리게
 let kingCue = { world: null as World | null, on: false, rising: false, track: '' };
 function kingSound() {
   const [on, rising] = [kingOn(world), kingRising(world)];
@@ -1609,7 +1610,7 @@ requestAnimationFrame(function frame(now) {
   setAim(aiming ? aimGuide() : null);
   renderer.domElement.classList.toggle('aiming', !!aiming || amoving);
   if (paused || hitstop > 0) acc = 0; // 타격 멈춤 동안은 sim이 서 있다(명령은 큐에 남는다)
-  else for (acc += dt * (kingRising(world) ? KING_SLOW : 1); acc >= DT; acc -= DT) step(world, commands.splice(0));
+  else for (acc += dt * (kingRising(world) ? KING_SLOW : 1) * devSlow; acc >= DT; acc -= DT) step(world, commands.splice(0));
   kingSound();
   if (world.route === 'light' && world.lit) glow = world.lit.gauge;
   if (world.route === 'plague') plague = world.blight?.king ? 0 : (world.plague ?? 0); // 변신 중이면 0(다 쓴다). 역병 게이지는 층에 들어올 때로 되돌리지 않는다(죽어도 이어진다)

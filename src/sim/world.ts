@@ -36,6 +36,7 @@ import { BLINK, BREATH, FORM, FORM_SKILLS, FINALE, GEAR_SKILLS, FIERCE, XP_CAP, 
 import { rackSwing, tickRack, wearsRack } from './rack';
 import { tickLegends3 } from './legends3';
 import { answer, cdRate, holyDrink, potionMax, tickLight } from './light';
+import { tickDark } from './dark';
 import { fifthSkill, kingEnd, kingOn, kingRising, kingSlot, kingSweep, plagueKing, tickBlight } from './blight';
 export * from './rules';
 export { hookStuck } from './abilities';
@@ -271,6 +272,7 @@ export function step(w: World, cmds: Command[]): void {
     tickEdge(w);
     if (w.lit) tickLight(w, hero);
     if (w.route === 'plague') tickBlight(w, hero);
+    if (w.dark) tickDark(w, hero); // 검은 판
   }
   if (w.queued && hero.phase === 'none') {
     cmds = [w.queued, ...cmds]; // 구르기·돌진 중에 누른 이동·공격을 이제 따른다

@@ -122,7 +122,7 @@ export function tintPixels(px: Uint8ClampedArray, w: number, h: number, mode: Ti
         c = rim === 1 ? [255, 46, 52] : rim === 2 ? [176, 18, 34] : ramp(PLAGUE_BODY, l);
       }
       [px[i], px[i + 1], px[i + 2]] = c;
-      if (mode === 'plague') px[i + 3] = Math.max(px[i + 3], 200); // 반투명 연기도 검게 덮이도록
+      if (mode === 'plague' && src[i + 3] >= 90) px[i + 3] = Math.max(px[i + 3], 200); // 반투명 연기도 검게 덮이도록(옅은 빛 번짐은 그대로 — 올리면 칸 전체가 네모로 보인다)
     }
 }
 const tinted = new Map<string, THREE.Texture>();

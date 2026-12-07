@@ -11,6 +11,8 @@ import { thrustStat, resolveStat, syn, attackInterval, reel, finaleStat, emberLi
 import { hammerKeg } from './powder';
 import { rackCleave, wearsRack } from './rack';
 import { decoy } from './necro'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
+import { darkOn } from './blight';
+import { darkAxe, darkCleave, darkDashEnd, darkDrag, darkDragStep, DARKV } from './dark';
 
 // 기사 스킬은 쓰이면 재사용 대기(초)를, 쓰지 못했으면 0을 돌려준다. 칸의 재사용 대기는 world의 cast가 적는다
 
@@ -278,12 +280,13 @@ export function cleave(w: World, hero: Entity) {
   const fx = Math.sin(hero.facing);
   const fz = Math.cos(hero.facing);
   const hit: Entity[] = [];
+  const black = darkOn(w, 'cleave'); // 검은 가르기: 한 바퀴, 벤 줄이 1초 뒤 한 번 더
   for (const e of w.entities) {
     if (e === hero || e.state === 'dead') continue;
     const dx = e.x - hero.x;
     const dz = e.z - hero.z;
     const st = cleaveStat(w);
-    if (Math.hypot(dx, dz) > st.radius || (!mastered(w, 'cleave') && dx * fx + dz * fz < 0) || !clearLine(w, hero, e)) continue; // 5단계는 한 바퀴
+    if (Math.hypot(dx, dz) > st.radius || (!mastered(w, 'cleave') && !black && dx * fx + dz * fz < 0) || !clearLine(w, hero, e)) continue; // 5단계는 한 바퀴
     skillHit(w, e, Math.round(roll(w, hero) * st.mult));
     hit.push(e);
     const d = Math.hypot(dx, dz);
@@ -294,6 +297,7 @@ export function cleave(w: World, hero: Entity) {
   if (hasUnique(w, 'powderHammer')) hammerKeg(w, hero);
   w.cleaves++;
   const r = cleaveStat(w).radius;
+  if (black) darkCleave(w, hero, r, cleaveStat(w).mult);
   echoCut(w, 'cleave', () => (mastered(w, 'cleave') ? ringSegs(hero.x, hero.z, r) : halfSegs(hero, r)), hit); // 칼의 여운: 벤 모양 그대로
 }
 
@@ -389,7 +393,7 @@ export function dashStart(w: World, hero: Entity, x?: number, z?: number): numbe
   const [tx, tz] = x !== undefined && z !== undefined ? [x, z] : near ? [near.x, near.z] : [hero.x + dx, hero.z + dz];
   const d = Math.hypot(tx - hero.x, tz - hero.z);
   if (d > 1e-6) [dx, dz] = [(tx - hero.x) / d, (tz - hero.z) / d];
-  Object.assign(hero, { phase: 'charge', phaseT: dashStat(w).dist, dx, dz, state: 'move', path: [], target: null, attackT: 0, skill: false });
+  Object.assign(hero, { phase: 'charge', phaseT: dashStat(w).dist * (darkOn(w, 'dash') ? DARKV.dash.dist : 1), dx, dz, state: 'move', path: [], target: null, attackT: 0, skill: false });
   hero.facing = Math.atan2(dx, dz);
   Object.assign(w, { dashHit: [], opening: null, toStairs: false });
   if (w.echoOn === 'dash') w.echoFrom = [hero.x, hero.z];
@@ -474,7 +478,12 @@ export function rollStep(w: World, hero: Entity) {
 // 돌진 한 틱: 지나가는 길 DASH.hit 안의, 이번 돌진에서 아직 안 맞은 적에게 피해
 export function dashStep(w: World, hero: Entity) {
   // 칼의 여운: 멈춘 자리까지 직선
-  if (!rush(w, hero, DASH.speed)) return echoCut(w, 'dash', () => [[w.echoFrom[0], w.echoFrom[1], hero.x, hero.z]], w.entities.filter((e) => w.dashHit.includes(e.id)));
+  const black = darkOn(w, 'dash'); // 검은 돌진: 길 위의 적을 끌고 가다 끝에서 내동댕이친다
+  if (!rush(w, hero, DASH.speed)) {
+    if (black || w.dark?.drag.length) darkDashEnd(w, hero);
+    return echoCut(w, 'dash', () => [[w.echoFrom[0], w.echoFrom[1], hero.x, hero.z]], w.entities.filter((e) => w.dashHit.includes(e.id)));
+  }
+  if (black) darkDragStep(w, hero);
   const first = !w.dashHit.length; // 돌진 하나 = 휘두름 하나: 처음 맞힌 틱에만 충전을 쓴다
   const hit: Entity[] = [];
   for (const e of w.entities) {
@@ -490,7 +499,8 @@ export function dashStep(w: World, hero: Entity) {
     skillHit(w, e, Math.round(roll(w, hero) * dashStat(w).mult));
     if (e.hp <= 0 && mastered(w, 'dash')) cutCd(w, 'dash', Infinity); // 5단계: 처치하면 다시 돌진
     const side = (e.x - hero.x) * -hero.dz + (e.z - hero.z) * hero.dx < 0 ? -1 : 1; // 돌진 길의 어느 쪽에 있는가
-    knock(w, e, -hero.dz * side, hero.dx * side, KNOCK.dash);
+    if (black) darkDrag(w, hero, e);
+    else knock(w, e, -hero.dz * side, hero.dx * side, KNOCK.dash);
   }
   if (hit.length) temper(w, hero, hit, first);
 }
@@ -655,7 +665,8 @@ export function fly(w: World, hero: Entity) {
       if (t) {
         hit.push(t.id);
         skillHit(w, t, s.dmg);
-        knock(w, t, s.dx, s.dz, KNOCK.axe);
+        if (darkOn(w, 'throw') && !s.back) darkAxe(w, hero, t); // 검은 도끼: 검은 실로 꿰어 내 앞까지
+        else knock(w, t, s.dx, s.dz, KNOCK.axe);
         if (s.bounce !== undefined) {
           // 튕김: 아직 안 맞은 가까운 적(시야가 트인)에게로 방향을 바꾼다. 없거나 횟수를 다 쓰면 사라진다
           const next = w.entities

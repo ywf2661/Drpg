@@ -414,6 +414,7 @@ export type World = {
   stall?: number; // 「멈칫하는 시계」: 둘레 시간이 느려진 남은 초(worldTurn)
   sandfall?: import('./timelegends').Sandfall; // 「거꾸로 흐르는 모래」: 흘러내리는 피해
   still?: { n: number; fresh: boolean }; // 「멈춘 순간」: 멈춘 화살 묶음 번호, 이번 틱에 새 묶음을 열었는가
+  dark?: import('./dark').Dark; // 검은 판(역병 루트, 검은 기사인 동안)의 늦은 타격·장판·끌려오는 적
   blight?: import('./blight').Blight; // 역병 탭 스킬의 진행(할퀴기·그림자 걸음·그림)
   hold?: boolean; // 연출(레터박스) 중: 주인공 말고는 아무도 생각하지도 움직이지도 않는다
   cls: HeroClass;

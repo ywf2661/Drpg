@@ -10,6 +10,10 @@ import { puff } from './rain';
 const RIGHT = new THREE.Vector3(1, 0, -1).normalize(); // 화면 가로(카메라 수평 45°)
 const UP = new THREE.Vector3(0, 1, 0);
 const VIEW = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(60), THREE.MathUtils.degToRad(45)); // 카메라 쪽(칼선이 화면을 향하게)
+// 검은 기사(역병 루트)인 동안 흰 칼선은 검붉게(render.ts가 프레임마다 정한다)
+let bladeDark = false;
+export const setBladeDark = (on: boolean) => (bladeDark = on);
+const BLADE_W = () => (bladeDark ? 0xff2838 : 0xffffff);
 const WHITE = new THREE.Color(1, 1, 1); // 흰 잔상(그림을 75% 덮은 흰 실루엣)
 const WAIST = 0.55; // 칼선·반짝임 높이(m, 허리)
 
@@ -121,7 +125,7 @@ function cuts(x: number, z: number, n: number) {
     const a = (i % 2 ? -1 : 1) * (0.7 - 0.22 * Math.floor(i / 2)); // /, \, 조금 눕힌 /, \, …
     const d = RIGHT.clone().multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)).multiplyScalar(CUT.len / 2);
     const o = RIGHT.clone().multiplyScalar(((i % 3) - 1) * 0.12); // 겹치지 않게 조금씩 비킨다
-    line(c.clone().add(o).sub(d), c.clone().add(o).add(d), { geo: LENS, color: 0xffffff, width: CUT.width, life: CUT.life, grow: CUT.grow, over: true });
+    line(c.clone().add(o).sub(d), c.clone().add(o).add(d), { geo: LENS, color: BLADE_W(), width: CUT.width, life: CUT.life, grow: CUT.grow, over: true });
   }
 }
 
@@ -151,7 +155,7 @@ export function flashFx(s: Sprite, e: Entity, dt: number) {
   const mesh = s.mesh;
   if (on && !hop) {
     // 출발: 직전 자리에서 웅크렸다가(그동안 sim도 멈춘다) 튀어 나간다
-    hop = { x: lx, z: lz, dx: e.dx, dz: e.dz, left: e.phaseT, trail: line(at(lx, lz), at(lx, lz), { geo: BLADE, color: 0xffffff, width: TRAIL.width, life: TRAIL.life, live: true }) };
+    hop = { x: lx, z: lz, dx: e.dx, dz: e.dz, left: e.phaseT, trail: line(at(lx, lz), at(lx, lz), { geo: BLADE, color: BLADE_W(), width: TRAIL.width, life: TRAIL.life, live: true }) };
     crouch = CROUCH;
     lean = 0.4 * LEAN * screenSide(e.dx, e.dz); // 진행 반대쪽으로 살짝(바로)
     pause(CROUCH);
@@ -162,7 +166,7 @@ export function flashFx(s: Sprite, e: Entity, dt: number) {
     const [cx, cz] = corner(hop.x, hop.z, hop.dx, hop.dz, e.x, e.z, -e.dx, -e.dz);
     hop.trail.b.copy(at(cx, cz));
     hop.trail.live = false;
-    hop = { x: cx, z: cz, dx: e.dx, dz: e.dz, left: e.phaseT, trail: line(at(cx, cz), at(e.x, e.z), { geo: BLADE, color: 0xffffff, width: TRAIL.width, life: TRAIL.life, live: true }) };
+    hop = { x: cx, z: cz, dx: e.dx, dz: e.dz, left: e.phaseT, trail: line(at(cx, cz), at(e.x, e.z), { geo: BLADE, color: BLADE_W(), width: TRAIL.width, life: TRAIL.life, live: true }) };
     pause(TURN_STOP);
     rumble(0.08);
   } else if (!on && hop) {
@@ -246,7 +250,7 @@ let clock = 0;
 let cutFxSeen = 0; // 본 칼끝 빛줄기 수(찌르기·결단의 일격)
 
 const ICE_COLOR = 0x7fdcff; // 결빙의 궤적(틈에서 나온 자 2부위)
-const colorOf = (c: Cut) => (c.src === 'echo' ? ECHO_COLOR : c.src === 'ice' ? ICE_COLOR : 0xffffff);
+const colorOf = (c: Cut) => (c.src === 'echo' ? ECHO_COLOR : c.src === 'ice' ? ICE_COLOR : BLADE_W());
 function floorOf(c: Cut): Floor {
   const mat = () => new THREE.MeshBasicMaterial({ color: colorOf(c), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
   const f: Floor = { meshes: [], core: mat(), glow: mat(), die: -1 };

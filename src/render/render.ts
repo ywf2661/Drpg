@@ -34,7 +34,7 @@ import { runeTexture } from './ward';
 import { blizzard, fadeOf, SIGHT, view, warnBlizzard } from './sight';
 import { clearRain, rainGroup, syncRain } from './rain';
 import { ghostTick, rollFx, rollGroup } from './roll';
-import { cutsFx, flashFx, iaidoGroup, resetIaido } from './iaido';
+import { setBladeDark, cutsFx, flashFx, iaidoGroup, resetIaido } from './iaido';
 import { freshEdgeHits, resetTemper, temperFx, temperGroup } from './temper';
 import { ghostFx, ghostGroup, resetGhosts } from './ghost';
 import { cloudFx, cloudGroup } from './cloud';
@@ -44,6 +44,7 @@ import { legendFx, legendGroup, resetLegendFx } from './legendfx';
 import { lightFx, lightGroup, resetLightFx } from './lightfx';
 import { kitGroup, tickKit } from './fxkit';
 import { blightFx, blightGroup, kingLook } from './blightfx';
+import { darkEmbers, darkFx, darkGroup } from './darkfx';
 import { kingOn, kingRising } from '../sim/blight';
 import { ageLook, timeFx, timeGroup } from './timefx';
 import { legends3Fx, legends3Group, resetLegends3Fx } from './legends3fx';
@@ -235,7 +236,7 @@ export async function initRender(world: World, theme: Theme) {
   sun.shadow.bias = -0.002;
   Object.assign(sun.shadow.camera, { left: -SUN_BOX, right: SUN_BOX, top: SUN_BOX, bottom: -SUN_BOX, near: 1, far: 40 });
   scene.add(sun, sun.target);
-  scene.add(kitGroup, rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, cloudGroup, hawkGroup, acroGroup, legendGroup, lightGroup, blightGroup, timeGroup, legends3Group, raidGroup, paradeGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
+  scene.add(kitGroup, rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, cloudGroup, hawkGroup, acroGroup, legendGroup, lightGroup, blightGroup, darkGroup, timeGroup, legends3Group, raidGroup, paradeGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
   addEventListener('resize', resize);
   resize();
   const [f, w, cf, cw, ff, fw, sf, sw, rf, rw, pk, lg, kf] = await Promise.all([loadSheet(floorUrl), loadSheet(wallUrl), loadSheet(caveFloorUrl), loadSheet(caveWallUrl), loadSheet(fieldFloorUrl), loadSheet(fieldWallUrl), loadSheet(snowFloorUrl), loadSheet(snowWallUrl), loadSheet(ruinsFloorUrl), loadSheet(ruinsWallUrl), loadSheet(plankUrl), loadSheet(logUrl), loadSheet(capitalFloorUrl), loadSprites(), loadProps(), setHeroGear(world.gear, world.cls, looksOf(world))]);
@@ -431,7 +432,9 @@ export function draw(world: World, dt: number) {
   fadeTrees(hero.x, hero.z);
   syncRaid(world, time);
   syncItems(world);
-  setDarkFx(world.route === 'plague' && kingOn(world) && !kingRising(world)); // 검은 기사: 스킬 효과가 검붉게
+  const black = world.route === 'plague' && kingOn(world) && !kingRising(world);
+  setDarkFx(black); // 검은 기사: 스킬 효과가 검붉게
+  setBladeDark(black);
   syncShots(world);
   syncComets(world);
   syncEffects(world);
@@ -448,6 +451,8 @@ export function draw(world: World, dt: number) {
   hawkFx(world, sprites[0].mesh.position, time, frozen ? 0 : dt * timeScale(world)); // 궁수의 매
   acroFx(world, sprites[0].mesh.position); // 곡예: 갈고리 줄·기세 고리·숨 멈춤 막
   lightFx(world, time, frozen ? 0 : dt); // 빛 루트: 사슬·빛기둥·후광·낙인·성수 파동
+  darkFx(world); // 검은 판: 가시·갈라짐·검붉은 칼빛·장판
+  darkEmbers(world, frozen ? 0 : dt);
   blightFx(world, time, frozen ? 0 : dt); // 역병 루트: 할퀸 자국·그림자 걸음 안개·처치 흡수
   timeFx(world, time, frozen ? 0 : dt); // 시간 전설: 폭주하는 시간의 시계 문자판
   legendFx(world, frozen ? 0 : dt, time); // 전설 무기: 무덤 왕·종언 검기·천둥새
