@@ -37,6 +37,7 @@ import { ghostTick, rollFx, rollGroup } from './roll';
 import { cutsFx, flashFx, iaidoGroup, resetIaido } from './iaido';
 import { freshEdgeHits, resetTemper, temperFx, temperGroup } from './temper';
 import { ghostFx, ghostGroup, resetGhosts } from './ghost';
+import { cloudFx, cloudGroup } from './cloud';
 import { hawkFx, hawkGroup, resetHawk, rideLift } from './hawk';
 import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
@@ -229,7 +230,7 @@ export async function initRender(world: World, theme: Theme) {
   sun.shadow.bias = -0.002;
   Object.assign(sun.shadow.camera, { left: -SUN_BOX, right: SUN_BOX, top: SUN_BOX, bottom: -SUN_BOX, near: 1, far: 40 });
   scene.add(sun, sun.target);
-  scene.add(rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, hawkGroup, acroGroup, legendGroup, lightGroup, blightGroup, timeGroup, legends3Group, raidGroup, paradeGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
+  scene.add(rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, cloudGroup, hawkGroup, acroGroup, legendGroup, lightGroup, blightGroup, timeGroup, legends3Group, raidGroup, paradeGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
   addEventListener('resize', resize);
   resize();
   const [f, w, cf, cw, ff, fw, sf, sw, rf, rw, pk, lg, kf] = await Promise.all([loadSheet(floorUrl), loadSheet(wallUrl), loadSheet(caveFloorUrl), loadSheet(caveWallUrl), loadSheet(fieldFloorUrl), loadSheet(fieldWallUrl), loadSheet(snowFloorUrl), loadSheet(snowWallUrl), loadSheet(ruinsFloorUrl), loadSheet(ruinsWallUrl), loadSheet(plankUrl), loadSheet(logUrl), loadSheet(capitalFloorUrl), loadSprites(), loadProps(), setHeroGear(world.gear, world.cls, looksOf(world))]);
@@ -433,6 +434,7 @@ export function draw(world: World, dt: number) {
   syncFlames(world);
   temperFx(world, sprites[0].mesh.position, time, frozen ? 0 : dt, fresh);
   ghostFx(world, time, frozen ? 0 : dt); // 잔상(마법사)
+  cloudFx(world, time, frozen ? 0 : dt); // 뇌운(마법사)
   hawkFx(world, sprites[0].mesh.position, time, frozen ? 0 : dt * timeScale(world)); // 궁수의 매
   acroFx(world, sprites[0].mesh.position); // 곡예: 갈고리 줄·기세 고리·숨 멈춤 막
   lightFx(world, time); // 빛 루트: 사슬·빛기둥·후광·낙인·성수 파동

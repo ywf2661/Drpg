@@ -287,7 +287,7 @@ export function chainLightning(w: World, hero: Entity, x?: number, z?: number): 
 export function tempest(w: World, hero: Entity): number {
   if (!nearest(w, hero, TEMPEST.range)) return 0;
   const st = tempestStat(w);
-  w.storm.push({ x: hero.x, z: hero.z, t: st.time, acc: TEMPEST.every, mult: st.mult, follow: hero === w.entities[0] });
+  w.storm.push({ id: w.nextItem++, x: hero.x, z: hero.z, t: st.time, acc: TEMPEST.every, mult: st.mult, follow: hero === w.entities[0], n: 0, tx: 0, tz: 0 });
   w.casts++;
   return st.cd;
 }
@@ -302,7 +302,7 @@ export function tickStorm(w: World, hero: Entity) {
       .filter((e) => d(e) <= TEMPEST.range)
       .sort((a, b) => +charged(w, b) - +charged(w, a) || d(a) - d(b))[0];
     if (!t) continue; // 적이 들어오면 바로 친다
-    s.acc = 0;
+    Object.assign(s, { acc: 0, n: s.n + 1, tx: t.x, tz: t.z });
     blast(w, 'thunder', t.x, t.z, TEMPEST.hit);
     strike(w, hero, t.x, t.z, TEMPEST.hit, s.mult, TEMPEST.stun);
   }

@@ -545,7 +545,7 @@ export type World = {
   wardHp: number; // 얼음 껍질·뼈 갑옷·철갑이 흡수할 남은 피해(0 = 없음)
   wardT: number; // 남은 시간(초). 얼음 껍질은 Infinity(깨질 때까지)
   wardBroke: boolean; // 이번 틱에 껍질이 깨졌다(둘레를 얼린다)
-  storm: { x: number; z: number; t: number; acc: number; mult: number; follow: boolean }[]; // 뇌운: t초 남음, acc 다음 벼락까지 쌓인 시간, follow = 주인공을 따라다닌다(잔상 몫은 제자리)
+  storm: { id: number; x: number; z: number; t: number; acc: number; mult: number; follow: boolean; n: number; tx: number; tz: number }[]; // 뇌운: t초 남음, acc 다음 벼락까지 쌓인 시간, follow = 주인공을 따라다닌다(잔상 몫은 제자리). n·tx·tz: 내린 벼락 수와 마지막 벼락 자리(렌더가 구름에서 줄기를 긋는다)
   charge: Record<number, number>; // 전하: 적 id → 남은 초
   zapped: number[]; // 이번 틱에 전하가 옮겨 붙은 적(같은 순간에 다시 터지지 않게)
   chilled: Record<number, number>; // 서리 갑옷: 적 id → 다시 얼리기까지 남은 초
