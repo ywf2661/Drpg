@@ -5,6 +5,8 @@ import { walkable } from './path';
 import { DT, HAWK, ROLL, type Entity, type Hawk, type World } from './rules';
 import { dist, cdExt, ext, hurt, mastered, rank, roll, skillHit, syn } from './core';
 import { foes, stun } from './wizard';
+import { darkOn } from './blight';
+import { DARKV } from './dark';
 
 export const swoopStat = (w: World) => ({ cd: HAWK.cd - 0.3 * cdExt(w, 'swoop'), mult: (HAWK.mult + 0.25 * ext(w, 'swoop')) * syn(w, 'swoop') });
 export const rideStat = (w: World) => ({ cd: HAWK.rideCd - 0.3 * cdExt(w, 'ride'), mult: (HAWK.arrow + 0.15 * ext(w, 'ride')) * syn(w, 'ride') });
@@ -119,9 +121,22 @@ export function swoop(w: World, hero: Entity, x?: number, z?: number): number {
     .sort((a, b) => Math.hypot(a.x - ax, a.z - az) - Math.hypot(b.x - ax, b.z - az))[0];
   if (!h || !t) return 0;
   send(h, t, swoopStat(w).mult, HAWK.stun, mastered(w, 'swoop'));
+  if (darkOn(w, 'swoop')) crows(w, hero, t);
   hero.facing = Math.atan2(t.x - hero.x, t.z - hero.z);
   w.casts++;
   return swoopStat(w).cd;
+}
+
+// 검은 까마귀: 하늘에서 까마귀 떼가 내려와 둘레의 다른 적을 한 번씩 덮친다(매 떼와 같은 길 — 그림이 까마귀로 바뀐다)
+function crows(w: World, hero: Entity, lead: Entity) {
+  const k = DARKV.swoop;
+  for (let i = 0; i < k.n; i++) {
+    const a = (i / k.n) * Math.PI * 2;
+    const f = newHawk(hero.x + Math.cos(a) * 3, hero.z + Math.sin(a) * 3, HAWK.sky, 'dive');
+    Object.assign(f, { mult: swoopStat(w).mult * k.mult, stun: k.stun, dives: 1, peckT: 0.08 * i });
+    w.flock.push(f);
+    f.target = (nextPrey(w, hero, f) ?? lead).id;
+  }
 }
 
 // 매 타기: 매를 타고 조준한 쪽(없으면 가까운 적의 반대쪽)으로 날아간다. 무적, 적을 지나가고, 벽 앞에서 멈춘다(순간이동과 같다)

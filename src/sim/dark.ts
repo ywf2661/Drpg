@@ -20,9 +20,13 @@ export const DARKV = {
   frost: { r: 2.2, mult: 0.7 }, // 얼었던 적이 깨질 때(얼림이 풀리는 순간) 둘레 r m에 검은 가시 파편(무기 × mult)
   lightning: { n: 2, gap: 0.28 }, // 벼락 n줄기가 gap초 간격으로 더 떨어진다(같은 피해·기절)
   chain: { grow: 1.2 }, // 튈 때마다 피해 ×grow(줄지 않고 늘어난다)
+  pierce: { r: 1.2, mult: 0.5 }, // 꿰뚫은 적마다 그 자리 r m에 검은 가시(무기 × mult)
+  spread: { n: 7 }, // 일곱 갈래
+  rain: { t: 3, tick: 0.5, mult: 0.25 }, // 떨어진 자리에 가시 장판 t초(tick초마다 무기 × mult)
+  swoop: { n: 4, mult: 0.8, stun: 0.4 }, // 까마귀 n마리가 둘레의 다른 적을 한 번씩 덮친다(무기 × mult, 기절)
 };
 
-export type DarkKind = 'again' | 'shade' | 'throw' | 'crack' | 'shard' | 'bolt';
+export type DarkKind = 'again' | 'shade' | 'throw' | 'crack' | 'shard' | 'bolt' | 'spike';
 export type DarkHit = { t: number; x: number; z: number; r: number; dmg: number; kind: DarkKind; id?: number; stun?: number };
 export type DarkField = { id: number; x: number; z: number; r: number; t: number; total: number; acc: number; tick: number; dmg: number; kind: 'fire' | 'spikes' };
 export type DarkFx = { id: number; kind: DarkKind | 'drag' | 'pull' | 'sweep'; x: number; z: number; x1: number; z1: number; r: number; age: number };
@@ -139,4 +143,15 @@ export function darkFrost(w: World, hero: Entity, e: Entity, freeze: number) {
 // 검붉은 낙뢰: 같은 자리에 벼락이 n줄기 더
 export function darkBolt(w: World, hero: Entity, x: number, z: number, r: number, mult: number, stunT: number) {
   for (let i = 1; i <= DARKV.lightning.n; i++) dark(w).later.push({ t: i * DARKV.lightning.gap, x, z, r, dmg: Math.round(roll(w, hero) * mult), kind: 'bolt', stun: stunT });
+}
+
+// ── 궁수 ──
+// 검은 창 화살: 꿰뚫은 적 자리에 검은 가시가 터진다(그 적을 포함한 둘레)
+export function darkSpike(w: World, hero: Entity, e: Entity) {
+  dark(w).later.push({ t: 0, x: e.x, z: e.z, r: DARKV.pierce.r, dmg: Math.round(roll(w, hero) * DARKV.pierce.mult), kind: 'spike' });
+}
+// 검은 비: 화살비가 처음 떨어진 자리에 가시 장판
+export function darkRain(w: World, hero: Entity, x: number, z: number, r: number) {
+  const k = DARKV.rain;
+  dark(w).fields.push({ id: w.nextItem++, x, z, r, t: k.t, total: k.t, acc: 0, tick: k.tick, dmg: Math.round(roll(w, hero) * k.mult), kind: 'spikes' });
 }

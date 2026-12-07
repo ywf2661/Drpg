@@ -7,10 +7,12 @@ import { aimDir, blast, foes, light, spot, stun } from './wizard';
 import { openGate } from './abilities'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 import { assist } from './hawk';
 import { planted } from './legends3';
+import { darkOn } from './blight';
+import { DARKV, darkRain, darkSpike } from './dark';
 
 // 스킬 단계별 수치(1단계 = 기본값). 피해 배율에는 시너지가 붙는다
 export const pierceStat = (w: World) => ({ cd: PIERCE.cd - 0.3 * cdExt(w, 'pierce'), mult: (PIERCE.mult + 0.25 * ext(w, 'pierce')) * syn(w, 'pierce') });
-export const spreadStat = (w: World) => ({ cd: SPREAD.cd - 0.3 * cdExt(w, 'spread'), count: mastered(w, 'spread') ? SPREAD.max : 3, mult: (SPREAD.mult + 0.2 * ext(w, 'spread')) * syn(w, 'spread') });
+export const spreadStat = (w: World) => ({ cd: SPREAD.cd - 0.3 * cdExt(w, 'spread'), count: darkOn(w, 'spread') ? DARKV.spread.n : mastered(w, 'spread') ? SPREAD.max : 3, mult: (SPREAD.mult + 0.2 * ext(w, 'spread')) * syn(w, 'spread') });
 export const critStat = (w: World) => ({ chance: CRIT.chance * rank(w, 'crit') });
 export const focusStat = (w: World) => ({ cd: FOCUS.cd - cdExt(w, 'focus'), time: FOCUS.time + 0.5 * ext(w, 'focus') });
 export const grappleStat = (w: World) => ({ cd: GRAPPLE.cd - 0.3 * cdExt(w, 'grapple'), mult: (GRAPPLE.mult + 0.2 * ext(w, 'grapple')) * syn(w, 'grapple') });
@@ -100,6 +102,7 @@ export function arrowHit(w: World, hero: Entity, s: Shot): boolean {
   }
   hit.push(t.id);
   skillHit(w, t, s.dmg);
+  if (s.black) darkSpike(w, hero, t); // 검은 창 화살: 꿰뚫은 자리마다 가시
   storm(w, hero, t, s.dmg);
   assist(w, t); // 협공(매)
   knock(w, t, s.dx, s.dz, KNOCK.axe);
@@ -121,7 +124,7 @@ function volley(w: World, hero: Entity, mult: number, angles: number[], more: Pa
 // 관통 사격: 조준 방향으로 꿰뚫는 화살. 5단계는 같은 화살이 PIERCE.wait초 뒤 한 번 더
 export function pierce(w: World, hero: Entity, x?: number, z?: number): number {
   const st = pierceStat(w);
-  volley(w, hero, st.mult, [0], {}, x, z, mastered(w, 'pierce') ? [0, PIERCE.wait] : [0]);
+  volley(w, hero, st.mult, [0], darkOn(w, 'pierce') ? { black: true } : {}, x, z, mastered(w, 'pierce') ? [0, PIERCE.wait] : [0]);
   return st.cd;
 }
 
@@ -244,16 +247,16 @@ export function releaseBreath(w: World, key: SkillName) {
 }
 
 // 화살비·불화살: 지점(사거리로 당김), 없으면 가까운 적에게 RAIN.delay초 뒤 떨어진다. 폭우(하늘 패시브)면 몇 번 더 약하게
-function shower(w: World, hero: Entity, r: number, mult: number, burn: number | undefined, x?: number, z?: number): boolean {
+function shower(w: World, hero: Entity, r: number, mult: number, burn: number | undefined, x?: number, z?: number, black = false): boolean {
   const at = spot(w, hero, RAIN.range, x, z);
   if (!at) return false;
-  w.volleys.push({ x: at[0], z: at[1], r, t: RAIN.delay, left: 1 + downpourStat(w).waves, mult, later: mult * DOWNPOUR.mult, blast: 'rain', burn });
+  w.volleys.push({ x: at[0], z: at[1], r, t: RAIN.delay, left: 1 + downpourStat(w).waves, mult, later: mult * DOWNPOUR.mult, blast: 'rain', burn, ...(black ? { black: true as const } : {}) });
   w.casts++;
   return true;
 }
 export function rain(w: World, hero: Entity, x?: number, z?: number): number {
   const st = rainStat(w);
-  return shower(w, hero, st.radius, st.mult, undefined, x, z) ? st.cd : 0;
+  return shower(w, hero, st.radius, st.mult, undefined, x, z, darkOn(w, 'rain')) ? st.cd : 0;
 }
 export function fireRain(w: World, hero: Entity, x?: number, z?: number): number {
   const st = fireRainStat(w);
@@ -283,6 +286,7 @@ export function tickVolleys(w: World, hero: Entity) {
         if (v.blast === 'rain') assist(w, e); // 협공(매): 화살비만(운석은 아니다)
       }
     if (v.blast === 'rain' && hasUnique(w, 'galeBow')) gale(w, v.x, v.z);
+    if (v.black) (darkRain(w, hero, v.x, v.z, v.r), delete v.black); // 검은 비: 처음 떨어진 자리에 가시 장판
     if (v.burn) light(w, { id: w.nextItem++, x0: v.x, z0: v.z, x1: v.x, z1: v.z, t: TRAIL.time, acc: 0, r: v.burn, mult: TRAIL.mult * (v.scale ?? 1), spot: true }); // 운석 자리는 번지는 불길이 잇는다
     v.left--;
     v.t = DOWNPOUR.every;

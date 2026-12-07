@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { HAWK, type Entity, type Hawk, type World } from '../sim/world';
 import { BLADE, line } from './iaido';
+import { darkOn } from '../sim/blight';
 
 const COL = { back: 0x3e2614, wing: 0x4e321a, cover: 0x6e4a2a, bar: 0x2a1a0d, tip: 0x160e07, belly: 0xb8a382, head: 0x2e1c0e, beak: 0xd8a030, eye: 0x111111, band: 0x9a8a6a, feather: 0x5a3a1e };
 const SPAN = 0.5; // 날개 한 장 길이(m) → 편 길이 약 1m
@@ -30,7 +31,21 @@ export const blobLook = (y: number) => ({ scale: 1 - 0.25 * Math.min(1, y / HAWK
 const mats = new Map<number, THREE.MeshLambertMaterial>();
 const LIT = { diffuse: 0.7, glow: 0.45 }; // 빛 받는 몫을 줄이고 스스로 내는 빛을 늘린다: 횃불 옆에서 주황으로 뜨지 않고 어두운 곳에서도 보이게
 const mat = (color: number) => mats.get(color) ?? mats.set(color, new THREE.MeshLambertMaterial({ color: new THREE.Color(color).multiplyScalar(LIT.diffuse), flatShading: true, emissive: color, emissiveIntensity: LIT.glow, side: THREE.DoubleSide })).get(color)!;
-const mesh = (geo: THREE.BufferGeometry, color: number) => new THREE.Mesh(geo, mat(color));
+const mesh = (geo: THREE.BufferGeometry, color: number) => Object.assign(new THREE.Mesh(geo, mat(color)), { userData: { col: color } });
+// 검은 까마귀(역병 루트 검은 판): 깃은 검게, 부리는 잿빛, 눈은 붉게 빛난다(크게)
+const CROW: Record<number, number> = { [COL.back]: 0x141018, [COL.wing]: 0x18121c, [COL.cover]: 0x241a28, [COL.bar]: 0x0a080c, [COL.tip]: 0x050406, [COL.belly]: 0x1e1820, [COL.head]: 0x100c12, [COL.beak]: 0x3a3436, [COL.band]: 0x2a0a10 };
+const EYE_RED = new THREE.MeshBasicMaterial({ color: 0xff1a24, toneMapped: false });
+const crowMat = (color: number) => mat(CROW[color] ?? color);
+function paint(b: Bird, crow: boolean) {
+  if (b.crow === crow) return;
+  b.crow = crow;
+  b.root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o.userData.col === undefined) return;
+    const eye = o.userData.col === COL.eye;
+    o.material = crow ? (eye ? EYE_RED : crowMat(o.userData.col)) : mat(o.userData.col);
+    if (eye) o.scale.setScalar(crow ? 1.8 : 1);
+  });
+}
 function flat(pts: [number, number][], color: number, y = 0) {
   const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z))));
   g.rotateX(Math.PI / 2);
@@ -50,7 +65,7 @@ function wing(side: 1 | -1) {
   return pivot;
 }
 
-type Bird = { root: THREE.Group; body: THREE.Group; left: THREE.Group; right: THREE.Group; blob: THREE.Mesh; prev: THREE.Vector3; yaw: number; bank: number; flare: number; mode: Hawk['mode'] | null };
+type Bird = { root: THREE.Group; body: THREE.Group; left: THREE.Group; right: THREE.Group; blob: THREE.Mesh; prev: THREE.Vector3; yaw: number; bank: number; flare: number; mode: Hawk['mode'] | null; crow: boolean };
 const BLOB_GEO = new THREE.CircleGeometry(0.3, 16);
 export const hawkGroup = new THREE.Group();
 function makeBird(): Bird {
@@ -84,7 +99,7 @@ function makeBird(): Bird {
   blob.rotation.x = -Math.PI / 2;
   blob.renderOrder = 1;
   hawkGroup.add(root, blob);
-  return { root, body, left, right, blob, prev: new THREE.Vector3(), yaw: 0, bank: 0, flare: 0, mode: null };
+  return { root, body, left, right, blob, prev: new THREE.Vector3(), yaw: 0, bank: 0, flare: 0, mode: null, crow: false };
 }
 
 const birds: Bird[] = []; // [0] = 내 매, 나머지 = 매 떼
@@ -127,10 +142,10 @@ const FEATHER_GEO = new THREE.PlaneGeometry(FEATHER.size, FEATHER.size * 0.4);
 let bits: Bit[] = [];
 let featherSeen = -1;
 let rideSeen = 0;
-function feathers(x: number, z: number) {
+function feathers(x: number, z: number, crow: boolean) {
   for (let k = 0; k < FEATHER.n; k++) {
     const a = (k / FEATHER.n) * Math.PI * 2 + Math.random();
-    const m = new THREE.Mesh(FEATHER_GEO, new THREE.MeshLambertMaterial({ color: COL.feather, emissive: COL.feather, emissiveIntensity: 0.3, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    const m = new THREE.Mesh(FEATHER_GEO, new THREE.MeshLambertMaterial({ color: crow ? 0x120c14 : COL.feather, emissive: crow ? 0x300810 : COL.feather, emissiveIntensity: 0.3, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
     m.position.set(x, 0.5, z);
     hawkGroup.add(m);
     bits.push({ m, v: new THREE.Vector3(Math.cos(a) * FEATHER.speed, FEATHER.rise, Math.sin(a) * FEATHER.speed), t: 0, spin: (Math.random() - 0.5) * 12 });
@@ -139,15 +154,17 @@ function feathers(x: number, z: number) {
 
 export function hawkFx(world: World, heroPos: THREE.Vector3, time: number, dt: number) {
   const hero = world.entities[0];
+  const crow = darkOn(world, 'swoop');
   const all = world.hawk ? [world.hawk, ...world.flock.filter((f) => f.peckT <= 0)] : [];
   while (birds.length < all.length) birds.push(makeBird());
   birds.forEach((b, i) => {
     const on = i < all.length;
     b.root.visible = b.blob.visible = on;
     if (!on) return void (b.mode = null);
+    paint(b, crow);
     if (dt > 0) place(b, all[i], hero, time, dt);
   });
-  for (const bl of world.blasts) if (bl.kind === 'feather' && bl.id > featherSeen) (feathers(bl.x, bl.z), (featherSeen = bl.id));
+  for (const bl of world.blasts) if (bl.kind === 'feather' && bl.id > featherSeen) (feathers(bl.x, bl.z, crow), (featherSeen = bl.id));
   // 매 타기: 지나는 길 아래 적에게 떨어지는 화살(위에서 아래로 짧은 흰 줄)
   if (world.rideHit.length < rideSeen) rideSeen = 0;
   for (const id of world.rideHit.slice(rideSeen)) {

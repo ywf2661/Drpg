@@ -105,6 +105,10 @@ function pop(f: DarkFx) {
       impact(2);
       rumble(0.2);
       break;
+    case 'spike':
+      burst(f.x, 0.5, f.z, 10, 3, [0xff3040, 0x0a0204, 0x601018], 7, 0.4, true, 1.4);
+      impact(1);
+      break;
     case 'pull':
       burst(f.x, 0.8, f.z, 8, 1.8, [0xff3040, 0x400810], 5, 0.4);
       break;
@@ -147,6 +151,12 @@ export function darkFx(world: World) {
       } else if (f.kind === 'shade') slashX(f.x, f.z, k, 1.7);
       else if (f.kind === 'shard') spikeRing(f.x, f.z, f.r * (0.25 + 0.6 * Math.min(1, k * 2)), 10, k, 0.7, f.id); // 깨진 자리에서 가시가 바깥으로 퍼지며 솟는다
       else if (f.kind === 'bolt') crackAt(f.x, f.z, f.r * 0.7, k);
+      else if (f.kind === 'spike') {
+        // 꿰뚫은 자리: 가운데 한 덩이 + 둘레로 가시
+        spikeRing(f.x, f.z, 0, 3, k, 1.1, f.id);
+        spikeRing(f.x, f.z, f.r * 0.55, 6, k, 0.8, f.id);
+        crackAt(f.x, f.z, f.r * 0.6, k);
+      }
     }
     for (const f of D.fields) {
       // 장판: 검은 웅덩이 + (가시 장판이면) 낮은 가시
@@ -156,7 +166,13 @@ export function darkFx(world: World) {
       m.position.set(f.x, 0.05, f.z);
       m.scale.setScalar(f.r * k);
       op(m, 0.55 * end);
-      if (f.kind === 'spikes') spikeRing(f.x, f.z, f.r * 0.6, 8, 0.3, 0.7 * end, f.id);
+      if (f.kind === 'spikes') {
+        // 가시 장판: 두 겹 가시가 찌를 때(tick)마다 쑥 솟았다 가라앉는다
+        const jab = Math.pow(1 - f.acc / f.tick, 3);
+        const size = 0.85 * end * k * (0.75 + 0.45 * jab);
+        spikeRing(f.x, f.z, f.r * 0.35, 5, 0.3, size, f.id);
+        spikeRing(f.x, f.z, f.r * 0.75, 10, 0.3, size, f.id + 1);
+      }
     }
   }
   for (const p of ALL) p.end();

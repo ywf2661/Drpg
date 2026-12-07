@@ -112,3 +112,46 @@ test('역병 번개: 튈 때마다 피해가 늘어난다(검붉은 줄기에 �
   expect(hops).toEqual([1, 2, 3]);
   expect(lost(w, 4)).toBeGreaterThan(lost(w, 1));
 });
+
+test('검은 창 화살: 꿰뚫은 적마다 그 자리에 검은 가시가 터진다', () => {
+  const w = blackWorld(['H..m..m..m....'], 'ranger');
+  for (const e of w.entities.slice(1)) e.stunT = 0;
+  step(w, [{ type: 'skill', x: 13.5, z: 0.5 }]); // Q 칸 = 첫째 검은 판(관통 사격)
+  expect(w.shots.filter((s) => s.kind === 'pierce' && s.black).length).toBeGreaterThan(0);
+  const spikes = new Set<number>();
+  for (let i = 0; i < Math.round(1.5 / DT); i++) {
+    step(w, []);
+    for (const f of w.dark?.fx ?? []) if (f.kind === 'spike') spikes.add(f.id);
+  }
+  expect(spikes.size).toBe(3);
+  for (const i of [1, 2, 3]) expect(lost(w, i)).toBeGreaterThan(0);
+});
+
+test('일곱 갈래: 부채꼴 화살이 일곱 발', () => {
+  const w = blackWorld(['H.........'], 'ranger');
+  step(w, [{ type: 'dash', x: 9.5, z: 0.5 }]); // W 칸 = 둘째 검은 판(세 갈래)
+  expect(w.shots.filter((s) => s.kind === 'pierce').length).toBe(DARKV.spread.n);
+});
+
+test('검은 비: 떨어진 자리에 가시 장판이 남아 계속 찌른다', () => {
+  const w = blackWorld(['H....m....'], 'ranger');
+  step(w, [{ type: 'shout', x: 5.5, z: 0.5 }]); // E 칸 = 셋째 검은 판(화살비)
+  run(w, 1);
+  expect(w.dark!.fields.some((f) => f.kind === 'spikes')).toBe(true);
+  expect(w.volleys.length).toBe(0); // 화살비는 다 떨어졌다
+  const after = lost(w, 1);
+  run(w, 1.2);
+  expect(lost(w, 1)).toBeGreaterThan(after);
+  run(w, DARKV.rain.t);
+  expect(w.dark!.fields.length).toBe(0);
+});
+
+test('검은 까마귀: 매와 함께 까마귀 떼가 둘레의 다른 적을 한 번씩 덮친다', () => {
+  const w = blackWorld(['.......', '.m...m.', '.......', '...H.m.', '.......', '.m...m.', '.......'], 'ranger');
+  step(w, [{ type: 'throw', x: 5.5, z: 3.5 }]); // R 칸 = 넷째 검은 판(덮쳐라)
+  expect(w.hawk).toBeTruthy();
+  expect(w.flock.length).toBe(DARKV.swoop.n);
+  run(w, 2.5);
+  const hit = w.entities.slice(1).filter((e) => e.hp < 1e6).length;
+  expect(hit).toBe(5);
+});
