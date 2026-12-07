@@ -8,6 +8,7 @@
 import { face, friends, hitOf, hurt, rand } from './core';
 import { walkable } from './path';
 import { DT, type Entity, type World } from './rules';
+import { loop2King, pickRoyal2, royal2Done, tickRoyal2 } from './kingraid2';
 
 export const ROYAL = {
   hp: 7, // 기존 보스 체력의 배수(SKINS raid_king)
@@ -27,7 +28,7 @@ export const ROYAL = {
   roar: { take: 0.06, near: 4.5, wind: 0.75, r: 6, push: 7.5, slide: 0.4, slow: 3, speed: 0.55 },
 };
 
-export type KingPhase = 'idle' | 'sweepWind' | 'sweepRec' | 'slamWind' | 'slamRec' | 'fire' | 'fireRec' | 'frenzy' | 'roar';
+export type KingPhase = 'idle' | 'sweepWind' | 'sweepRec' | 'slamWind' | 'slamRec' | 'fire' | 'fireRec' | 'frenzy' | 'roar' | 'grab' | 'tide' | 'devour'; // grab·tide·devour = 2회차 새 패턴(kingraid2.ts)
 export type Mark = { x: number; z: number; t: number; side?: 0 | 1 }; // 떨어지기까지 남은 초(주먹은 어느 손인지)
 export type KingState = {
   phase: KingPhase;
@@ -43,7 +44,7 @@ export type KingState = {
   pounds: Mark[]; // 떨어질 주먹
   slowT: number; // 주인공 느려짐 남은 초
   push: { dx: number; dz: number; v: number; v0: number } | null; // 울부짖음에 날려 가는 주인공(방향, 지금 빠르기 m/s — 줄어들다 멈춘다)
-  events: ('sweep' | 'slam' | 'launch' | 'boom' | 'pound' | 'inhale' | 'roar' | 'frenzy')[]; // inhale = 울부짖기 전 숨을 들이켠다
+  events: ('sweep' | 'slam' | 'launch' | 'boom' | 'pound' | 'inhale' | 'roar' | 'frenzy' | 'grab' | 'grabbed' | 'grabMiss' | 'smash' | 'tide' | 'devour' | 'freed' | 'absorb' | 'swallow')[]; // inhale = 울부짖기 전 숨을 들이켠다
 };
 const states = new WeakMap<World, KingState>();
 export const kingState = (w: World) => states.get(w) ?? null;
@@ -90,6 +91,7 @@ export function royal(w: World, e: Entity): boolean {
   for (const m of s.pounds) if ((m.t -= DT) <= 0) s.events.push('pound'), smite(w, e, ROYAL.frenzy.hit, (f) => Math.hypot(f.x - m.x, f.z - m.z) <= ROYAL.frenzy.r);
   s.shells = s.shells.filter((m) => m.t > 0);
   s.pounds = s.pounds.filter((m) => m.t > 0);
+  if (loop2King(w)) tickRoyal2(w, e, s); // 2회차: 손아귀·검은 해일·행렬 삼키기
   const alive = hero.state !== 'dead';
   const R = ROYAL;
   switch (s.phase) {
@@ -145,6 +147,12 @@ export function royal(w: World, e: Entity): boolean {
         to(s, 'idle'), (s.rest = R.rest);
       }
       return true;
+    case 'grab':
+    case 'tide':
+    case 'devour':
+      if (alive && s.phase !== 'devour') turnTo(e, hero.x, hero.z);
+      if (royal2Done(w, s.phase, s.t)) to(s, 'idle'), (s.rest = R.rest);
+      return true;
     case 'sweepRec':
     case 'slamRec':
     case 'fireRec':
@@ -159,6 +167,8 @@ export function royal(w: World, e: Entity): boolean {
   if (r.d > R.keep) step(w, e, hero);
   if ((s.rest -= DT) > 0) return true;
   if (s.frenzied && !s.frenzyCd) return Object.assign(s, { beat: 0, beats: 0 }), to(s, 'frenzy'), s.events.push('frenzy'), true;
+  const two = loop2King(w) ? pickRoyal2(w, e) : null;
+  if (two) return to(s, two), s.events.push(two), true;
   const k = rand(w);
   if (r.d > R.fire.far ? k < 0.55 : k < 0.2) return to(s, 'fire'), true;
   if (r.d > R.slam.to) return true; // 너무 멀다: 기어 다가간다

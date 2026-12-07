@@ -23,6 +23,7 @@ import { reachHand } from './parade';
 import { blacksmith } from './blacksmith';
 import { guardCaptain } from './guardcap';
 import { royal } from './kingraid';
+import { royalHeld } from './kingraid2';
 import { ferryman } from './ferryman';
 import { chief } from './chief';
 import { foreman } from './foreman';
@@ -278,7 +279,7 @@ export function step(w: World, cmds: Command[]): void {
     cmds = [w.queued, ...cmds]; // 구르기·돌진 중에 누른 이동·공격을 이제 따른다
     w.queued = null;
   }
-  if (kingRising(w)) cmds = []; // 변신 장면: 명령을 받지 않는다
+  if (kingRising(w) || royalHeld(w)) cmds = []; // 변신 장면·국왕 손아귀에 들린 동안: 명령을 받지 않는다
   for (const c of cmds) command(w, hero, c);
   advance(w, hero);
   tickGrapple(w, hero); // 숨 멈춤에도 제 속도
@@ -729,6 +730,7 @@ function act(w: World, e: Entity) {
     e.path = [];
     t = null;
   }
+  if (e.skin === 'king_arm') return void Object.assign(e, { state: 'idle', path: [], target: null }); // 국왕의 팔: kingraid2.ts가 옮긴다
   if (e.skin === 'fallen_paladin' && paladin(w, e, t)) return; // 성기사 전용 기술(성검의 비·심판)
   if (e.skin === 'raider_chief' && chief(w, e, t)) return; // 약탈자 우두머리: 통 들이받기·내려찍기·통 던지기(돌진은 아래 charge)
   if (e.skin === 'temple_keeper') {
