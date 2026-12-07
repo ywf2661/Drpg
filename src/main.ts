@@ -1033,7 +1033,7 @@ if (new URLSearchParams(location.search).has('test')) {
       const it = makeUnique(world, u, hero.x, hero.z, 4);
       wearGear(world, { kind: it.kind as Slot, tier: it.tier, affixes: it.affixes! });
     }
-    act2 = Math.max(act2, 6);
+    act2 = 6; // 처음 쓰러뜨리는 판으로(2막을 이미 마친 저장이어도 쓰러뜨리면 틈이 벌어진다 — 2회차면 빛·역병 2막 엔딩)
     land = 'warp';
     enterFloor(FLOORS, carryOf(world));
   });
@@ -1120,7 +1120,7 @@ if (new URLSearchParams(location.search).has('test')) {
     $(`#test-${r}`).addEventListener('click', () => {
       if (!playing()) return;
       for (let i = 0; i < 60 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
-      [loop, route, plague, gifts, act2, land] = [Math.max(loop, 2), r, r === 'plague' ? PLAGUE_MAX : 0, 0b11111, Math.max(act2, 1), 'lake'];
+      [loop, route, plague, gifts, act2, act3, land] = [Math.max(loop, 2), r, r === 'plague' ? PLAGUE_MAX : 0, 0b11111, 1, 0, 'lake']; // 2회차는 2막·3막을 처음부터(실제 회차 넘김처럼 — act3end.ts)
       world.potions = r === 'light' ? 4 : 0;
       enterFloor(1, carryOf(world));
       say(r === 'light' ? '빛 루트 — 스킬 창(T) 마지막 탭에서 빛 칸 넷을 찍을 수 있다' : '역병 루트 — 게이지 가득. 스킬 창(T) 역병 탭에서 배우고, 다섯째 칸(1)');
