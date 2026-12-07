@@ -3,6 +3,8 @@
 // 스킬은 쓰이면 재사용 대기(초)를, 쓰지 못했으면 0을 돌려준다(칸에 적는 것은 world의 cast). 조준·지점 도구(aimDir·spot·stun)는 다른 직업도 쓴다
 import { walkable } from './path';
 import { steady, LEGEND_FX, BLINK, BLIZZARD, BOLT, CHAIN, COMET, DT, EMBERS, FIREBALL, FIREFIELD, FROST, FROST_ARMOR, KEY_CD, KNOCK, ROLL, STATIC, TEMPEST, WARD, WIZ, type Blast, type Entity, type Fire, type Shot, type World } from './rules';
+import { darkOn } from './blight';
+import { darkBolt, darkFire, darkFrost, DARKV } from './dark';
 import { emberLine, hasUnique, clearLine, dist, cdExt, ext, heroMax, hurt, keyOf, knock, mastered, rank, roll, skillHit, syn } from './core';
 
 // 스킬 단계별 수치(1단계 = 기본값). 5단계가 바꾸는 수치도 여기서. 피해 배율에는 시너지가 붙는다
@@ -106,6 +108,7 @@ export function fireBurst(w: World, hero: Entity, x: number, z: number, dmg: num
     const st = embersStat(w);
     light(w, { id: w.nextItem++, x0: x, z0: z, x1: x, z1: z, t: st.time, acc: 0, r: EMBERS.radius, mult: st.mult * scale, spot: true });
   }
+  if (!small && darkOn(w, 'fireball')) darkFire(w, x, z); // 검은 불덩이: 검은 불길이 남는다
 }
 
 // 불타는 자리(화염구·불벽·운석)를 놓는다. 번지는 불길을 배웠으면 EMBERS.link m 안의 다른 불타는 자리와 그 사이도 탄다(먼저 꺼지는 쪽까지)
@@ -197,7 +200,10 @@ export function frost(w: World, hero: Entity): number {
   for (const e of foes(w, hero)) {
     if (dist(e, hero) > st.radius) continue;
     skillHit(w, e, Math.round(roll(w, hero) * st.mult));
-    if (stun(e, st.freeze)) blast(w, 'ice', e.x, e.z);
+    if (stun(e, st.freeze)) {
+      blast(w, 'ice', e.x, e.z);
+      if (darkOn(w, 'frost')) darkFrost(w, hero, e, st.freeze); // 검은 서리: 깨질 때 가시 파편
+    }
   }
   if (mastered(w, 'frost')) melt(w, hero, st.radius);
   w.casts++;
@@ -250,6 +256,7 @@ export function lightning(w: World, hero: Entity, x?: number, z?: number): numbe
   const st = boltStat(w);
   blast(w, 'thunder', at[0], at[1], st.radius);
   strike(w, hero, at[0], at[1], st.radius, st.mult, st.stun);
+  if (darkOn(w, 'lightning')) darkBolt(w, hero, at[0], at[1], st.radius, st.mult, st.stun); // 검붉은 낙뢰: 세 줄기
   w.casts++;
   return st.cd;
 }
@@ -263,6 +270,7 @@ export function chainLightning(w: World, hero: Entity, x?: number, z?: number): 
   blast(w, 'thunder', at[0], at[1], st.radius);
   const struck = strike(w, hero, at[0], at[1], st.radius, st.mult, st.stun);
   let heads = struck.slice(0, 1);
+  const black = darkOn(w, 'chain'); // 역병 번개: 튈 때마다 피해가 늘어난다
   for (let k = 0; heads.length && k < st.count; k++) {
     const next: Entity[] = [];
     for (const from of heads)
@@ -270,8 +278,8 @@ export function chainLightning(w: World, hero: Entity, x?: number, z?: number): 
         .filter((e) => !struck.includes(e) && dist(e, from) <= CHAIN.range && clearLine(w, from, e))
         .sort((a, b) => dist(a, from) - dist(b, from))
         .slice(0, before.has(from.id) ? 2 : 1)) {
-        w.blasts.push({ id: w.nextItem++, x: e.x, z: e.z, fx: from.x, fz: from.z, age: 0, kind: 'spark' });
-        skillHit(w, e, Math.round(roll(w, hero) * st.mult * CHAIN.hop));
+        w.blasts.push({ id: w.nextItem++, x: e.x, z: e.z, fx: from.x, fz: from.z, age: 0, kind: 'spark', ...(black ? { n: k + 1 } : {}) });
+        skillHit(w, e, Math.round(roll(w, hero) * st.mult * (black ? DARKV.chain.grow ** (k + 1) : CHAIN.hop)));
         charge(w, e);
         struck.push(e);
         next.push(e);

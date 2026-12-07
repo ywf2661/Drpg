@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createWorld, DT, step, type World } from './world';
+import { createWorld, DT, frostStat, step, useClass, type World } from './world';
 import { BLIGHT } from './blight';
 import { DARKV } from './dark';
 import { dist } from './core';
@@ -12,7 +12,7 @@ const run = (w: World, s: number) => {
 // 역병 루트·2막 보스 넷을 삼킨 검은 기사(변신 장면이 끝난 뒤). 적은 튼튼하고 기절해 있다
 function blackWorld(map: string[], cls: HeroClass = 'knight') {
   const w = createWorld(1, map);
-  w.cls = cls;
+  useClass(w, cls);
   Object.assign(w, { route: 'plague', plague: PLAGUE_MAX, level: 50, points: 0, gifts: 0b1111, res: 999 });
   for (const e of w.entities.slice(1)) Object.assign(e, { hp: 1e6, maxHp: 1e6, stunT: 99 });
   w.entities[0].maxHp = w.entities[0].hp = 1e6;
@@ -69,4 +69,46 @@ test('그림자 베기: 지나친 적마다 0.5초 뒤 검은 잔상이 한 번 
   run(w, DARKV.graze.t + 0.2);
   expect(lost(w, 1)).toBeGreaterThan(before);
   expect(w.dark!.fx.some((f) => f.kind === 'shade')).toBe(true);
+});
+
+test('검은 불덩이: 터진 자리에 검은 불길이 3초 남아 계속 태운다', () => {
+  const w = blackWorld(['H....m....'], 'wizard');
+  step(w, [{ type: 'skill', x: 5.5, z: 0.5 }]);
+  run(w, 0.8);
+  const fire = w.fires.find((f) => f.r === DARKV.fireball.r);
+  expect(fire).toBeTruthy();
+  const after = lost(w, 1);
+  run(w, 1.5);
+  expect(lost(w, 1)).toBeGreaterThan(after);
+});
+
+test('검은 서리: 얼었던 적이 깨질 때 검은 가시 파편이 둘레로 튄다', () => {
+  const w = blackWorld(['.......', '...m...', '...H...', '.......', '.......', '.......', '...m...'], 'wizard');
+  for (const e of w.entities.slice(1)) e.stunT = 0;
+  step(w, [{ type: 'dash' }]); // W 칸 = 둘째 검은 판(서리 고리)
+  const st = frostStat(w);
+  run(w, st.freeze - 0.1);
+  const before = lost(w, 1);
+  run(w, 0.3);
+  expect(lost(w, 1)).toBeGreaterThan(before);
+  expect(w.dark!.fx.some((f) => f.kind === 'shard')).toBe(true);
+});
+
+test('검붉은 낙뢰: 같은 자리에 벼락이 세 줄기', () => {
+  const w = blackWorld(['H....m....'], 'wizard');
+  step(w, [{ type: 'shout', x: 5.5, z: 0.5 }]); // E 칸 = 셋째 검은 판(낙뢰)
+  run(w, 0.1);
+  const one = lost(w, 1);
+  expect(one).toBeGreaterThan(0);
+  run(w, DARKV.lightning.gap * DARKV.lightning.n + 0.1);
+  expect(lost(w, 1)).toBeGreaterThan(one * 2);
+  expect(w.blasts.filter((b) => b.kind === 'thunder').length + w.dark!.fx.filter((f) => f.kind === 'bolt').length).toBeGreaterThan(1);
+});
+
+test('역병 번개: 튈 때마다 피해가 늘어난다(검붉은 줄기에 몇 번째 튐인지)', () => {
+  const w = blackWorld(['H..m..m..m..m'], 'wizard');
+  step(w, [{ type: 'throw', x: 3.5, z: 0.5 }]); // R 칸 = 넷째 검은 판(연쇄 번개)
+  const hops = w.blasts.filter((b) => b.kind === 'spark').map((b) => b.n);
+  expect(hops).toEqual([1, 2, 3]);
+  expect(lost(w, 4)).toBeGreaterThan(lost(w, 1));
 });

@@ -94,6 +94,17 @@ function pop(f: DarkFx) {
       burst(f.x, 0.9, f.z, 10, 2.5, [0xff3040, 0x0a0204], 6, 0.4);
       impact(1);
       break;
+    case 'shard':
+      burst(f.x, 0.6, f.z, 18, 4.5, [0x0a0204, 0xff3040, 0x300810], 8, 0.3, true, 1.6); // 검은 얼음 파편이 사방으로
+      burst(f.x, 0.6, f.z, 8, 3, [0xff3040, 0xffa0a0], 8, 0.4);
+      impact(1);
+      break;
+    case 'bolt':
+      glowAt(f.x, f.z, 0xff2030, 5, 0.4, 8);
+      burst(f.x, 0.2, f.z, 12, 3, [0xff3040, 0x601018], 8, 0.8);
+      impact(2);
+      rumble(0.2);
+      break;
     case 'pull':
       burst(f.x, 0.8, f.z, 8, 1.8, [0xff3040, 0x400810], 5, 0.4);
       break;
@@ -134,6 +145,8 @@ export function darkFx(world: World) {
         spikeRing(f.x, f.z, f.r * 0.6, 7, k, 1.2, f.id);
         crackAt(f.x, f.z, f.r, k);
       } else if (f.kind === 'shade') slashX(f.x, f.z, k, 1.7);
+      else if (f.kind === 'shard') spikeRing(f.x, f.z, f.r * (0.25 + 0.6 * Math.min(1, k * 2)), 10, k, 0.7, f.id); // 깨진 자리에서 가시가 바깥으로 퍼지며 솟는다
+      else if (f.kind === 'bolt') crackAt(f.x, f.z, f.r * 0.7, k);
     }
     for (const f of D.fields) {
       // 장판: 검은 웅덩이 + (가시 장판이면) 낮은 가시

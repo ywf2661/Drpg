@@ -16,9 +16,13 @@ export const DARKV = {
   dash: { dist: 2, hold: 0.9, throw: 3.2, mult: 0.6, stun: 0.8 }, // 거리 dist배, 길 위의 적을 hold m 앞에 끌고 가다 끝에서 throw m 내동댕이(무기 × mult, 기절)
   throw: { front: 1.3, speed: 16, stun: 0.6 }, // 맞은 적을 검은 실로 꿰어 내 앞 front m까지 끌어온다(무거운 적은 그대로)
   graze: { t: 0.5, mult: 0.9 }, // 지나친 적마다 t초 뒤 검은 잔상이 한 번 더(무기 × mult)
+  fireball: { t: 3, r: 1.5, mult: 0.3 }, // 터진 자리에 검은 불길 t초(반경 r, 불 한 번에 무기 × mult)
+  frost: { r: 2.2, mult: 0.7 }, // 얼었던 적이 깨질 때(얼림이 풀리는 순간) 둘레 r m에 검은 가시 파편(무기 × mult)
+  lightning: { n: 2, gap: 0.28 }, // 벼락 n줄기가 gap초 간격으로 더 떨어진다(같은 피해·기절)
+  chain: { grow: 1.2 }, // 튈 때마다 피해 ×grow(줄지 않고 늘어난다)
 };
 
-export type DarkKind = 'again' | 'shade' | 'throw' | 'crack';
+export type DarkKind = 'again' | 'shade' | 'throw' | 'crack' | 'shard' | 'bolt';
 export type DarkHit = { t: number; x: number; z: number; r: number; dmg: number; kind: DarkKind; id?: number; stun?: number };
 export type DarkField = { id: number; x: number; z: number; r: number; t: number; total: number; acc: number; tick: number; dmg: number; kind: 'fire' | 'spikes' };
 export type DarkFx = { id: number; kind: DarkKind | 'drag' | 'pull' | 'sweep'; x: number; z: number; x1: number; z1: number; r: number; age: number };
@@ -41,6 +45,7 @@ export function tickDark(w: World, hero: Entity) {
       if (h.stun) stun(e, h.stun);
     }
     fx(w, h.kind, h.id !== undefined && list[0] ? list[0].x : h.x, h.id !== undefined && list[0] ? list[0].z : h.z, h.r);
+    if (h.kind === 'bolt') w.blasts.push({ id: w.nextItem++, x: h.x, z: h.z, age: 0, kind: 'thunder', r: h.r }); // 벼락 그림(검붉게)
     return false;
   });
   D.fields = D.fields.filter((f) => {
@@ -119,4 +124,19 @@ export function darkAxe(w: World, hero: Entity, e: Entity) {
 export function darkGraze(w: World, hero: Entity, hit: Entity[]) {
   const dmg = Math.round(roll(w, hero) * DARKV.graze.mult);
   hit.forEach((e, i) => dark(w).later.push({ t: DARKV.graze.t + i * 0.06, x: e.x, z: e.z, r: 0, dmg, kind: 'shade', id: e.id }));
+}
+
+// ── 마법사 ──
+// 검은 불덩이: 터진 자리에 검은 불길(불타는 자리 — 불 그림은 검은 기사인 동안 검붉다)
+export function darkFire(w: World, x: number, z: number) {
+  const k = DARKV.fireball;
+  w.fires.push({ id: w.nextItem++, x0: x, z0: z, x1: x, z1: z, t: k.t, acc: 0, r: k.r, mult: k.mult });
+}
+// 검은 서리: 얼린 적이 깨질 때(freeze초 뒤) 그 자리에서 검은 가시 파편이 사방으로
+export function darkFrost(w: World, hero: Entity, e: Entity, freeze: number) {
+  dark(w).later.push({ t: freeze, x: e.x, z: e.z, r: DARKV.frost.r, dmg: Math.round(roll(w, hero) * DARKV.frost.mult), kind: 'shard' });
+}
+// 검붉은 낙뢰: 같은 자리에 벼락이 n줄기 더
+export function darkBolt(w: World, hero: Entity, x: number, z: number, r: number, mult: number, stunT: number) {
+  for (let i = 1; i <= DARKV.lightning.n; i++) dark(w).later.push({ t: i * DARKV.lightning.gap, x, z, r, dmg: Math.round(roll(w, hero) * mult), kind: 'bolt', stun: stunT });
 }

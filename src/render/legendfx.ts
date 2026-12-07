@@ -424,7 +424,7 @@ function syncStorm(world: World) {
       const t = i / STORM.segs;
       const j = i === STORM.segs ? 0 : 0.35;
       const c = P(b.fx + (b.x - b.fx) * t + (Math.random() - 0.5) * j, 0.9 + (Math.random() - 0.5) * j, b.fz + (b.z - b.fz) * t + (Math.random() - 0.5) * j);
-      line(a, c, { geo: BLADE, color: STORM.bolt, width: STORM.bw, life: STORM.blife, over: true });
+      line(a, c, { geo: BLADE, color: b.n ? 0xff2838 : STORM.bolt, width: STORM.bw * (b.n ? 1 + 0.6 * b.n : 1), life: STORM.blife * (b.n ? 1.6 : 1), over: true }); // 역병 번개(n = 몇 번째 튐): 검붉게, 튈수록 굵게
       a = c;
     }
   }
