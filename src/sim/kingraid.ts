@@ -9,6 +9,7 @@ import { face, friends, hitOf, hurt, rand } from './core';
 import { walkable } from './path';
 import { DT, type Entity, type World } from './rules';
 import { loop2King, pickRoyal2, royal2Done, tickRoyal2 } from './kingraid2';
+import { kingSpared } from './kinglight';
 
 export const ROYAL = {
   hp: 7, // 기존 보스 체력의 배수(SKINS raid_king)
@@ -44,7 +45,7 @@ export type KingState = {
   pounds: Mark[]; // 떨어질 주먹
   slowT: number; // 주인공 느려짐 남은 초
   push: { dx: number; dz: number; v: number; v0: number } | null; // 울부짖음에 날려 가는 주인공(방향, 지금 빠르기 m/s — 줄어들다 멈춘다)
-  events: ('sweep' | 'slam' | 'launch' | 'boom' | 'pound' | 'inhale' | 'roar' | 'frenzy' | 'grab' | 'grabbed' | 'grabMiss' | 'smash' | 'tide' | 'devour' | 'freed' | 'absorb' | 'swallow')[]; // inhale = 울부짖기 전 숨을 들이켠다
+  events: ('sweep' | 'slam' | 'launch' | 'boom' | 'pound' | 'inhale' | 'roar' | 'frenzy' | 'grab' | 'grabbed' | 'grabMiss' | 'smash' | 'tide' | 'devour' | 'freed' | 'absorb' | 'swallow' | 'split' | 'unbound' | 'cut' | 'seep' | 'seepWarn' | 'shadeSwipe')[]; // split~shadeSwipe = 빛 2단계(kinglight.ts) // inhale = 울부짖기 전 숨을 들이켠다
 };
 const states = new WeakMap<World, KingState>();
 export const kingState = (w: World) => states.get(w) ?? null;
@@ -92,6 +93,8 @@ export function royal(w: World, e: Entity): boolean {
   s.shells = s.shells.filter((m) => m.t > 0);
   s.pounds = s.pounds.filter((m) => m.t > 0);
   if (loop2King(w)) tickRoyal2(w, e, s); // 2회차: 손아귀·검은 해일·행렬 삼키기
+  if (e.state === 'dead') return true; // 빛 2단계: 왕의 역병이 쓰러져 방금 무너졌다
+  if (kingSpared(w)) return to(s, 'idle'), (e.state = 'idle'), true; // 빛 2단계: 무릎 꿇고 몸부림친다(움직이지도 치지도 않는다)
   const alive = hero.state !== 'dead';
   const R = ROYAL;
   switch (s.phase) {
@@ -187,6 +190,10 @@ function step(w: World, e: Entity, t: Entity) {
 export function kingTake(w: World, e: Entity, raw: number, from: Entity | undefined): number {
   const s = stateOf(w);
   const src = from ?? w.entities[0];
+  if (kingSpared(w)) {
+    if (src.kind === 'hero' && !w.combos.some((c) => c.kind === 'ward' && c.age < 0.5)) w.combos.push({ id: w.nextItem++, x: e.x, z: e.z, kind: 'ward', age: 0 }); // 그는 아직 사람이다
+    return 0;
+  }
   const r = rel(e, src.x, src.z);
   const chest = r.d <= ROYAL.chest.r && r.off <= ROYAL.chest.half;
   const hero = src.kind === 'hero';

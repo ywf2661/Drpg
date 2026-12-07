@@ -11,6 +11,7 @@ import { DT, type Entity, type World } from './rules';
 import { spawnNear } from './gimmicks';
 import { PLAGUE_MAX } from './loop2';
 import type { KingState } from './kingraid';
+import { tickLight } from './kinglight';
 
 export const ROYAL2 = {
   hp: 9, // 2회차 체력(기존 보스의 배수. 1회차는 ROYAL.hp)
@@ -23,7 +24,7 @@ export const ROYAL2 = {
 };
 
 export type Folk = { x: number; z: number; state: 'down' | 'drag' | 'free' | 'gone'; t: number; fx: number; fz: number }; // fx·fz: 끌려가기 시작한 자리
-export type Grab = { x: number; z: number; t: number; held: number };
+export type Grab = { x: number; z: number; t: number; held: number; c: number }; // c = 손을 뻗은 뒤(초)
 export type Tide = { id: number; x: number; z: number; dx: number; dz: number; gap: number; t: number; hit: number[] }; // hit: 이미 맞은 것(id) // (x, z) = 출발 줄의 가운데, (dx, dz) = 밀려가는 쪽, gap = 틈 가운데(옆으로 m)
 export type Devour = { folk: number; arm: number; t: number };
 export type Royal2 = { cd: { grab: number; tide: number; devour: number }; grab: Grab | null; tides: Tide[]; folk: Folk[]; devour: Devour | null };
@@ -52,6 +53,7 @@ export function tickRoyal2(w: World, e: Entity, s: KingState) {
   const two = twoOf(w, e);
   const hero = w.entities[0];
   for (const k of ['grab', 'tide', 'devour'] as const) two.cd[k] = Math.max(0, two.cd[k] - DT);
+  tickLight(w, e, s, two); // 빛 2단계(kinglight.ts)
   const G = ROYAL2.grab, T = ROYAL2.tide, D = ROYAL2.devour;
   // 손아귀
   const g = two.grab;
@@ -62,7 +64,7 @@ export function tickRoyal2(w: World, e: Entity, s: KingState) {
       hurt(w, hero, hitOf(w, e, 3, G.hit), e);
       two.grab = null;
     }
-  } else if (g && s.t >= G.cast) {
+  } else if (g && (g.c += DT) >= G.cast) { // 제 시계로(무릎 꿇은 국왕의 단계 시계는 멈춰 있다)
     const d = Math.hypot(hero.x - g.x, hero.z - g.z);
     const step = G.speed * DT;
     if (d > 1e-6) [g.x, g.z] = d <= step ? [hero.x, hero.z] : [g.x + ((hero.x - g.x) / d) * step, g.z + ((hero.z - g.z) / d) * step];
@@ -128,12 +130,12 @@ export function tickRoyal2(w: World, e: Entity, s: KingState) {
 }
 
 // 국왕이 쉬고 난 뒤 고르는 차례(kingraid.ts royal, 2회차만): 새 패턴 하나를 시작했으면 그 단계 이름
-export function pickRoyal2(w: World, e: Entity): 'grab' | 'tide' | 'devour' | null {
+export function pickRoyal2(w: World, e: Entity, only: ('grab' | 'tide' | 'devour')[] = ['grab', 'tide', 'devour']): 'grab' | 'tide' | 'devour' | null {
   const two = twoOf(w, e);
   const hero = w.entities[0];
   const d = Math.hypot(hero.x - e.x, hero.z - e.z);
   const down = two.folk.map((f, i) => [f, i] as const).filter(([f]) => f.state === 'down').sort(([a], [b]) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z))[0];
-  if (!two.cd.devour && down && !two.devour) {
+  if (only.includes('devour') && !two.cd.devour && down && !two.devour) {
     const arm = spawnNear(w, 'minion', down[0].x, down[0].z, 0.01, -1, 'king_arm');
     if (arm) {
       const hp = Math.max(1, Math.round(e.maxHp * ROYAL2.devour.arm));
@@ -144,13 +146,13 @@ export function pickRoyal2(w: World, e: Entity): 'grab' | 'tide' | 'devour' | nu
       return 'devour';
     }
   }
-  if (!two.cd.grab && !two.grab && d > 2.5) {
+  if (only.includes('grab') && !two.cd.grab && !two.grab && d > 2.5) {
     const k = Math.min(ROYAL2.grab.from, d * 0.5);
-    two.grab = { x: hero.x + ((e.x - hero.x) / d) * k, z: hero.z + ((e.z - hero.z) / d) * k, t: 0, held: 0 };
+    two.grab = { x: hero.x + ((e.x - hero.x) / d) * k, z: hero.z + ((e.z - hero.z) / d) * k, t: 0, held: 0, c: 0 };
     two.cd.grab = ROYAL2.every.grab;
     return 'grab';
   }
-  if (!two.cd.tide) {
+  if (only.includes('tide') && !two.cd.tide) {
     // 주인공을 지나 가는 물결: 국왕 쪽에서 주인공 쪽으로(국왕 등 뒤에서 몰아친다)
     const [dx, dz] = d > 1e-6 ? [(hero.x - e.x) / d, (hero.z - e.z) / d] : [0, 1];
     const swing = (((w.nextItem * 37) % 100) / 100 - 0.5) * 2 * ROYAL2.tide.swing; // 틈: 주인공 옆으로 조금 비킨 자리(난수 대신 번호로 흩뜨린다)

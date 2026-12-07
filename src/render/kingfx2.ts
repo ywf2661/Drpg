@@ -10,6 +10,9 @@ import type { World } from '../sim/rules';
 import { burst, glowAt, rnd, shockwave } from './fxkit';
 import { impact, pause, rumble } from './feel';
 import { scenePerson, type Person, type PersonLook } from './props';
+import { KLIGHT, lightKing } from '../sim/kinglight';
+import { KING_POSES, makeKingRig, mix, poseKing, REST, type KingRig } from './kingmodel';
+import { streakTexture } from './fxkit';
 
 export const king2Group = new THREE.Group();
 const canvasTex = (w: number, h: number, paint: (x: CanvasRenderingContext2D) => void) => {
@@ -129,6 +132,96 @@ function syncFolk(list: Folk[], time: number, dt: number) {
   });
 }
 
+// ── 빛 2단계 ──
+// 왕의 역병: 국왕 모형을 하나 더 만들어 검은 반투명으로 칠하고(눈·입의 붉은 빛은 그대로) 떠 있게 한다
+const SHADE_MAT = new THREE.MeshBasicMaterial({ color: 0x0a040c, transparent: true, opacity: 0.78, depthWrite: false, toneMapped: false });
+const GOLD_MAT = () => new THREE.MeshBasicMaterial({ color: 0xffd070, map: streakTexture(), transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+let shade: { id: number; rig: KingRig; yaw: number; fade: number; seen: number } | null = null;
+const threads: THREE.Mesh[] = [];
+let guardP: Person | null = null;
+let guardSwings = 0;
+function shadeRig(): KingRig {
+  const rig = makeKingRig();
+  const keep = new Set<THREE.Object3D>([...rig.halos, rig.mouth, ...rig.arms.map((a) => a.palm)]);
+  rig.g.traverse((o) => { if (o instanceof THREE.Mesh && !keep.has(o)) o.material = SHADE_MAT; });
+  rig.g.scale.setScalar(0.8);
+  king2Group.add(rig.g);
+  return rig;
+}
+function lightPhase(world: World, time: number, dt: number) {
+  const L = lightKing(world);
+  const king = world.entities.find((x) => x.skin === 'raid_king');
+  for (const m of threads) m.visible = false;
+  if (!L || !king) {
+    if (shade) king2Group.remove(shade.rig.g), shade.rig.trails.forEach((t) => king2Group.remove(t.mesh)), (shade = null);
+    guardP?.remove(), (guardP = null);
+    return;
+  }
+  // 하늘에서 국왕을 꿰뚫은 금빛 실(풀려날 때까지): 비스듬히 내려꽂힌 가는 빛 다섯 가닥이 숨 쉬듯
+  if (!L.free) {
+    const on = Math.min(1, L.t / 0.6);
+    for (let i = 0; i < 5; i++) {
+      const m = (threads[i] ??= (() => { const g = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 1).translate(0, 0.5, 0), GOLD_MAT()); g.renderOrder = 5; king2Group.add(g); return g; })());
+      m.visible = true;
+      const a = (i / 5) * Math.PI * 2 + 0.3;
+      const top = new THREE.Vector3(king.x + Math.sin(a) * 3, 14, king.z + Math.cos(a) * 3);
+      const hit = new THREE.Vector3(king.x + Math.sin(a) * 0.4, 1.4 + (i % 3) * 0.4, king.z + Math.cos(a) * 0.4);
+      const len = top.distanceTo(hit);
+      m.position.copy(hit);
+      m.lookAt(top);
+      m.rotateX(Math.PI / 2);
+      m.scale.set(1 + 0.3 * Math.sin(time * 5 + i), len * on, 1);
+      (m.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.3 * Math.sin(time * 3 + i * 1.3);
+    }
+  }
+  // 왕의 역병
+  const sh = world.entities[L.shade];
+  if (sh && (!shade || shade.id !== sh.id)) {
+    if (shade) king2Group.remove(shade.rig.g);
+    shade = { id: sh.id, rig: shadeRig(), yaw: sh.facing, fade: 1, seen: 0 };
+    shockwave(king.x, king.z, 4, 0xffd070, 0.7); // 뜯겨 나온다
+    burst(king.x, 2.2, king.z, 40, 4, [0x0a0204, 0x300810, 0xffd070], 2, 0.8, true, 1.8);
+    glowAt(king.x, king.z, 0xffe0a0, 6, 0.8, 12);
+    impact(4);
+    pause(0.1);
+  }
+  if (shade && sh) {
+    const R = shade.rig;
+    const tear = Math.min(1, L.t / KLIGHT.split); // 국왕 등에서 떠올라 제자리로
+    const from = new THREE.Vector3(king.x, 0.4, king.z);
+    const to = new THREE.Vector3(sh.x, KLIGHT.fly + 0.15 * Math.sin(time * 2.2), sh.z);
+    R.g.position.copy(from.lerp(to, tear * tear * (3 - 2 * tear)));
+    let d = sh.facing - shade.yaw;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    shade.yaw += d * Math.min(1, dt * 8);
+    R.g.rotation.y = shade.yaw;
+    if (L.free) shade.fade = Math.max(0, shade.fade - dt / 1.5);
+    SHADE_MAT.opacity = 0.78 * shade.fade;
+    R.g.visible = shade.fade > 0;
+    const idle = (i: number) => ({ ...REST, lift: REST.lift + Math.sin(time * 2 + i * 2) * 0.12, curl: REST.curl + Math.sin(time * 4 + i) * 0.15 });
+    const swipe = L.swipeT > 0 ? 1 - L.swipeT / KLIGHT.swipe.wind : 0;
+    const arms: [typeof REST, typeof REST] = [swipe ? mix(idle(0), KING_POSES.WIND_H, swipe) : idle(0), L.link !== null ? mix(idle(1), KING_POSES.PULL, 0.8) : idle(1)];
+    poseKing(R, { lean: L.link !== null ? 0.4 : 0.1, twist: 0.3 * swipe, look: 0, jaw: 0.4 + 0.6 * swipe, arms, trail: [swipe > 0.9, false], palm: [0, 0], rage: 0.6 + swipe }, time);
+    if (!L.free && rnd() < 0.5) burst(sh.x + (rnd() - 0.5) * 1.6, KLIGHT.fly + rnd() * 1.5, sh.z + (rnd() - 0.5) * 1.6, 1, 0.6, [0x0a0204, 0x200610], -0.8, 1, true, 2); // 몸에서 피어오르는 검은 안개
+    if (L.free && shade.fade > 0 && rnd() < 0.7) burst(sh.x + (rnd() - 0.5) * 2, 1 + rnd() * 2.5, sh.z + (rnd() - 0.5) * 2, 2, 1, [0xffe0a0, 0xffd070], -2, 1); // 빛 속에 흩어진다
+    // 스며드는 줄: 검은 실 + 붉은 맥박(끊으라는 예고)
+    if (L.link !== null && !L.free) {
+      const pulse = Math.abs(Math.sin(time * 9));
+      const m = arm('link', new THREE.Vector3(sh.x, KLIGHT.fly + 1.2, sh.z), new THREE.Vector3(king.x, 1.8, king.z), 0.18 + 0.07 * pulse);
+      const mat = m.material as THREE.MeshBasicMaterial;
+      Object.assign(mat, { depthTest: false, transparent: true }), (m.renderOrder = 20); // 두 몸에 가려지지 않게 위에 그린다
+      mat.color.setRGB(1 + pulse * 2, 1, 1);
+      const lk = world.entities[L.link];
+      if (lk && rnd() < 0.5) burst(lk.x, 1.4 + rnd() * 1.4, lk.z, 2, 0.8, [0xff3040, 0x601020], 1.5, 1); // 끊을 자리에 붉은 불티
+    }
+  }
+  // 근위대장: 국왕 곁에 서서 다가온 왕의 역병을 벤다
+  if (!guardP) guardP = scenePerson('guard', L.guard.x, L.guard.z), (guardSwings = L.guard.swings);
+  guardP.set({ x: L.guard.x, z: L.guard.z, anim: L.guard.swings > guardSwings || (L.guard.cd > KLIGHT.guard.every - 0.4) ? 'attack' : 'stance' });
+  if (L.guard.swings > guardSwings && sh) burst(sh.x, 1.2, sh.z, 8, 2, [0xfff0d0, 0xa0b0c0], 6, 0.4);
+  guardSwings = L.guard.swings;
+}
+
 export function king2Fx(world: World, time: number, dt: number) {
   const two = royal2(world);
   const s = kingState(world);
@@ -141,6 +234,7 @@ export function king2Fx(world: World, time: number, dt: number) {
   }
   if (shadow) shadow.visible = false;
   for (const m of [...warnLines, ...waves, ...arms.values()]) m.visible = false;
+  lightPhase(world, time, dt); // 숨긴 뒤에 그린다(스며드는 줄도 arm이다)
   if (!two || !s || !e) return;
   const hero = world.entities[0];
   const palm = (side: number) => new THREE.Vector3(e.x + Math.sin(e.facing + side * 0.9) * 1.4, 2.6, e.z + Math.cos(e.facing + side * 0.9) * 1.4);
@@ -209,6 +303,9 @@ export function king2Fx(world: World, time: number, dt: number) {
     if (ev === 'freed') shockwave(hero.x, hero.z, 1.5, 0xffe0a0, 0.4);
     if (ev === 'absorb') burst(hero.x, 1, hero.z, 20, 2.5, [0x0a0204, 0xff3040], -2, 0.6, true, 1.6), glowAt(hero.x, hero.z, 0xff2030, 3, 0.5);
     if (ev === 'tide') rumble(0.3);
+    if (ev === 'cut') burst(e.x, 1.6, e.z, 16, 3, [0xffd070, 0x0a0204], 6, 0.6), impact(2);
+    if (ev === 'seep') glowAt(e.x, e.z, 0x601018, 4, 0.6), rumble(0.3);
+    if (ev === 'unbound') glowAt(e.x, e.z, 0xffe0a0, 8, 1.2, 14), shockwave(e.x, e.z, 7, 0xffe0a0, 1), impact(5), pause(0.15);
   }
 }
 

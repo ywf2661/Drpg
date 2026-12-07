@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { pause, rumble } from './feel';
 import { kingState, ROYAL, type Mark } from '../sim/kingraid';
+import { kingSpared } from '../sim/kinglight';
 import type { World } from '../sim/world';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -153,7 +154,7 @@ function setArm(a: Arm, p: ArmPose) {
   a.fingers.forEach((f, i) => f.forEach((g, j) => (g.rotation.x = p.curl * (0.5 + j * 0.35) + Math.sin(i * 1.7 + j) * 0.04)));
   a.thumb.forEach((g) => (g.rotation.x = p.curl * 0.6));
 }
-const mix = (a: ArmPose, b: ArmPose, k: number): ArmPose => Object.fromEntries(Object.keys(a).map((n) => [n, lerp(a[n as keyof ArmPose], b[n as keyof ArmPose], k)])) as ArmPose;
+export const mix = (a: ArmPose, b: ArmPose, k: number): ArmPose => Object.fromEntries(Object.keys(a).map((n) => [n, lerp(a[n as keyof ArmPose], b[n as keyof ArmPose], k)])) as ArmPose;
 // 채찍: 어깨가 먼저, 팔꿈치·손목·손가락이 lag씩 늦게 따라오며 끝이 넘쳤다 돌아온다
 function whip(a: ArmPose, b: ArmPose, k: number, lag = 0.16): ArmPose {
   const [k0, k1, k2] = [snap(k / (1 - 2 * lag)), snap((k - lag) / (1 - 2 * lag)), snap((k - 2 * lag) / (1 - 2 * lag))];
@@ -426,6 +427,7 @@ const WIND_V: ArmPose = { lift: -3.05, out: 0.2, splay: 0.1, el: 1.4, elz: 0, wr
 const HIT_V: ArmPose = { lift: -1.05, out: 0.05, splay: 0.05, el: -0.15, elz: 0, wr: -0.35, wrz: 0, curl: 0.6 }; // 앞 땅으로 내리꽂는다
 const SKY: ArmPose = { lift: -2.85, out: 0.35, splay: 0.25, el: -0.15, elz: 0, wr: -0.9, wrz: 0, curl: -0.35 }; // 하늘로 손바닥을 편다
 const PULL: ArmPose = { lift: -1.45, out: 0.3, splay: 0.1, el: -0.12, elz: 0.08, wr: -0.3, wrz: 0, curl: 0.6 }; // 더 멀리 짚어 끌어당기기
+export const KING_POSES = { WIND_H, HIT_H, WIND_V, HIT_V, SKY, PULL }; // 2회차 그림(kingfx2.ts 왕의 역병)이 같은 자세를 쓴다
 export type PreviewHooks = { slam: (x: number, z: number) => void; targets: () => THREE.Vector3[] };
 export function previewPose(k: KingRig, t: number, time: number, hooks: PreviewHooks) {
   const idle = (i: number): ArmPose => ({ ...REST, lift: REST.lift + Math.sin(time * 1.3 + i * 2) * 0.05, curl: REST.curl + Math.sin(time * 3 + i) * 0.08 });
@@ -561,7 +563,15 @@ export function kingLive(world: World, dt: number, time: number) {
   const palm: [number, number] = [0, 0];
   let [lean, twist, jaw, rage] = [0, 0, 0, 0];
   const t = s.t;
-  if (e.state === 'dead') {
+  const spared = kingSpared(world);
+  if (spared) {
+    // 빛 2단계: 무릎 꿇고 몸부림친다 — 몸을 낮추고 앞으로 숙여, 두 손으로 땅을 짚고 떨며, 이따금 고개를 쳐든다
+    const writhe = Math.sin(time * 7) * 0.08 + Math.sin(time * 2.3) * 0.12;
+    k.g.position.y = -0.7;
+    arms[0] = mix(FIST, idle(0), 0.3 + writhe);
+    arms[1] = mix(FIST, idle(1), 0.3 - writhe);
+    [lean, jaw, rage] = [0.55 + writhe, 0.5 + 0.5 * Math.max(0, Math.sin(time * 1.7)), 0.2];
+  } else if (e.state === 'dead') {
     L.gone += dt;
     lean = 0.9 * ease(L.gone / 1.2);
     jaw = 0.6;

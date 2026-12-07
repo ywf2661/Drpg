@@ -1,11 +1,12 @@
 // 2회차 국왕(kingraid2.ts): 손아귀(쫓아와 움켜쥐고 내리친다, 구르면 빠진다), 검은 해일(틈으로 피한다), 행렬 삼키기(팔을 때리면 놓친다 / 역병은 곁에서 빨아들인다)
 import { expect, test } from 'vitest';
-import { createWorld, step, type World } from './world';
+import { createWorld, hurt, step, type World } from './world';
 import { generateOutskirts } from './capitalmap';
 import { kingState } from './kingraid';
 import { royal2, ROYAL2 } from './kingraid2';
 import { spawnNear } from './gimmicks';
 import { rollStart } from './abilities';
+import { KLIGHT, lightKing } from './kinglight';
 
 const field = (route?: 'light' | 'plague') => {
   const w = createWorld(7, generateOutskirts());
@@ -119,4 +120,95 @@ test('행렬 삼키기(역병): 곁에 가면 내가 먼저 역병을 빨아들�
   expect(w.plague).toBe(ROYAL2.devour.gauge);
   expect(f.state).toBe('free');
   expect(two.devour).toBeNull();
+});
+
+// ── 빛 2단계 ──
+const splitField = () => {
+  const r = field('light');
+  r.king.hp = Math.floor(r.king.maxHp * KLIGHT.at) - 1;
+  step(r.w, []);
+  const L = lightKing(r.w)!;
+  const shade = r.w.entities[L.shade];
+  return { ...r, L, shade };
+};
+
+test('빛 2단계: 체력 50%에서 왕의 역병이 뜯겨 나오고, 국왕은 무릎 꿇어 때려도 피해가 없다', () => {
+  const { w, king, L, shade, s } = splitField();
+  expect(shade.skin).toBe('king_plague');
+  expect(shade.maxHp).toBe(Math.round(king.maxHp * KLIGHT.hp));
+  expect(s.events).toContain('split');
+  const hp = king.hp;
+  hurt(w, king, 5000, w.entities[0]);
+  expect(king.hp).toBe(hp); // 그는 아직 사람이다
+  const [x, z] = [king.x, king.z];
+  for (let i = 0; i < 120; i++) step(w, []);
+  expect([king.x, king.z]).toEqual([x, z]); // 무릎 꿇고 움직이지 않는다
+  expect(s.phase).toBe('idle');
+  expect(L.free).toBe(false);
+});
+
+test('빛 2단계: 왕의 역병은 날아서 다가와 할퀸다', () => {
+  const { w, hero, shade } = splitField();
+  Object.assign(shade, { x: hero.x + 8, z: hero.z });
+  const d0 = Math.hypot(shade.x - hero.x, shade.z - hero.z);
+  for (let i = 0; i < Math.round((KLIGHT.split + 1.5) * 60); i++) step(w, []);
+  expect(Math.hypot(shade.x - hero.x, shade.z - hero.z)).toBeLessThan(d0 - 3);
+  for (let i = 0; i < 6 * 60 && hero.hp === hero.maxHp; i++) step(w, []);
+  expect(hero.hp).toBeLessThan(hero.maxHp);
+});
+
+test('빛 2단계: 스며들려는 줄을 끊으면 멈칫하고, 못 끊으면 체력을 되찾는다', () => {
+  for (const cut of [true, false]) {
+    const { w, L, shade, s } = splitField();
+    L.t = KLIGHT.split;
+    L.seepCd = 0;
+    shade.hp = Math.round(shade.maxHp * 0.5);
+    step(w, []);
+    expect(L.link).not.toBeNull();
+    expect(s.events).toContain('seepWarn');
+    const link = w.entities[L.link!];
+    if (cut) hurt(w, link, link.hp, w.entities[0]);
+    for (let i = 0; i < Math.round((KLIGHT.seep.warn + 0.2) * 60); i++) step(w, []);
+    expect(L.link).toBeNull();
+    if (cut) expect(s.events).toContain('cut'), expect(shade.hp).toBeLessThanOrEqual(Math.round(shade.maxHp * 0.5));
+    else expect(s.events).toContain('seep'), expect(shade.hp).toBeGreaterThan(Math.round(shade.maxHp * 0.5));
+  }
+});
+
+test('빛 2단계: 근위대장이 국왕 곁에서 가까이 온 왕의 역병을 벤다', () => {
+  const { w, L, shade } = splitField();
+  L.t = KLIGHT.split;
+  L.seepCd = 99;
+  const hp = shade.hp;
+  Object.assign(shade, { x: L.guard.x + 1, z: L.guard.z, stunT: 99 });
+  for (let i = 0; i < 90; i++) step(w, []);
+  expect(L.guard.swings).toBeGreaterThan(0);
+  expect(shade.hp).toBeLessThan(hp);
+});
+
+test('빛 2단계: 왕의 역병이 쓰러지면 국왕도 끝난다(보상은 국왕 한 번)', () => {
+  const { w, king, L, shade, s } = splitField();
+  hurt(w, shade, shade.hp, w.entities[0]);
+  step(w, []);
+  expect(L.free).toBe(true);
+  expect(s.events).toContain('unbound');
+  expect(king.state).toBe('dead');
+  expect(w.items.length).toBeGreaterThan(0); // 국왕의 보상
+});
+
+test('빛 2단계: 무릎 꿇은 국왕 대신 왕의 역병이 뻗은 손아귀도 끝까지 간다(멈춰 줄을 막지 않는다)', () => {
+  const { w, king } = field('light');
+  king.hp = Math.floor(king.maxHp * 0.49);
+  const two = royal2(w)!;
+  two.cd.grab = 0;
+  let grabbed = false, linked = false;
+  for (let i = 0; i < 60 * 30; i++) {
+    step(w, []);
+    if (two.grab) grabbed = true;
+    if (lightKing(w)?.link != null) linked = true;
+    kingState(w)!.events.length = 0;
+  }
+  expect(grabbed).toBe(true);
+  expect(linked).toBe(true);
+  expect(two.grab === null || two.grab.c < 5).toBe(true);
 });
