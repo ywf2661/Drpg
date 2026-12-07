@@ -13,10 +13,10 @@ test('2회차: 역병 루트(검은 피 흡수)로도 궁수가 버티고, 빛 �
   const none = runs('ranger', null);
   const plague = runs('ranger', 'plague');
   const light = runs('ranger', 'light');
-  // 2026-12-07 개편 중: 역병은 검은 손톱을 뺐고 검은 판(4단계)은 아직이라 잠시 느슨하게. 7단계에서 다시 조인다
-  expect(deaths(plague)).toBeLessThanOrEqual(deaths(none) + 3); // 지금 12 대 10(손톱 있던 때 9)
+  // 2026-12-07 개편 뒤(검은 판·변신 장면·게이지가 남았을 때 변신): 다시 조였다
+  expect(deaths(plague)).toBeLessThanOrEqual(deaths(none) + 2); // 지금 10 대 9(손톱 있던 때 9, 개편 중 12)
   expect(deaths(light)).toBeLessThanOrEqual(deaths(none)); // 지금 8 대 9(성역·빛의 사슬·빛벼림·기도의 응답)
   const knight = runs('knight', 'plague');
-  expect(knight.reduce((a, r) => a + r.kings, 0)).toBeGreaterThanOrEqual(5); // 지금 11: 봇이 게이지를 채워 온 판에서 변신한다
-  expect(deaths(knight)).toBeLessThanOrEqual(10); // 지금 9(손톱 있던 때 5, 루트 없이 9) — 위와 같이 7단계에서 다시 조인다
+  expect(knight.reduce((a, r) => a + r.kings, 0)).toBeGreaterThanOrEqual(5); // 지금 7: 봇이 게이지를 채워 온 판에서 변신한다
+  expect(deaths(knight)).toBeLessThanOrEqual(9); // 지금 8 — 루트 없이(9)보다 자주 죽지 않는다(손톱 있던 때 5)
 });

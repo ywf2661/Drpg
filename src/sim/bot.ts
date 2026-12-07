@@ -8,6 +8,12 @@ import { buy, deathGold, sell } from '../shop';
 import { act2Land, depthOf, LAND_LIST, MAX_LEVEL, tierOf, isPassive, MARK_LETTER, markBit, openLands, STORY } from './rules';
 import { GRAPPLE, learn, toughenBoss, uniqueOf, BASIC, canAfford, copyMods, createWorld, exitAt, sideOf, KEY_CD, KEYS, LANDS, learnBlock, newSkills, type Land, DT, isBetter, outcome, RANGE, ROLL, setLevel, step, TELL, TREES, winding, type BagItem, type Command, type Gear, type HeroClass, type SkillId, type SkillName, type World } from './world';
 import { aground, cfgOf, gap, isRiver, wheelHits } from './ferryman';
+import { kingState, ROYAL } from './kingraid';
+import { ROYAL2, royal2 } from './kingraid2';
+import { KLIGHT, kingSpared, lightKing } from './kinglight';
+import { kingDraining, KPLAGUE, plagueKingdom } from './kingplague';
+import { startField, turnKing } from './flight';
+import { walkable } from './path';
 
 type Carry = { pity: number; cls: HeroClass; potions: number; gear: Gear; mods: World['mods']; level: number; xp: number; gold: number; ranks: World['ranks']; keys: World['keys']; points: number; bag: BagItem[] };
 const START = (cls: HeroClass): Carry => ({ pity: 0, cls, potions: 2, gear: { weapon: 2, armor: 2, helm: 2, boots: 2 }, mods: { weapon: [], armor: [], helm: [], boots: [] }, level: 1, xp: 0, gold: 0, ...newSkills(cls), points: 0, bag: [] });
@@ -66,7 +72,9 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
   const closed = w.gates.filter((g) => !g.open);
   const seen = closed.length || act2Land(w.land) ? reachable(w, hero.x, hero.z) : null; // 2막 땅: 물·허공·퍼즐 너머의 적은 빼고
   const ok = (x: number, z: number) => !seen || seen[Math.floor(z) * w.grid.w + Math.floor(x)] === 1;
-  const foes = w.entities.filter((e) => e.kind !== 'hero' && e.state !== 'dead' && ok(e.x, e.z)).sort((a, b) => d(a.x, a.z) - d(b.x, b.z));
+  const spared = kingSpared(w); // 빛 2단계: 무릎 꿇은 국왕은 때려도 소용없다
+  const prio = (e: { skin?: string; x: number; z: number }) => d(e.x, e.z) - (e.skin === 'king_arm' && d(e.x, e.z) < 8 ? 20 : 0); // 2회차 국왕: 팔·줄·거미줄의 끊을 자리부터
+  const foes = w.entities.filter((e) => e.kind !== 'hero' && e.state !== 'dead' && ok(e.x, e.z) && !(spared && e.skin === 'raid_king')).sort((a, b) => prio(a) - prio(b));
   const near = (r: number) => foes.filter((e) => d(e.x, e.z) < r).length;
   const ready = (k: SkillName) => { const id = kingSlot(w, k); return !!id && id !== 'plagueKing' && w[KEY_CD[k]] <= 0 && canAfford(w, id); }; // 칸에 스킬이 있고(검은 기사면 검은 판) 재사용 대기가 끝났고 기력·마나가 된다(역병의 왕은 따로)
   const plague = w.route === 'plague';
@@ -92,6 +100,10 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
     const k = d(zone.x, zone.z) || 1;
     return [...cmds, { type: 'move', x: zone.x + ((hero.x - zone.x) / k) * (zone.r + 1.2), z: zone.z + ((hero.z - zone.z) / k) * (zone.r + 1.2) }];
   }
+  // 2회차 국왕: 손아귀·검은 해일·왕관 고리·검은 비·왕의 역병 할퀴기를 피한다
+  const royal = dodge ? kingDodge(w, hero) : null;
+  if (royal) return [...cmds, royal];
+  if (skills && kingDraining(w) && !king) cmds.push({ type: 'fifth' }); // 역병 2단계: 다 빨리기 전에 변신해 맞선다
   // 평타를 준비 중인 적이 닿을 거리거나 화살·화염구가 코앞이면 구른다(적 반대쪽, 구르는 동안 무적)
   const swings = foes.filter((e) => e.state === 'attack' && winding(e) && d(e.x, e.z) < RANGE + 0.3);
   if (dodge && swings.length && hero.phase === 'none') {
@@ -237,6 +249,102 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
     else if (w.stairs) cmds.push({ type: 'move', x: w.stairs[0] + 0.5, z: w.stairs[1] + 0.5 });
   }
   return cmds;
+}
+
+// 2회차 국왕의 큰 패턴을 피하는 한 수(없으면 null). 구르기는 무적이라 넘어서 빠진다(마법사는 순간이동)
+function kingDodge(w: World, hero: World['entities'][number]): Command | null {
+  const kg = w.entities.find((e) => e.skin === 'raid_king' && e.state !== 'dead');
+  const s = kg ? kingState(w) : null;
+  if (!kg || !s || hero.state === 'dead' || hero.phase !== 'none') return null;
+  const canRoll = ROLL.on && w.rollCd <= 0;
+  const roll: Command | null = canRoll ? { type: 'roll' } : null;
+  const rollTo = (dx: number, dz: number): Command | null => (canRoll ? { type: 'roll', x: hero.x + dx * 3, z: hero.z + dz * 3 } : null);
+  // 1회차부터의 패턴: 가로 채찍(앞 부채꼴 r0~r1) — 몸에 바짝 붙거나 끝에 구른다, 세로 채찍(겨눈 줄) — 옆으로, 불꽃·주먹 자리 — 밖으로
+  const R = ROYAL;
+  const [kx, kz] = [hero.x - kg.x, hero.z - kg.z], kd = Math.hypot(kx, kz) || 1;
+  if (s.phase === 'sweepWind') {
+    const off = Math.abs(Math.atan2(kx * Math.cos(kg.facing) - kz * Math.sin(kg.facing), kx * Math.sin(kg.facing) + kz * Math.cos(kg.facing)));
+    if (kd >= R.sweep.r0 - 0.6 && kd <= R.sweep.r1 + 0.6 && off <= R.sweep.half + 0.25) {
+      if (s.t >= R.sweep.wind - 0.25 && canRoll) return rollTo(kx / kd, kz / kd); // 구르는 동안은 무적
+      if (kd < R.sweep.r0 + 2.3) return { type: 'move', x: kg.x + (kx / kd) * (R.sweep.r0 - 1), z: kg.z + (kz / kd) * (R.sweep.r0 - 1) }; // 몸에 바짝 붙으면 안 닿는다
+    }
+  }
+  if (s.phase === 'slamWind') {
+    const along = kx * s.dir[0] + kz * s.dir[1], side = kx * s.dir[1] - kz * s.dir[0];
+    if (along >= R.slam.from - 0.6 && along <= R.slam.to + 0.6 && Math.abs(side) <= R.slam.w + 0.8) {
+      const sg = side >= 0 ? 1 : -1;
+      if (s.t >= R.slam.wind - 0.25 && canRoll) return rollTo(s.dir[1] * sg, -s.dir[0] * sg);
+      return { type: 'move', x: hero.x + s.dir[1] * sg * 3, z: hero.z - s.dir[0] * sg * 3 };
+    }
+  }
+  // 떨어질 자리(불꽃·주먹·검은 비): 안에 서 있으면 어느 자리에도 들지 않는 가까운 곳으로(곧 떨어지면 구른다)
+  const PK = plagueKingdom(w);
+  const marks = [...s.shells.map((m) => ({ x: m.x, z: m.z, t: m.t, r: R.fire.r })), ...s.pounds.map((m) => ({ x: m.x, z: m.z, t: m.t, r: R.frenzy.r })), ...(PK?.drops ?? []).map((p) => ({ x: p.x, z: p.z, t: p.t, r: KPLAGUE.rain.r }))];
+  const inside = (x: number, z: number, pad: number) => marks.filter((m) => Math.hypot(x - m.x, z - m.z) <= m.r + pad);
+  const under = inside(hero.x, hero.z, 0.35).filter((m) => m.t < 1.3);
+  if (under.length) {
+    const soon = Math.min(...under.map((m) => m.t));
+    let best: [number, number] | null = null;
+    for (const r of [2.2, 3.2, 4.5]) for (let i = 0; i < 16 && !best; i++) {
+      const a = (i / 16) * Math.PI * 2 + 0.2, [x, z] = [hero.x + Math.sin(a) * r, hero.z + Math.cos(a) * r];
+      if (walkable(w.grid, Math.floor(x), Math.floor(z)) && !inside(x, z, 0.4).length) best = [x, z];
+    }
+    if (best) {
+      const bd = Math.hypot(best[0] - hero.x, best[1] - hero.z);
+      if ((soon < 0.3 || bd / 4 > soon) && canRoll) return rollTo((best[0] - hero.x) / bd, (best[1] - hero.z) / bd);
+      return { type: 'move', x: best[0], z: best[1] };
+    }
+    if (soon < 0.3 && roll) return roll;
+  }
+  // 광폭화: 주먹이 r1 + 1 안의 주인공을 노린다 — 그 밖으로 물러나 있다가 끝나면 돌아간다
+  if ((s.phase === 'frenzy' || (s.frenzied && s.frenzyCd < 1.2 && s.phase === 'idle')) && kd < R.frenzy.r1 + 2) {
+    // 국왕 반대쪽부터 둘레를 돌며 걸어 갈 수 있는 자리
+    const base = Math.atan2(kx, kz);
+    const spot = [0, 0.5, -0.5, 1, -1, 1.6, -1.6].map((da) => [kg.x + Math.sin(base + da) * (R.frenzy.r1 + 3), kg.z + Math.cos(base + da) * (R.frenzy.r1 + 3)]).find(([x, z]) => walkable(w.grid, Math.floor(x), Math.floor(z)));
+    if (s.phase === 'frenzy' && canRoll && kd < R.frenzy.r1) return rollTo(kx / kd, kz / kd);
+    if (spot) return { type: 'move', x: spot[0], z: spot[1] };
+  }
+  // 기사(근접): 공격 거리 끝(≈ 가로 채찍 r0 밖)에 서지 말고 몸에 바짝 붙어 친다
+  if (w.cls === 'knight' && !kingSpared(w) && (s.phase === 'idle' || s.phase.endsWith('Rec')) && kd > R.sweep.r0 - 0.3 && kd < R.sweep.r0 + 1.5)
+    return { type: 'move', x: kg.x + (kx / kd) * (R.sweep.r0 - 1), z: kg.z + (kz / kd) * (R.sweep.r0 - 1) };
+  const two = royal2(w);
+  if (!two) return null;
+  const g = two.grab;
+  if (g && g.held <= 0 && g.c >= ROYAL2.grab.cast) {
+    const gd = Math.hypot(hero.x - g.x, hero.z - g.z) || 1;
+    if (gd <= ROYAL2.grab.r + 0.8 && (g.t >= ROYAL2.grab.chase - 0.35 || gd <= ROYAL2.grab.r + 0.2) && roll) return rollTo((hero.x - g.x) / gd, (hero.z - g.z) / gd);
+    if (gd <= ROYAL2.grab.r + 2.5) return { type: 'move', x: hero.x + ((hero.x - g.x) / gd) * 3, z: hero.z + ((hero.z - g.z) / gd) * 3 }; // 쫓아오는 손에서 걸어 물러난다(손 3.4m/s, 주인공 4)
+  }
+  const T = ROYAL2.tide;
+  for (const t of two.tides) {
+    const front = (t.t - T.warn) * T.speed;
+    if (t.hit.includes(hero.id)) continue;
+    const [rx, rz] = [hero.x - t.x, hero.z - t.z];
+    const along = rx * t.dx + rz * t.dz, side = rx * -t.dz + rz * t.dx;
+    if (Math.abs(side) > T.half || Math.abs(side - t.gap) <= T.gap - 0.3) continue;
+    if (along - front >= -0.2 && along - front <= 2.2 && roll) return roll;
+    if (along - front > -0.2) return { type: 'move', x: t.x + t.dx * along - t.dz * t.gap, z: t.z + t.dz * along + t.dx * t.gap }; // 아직 오는 중: 틈으로 걸어 든다
+  }
+  const K = PK;
+  if (K) {
+    const C = KPLAGUE.crown;
+    // 왕관 고리: 다음에 닿을 고리의 틈으로 걸어 들고, 틈 밖에서 닿기 직전이면 구른다
+    const next = K.rings.filter((r) => !r.hit.includes(hero.id) && Math.hypot(hero.x - r.x, hero.z - r.z) - Math.max(0, r.t) * C.speed >= 0).sort((a, b) => a.t < b.t ? 1 : -1)[0];
+    if (next) {
+      const rd = Math.hypot(hero.x - next.x, hero.z - next.z), dd = rd - Math.max(0, next.t) * C.speed;
+      let off = Math.atan2(hero.x - next.x, hero.z - next.z) - next.hole;
+      off = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+      if (off > C.hole - 0.12) {
+        if (next.t >= 0 && dd <= 1.3 && roll) return roll;
+        const r = Math.max(rd, 2.5);
+        return { type: 'move', x: next.x + Math.sin(next.hole) * r, z: next.z + Math.cos(next.hole) * r };
+      }
+    }
+  }
+  const L = lightKing(w);
+  const sh = L && !L.free ? w.entities[L.shade] : null;
+  if (L && sh && sh.state !== 'dead' && L.swipeT > 0 && L.swipeT < 0.25 && Math.hypot(hero.x - sh.x, hero.z - sh.z) <= KLIGHT.swipe.r + 0.6) return roll;
+  return null;
 }
 
 // 주인공이 걸어서 갈 수 있는 칸(1). 길찾기는 벽 모서리를 대각선으로 못 지나므로 4방향으로 이어진 칸과 같다
@@ -442,3 +550,36 @@ export function probeBoatman(seed: number, cls: HeroClass = 'ranger', time = 120
   return b.state === 'dead';
 }
 const ISLE_FLOOR = FLOORS - 1;
+
+// 2회차 국왕(설계 §8-7): 성문 밖 들판에서 행렬을 따라잡아 국왕에게 말을 건 뒤(flight.ts turnKing) 끝까지 싸운다 — 2단계·루트 패턴까지.
+// 레벨 50·장비 tier단계(옵션 없음) 봇. route: 빛(성수, 2막 엔딩까지 열림) / 역병(게이지를 채워 온 채로, 검은 피). 게임과 같은 세기(main.ts makeFloor)
+export function probeKing(seed: number, cls: HeroClass, route: Route, time = 480, hpScale = 1, trace?: (w: World, t: number) => void, tier = 4, level = MAX_LEVEL) {
+  const depth = depthOf('outskirts', 1);
+  const w = createWorld(seed, makeMap(seed, 1, 'outskirts', 'w', LAND_LIST), floorPower(depth) * loopPower(depth, 2), loopPower(depth, 2), LANDS.outskirts.skins, false);
+  w.hitScale = hitScale(depth, loopCycle(depth, 2));
+  w.land = 'outskirts';
+  loadCarry(w, { ...START(cls), gear: { weapon: tier, armor: tier, helm: tier, boots: tier }, level, points: level - 1 }, 'outskirts', tierOf(depth));
+  Object.assign(w, { route, loop: 2, gifts: 0b1111111, plague: route === 'plague' ? PLAGUE_MAX : 0 });
+  w.potions = potionMax(w, 8);
+  for (let c = think(w, true, true, 'outskirts').find((c) => c.type === 'learn'); c?.type === 'learn'; c = think(w, true, true, 'outskirts').find((c) => c.type === 'learn')) learn(w, c.skill);
+  startField(w, true);
+  turnKing(w);
+  const hero = w.entities[0];
+  let t = 0;
+  for (; t < 10 / DT && !w.entities.some((e) => e.skin === 'raid_king'); t++) step(w, []);
+  const king = w.entities.find((e) => e.skin === 'raid_king')!;
+  king.hp = king.maxHp = Math.round(king.maxHp * hpScale);
+  let [taken, healed, kings, second] = [0, 0, 0, -1];
+  for (t = 0; t < time / DT && hero.state !== 'dead' && king.state !== 'dead'; t++) {
+    const hp = hero.hp;
+    const wasKing = kingOn(w);
+    step(w, t % THINK === 0 ? think(w, true, true, 'outskirts') : []);
+    trace?.(w, t);
+    [taken, healed] = [taken + Math.max(0, hp - hero.hp), healed + Math.max(0, hero.hp - hp)];
+    if (!wasKing && kingOn(w)) kings++;
+    if (second < 0 && (lightKing(w) || plagueKingdom(w))) second = t * DT;
+  }
+  const ev = kingState(w)?.events ?? [];
+  const count = (k: string) => ev.filter((e) => e === k).length;
+  return { won: king.state === 'dead', dead: hero.state === 'dead', time: t * DT, second, kingHp: king.hp / king.maxHp, taken, healed, kings, maxHp: hero.maxHp, grabbed: count('grabbed'), smash: count('smash'), webbed: count('webbed'), drained: count('drained'), cut: count('cut'), seep: count('seep') };
+}
