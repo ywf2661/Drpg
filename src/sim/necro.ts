@@ -7,6 +7,8 @@ import { hasUnique, clearLine, dist, cdExt, ext, face, heroMax, hurt, makeEntity
 import { burst, openGate } from './abilities';
 import { aimDir, blast, foes, spot, stun } from './wizard';
 import { spreadThread } from './legends3';
+import { darkOn } from './blight';
+import { DARKV, darkCorpse, darkSpear } from './dark';
 
 type BoneKind = keyof typeof BONE_KINDS;
 export function bonesStat(w: World) {
@@ -75,7 +77,9 @@ export function raise(w: World, x: number, z: number, n: number, from?: SkillId,
     const [ax, az] = walkable(w.grid, Math.floor(sx), Math.floor(sz)) ? [sx, sz] : [x, z];
     const kind = kinds?.[k] ?? st.kinds[k % st.kinds.length];
     const b: { hp: number; mult: number; interval: number; reach: number; splash?: number } = BONE_KINDS[kind];
-    spawn(w, ax, az, kind, { life: st.life, hp: Math.round(st.hp * b.hp), mult: st.mult * b.mult, reach: b.reach, interval: b.interval, splash: b.splash }, isBone, st.max, { from });
+    const black = from === 'bones' && darkOn(w, 'bones'); // 검은 기사단: 해골 대신 작은 검은 기사(조금 더 튼튼하고 아프다)
+    const [hm, mm] = black ? [DARKV.bones.hp, DARKV.bones.mult] : [1, 1];
+    spawn(w, ax, az, kind, { life: st.life, hp: Math.round(st.hp * b.hp * hm), mult: st.mult * b.mult * mm, reach: b.reach, interval: b.interval, splash: b.splash }, isBone, st.max, { from, ...(black ? { black: true as const } : {}) });
   }
 }
 
@@ -286,7 +290,7 @@ export function tickCurses(w: World, hero: Entity) {
       const dmg = Math.round(roll(w, hero) * c.plague);
       for (const e of foes(w, hero)) if (inside(e)) hurt(w, e, dmg, hero);
     }
-    if (c.amp > 0 && hasUnique(w, 'blackThread')) for (const e of w.entities) if (e.state === 'dead' && e.kind !== 'hero' && inside(e)) spreadThread(w, c, e); // 검은 실타래
+    if (c.amp > 0 && (hasUnique(w, 'blackThread') || darkOn(w, 'curse'))) for (const e of w.entities) if (e.state === 'dead' && e.kind !== 'hero' && inside(e)) spreadThread(w, c, e); // 검은 실타래(역병 표식도 같은 옮김)
     const doctor = hasUnique(w, 'plagueStaff');
     if (c.amp > 0 && (doctor || mastered(w, 'curse')))
       for (const e of w.entities)
@@ -308,6 +312,7 @@ export function corpseBlast(w: World, hero: Entity, x?: number, z?: number): num
   const st = corpseStat(w);
   const before = w.entities.filter((e) => e.state === 'dead').length;
   burst(w, hero, dead, st.hp, CORPSE.blast);
+  if (darkOn(w, 'corpseBlast')) darkCorpse(w, hero, dead, CORPSE.blast); // 검은 폭발: 터진 자리마다 가시가 붙잡는다
   w.raised.push(...w.entities.filter((e) => e !== hero && e.state === 'dead').map((e) => e.id)); // 터진 시체(이어서 죽은 것도)는 다시 못 쓴다
   if (w.entities.filter((e) => e.state === 'dead').length > before) w.shouts++; // 연쇄로 죽였다: 땅 울림
   w.casts++;
@@ -320,6 +325,7 @@ export function spear(w: World, hero: Entity, x?: number, z?: number): number {
   const [dx, dz] = aimDir(w, hero, PIERCE.aim, x, z);
   hero.facing = Math.atan2(dx, dz);
   w.shots.push({ id: w.nextItem++, x: hero.x, z: hero.z, dx, dz, dmg: Math.round(roll(w, hero) * st.mult), left: PIERCE.flight, kind: 'pierce' });
+  if (darkOn(w, 'spear')) darkSpear(w, hero, dx, dz, st.mult); // 검은 창: 바닥에서 줄지어 솟는다
   w.casts++;
   return st.cd;
 }

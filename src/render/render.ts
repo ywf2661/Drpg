@@ -55,7 +55,7 @@ import { buildParade, paradeGroup, updateParade } from './parade';
 import { EDGE_COLOR, splitLost } from './edge';
 import type { EdgeHit } from '../sim/rules';
 import { edgeColor, mixColor } from './edge';
-import { heroDarkness, ALLY_TINT, soldierSprite, CAST_SHOW, loadSheet, loadSprites, looksOf, makeSprite, heroRingLevel, setHaloGoal, setHeroRing, setHeroGear, updateSprite, viewHalf, type Sprite } from './sprites';
+import { heroDarkness, ALLY_TINT, blackKnightSprite, soldierSprite, CAST_SHOW, loadSheet, loadSprites, looksOf, makeSprite, heroRingLevel, setHaloGoal, setHeroRing, setHeroGear, updateSprite, viewHalf, type Sprite } from './sprites';
 import { warded } from '../sim/sanctum';
 import { outroFx, outroGroup, outroLight } from './ending';
 import { patrolFx, patrolGroup, setPatrol } from './patrol';
@@ -413,9 +413,9 @@ export function draw(world: World, dt: number) {
   for (const a of world.allies) {
     let s = allySprites.get(a.id);
     if (!s) {
-      s = a.from === 'banner' || a.flag ? soldierSprite(a) : makeSprite(a); // 원정대 병사·근위병 유령은 기사 그림
+      s = a.black ? blackKnightSprite(a) : a.from === 'banner' || a.flag ? soldierSprite(a) : makeSprite(a); // 원정대 병사·근위병 유령은 기사 그림, 검은 기사단은 검은 기사 그림
       if (a.flag) Object.assign(s.mat, { transparent: true, opacity: 0.55, depthWrite: false }), (s.tint = FLAG_TINT); // 충성의 깃발: 강철빛 반투명
-      else if (a.from !== 'banner') s.tint = ALLY_TINT;
+      else if (a.from !== 'banner' && !a.black) s.tint = ALLY_TINT;
       allySprites.set(a.id, s);
       scene.add(s.mesh);
     }

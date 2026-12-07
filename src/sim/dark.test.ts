@@ -155,3 +155,47 @@ test('검은 까마귀: 매와 함께 까마귀 떼가 둘레의 다른 적을 �
   const hit = w.entities.slice(1).filter((e) => e.hp < 1e6).length;
   expect(hit).toBe(5);
 });
+
+test('검은 기사단: 해골 대신 작은 검은 기사들이 선다(조금 더 튼튼하다)', () => {
+  const w = blackWorld(['.....', '.....', '..H..', '.....', '.....'], 'necromancer');
+  step(w, [{ type: 'skill' }]); // Q 칸 = 첫째 검은 판(해골 소환)
+  const knights = w.allies.filter((a) => a.from === 'bones');
+  expect(knights.length).toBeGreaterThan(0);
+  expect(knights.every((a) => a.black)).toBe(true);
+});
+
+test('역병 표식: 표식 안에서 죽은 적의 역병이 둘레 적에게 옮는다(검은 실)', () => {
+  const w = blackWorld(['H...m.m...'], 'necromancer');
+  const [a] = [w.entities[1]];
+  step(w, [{ type: 'dash', x: a.x, z: a.z }]); // W 칸 = 둘째 검은 판(죽음의 표식)
+  Object.assign(a, { hp: 0, state: 'dead' });
+  run(w, 0.1);
+  expect(w.curses.some((c) => c.thread && Math.hypot(c.x - w.entities[2].x, c.z - w.entities[2].z) < 0.5)).toBe(true);
+  expect(w.threads.length).toBeGreaterThan(0);
+});
+
+test('검은 창: 바닥에서 검은 창이 조준 방향으로 줄지어 솟는다', () => {
+  const w = blackWorld(['H...........m'], 'necromancer');
+  step(w, [{ type: 'shout', x: 12.5, z: 0.5 }]); // E 칸 = 셋째 검은 판(뼈 창)
+  const spikes = new Map<number, number>();
+  for (let i = 0; i < Math.round(1 / DT); i++) {
+    step(w, []);
+    for (const f of w.dark?.fx ?? []) if (f.kind === 'spike') spikes.set(f.id, f.x);
+  }
+  const xs = [...spikes.values()].sort((p, q) => p - q);
+  expect(xs.length).toBe(DARKV.spear.n);
+  expect(xs[xs.length - 1] - xs[0]).toBeCloseTo(DARKV.spear.gap * (DARKV.spear.n - 1), 1);
+});
+
+test('검은 폭발: 터진 시체 자리에 가시가 솟아 둘레 적을 붙잡는다', () => {
+  const w = blackWorld(['H...mm....'], 'necromancer');
+  const [corpse, near] = [w.entities[1], w.entities[2]];
+  Object.assign(corpse, { hp: 0, state: 'dead' });
+  near.stunT = 0;
+  step(w, [{ type: 'throw', x: corpse.x, z: corpse.z }]); // R 칸 = 넷째 검은 판(시체 폭발)
+  run(w, 0.3);
+  expect(near.stunT).toBeGreaterThan(DARKV.corpseBlast.hold - 0.3);
+  expect(w.dark!.fx.some((f) => f.kind === 'hold')).toBe(true);
+  run(w, 1);
+  expect(w.dark!.fx.some((f) => f.kind === 'hold')).toBe(true); // 붙잡는 동안 가시가 서 있다
+});

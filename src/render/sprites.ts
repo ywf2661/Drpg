@@ -3,6 +3,8 @@ import { EDGE_COLOR } from './edge';
 import * as THREE from 'three';
 import { ELITE_KINDS, SLOTS, STATS, UNIQUES, uniqueOf, type Entity, type Gear, type HeroClass, type Kind, type RackWeapon, type Skin, type Slot, type UniqueId, type World } from '../sim/world';
 import heroInfo from '../assets/sprites/hero.json';
+import bkUrl from '../assets/sprites/black_knight.png';
+import { DARKV } from '../sim/dark';
 import heroOrder from '../assets/sprites/hero_layers.json';
 import minionInfo from '../assets/sprites/minion.json';
 import minionUrl from '../assets/sprites/minion.png';
@@ -496,7 +498,7 @@ export function makeSprite(e: Entity): Sprite {
 
 // 원정대 병사(원정대 깃발창): 고정 장비(사슬 갑옷·숏소드)를 입힌 기사 시트의 판자. 시트는 처음 부를 때 한 번 만들고, 그동안은 지금 주인공 시트
 let soldierTex: Promise<THREE.Texture> | null = null;
-export function soldierSprite(a: Entity): Sprite {
+export function soldierSprite(a: Entity, sheet?: Promise<THREE.Texture>): Sprite {
   const info = SHEETS.hero.info;
   if (!geometries.has('hero')) geometries.set('hero', cardGeometry(info));
   const map = textures.get('hero')!.clone();
@@ -504,8 +506,8 @@ export function soldierSprite(a: Entity): Sprite {
   const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, toneMapped: false });
   const mesh = new THREE.Mesh(geometries.get('hero')!, mat);
   mesh.rotation.y = Math.PI / 4;
-  soldierTex ??= heroSheet({ weapon: 2, armor: 3, helm: 3, boots: 2 }, 'knight', {});
-  void soldierTex.then((t) => {
+  const tex = sheet ?? (soldierTex ??= heroSheet({ weapon: 2, armor: 3, helm: 3, boots: 2 }, 'knight', {}));
+  void tex.then((t) => {
     const old = mat.map!;
     const m = t.clone();
     m.repeat.copy(old.repeat);
@@ -517,6 +519,14 @@ export function soldierSprite(a: Entity): Sprite {
   return { mesh, mat, info, anim: 'stance', t: 0, hp: a.hp, maxHp: a.maxHp, hitT: 0, castT: 0, tint: SOLDIER_TINT };
 }
 const SOLDIER_TINT = new THREE.Color(0.85, 0.95, 1.2); // 원정대의 푸른빛
+// 검은 기사단(역병 루트 검은 판 — 해골 소환): 검은 기사 시트를 작게(DARKV.bones.size). 시트를 받기 전엔 주인공 시트
+let knightTex: Promise<THREE.Texture> | null = null;
+export function blackKnightSprite(a: Entity): Sprite {
+  const s = soldierSprite(a, (knightTex ??= loadSheet(bkUrl)));
+  s.mesh.scale.setScalar(DARKV.bones.size);
+  s.tint = new THREE.Color(1.9, 1.45, 1.45); // 어두운 시트가 불빛·체력 그늘에 묻히지 않게 밝힌다
+  return s;
+}
 
 // 잔상(마법사): 지금 주인공 시트를 복제한 반투명 판자. 주인공 판자로 기억하지 않고, 후광·고리도 달지 않는다
 // 다른 직업 주인공 시트(「다른 시간의 메아리」 잔상): 직업마다 3단계 장비로 한 번 굽는다. 아직이면 null(굽기 시작)

@@ -2,7 +2,7 @@
 // 여기서는 검은 판이 덧붙인 것: 솟는 가시(fxkit spikeTexture)·땅 갈라짐(crackTexture)·검붉은 칼빛(streakTexture)·검은 안개·장판.
 // 한 번짜리 fx는 처음 본 순간 불티·충격파·히트스톱(규칙 3: 예고 → 터짐 두 박자는 sim의 늦은 타격이 맡는다)
 import * as THREE from 'three';
-import { DARK_FX_AGE, type DarkFx } from '../sim/dark';
+import { darkFxAge, type DarkFx } from '../sim/dark';
 import type { World } from '../sim/rules';
 import { impact, rumble } from './feel';
 import { burst, crackTexture, glowAt, rnd, shockwave, spikeTexture, streakTexture } from './fxkit';
@@ -109,6 +109,11 @@ function pop(f: DarkFx) {
       burst(f.x, 0.5, f.z, 10, 3, [0xff3040, 0x0a0204, 0x601018], 7, 0.4, true, 1.4);
       impact(1);
       break;
+    case 'hold':
+      shockwave(f.x, f.z, f.r * 1.2, 0xd0203a, 0.45);
+      burst(f.x, 0.4, f.z, 16, 3.5, [0xff3040, 0x0a0204, 0x601018], 8, 0.5, true, 1.5);
+      impact(2);
+      break;
     case 'pull':
       burst(f.x, 0.8, f.z, 8, 1.8, [0xff3040, 0x400810], 5, 0.4);
       break;
@@ -124,7 +129,7 @@ export function darkFx(world: World) {
   if (D) {
     for (const f of D.fx) {
       if (!seen.has(f.id)) seen.add(f.id), pop(f);
-      const k = Math.min(1, f.age / DARK_FX_AGE);
+      const k = Math.min(1, f.age / darkFxAge(f.kind));
       if (f.kind === 'sweep') {
         // 검은 가르기: 바라보는 쪽에서 시작해 둘레를 거의 한 바퀴 도는 검붉은 칼빛(검은 획 위에 붉은 빛)
         const a0 = Math.atan2(f.x1 - f.x, f.z1 - f.z) - Math.PI / 2;
@@ -151,7 +156,13 @@ export function darkFx(world: World) {
       } else if (f.kind === 'shade') slashX(f.x, f.z, k, 1.7);
       else if (f.kind === 'shard') spikeRing(f.x, f.z, f.r * (0.25 + 0.6 * Math.min(1, k * 2)), 10, k, 0.7, f.id); // 깨진 자리에서 가시가 바깥으로 퍼지며 솟는다
       else if (f.kind === 'bolt') crackAt(f.x, f.z, f.r * 0.7, k);
-      else if (f.kind === 'spike') {
+      else if (f.kind === 'hold') {
+        // 붙잡는 가시: 쑥 솟아 붙잡는 동안 서 있다가 끝에 가라앉는다(바깥 고리는 안쪽으로 기운 우리처럼 크게)
+        const h = Math.min(1, k * 8) * Math.min(1, (1 - k) * 5);
+        spikeRing(f.x, f.z, f.r * 0.75, 12, 0.33, 1.2 * h, f.id);
+        spikeRing(f.x, f.z, f.r * 0.35, 6, 0.33, 0.8 * h, f.id + 1);
+        crackAt(f.x, f.z, f.r * 0.9, Math.min(0.5, k));
+      } else if (f.kind === 'spike') {
         // 꿰뚫은 자리: 가운데 한 덩이 + 둘레로 가시
         spikeRing(f.x, f.z, 0, 3, k, 1.1, f.id);
         spikeRing(f.x, f.z, f.r * 0.55, 6, k, 0.8, f.id);

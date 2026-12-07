@@ -24,14 +24,18 @@ export const DARKV = {
   spread: { n: 7 }, // 일곱 갈래
   rain: { t: 3, tick: 0.5, mult: 0.25 }, // 떨어진 자리에 가시 장판 t초(tick초마다 무기 × mult)
   swoop: { n: 4, mult: 0.8, stun: 0.4 }, // 까마귀 n마리가 둘레의 다른 적을 한 번씩 덮친다(무기 × mult, 기절)
+  bones: { hp: 1.5, mult: 1.3, size: 0.7 }, // 해골 대신 작은 검은 기사(체력·공격 배율, 그림 크기)
+  spear: { n: 7, gap: 1.1, every: 0.06, r: 0.8, mult: 0.35 }, // 조준 방향으로 gap m마다 검은 창 n개가 every초 간격으로 솟는다(벽에서 멈춘다)
+  corpseBlast: { hold: 1.5, mult: 0.4 }, // 터진 자리마다 검은 가시가 솟아 둘레 적을 hold초 붙잡는다(무기 × mult)
 };
 
-export type DarkKind = 'again' | 'shade' | 'throw' | 'crack' | 'shard' | 'bolt' | 'spike';
+export type DarkKind = 'again' | 'shade' | 'throw' | 'crack' | 'shard' | 'bolt' | 'spike' | 'hold';
 export type DarkHit = { t: number; x: number; z: number; r: number; dmg: number; kind: DarkKind; id?: number; stun?: number };
 export type DarkField = { id: number; x: number; z: number; r: number; t: number; total: number; acc: number; tick: number; dmg: number; kind: 'fire' | 'spikes' };
 export type DarkFx = { id: number; kind: DarkKind | 'drag' | 'pull' | 'sweep'; x: number; z: number; x1: number; z1: number; r: number; age: number };
 export type Dark = { later: DarkHit[]; fields: DarkField[]; fx: DarkFx[]; pulls: { id: number; t: number }[]; drag: number[] };
 export const DARK_FX_AGE = 0.7;
+export const darkFxAge = (kind: DarkFx['kind']) => (kind === 'hold' ? DARKV.corpseBlast.hold : DARK_FX_AGE); // 붙잡는 가시는 붙잡는 동안 서 있다
 export const dark = (w: World): Dark => (w.dark ??= { later: [], fields: [], fx: [], pulls: [], drag: [] });
 const fx = (w: World, kind: DarkFx['kind'], x: number, z: number, r = 0, x1 = x, z1 = z) => dark(w).fx.push({ id: w.nextItem++, kind, x, z, x1, z1, r, age: 0 });
 const foes = (w: World, hero: Entity) => w.entities.filter((e) => e !== hero && e.state !== 'dead' && e.kind !== 'hero');
@@ -40,7 +44,7 @@ const foes = (w: World, hero: Entity) => w.entities.filter((e) => e !== hero && 
 export function tickDark(w: World, hero: Entity) {
   const D = w.dark;
   if (!D) return;
-  D.fx = D.fx.filter((f) => (f.age += DT) <= DARK_FX_AGE);
+  D.fx = D.fx.filter((f) => (f.age += DT) <= darkFxAge(f.kind));
   D.later = D.later.filter((h) => {
     if ((h.t -= DT) > 1e-9) return true;
     const list = h.id !== undefined ? [w.entities[h.id]].filter((e) => e && e.state !== 'dead') : foes(w, hero).filter((e) => Math.hypot(e.x - h.x, e.z - h.z) <= h.r + RADIUS && clearLine(w, hero, e));
@@ -154,4 +158,22 @@ export function darkSpike(w: World, hero: Entity, e: Entity) {
 export function darkRain(w: World, hero: Entity, x: number, z: number, r: number) {
   const k = DARKV.rain;
   dark(w).fields.push({ id: w.nextItem++, x, z, r, t: k.t, total: k.t, acc: 0, tick: k.tick, dmg: Math.round(roll(w, hero) * k.mult), kind: 'spikes' });
+}
+
+// ── 강령술사 ──
+// 검은 창: 바닥에서 검은 창이 조준 방향으로 줄지어 솟는다(뼈 창은 그대로 난다)
+export function darkSpear(w: World, hero: Entity, dx: number, dz: number, mult: number) {
+  const k = DARKV.spear;
+  const dmg = Math.round(roll(w, hero) * mult * k.mult);
+  for (let i = 1; i <= k.n; i++) {
+    const [x, z] = [hero.x + dx * k.gap * i, hero.z + dz * k.gap * i];
+    if (!walkable(w.grid, Math.floor(x), Math.floor(z))) break;
+    dark(w).later.push({ t: i * k.every, x, z, r: k.r, dmg, kind: 'spike' });
+  }
+}
+// 검은 폭발: 터진 시체 자리마다 검은 가시가 솟아 둘레 적을 붙잡는다
+export function darkCorpse(w: World, hero: Entity, spots: Entity[], r: number) {
+  const k = DARKV.corpseBlast;
+  const dmg = Math.round(roll(w, hero) * k.mult);
+  for (const c of spots) dark(w).later.push({ t: 0.15, x: c.x, z: c.z, r, dmg, kind: 'hold', stun: k.hold });
 }
