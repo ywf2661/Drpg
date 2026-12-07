@@ -9,6 +9,7 @@ import { walkable } from './path';
 import { giftCount, hasGift, GIFT_END, PLAGUE_MAX } from './loop2';
 import { DARK, DT, KEYS, RADIUS, type Entity, type SkillId, type SkillName, type World } from './rules';
 import { stun } from './wizard';
+import { plagueKingdom } from './kingplague';
 
 // gain: 쓰러뜨린 적의 게이지(일반·정예·보스)
 // blood: 처치할 때 체력 상한의 kill만큼 회복, 준 피해의 leech만큼 흡수(봇 측정: 원거리 직업은 흡수 없이 못 버틴다)
@@ -101,10 +102,12 @@ export function tickBlight(w: World, hero: Entity) {
 const kingMult = (w: World) => 1 + BLIGHT.king.per * ext(w, 'plagueKing');
 
 // 역병의 왕(물약 칸): 게이지가 가득일 때만. 변신은 다음 틱(tickKing)
+// 변신에 필요한 게이지: 평소엔 가득, 국왕 역병 2단계(게이지를 빨리는 동안)엔 남은 만큼이라도(그만큼 짧게 — kingplague.ts)
+export const kingNeed = (w: World) => (plagueKingdom(w) ? 1 : PLAGUE_MAX);
 export function plagueKing(w: World): number {
   const B = state(w);
-  if ((w.plague ?? 0) < PLAGUE_MAX || B.king) return 0;
-  B.king = { on: false, t: BLIGHT.king.time, rise: BLIGHT.king.rise, fearT: BLIGHT.king.fear.every };
+  if ((w.plague ?? 0) < kingNeed(w) || B.king) return 0;
+  B.king = { on: false, t: (BLIGHT.king.time * Math.min(PLAGUE_MAX, w.plague ?? 0)) / PLAGUE_MAX, rise: BLIGHT.king.rise, fearT: BLIGHT.king.fear.every };
   return 1;
 }
 

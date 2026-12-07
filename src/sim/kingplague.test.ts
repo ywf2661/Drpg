@@ -103,3 +103,13 @@ test('왕관 낙하: 고리 셋이 퍼진다 — 틈에 서면 무사, 아니면
   run(b.w, 2.5);
   expect(ring.hit).toContain(0);
 });
+
+test('역병 2단계엔 게이지가 덜 찼어도 변신한다(남은 만큼 짧게) — 평소엔 가득해야', async () => {
+  const { plagueKing } = await import('./blight');
+  const { w } = field('plague', 40);
+  expect(plagueKing(w)).toBe(1);
+  expect(w.blight!.king!.t).toBeCloseTo(120 * 0.4, 5);
+  const plain = createWorld(7, generateOutskirts());
+  Object.assign(plain, { route: 'plague', plague: 40 });
+  expect(plagueKing(plain)).toBe(0);
+});
