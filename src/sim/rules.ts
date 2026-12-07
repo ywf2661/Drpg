@@ -404,6 +404,8 @@ export type World = {
   calm?: string; // 싸움 없이 끝난 구역(이미 쓰러진 기도하는 자): 클리어 배너 대신 이 한 줄
   route?: import('./loop2').Route; // 2회차 루트(main이 넣는다. 성수·역병 칸)
   gifts?: number; // 2회차 루트에서 열린 것(비트, sim/loop2.ts GIFT): 0~3 = 2막 보스 넷(뱃사공·우두머리·감독관·사제), 4 = 2막 엔딩. main이 넣는다
+  basic?: boolean; // 평타가 맞는 동안(world.ts swing·abilities.ts 평타 탄): 빛 루트는 스킬만 센다
+  lightBusy?: 'share' | 'forge'; // 빛 루트가 스스로 주는 피해 중(light.ts: 나눠 받은 피해·성역 불길·기도하는 자 = share, 빛벼림 추가타 = forge)
   lit?: import('./light').Lit; // 빛 루트의 진행(성역·사슬·빛벼림·빛 게이지·기도하는 자)
   plague?: number; // 역병 게이지 0~PLAGUE_MAX(역병 루트. main이 층 사이로 넘긴다)
   loop?: number; // 회차(main이 넣는다. 시간 전설은 2회차부터)

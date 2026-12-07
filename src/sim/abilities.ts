@@ -646,8 +646,9 @@ export function fly(w: World, hero: Entity) {
       return false;
     }
     [s.x, s.z] = [nx, nz];
-    if (s.kind === 'bolt' || s.kind === 'fireball') return magicHit(w, hero, s); // 마법사
-    if (s.kind === 'shaft' || s.kind === 'pierce') return arrowHit(w, hero, s); // 궁수
+    if (s.kind === 'bolt' || s.kind === 'shaft') return basicShot(w, () => (s.kind === 'bolt' ? magicHit(w, hero, s) : arrowHit(w, hero, s))); // 평타 탄(빛 루트: 스킬이 아니다)
+    if (s.kind === 'fireball') return magicHit(w, hero, s); // 마법사
+    if (s.kind === 'pierce') return arrowHit(w, hero, s); // 궁수
     if (s.kind === 'axe') {
       const hit = (s.hit ??= []);
       const t = w.entities.find((e) => e !== hero && e.state !== 'dead' && !hit.includes(e.id) && Math.hypot(e.x - s.x, e.z - s.z) <= AXE.hit);
@@ -728,4 +729,14 @@ export function tickZones(w: World) {
     }
     return false;
   });
+}
+
+// 평타 탄이 맞는 동안 w.basic(빛 루트는 스킬만 센다)
+function basicShot<T>(w: World, f: () => T): T {
+  w.basic = true;
+  try {
+    return f();
+  } finally {
+    w.basic = false;
+  }
 }

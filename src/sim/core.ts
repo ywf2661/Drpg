@@ -15,6 +15,7 @@ import { wardenGuard, wardenSlow } from './warden';
 import { FOREMAN } from './foreman';
 import { flipGlass, glassDmg, glassHurt, sandHold, timePick } from './timelegends';
 import { BLIGHT, blightKill, bloodLeech, kingOn } from './blight';
+import { lightHit, lightSlow } from './light';
 import { chill, popCharge } from './wizard'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 
 // 레벨·경험치를 정하고 주인공 체력을 그 레벨의 최대치로(main이 층을 만들 때)
@@ -193,7 +194,7 @@ const total = (m: World['mods'], kind: AffixKind) => SLOTS.reduce((s, sl) => s +
 export const worn = (w: World, kind: AffixKind) => total(w.mods, kind);
 
 // 이동 속도(m/s). 주인공은 신발 + '날랜' 옵션
-export const moveSpeed = (w: World, e: Entity) => (e.kind === 'hero' ? STATS.hero.speed * (1 + CLASSES[w.cls].boots[w.gear.boots - 1].move + worn(w, 'move') / 100) * (w.trophies.swift ? ELITE_FX.swiftMove : 1) * (w.trophies.rushing ? SET_HUNTER.rush : 1) * (w.buff?.kind === 'haste' ? 1 + SHRINE.haste : 1) * (w.pits.some(([x, z]) => Math.hypot(e.x - x, e.z - z) <= PIT.r) ? PIT.slow : 1) * royalSlow(w) * (w.stroll ?? 1) : w.allies.includes(e as Ally) ? BONES.speed : STATS[e.kind].speed * (e.eliteKind === 'swift' ? ELITE_FX.swiftMove : e.eliteKind === 'rushing' ? ELITE_FX.rush : 1) * (e.skin ? SKINS[e.skin].speed : 1));
+export const moveSpeed = (w: World, e: Entity) => (e.kind === 'hero' ? STATS.hero.speed * (1 + CLASSES[w.cls].boots[w.gear.boots - 1].move + worn(w, 'move') / 100) * (w.trophies.swift ? ELITE_FX.swiftMove : 1) * (w.trophies.rushing ? SET_HUNTER.rush : 1) * (w.buff?.kind === 'haste' ? 1 + SHRINE.haste : 1) * (w.pits.some(([x, z]) => Math.hypot(e.x - x, e.z - z) <= PIT.r) ? PIT.slow : 1) * royalSlow(w) * (w.stroll ?? 1) : w.allies.includes(e as Ally) ? BONES.speed : STATS[e.kind].speed * (e.eliteKind === 'swift' ? ELITE_FX.swiftMove : e.eliteKind === 'rushing' ? ELITE_FX.rush : 1) * (e.skin ? SKINS[e.skin].speed : 1) * lightSlow(w, e));
 
 // 장비 점수(자동 장착 비교). 무기 = 옵션을 반영한 초당 데미지(흡혈은 가산), 방어구(갑옷·투구·신발) = 세 부위를 합쳐 버티는 체력(재생·가시·이동 속도 가산)
 export function weaponScore(tier: number, aff: Affix[], cls: HeroClass = 'knight'): number {
@@ -651,6 +652,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = fal
     if (w.unbowed.t > 0) w.unbowed.dealt += dealt;
     if (w.sandfall) w.sandfall.hit = true; // 거꾸로 흐르는 모래: 때리면 흐르던 피해가 되감긴다
     if (w.sky && !w.sky.fall && Math.hypot(from.x - w.sky.x, from.z - w.sky.z) <= RESOLVE.near && dist(from, t) <= PLATE.near) w.sky.hit = true; // 하늘의 대검 곁에서 벴다
+    lightHit(w, t, dealt); // 빛 루트: 스킬이 맞았다(사슬·빛벼림·게이지 — light.ts)
     if (rank(w, 'plate') && dist(from, t) <= PLATE.near) Object.assign(w, { wardHp: Math.min(Math.round(heroMax(w) * plateStat(w).max), w.wardHp + Math.round(heroMax(w) * PLATE.gain)), wardT: PLATE.keep }); // 철갑: 붙어 벨수록 쌓인다
   }
   if (t.kind === 'hero' && dealt > 0 && w.sack > 0 && hasUnique(w, 'lootSack')) spill(w, t);

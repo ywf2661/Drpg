@@ -3,8 +3,8 @@ import { stitchState } from './sim/stitch';
 import { act2Land, SKINS } from './sim/rules';
 import { BLIGHT, fifthSkill, kingOn } from './sim/blight';
 import { recoiling, running, sandLeft, TIME } from './sim/timelegends';
-import { GIFT_END, giftCount, hasGift, LIGHT_GIFT_TEXT, LIGHT_GIFTS, PLAGUE_MAX } from './sim/loop2';
-import { potionMax } from './sim/light';
+import { GIFT, GIFT_END, giftCount, hasGift, LIGHT_GIFT_TEXT, LIGHT_GIFTS, PLAGUE_MAX } from './sim/loop2';
+import { answerReady, LIGHT, potionMax } from './sim/light';
 import gearIcons from './assets/sprites/gear_icons.png';
 import wizardGearIcons from './assets/sprites/wizard_gear_icons.png';
 import rangerGearIcons from './assets/sprites/ranger_gear_icons.png';
@@ -66,6 +66,36 @@ const floorLabel = $('#floor');
 const floorTitle = $('#floor-title');
 const potionBtn = $('#potion');
 const potionCount = $('#potion span');
+const potionImg = $('#potion img') as HTMLImageElement;
+// 기도의 응답 칸 그림: 금빛 빛줄 아래 후광(한 번 그려 둔다)
+let answerArt = '';
+function answerIcon() {
+  if (answerArt) return answerArt;
+  const c = Object.assign(document.createElement('canvas'), { width: 32, height: 32 });
+  const g = c.getContext('2d')!;
+  const sky = g.createLinearGradient(0, 0, 0, 32);
+  sky.addColorStop(0, 'rgba(255,240,200,0.95)');
+  sky.addColorStop(1, 'rgba(255,200,90,0.1)');
+  g.fillStyle = sky;
+  g.fillRect(12, 0, 8, 32);
+  const glow = g.createRadialGradient(16, 13, 1, 16, 13, 13);
+  glow.addColorStop(0, 'rgba(255,250,220,1)');
+  glow.addColorStop(1, 'rgba(255,190,80,0)');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 32, 32);
+  g.strokeStyle = '#fff1c4';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(16, 8, 7, 2.6, 0, 0, Math.PI * 2);
+  g.stroke();
+  g.fillStyle = '#5a4020'; // 기도하는 이(머리·어깨)
+  g.beginPath();
+  g.arc(16, 15, 3.2, 0, Math.PI * 2);
+  g.moveTo(9, 30);
+  g.quadraticCurveTo(16, 16, 23, 30);
+  g.fill();
+  return (answerArt = c.toDataURL());
+}
 const skillBtn = $('#skill');
 const dashBtn = $('#dash');
 const shoutBtn = $('#shout');
@@ -1527,12 +1557,22 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
     fifthBtn.classList.toggle('full', g >= PLAGUE_MAX);
     fifthBtn.dataset.gauge = String(g);
   }
-  if (potionBtn.classList.toggle('holy', world.route === 'light')) potionBtn.title = `성수 (1) — 체력을 채우고 둘레 적을 빛으로 밀어낸다`;
+  // 빛 루트: 성수. 2막 엔딩부터 칸 테두리에 빛 게이지가 차고, 가득하면 칸이 「기도의 응답」(금빛으로 숨 쉰다)
+  const holy = world.route === 'light';
+  const lit = holy && hasGift(world.gifts, GIFT_END);
+  const ready = holy && answerReady(world);
+  potionBtn.classList.toggle('holy', holy);
+  potionBtn.classList.toggle('lit', lit);
+  potionBtn.classList.toggle('answer', ready);
+  if (lit) potionBtn.style.setProperty('--g', String(Math.round((100 * (world.lit?.gauge ?? 0)) / LIGHT.gauge.max)));
+  const art = ready ? answerIcon() : potionIcon;
+  if (potionImg.getAttribute('src') !== art) potionImg.src = art;
+  if (holy) potionBtn.title = ready ? '기도의 응답 (1) — 기도하는 자가 빛기둥을 타고 내려와 15초 함께 싸운다(성수는 그대로)' : `성수 (1) — 체력을 채운다${hasGift(world.gifts, GIFT.ferryman) ? ' · 성역: 나를 따라다니는 빛의 원(스킬 재사용 대기 두 배, 든 적은 타고 느려진다)' : ''}${lit ? ` · 빛 게이지 ${Math.floor(world.lit?.gauge ?? 0)}/${LIGHT.gauge.max}` : ''}`;
   $('#potion i').style.height = `${world.healing ? (1 - world.healing.t / POTION.time) * 100 : 0}%`; // 차는 동안은 다시 못 마신다
   goldLabel.textContent = String(world.gold);
   oreLabel.hidden = !act2Land(world.land) && world.land !== 'tent' && !world.ore;
   oreLabel.textContent = String(world.ore);
-  potionBtn.classList.toggle('empty', world.potions === 0);
+  potionBtn.classList.toggle('empty', world.potions === 0 && !ready);
   bagBtn.querySelector('span')!.textContent = bagCount(world.bag);
   let worn = false;
   const key = JSON.stringify([world.gear, world.mods]);

@@ -338,3 +338,20 @@ export const dotTexture = memo(() =>
     g.fillRect(0, 0, 32, 32);
   }),
 );
+// 칼빛 한 줄: 가운데가 하얗고 양끝으로 가늘어지는 금빛 획(빛벼림 X자, 기도하는 자의 빛줄)
+export const streakTexture = memo(() =>
+  canvasTex(128, 32, (g) => {
+    const d = g.createImageData(128, 32);
+    for (let y = 0; y < 32; y++)
+      for (let x = 0; x < 128; x++) {
+        const u = x / 127, v = Math.abs(y - 15.5) / 16;
+        const taper = Math.sin(Math.PI * u) ** 0.6; // 양끝이 가늘다
+        const w = 0.08 + 0.9 * taper;
+        const core = Math.exp(-((v / (0.18 * w)) ** 2)), glow = Math.exp(-((v / (0.6 * w)) ** 2)) * 0.55;
+        const a = Math.min(1, (core + glow) * taper);
+        const i = (y * 128 + x) * 4;
+        [d.data[i], d.data[i + 1], d.data[i + 2], d.data[i + 3]] = [255, lerp(205, 255, core), lerp(110, 240, core), Math.round(255 * a)];
+      }
+    g.putImageData(d, 0, 0);
+  }),
+);

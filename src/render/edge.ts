@@ -1,7 +1,7 @@
 // 벼림 화면의 순수 판단(three·DOM 없음): 강화 색, 마지막 충전 깜빡임, 칸에 띄울 남은 충전, 횃불 색 섞기
 import type { SkillId, SkillName, World } from '../sim/world';
 
-export const EDGE_COLOR = { flame: '#ffb070', frost: '#a8e0ff', both: '#ffffff' } as const;
+export const EDGE_COLOR = { flame: '#ffb070', frost: '#a8e0ff', both: '#ffffff', light: '#ffe08a' } as const; // light = 빛벼림(빛 루트)
 
 export const edgeColor = (w: Pick<World, 'edge'>): string | null => (w.edge.kind ? EDGE_COLOR[w.edge.kind] : null);
 

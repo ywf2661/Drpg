@@ -1,7 +1,7 @@
 // 테스트용 봇: sim만으로 1~5층을 끝까지 플레이한다(밸런스 회귀 테스트·조정용).
 import { bossScale, cyclePower, FLOORS, floorPower, hitScale, loopBossBars, loopCycle, loopPower } from './dungeon';
 import { kingOn } from './blight';
-import { potionMax } from './light';
+import { answerReady, potionMax } from './light';
 import { PLAGUE_MAX, type Route } from './loop2';
 import { makeMap, opposite, type Side } from './wilds';
 import { buy, deathGold, sell } from '../shop';
@@ -60,6 +60,7 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
   const hero = w.entities[0];
   const cmds: Command[] = [];
   if (hero.hp < hero.maxHp * 0.6 && w.potions > 0) cmds.push({ type: 'drink' }); // 서서히 차므로 미리 마신다
+  if (answerReady(w) && w.entities.some((e) => e.kind !== 'hero' && e.state !== 'dead' && Math.hypot(e.x - hero.x, e.z - hero.z) < 7)) cmds.push({ type: 'drink' }); // 빛 게이지 가득: 기도의 응답(적이 곁에 있을 때)
   const d = (x: number, z: number) => Math.hypot(x - hero.x, z - hero.z);
   // 닫힌 사슬 문이 있으면 걸어서 갈 수 있는 곳만 상대한다(문 뒤의 적·아이템은 문을 연 뒤에)
   const closed = w.gates.filter((g) => !g.open);

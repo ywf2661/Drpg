@@ -664,7 +664,7 @@ function card(s: Sheet, name: string, x: number, z: number, flat: boolean): Card
 
 // 2회차 보스가 쓰러진 뒤 사람으로 돌아온 모습(render/redeem.ts): 야영지 사람 그림 하나를 그 자리에 세운다.
 // pose: 0 서 있음 → 1 웅크려 무릎 꿇음(빛) / 쓰러져 누움(역병, lie). 숨: 가슴이 미세하게 오르내린다
-export type PersonLook = 'ferryman' | 'chief' | 'foreman' | 'priest' | 'smith' | 'guard';
+export type PersonLook = 'ferryman' | 'chief' | 'foreman' | 'priest' | 'smith' | 'guard' | 'prayer'; // prayer = 기도의 응답으로 내려온 기도하는 자(후광)
 const PERSON: Record<PersonLook, [Sheet, THREE.Color | undefined, number]> = {
   ferryman: [npcs.villager2, new THREE.Color(0.85, 0.95, 1.1), 1],
   chief: [npcs.villager3, new THREE.Color(1.1, 0.88, 0.8), 1.08],
@@ -672,13 +672,21 @@ const PERSON: Record<PersonLook, [Sheet, THREE.Color | undefined, number]> = {
   priest: [npcs.villager1, PRIEST_ROBE, 1],
   smith: [npcs.villager3, SMITH_APRON, 1.12],
   guard: [guardSheet, undefined, 1],
+  prayer: [prayerSheet, undefined, 1],
 };
 const posers = new Set<() => void>(); // 사람 그림의 숨(updateProps가 돌린다)
-export type Person = { set: (o: { kneel?: number; lie?: number; alpha?: number; glow?: number; dir?: number }) => void; remove: () => void };
+export type Person = { set: (o: { kneel?: number; lie?: number; alpha?: number; glow?: number; dir?: number; x?: number; z?: number; anim?: string }) => void; remove: () => void };
 export function scenePerson(look: PersonLook, x: number, z: number): Person {
   const [sheet, tint, size] = PERSON[look];
   const c = Object.assign(card(sheet, 'stance', x, z, false), { dir: NPC_DIR, tint });
   c.mat.transparent = true;
+  if (look === 'prayer') {
+    // 머리 뒤 후광(천막의 기도하는 자와 같은 고리)
+    const ring = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.36 / COS30), new THREE.MeshBasicMaterial({ map: ringTexture(), transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    ring.position.set(0, 1.62 / COS30, -0.05);
+    ring.renderOrder = 1;
+    c.mesh.add(ring);
+  }
   group.add(c.mesh);
   cards.push(c);
   let [kneel, lie] = [0, 0];
@@ -698,6 +706,8 @@ export function scenePerson(look: PersonLook, x: number, z: number): Person {
       if (o.alpha !== undefined) (c.mat.opacity = o.alpha), (c.mat.alphaTest = Math.max(0.01, 0.5 * o.alpha));
       if (o.glow !== undefined) c.glow = o.glow;
       if (o.dir !== undefined) c.dir = o.dir;
+      if (o.x !== undefined && o.z !== undefined) c.mesh.position.set(o.x, c.mesh.position.y, o.z);
+      if (o.anim && c.info.anims[o.anim] && c.clip !== c.info.anims[o.anim]) [c.clip, c.t] = [c.info.anims[o.anim], 0];
       pose();
     },
     remove: () => {

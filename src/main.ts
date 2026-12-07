@@ -21,7 +21,7 @@ import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, tickBack, vanis
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
 import { kingKeys } from './sim/blight';
-import { potionMax } from './sim/light';
+import { lit, potionMax } from './sim/light';
 import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
 import { startHoles, startStitch, stitchState, STITCH } from './sim/stitch';
 import { setHideBeams, setHoldHalo } from './render/props';
@@ -72,6 +72,7 @@ let next: { land: Land; from: Side; floor: number } = { land, from, floor: 1 }; 
 let cycle = 0; // 1 = 1막 이야기를 다 깼다(지역 자유). 회차가 아니다
 let route: Route = null; // 2회차 루트: 성소 5층에서 기도하는 자의 손을 잡았나(light)·뿌리쳤나(plague). 회차마다 다시 고른다(sim/loop2.ts)
 let prayerTalks = 0; // 천막의 기도하는 자에게 그냥 말을 건 횟수(한 줄씩 돌아가며)
+let glow = 0; // 빛 게이지(빛 루트, sim/light.ts) — 층을 옮겨도·죽어도 이어진다
 let gifts = 0; // 2회차 루트에서 열린 것(비트, sim/loop2.ts GIFT): 2막 보스 넷·2막 엔딩·3막 이야기
 let plague = 0; // 역병 게이지 0~100(역병 루트, 맵을 옮겨도 이어진다)
 let stalled = false; // 멈칫하는 시계: 지난 프레임에 시간이 느려져 있었다
@@ -235,7 +236,7 @@ function startCeremony() {
   Object.assign(world.entities[0], { path: [], state: 'idle' });
   showTalks(CEREMONY);
 }
-const progress = () => ({ name, floor, ...entry, cycle, loop, stats, land, from, stage, marks, news, took, beat, marksBy: [...marksBy], relics, relicMiss: [...relicMiss], stash, act2, act3, hands: [...hands], heard: signal1, heard2: signal2, smith: smithMet, fieldSeed, card, route, plague, gifts, ...(dropLeft().length > 0 && { drop: [...pendingDrop] }) }); // 저장할 진행
+const progress = () => ({ name, floor, ...entry, cycle, loop, stats, land, from, stage, marks, news, took, beat, marksBy: [...marksBy], relics, relicMiss: [...relicMiss], stash, act2, act3, hands: [...hands], heard: signal1, heard2: signal2, smith: smithMet, fieldSeed, card, route, plague, gifts, glow, ...(dropLeft().length > 0 && { drop: [...pendingDrop] }) }); // 저장할 진행
 
 // 층마다 새 시드(sim 밖이라 Math.random 사용). 몬스터 세기·떨어지는 장비 상한은 이야기 깊이(5k + n)로 — 지역을 넘어 이어진다
 function makeFloor(n: number, carry: Carry): World {
@@ -253,7 +254,8 @@ function makeFloor(n: number, carry: Carry): World {
   w.hitScale = hitScale(depth, loopCycle(depth, loop)); // 2막·2회차 이상: 몬스터 한 방을 기준 체력의 %로
   w.rest = land === 'field' || land === 'lake' || land === 'raid' || land === 'capital' || isHub(land); // 초원·호숫가·거점 모닥불에서 쉴 수 있다
   w.land = land;
-  Object.assign(w, { route, gifts, plague, loop }); // loop: 시간 전설은 2회차부터
+  Object.assign(w, { route, gifts, plague, loop });
+  if (route === 'light' && glow > 0) lit(w).gauge = glow; // loop: 시간 전설은 2회차부터
   w.potions = Math.min(carry.potions, potionMax(w, POTION.max)); // 빛 루트: 성수는 넷까지
   w.gear = { ...carry.gear };
   w.mods = copyMods(carry.mods);
@@ -877,7 +879,7 @@ const pickClass = (cls: HeroClass, id: string, n: number) => {
   setHeroName(name);
   stats = newStats();
   pendingDrop = [];
-  [route, plague, gifts] = [null, 0, 0];
+  [route, plague, gifts, glow] = [null, 0, 0, 0];
   [cycle, loop, stage, land, from, marks, news, took, beat, marksBy, relics, relicMiss, stash, act2, signal1, fieldSeed] = [0, 1, 0, 'camp', 'w', 0, true, false, 0, [0, 0, 0, 0], 0, [0, 0, 0, 0], [], 0, false, 0];
   // 검은 화면에 1막 머리말 → 그 아래에서 야영지를 열고 밝아진다(건너뛸 수 없다). 처음 하는 사람에게는 그 뒤 조작법
   card = 1;
@@ -918,7 +920,7 @@ initHud({
     ({ cycle, stage, land, from, marks, news, took, beat, relics, act2 } = saved);
     act3 = saved.act3 ?? 0;
     loop = saved.loop ?? 1;
-    [route, plague, gifts] = [saved.route ?? null, saved.plague ?? 0, saved.gifts ?? 0];
+    [route, plague, gifts, glow] = [saved.route ?? null, saved.plague ?? 0, saved.gifts ?? 0, saved.glow ?? 0];
     hands = [...(saved.hands ?? [])];
     signal1 = !!saved.heard;
     signal2 = !!saved.heard2;
@@ -1597,6 +1599,7 @@ requestAnimationFrame(function frame(now) {
   renderer.domElement.classList.toggle('aiming', !!aiming || amoving);
   if (paused || hitstop > 0) acc = 0; // 타격 멈춤 동안은 sim이 서 있다(명령은 큐에 남는다)
   else for (acc += dt; acc >= DT; acc -= DT) step(world, commands.splice(0));
+  if (world.route === 'light' && world.lit) glow = world.lit.gauge;
   if (world.route === 'plague') plague = world.blight?.king ? 0 : (world.plague ?? 0); // 변신 중이면 0(다 쓴다). 역병 게이지는 층에 들어올 때로 되돌리지 않는다(죽어도 이어진다)
   if (world.talk) {
     const t = world.talk;

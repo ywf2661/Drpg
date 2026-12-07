@@ -41,7 +41,7 @@ import { cloudFx, cloudGroup } from './cloud';
 import { hawkFx, hawkGroup, resetHawk, rideLift } from './hawk';
 import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
-import { lightFx, lightGroup } from './lightfx';
+import { lightFx, lightGroup, resetLightFx } from './lightfx';
 import { kitGroup, tickKit } from './fxkit';
 import { blightFx, blightGroup, kingLook } from './blightfx';
 import { ageLook, timeFx, timeGroup } from './timefx';
@@ -199,6 +199,7 @@ let bufH = 1; // 렌더 버퍼 세로 픽셀 수
 let time = 0;
 // 타격감용 캐릭터별 상태: 번쩍임 남은 시간, 밀려난 뒤 판자가 따라가는 중인 차이(kx, kz), 직전 프레임 sim 위치
 let fx: { flashT: number; flashHex: string | null; kx: number; kz: number; lx: number; lz: number }[] = []; // flashHex: 벼림 강화 타격이면 번쩍임 색
+let forgeSeen = -1; // 빛벼림 숫자를 띄운 마지막 그림 번호
 let impactsSeen = 0;
 let shoutsSeen = 0;
 let castsSeen = 0;
@@ -289,6 +290,8 @@ export function setWorld(world: World, theme: Theme) {
   shoutsSeen = world.shouts;
   castsSeen = world.casts;
   comboSeen = -1;
+  forgeSeen = -1;
+  resetLightFx();
   restShown = world.rested;
   restPopT = 0;
   focus.set(world.entities[0].x, 0, world.entities[0].z);
@@ -349,8 +352,10 @@ export function draw(world: World, dt: number) {
   for (const c of world.combos) if (c.id > comboSeen) popNumber(camera, renderer.domElement, c.x, c.z, COMBO_TEXT[c.kind], 'combo');
   comboSeen = Math.max(comboSeen, ...world.combos.map((c) => c.id));
   const fresh = freshEdgeHits(world); // 이번 프레임에 벼림 강화 효과를 받은 적: 적마다 추가 피해 합과 종류
-  const edgeBy = new Map<number, { dmg: number; kind: EdgeHit['kind'] }>();
+  const edgeBy = new Map<number, { dmg: number; kind: EdgeHit['kind'] | 'light' }>();
   for (const h of fresh) edgeBy.set(h.ent, { dmg: (edgeBy.get(h.ent)?.dmg ?? 0) + h.dmg, kind: h.kind });
+  for (const f of world.lit?.fx ?? []) if (f.kind === 'forge' && f.id > forgeSeen) edgeBy.set(f.ent!, { dmg: (edgeBy.get(f.ent!)?.dmg ?? 0) + (f.dmg ?? 0), kind: 'light' }); // 빛벼림: 금빛 숫자
+  forgeSeen = Math.max(forgeSeen, ...(world.lit?.fx ?? []).map((f) => f.id));
   const frozen = hitstop > 0; // 멈춤 동안은 번쩍임·미끄러짐도 멈춘다 → 풀리면서 날아간다
   for (const e of world.entities) {
     const s = sprites[e.id];
@@ -363,7 +368,7 @@ export function draw(world: World, dt: number) {
       const eh = e === hero ? undefined : edgeBy.get(e.id);
       const [main, extra] = splitLost(lost, eh?.dmg ?? 0); // 벼림 추가 피해는 색을 달리해 따로
       if (main > 0) popNumber(camera, renderer.domElement, e.x, e.z, main, e === hero ? 'hurt' : hits > 0 ? 'skill' : 'hit');
-      if (extra > 0) popNumber(camera, renderer.domElement, e.x, e.z, extra, eh!.kind === 'both' ? 'unleash' : 'flame');
+      if (extra > 0) popNumber(camera, renderer.domElement, e.x, e.z, extra, eh!.kind === 'both' ? 'unleash' : eh!.kind === 'light' ? 'light' : 'flame');
       if (e !== hero) [f.flashT, f.flashHex] = [hits > 0 ? 0.09 : 0.05, eh ? EDGE_COLOR[eh.kind] : null];
     }
     if (!frozen) {
@@ -440,7 +445,7 @@ export function draw(world: World, dt: number) {
   cloudFx(world, time, frozen ? 0 : dt); // 뇌운(마법사)
   hawkFx(world, sprites[0].mesh.position, time, frozen ? 0 : dt * timeScale(world)); // 궁수의 매
   acroFx(world, sprites[0].mesh.position); // 곡예: 갈고리 줄·기세 고리·숨 멈춤 막
-  lightFx(world, time); // 빛 루트: 사슬·빛기둥·후광·낙인·성수 파동
+  lightFx(world, time, frozen ? 0 : dt); // 빛 루트: 사슬·빛기둥·후광·낙인·성수 파동
   blightFx(world, time); // 역병 루트: 할퀸 자국·그림자 걸음 안개·처치 흡수
   timeFx(world, time, frozen ? 0 : dt); // 시간 전설: 폭주하는 시간의 시계 문자판
   legendFx(world, frozen ? 0 : dt, time); // 전설 무기: 무덤 왕·종언 검기·천둥새

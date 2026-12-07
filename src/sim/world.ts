@@ -35,7 +35,7 @@ import { BLINK, BREATH, FORM, FORM_SKILLS, FINALE, GEAR_SKILLS, FIERCE, XP_CAP, 
 
 import { rackSwing, tickRack, wearsRack } from './rack';
 import { tickLegends3 } from './legends3';
-import { holyDrink, potionMax, tickLight } from './light';
+import { answer, cdRate, holyDrink, potionMax, tickLight } from './light';
 import { fifthSkill, kingEnd, kingOn, kingSweep, plagueKing, tickBlight } from './blight';
 export * from './rules';
 export { hookStuck } from './abilities';
@@ -232,7 +232,8 @@ export function step(w: World, cmds: Command[]): void {
   if (w.slowT > 0 && (w.slowT = Math.max(0, w.slowT - DT)) === 0) w.breathFlash = 0.3; // 저절로 풀려도 번쩍인다
   gearKeys(w); // 전설 스킬: 장비를 바꾸는 길이 여럿이라 여기 한 곳에서 칸을 맞춘다
   const held = running(w) ? keyOf(w, 'runaway') : undefined; // 폭주하는 시간: 다른 칸의 대기는 멈춰 있다
-  for (const k of ALL_KEYS) if (!running(w) || k === held) w[KEY_CD[k]] = Math.max(0, w[KEY_CD[k]] - DT);
+  const cdStep = DT * cdRate(w); // 성역 안에서는 두 배 빨리(light.ts)
+  for (const k of ALL_KEYS) if (!running(w) || k === held) w[KEY_CD[k]] = Math.max(0, w[KEY_CD[k]] - cdStep);
   tickClock(w);
   tickStill(w); // 멈춘 순간: 세 묶음이 쌓였으면 날아간다
   if (w.stall) w.stall = w.stall - DT > 1e-9 ? w.stall - DT : 0; // 멈칫하는 시계(주인공 시간으로 흐른다)
@@ -458,6 +459,7 @@ export function respec(w: World) {
 
 // 즉시 회복. 이동·공격·계단 의도는 그대로 둔다
 function drink(w: World, hero: Entity) {
+  if (w.route === 'light' && answer(w, hero)) return; // 빛 게이지가 가득: 성수 칸이 기도의 응답(성수는 그대로)
   if (hero.state === 'dead' || w.potions <= 0 || hero.hp >= hero.maxHp || w.healing || w.route === 'plague') return; // 차는 중에는 다시 못 마신다
   if (stitchBlocksPotion(w)) return; // 2막 엔딩: 틈을 꿰매는 동안은 못 마신다
   w.healing = { total: Math.round(hero.maxHp * POTION.heal), given: 0, t: 0 };
@@ -815,6 +817,7 @@ function swing(w: World, e: Entity, t: Entity | null) {
   const hitNow = before < hitAt && e.attackT >= hitAt;
   if (e.skill && hitNow) (w.slash === 'mark' ? markSlash : cleave)(w, e);
   else if (t && hitNow && canHit(w, e, t)) {
+    w.basic = e.kind === 'hero'; // 평타(빛 루트: 스킬이 아니다)
     if (e.kind === 'hero' && kingOn(w)) kingSweep(w, e); // 검은 기사: 긴 검으로 앞쪽을 넓게
     else if (e.kind === 'hero' && (w.cls === 'wizard' || w.cls === 'necromancer')) {
       bolt(w, e, t); // 강령술사의 뼈 화살도 마력탄
@@ -832,6 +835,7 @@ function swing(w: World, e: Entity, t: Entity | null) {
       }
     }
   }
+  w.basic = false;
   if (e.attackT < interval) return;
   if (e.skill) {
     e.skill = false; // 가르기는 한 번만 휘두른다. 대상이 있으면 다음 틱에 기본 공격으로 돌아간다
