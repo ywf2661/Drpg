@@ -7,13 +7,13 @@ import { ACT2_MAX } from './sim/act2';
 import { ACT3_MAX } from './sim/act3';
 import { CROWD } from './sim/parade';
 import { awakeOf } from './sim/forge';
-import { FORGE, isHub, GEAR_SKILLS, runeAffix, type Rune, LAND_LIST, STORY, TREES, type Land, UNIQUES, LANTERN_SKINS, type UniqueId, AFFIXES, BAG, STASH, bagFits, bagSpot, isPassive, KEYS, ALL_KEYS, newSkills, POTION, RANK_MAX, SKILLS, SLOTS, type Affix, type AffixKind, type BagItem, type Gear, type GearItem, type HeroClass, type SkillId, type Slot, type World } from './sim/world';
+import { FORGE, isHub, GEAR_SKILLS, runeAffix, type Rune, LAND_LIST, STORY, TREES, type Land, UNIQUES, LANTERN_SKINS, type UniqueId, AFFIXES, BAG, STASH, bagFits, bagSpot, isPassive, KEYS, newSkills, POTION, RANK_MAX, SKILLS, SLOTS, type Affix, type AffixKind, type BagItem, type Gear, type GearItem, type HeroClass, type SkillId, type Slot, type World } from './sim/world';
 
 export type Stats = { time: number; kills: number; deaths: number }; // 이번 판 기록(초, 처치, 사망)
 export type Mods = Record<Slot, Affix[]>;
 export type Ranks = World['ranks'];
 export type Keys = World['keys'];
-export type Run = { name: string; pity: number; cls: HeroClass; floor: number; potions: number; gear: Gear; mods: Mods; ranks: Ranks; points: number; keys: Keys; bag: BagItem[]; autoEquip: boolean; level: number; xp: number; gold: number; ore: number; hearts: number; cycle: number; loop?: number; drop?: GearItem[]; stats: Stats; land: Land; from: Side; stage: number; marks: number; news: boolean; took: boolean; runes: World['runes']; beat: number; marksBy: number[]; relics: number; relicMiss: number[]; stash: BagItem[]; act2: number; act3?: number; hands?: number[]; heard?: boolean; heard2?: boolean; smith?: boolean; fieldSeed?: number; card?: number; route?: Route; plague?: number; light?: number; lightOpen?: number; shrines?: number }; // shrines: 2회차 1막 보스 맵 구석(비트 STORY 순서) — 빛 루트는 밝힌 제단, 역병 루트는 삼킨 검은 심장 // light·lightOpen: 빛 탭에서 찍은 칸(비트)·천막의 기도하는 자가 열어 준 칸 수 // route·plague: 2회차 루트(성소 5층에서 고른 것, sim/loop2.ts)·역병 게이지 0~100 // card: 검은 화면에 띄운 막 제목 중 마지막(2 = 「2막 짊어지는 자」) // fieldSeed: 초원 1구역 맵의 시드(한 번 정하면 고정) // smith: 대장장이와 처음 이야기를 나눴다 // heard2: 타임패트롤 신호 2(신전 문지기 사제)를 들었다 // heard: 타임패트롤 신호 1(광산 4구역)을 들었다 // act2: 2막 진행(0 = 아직, sim/act2.ts) // stash: 야영지 창고(STASH 격자) // relics·relicMiss: 무너진 성소의 성물(비트 0~3, 4 = 작은 목마 → 0~31)·지역마다 놓친 횟수(0~2) // runes: 룬 주머니, beat·marksBy: 2회차부터 깬 지역 보스(비트 0~15)·지역마다 의뢰 진행 // news: 순찰대장에게 아직 안 들은 이야기가 있다, took: 지금 단계 의뢰의 부탁을 받았다. land·from: 이 구역의 지역과 들어온 가장자리(야영지면 floor 0), stage: 이야기 단계(0~3), marks: 지역 의뢰 진행(비트 0~7)
+export type Run = { name: string; pity: number; cls: HeroClass; floor: number; potions: number; gear: Gear; mods: Mods; ranks: Ranks; points: number; keys: Keys; bag: BagItem[]; autoEquip: boolean; level: number; xp: number; gold: number; ore: number; hearts: number; cycle: number; loop?: number; drop?: GearItem[]; stats: Stats; land: Land; from: Side; stage: number; marks: number; news: boolean; took: boolean; runes: World['runes']; beat: number; marksBy: number[]; relics: number; relicMiss: number[]; stash: BagItem[]; act2: number; act3?: number; hands?: number[]; heard?: boolean; heard2?: boolean; smith?: boolean; fieldSeed?: number; card?: number; route?: Route; plague?: number; gifts?: number }; // gifts: 2회차 루트에서 열린 것(비트 — 2막 보스 넷·2막 엔딩·3막 이야기, sim/loop2.ts GIFT) // route·plague: 2회차 루트(성소 5층에서 고른 것, sim/loop2.ts)·역병 게이지 0~100 // card: 검은 화면에 띄운 막 제목 중 마지막(2 = 「2막 짊어지는 자」) // fieldSeed: 초원 1구역 맵의 시드(한 번 정하면 고정) // smith: 대장장이와 처음 이야기를 나눴다 // heard2: 타임패트롤 신호 2(신전 문지기 사제)를 들었다 // heard: 타임패트롤 신호 1(광산 4구역)을 들었다 // act2: 2막 진행(0 = 아직, sim/act2.ts) // stash: 야영지 창고(STASH 격자) // relics·relicMiss: 무너진 성소의 성물(비트 0~3, 4 = 작은 목마 → 0~31)·지역마다 놓친 횟수(0~2) // runes: 룬 주머니, beat·marksBy: 2회차부터 깬 지역 보스(비트 0~15)·지역마다 의뢰 진행 // news: 순찰대장에게 아직 안 들은 이야기가 있다, took: 지금 단계 의뢰의 부탁을 받았다. land·from: 이 구역의 지역과 들어온 가장자리(야영지면 floor 0), stage: 이야기 단계(0~3), marks: 지역 의뢰 진행(비트 0~7)
 const VERSION = 2; // 1 = 야영지 이전(읽으면 야영지·이야기 1단계로)
 const KEY = 'drpg-save'; // 슬롯 이전의 한 칸 저장. 지금은 KEY-0 ~ KEY-2
 export const SLOT_COUNT = 3;
@@ -21,7 +21,7 @@ export const NAME_MAX = 12;
 let slot = 0; // 지금 판이 저장되는 슬롯
 
 export function encodeSave(r: Run): string {
-  return JSON.stringify({ v: VERSION, name: r.name, pity: r.pity, cls: r.cls, floor: r.floor, potions: r.potions, gear: r.gear, level: r.level, xp: r.xp, gold: r.gold, ore: r.ore, hearts: r.hearts, cycle: r.cycle, loop: r.loop, mods: r.mods, ranks: r.ranks, points: r.points, keys: r.keys, bag: r.bag, autoEquip: r.autoEquip, stats: r.stats, land: r.land, from: r.from, stage: r.stage, marks: r.marks, news: r.news, took: r.took, runes: r.runes, beat: r.beat, marksBy: r.marksBy, relics: r.relics, relicMiss: r.relicMiss, stash: r.stash, act2: r.act2, act3: r.act3, hands: r.hands, heard: r.heard, heard2: r.heard2, smith: r.smith, fieldSeed: r.fieldSeed, card: r.card, drop: r.drop, route: r.route ?? undefined, plague: r.plague || undefined, light: r.light || undefined, lightOpen: r.lightOpen || undefined, shrines: r.shrines || undefined });
+  return JSON.stringify({ v: VERSION, name: r.name, pity: r.pity, cls: r.cls, floor: r.floor, potions: r.potions, gear: r.gear, level: r.level, xp: r.xp, gold: r.gold, ore: r.ore, hearts: r.hearts, cycle: r.cycle, loop: r.loop, mods: r.mods, ranks: r.ranks, points: r.points, keys: r.keys, bag: r.bag, autoEquip: r.autoEquip, stats: r.stats, land: r.land, from: r.from, stage: r.stage, marks: r.marks, news: r.news, took: r.took, runes: r.runes, beat: r.beat, marksBy: r.marksBy, relics: r.relics, relicMiss: r.relicMiss, stash: r.stash, act2: r.act2, act3: r.act3, hands: r.hands, heard: r.heard, heard2: r.heard2, smith: r.smith, fieldSeed: r.fieldSeed, card: r.card, drop: r.drop, route: r.route ?? undefined, plague: r.plague || undefined, gifts: r.gifts || undefined });
 }
 
 const int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
@@ -108,7 +108,7 @@ function bagItems(v: unknown, cls: HeroClass, grid = BAG): { bag: BagItem[]; ref
 // 스킬 트리: 단계(그 직업의 스킬, 1~RANK_MAX)·포인트·칸(배운 액티브, 겹치지 않게). 아니면 null.
 // 트리 이전 저장(칸이 없음)은 새 판의 스킬로 돌리고 레벨만큼의 포인트(레벨 − 1)를 돌려준다
 function skillTree(d: Record<string, unknown>, cls: HeroClass): Pick<Run, 'ranks' | 'points' | 'keys'> | null {
-  const plagued = d.route === 'plague'; // 역병 루트: 역병 탭 스킬과 다섯째 칸
+  const OLD_PLAGUE = ['blackClaw', 'shadowStep', 'blackBlood', 'plagueKing']; // 옛 역병 탭(2026-12-07에 뺐다): 찍은 포인트는 돌려주고 칸은 비운다
   if (d.keys === undefined) return { ...newSkills(cls), points: (d.level as number) - 1 };
   const r = d.ranks as Record<string, unknown>;
   const k = d.keys as Record<string, unknown>;
@@ -120,17 +120,20 @@ function skillTree(d: Record<string, unknown>, cls: HeroClass): Pick<Run, 'ranks
   }
   for (const key of KEYS) if (k[key] === 'axeStorm') k[key] = null;
   const ranks: Ranks = {};
+  let refund = 0;
   for (const [id, n] of Object.entries(r)) {
+    if (OLD_PLAGUE.includes(id) && int(n, 1, RANK_MAX)) {
+      refund += n as number;
+      continue;
+    }
     const c = SKILLS[id as SkillId]?.cls;
-    if ((c !== cls && !(plagued && c === 'plague')) || !int(n, 1, RANK_MAX)) return null;
+    if (c !== cls || !int(n, 1, RANK_MAX)) return null;
     ranks[id as SkillId] = n as number;
   }
-  const slots = plagued ? ALL_KEYS : KEYS;
-  const keys = Object.fromEntries(slots.map((key) => [key, GEAR_SKILLS[k[key] as SkillId] ? null : (k[key] ?? null)])) as Keys; // 전설 스킬 칸은 비운다(입고 있으면 gearKeys가 다시 끼운다)
-  if (!keys.fifth) delete keys.fifth; // 다섯째 칸은 끼웠을 때만
-  const used = slots.map((key) => keys[key]).filter((id): id is SkillId => !!id);
+  const keys = Object.fromEntries(KEYS.map((key) => [key, GEAR_SKILLS[k[key] as SkillId] || OLD_PLAGUE.includes(k[key] as string) || ['kingSlash', 'kingCharge', 'kingThread', 'kingEnd'].includes(k[key] as string) ? null : (k[key] ?? null)])) as Keys; // 전설 스킬 칸은 비운다(입고 있으면 gearKeys가 다시 끼운다)
+  const used = KEYS.map((key) => keys[key]).filter((id): id is SkillId => !!id);
   if (used.some((id) => !ranks[id] || isPassive(id)) || new Set(used).size !== used.length) return null;
-  return { ranks, points: d.points as number, keys };
+  return { ranks, points: (d.points as number) + refund, keys };
 }
 
 export function decodeSave(text: string | null): Run | null {
@@ -211,8 +214,8 @@ export function decodeSave(text: string | null): Run | null {
   if (!drop || drop.includes(null)) return null;
   const route = d.route ?? null; // 2회차 루트(나중에 생긴 항목: 없으면 아직 안 고름)
   const plague = d.plague ?? 0; // 역병 게이지
-  const [light, lightOpen] = [d.light ?? 0, d.lightOpen ?? 0]; // 빛 탭(비트 0~3)·열린 칸 수
-  if ((route !== null && route !== 'light' && route !== 'plague' && route !== 'refused') || !int(plague, 0, PLAGUE_MAX) || !int(light, 0, 15) || !int(lightOpen, 0, 4) || !int(d.shrines ?? 0, 0, 15)) return null;
+  const gifts = d.gifts ?? 0; // 2회차 루트에서 열린 것(비트 0~6, sim/loop2.ts GIFT). 옛 빛 탭·제단·검은 심장(light·lightOpen·shrines)은 버린다
+  if ((route !== null && route !== 'light' && route !== 'plague' && route !== 'refused') || !int(plague, 0, PLAGUE_MAX) || !int(gifts, 0, 127)) return null;
   const name = d.name ?? '모험가'; // 아이디(나중에 생긴 항목)
   if (typeof name !== 'string' || !name.trim() || name.length > NAME_MAX) return null;
   const st = (d.stats ?? { time: 0, kills: 0, deaths: 0 }) as Record<string, unknown>;
@@ -259,9 +262,7 @@ export function decodeSave(text: string | null): Run | null {
     ...(Number.isInteger(d.card) && (d.card as number) > 0 && { card: d.card as number }), // 띄운 막 제목
     ...(route !== null && { route: route as Route }),
     ...((plague as number) > 0 && { plague: plague as number }),
-    ...((light as number) > 0 && { light: light as number }),
-    ...((lightOpen as number) > 0 && { lightOpen: lightOpen as number }),
-    ...((d.shrines as number) > 0 && { shrines: d.shrines as number }),
+    ...((gifts as number) > 0 && { gifts: gifts as number }),
     ...(Number.isInteger(d.fieldSeed) && (d.fieldSeed as number) > 0 && { fieldSeed: d.fieldSeed as number }), // 초원 1구역 시드
   };
 }

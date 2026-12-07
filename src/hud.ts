@@ -1,10 +1,10 @@
 // 화면 위 HTML: 체력·경험치·레벨, 물약·스킬·장비 칸, 대상·보스 체력바, 층 제목, 알림, 배너. 게임 상태를 읽어 그리기만 한다.
 import { stitchState } from './sim/stitch';
 import { act2Land, SKINS } from './sim/rules';
-import { BLIGHT, bloodStat, clawStat, kingOn, stepStat } from './sim/blight';
+import { BLIGHT, fifthSkill, kingOn } from './sim/blight';
 import { recoiling, running, sandLeft, TIME } from './sim/timelegends';
-import { PLAGUE_MAX } from './sim/loop2';
-import { LIGHT_NAMES, LIGHT_TEXT, lightBlock, potionMax } from './sim/light';
+import { GIFT_END, giftCount, hasGift, LIGHT_GIFT_TEXT, LIGHT_GIFTS, PLAGUE_MAX } from './sim/loop2';
+import { potionMax } from './sim/light';
 import gearIcons from './assets/sprites/gear_icons.png';
 import wizardGearIcons from './assets/sprites/wizard_gear_icons.png';
 import rangerGearIcons from './assets/sprites/ranger_gear_icons.png';
@@ -28,7 +28,7 @@ import { offers, sellPrice, type ShopItem, type Wallet } from './shop';
 import { gearName, setRuneNamer } from './render/labels';
 import { FLOORS } from './sim/dungeon';
 import { RELIC_FROM, RELIC_TEXT, RELICS, SANCTUM, type Line } from './sim/sanctum';
-import { greatswordStat, GREATSWORD, thrustStat, resolveStat, formStat, RESOLVE, FORM, isHub, FINALE, GRAVE_KING, finaleStat, graveKingStat, GEAR_SKILLS, GEAR_SKILL_LIST, runeIcon, STAT_RUNES, GEAR_SIZE, RUNE_COLOR, runeAffix, runeGrade, plainAffixes, socketsOf, runesIn, type Rune, type RuneTarget, BUFFS, TREASURE, TRIAL, quality, setCount, SET_HUNTER, UNIQUES, uniqueOf, gearBonus, rank, canAfford, RESOURCE, resMax, skillCost, swoopStat, rideStat, assistStat, flockStat, HAWK, afterimageStat, swapStat, lingerStat, retraceStat, AFTERIMAGE, arrowStormStat, markStat, grazeStat, echoStat, flashStat, flameEdgeStat, frostEdgeStat, reforgeStat, unleashStat, TEMPER, CUT, GRAZE, FLASH, axeStat, AXES, CHAIN_AXE, BAG, STASH, bagBlocked, bagFits, BLINK, BLIZZARD, blizzardStat, BOLT, BONE_ARMOR, BONE_MASTERY, boneArmorStat, bonesStat, boltStat, bossName, bounceStat, chainStat, CLASSES, cleaveStat, COMBO, COMET, cometStat, CORPSE, corpseStat, CRIT, critStat, CURSE_MASTERY, curseStat, dashStat, DOWNPOUR, downpourStat, DRAIN, ELITE_KINDS, EMBERS, embersStat, FIREFIELD, firefieldStat, fireRainStat, fireStat, FOCUS, focusStat, FROST_ARMOR, frostArmorStat, frostStat, gearDiff, gearSize, giantStat, isPassive, KEY_CD, KEY_LABEL, KEYS, LANDS, PLATE, plateStat, unbowedStat, learnBlock, slotsOf, PLAGUE_TAB, KING_SKILLS, LORD, lordStat, mastered, monsterName, outcome, pierceStat, PLAGUE, plagueStat, POTION, PRISON, prisonStat, RANGER, RAIN, rainStat, RANK_MAX, RESPEC, ROLL, shoutStat, SKILLS, SLOTS, spearStat, spreadStat, STATIC, staticStat, TEMPEST, tempestStat, TREES, WARD, wardStat, xpToNext, MAX_LEVEL, type Affix, type BagItem, type GearItem, type HeroClass, type Land, type SkillId, type SkillName, type Slot, type World, LEGEND2, RIFT, type SetId, FORGE, type Awake, heroMax, hookStuck, grappleStat, flipStat, momentumStat, breathStat, GRAPPLE, FLIP, MOMENTUM } from './sim/world';
+import { greatswordStat, GREATSWORD, thrustStat, resolveStat, formStat, RESOLVE, FORM, isHub, FINALE, GRAVE_KING, finaleStat, graveKingStat, GEAR_SKILLS, GEAR_SKILL_LIST, runeIcon, STAT_RUNES, GEAR_SIZE, RUNE_COLOR, runeAffix, runeGrade, plainAffixes, socketsOf, runesIn, type Rune, type RuneTarget, BUFFS, TREASURE, TRIAL, quality, setCount, SET_HUNTER, UNIQUES, uniqueOf, gearBonus, rank, canAfford, RESOURCE, resMax, skillCost, swoopStat, rideStat, assistStat, flockStat, HAWK, afterimageStat, swapStat, lingerStat, retraceStat, AFTERIMAGE, arrowStormStat, markStat, grazeStat, echoStat, flashStat, flameEdgeStat, frostEdgeStat, reforgeStat, unleashStat, TEMPER, CUT, GRAZE, FLASH, axeStat, AXES, CHAIN_AXE, BAG, STASH, bagBlocked, bagFits, BLINK, BLIZZARD, blizzardStat, BOLT, BONE_ARMOR, BONE_MASTERY, boneArmorStat, bonesStat, boltStat, bossName, bounceStat, chainStat, CLASSES, cleaveStat, COMBO, COMET, cometStat, CORPSE, corpseStat, CRIT, critStat, CURSE_MASTERY, curseStat, dashStat, DOWNPOUR, downpourStat, DRAIN, ELITE_KINDS, EMBERS, embersStat, FIREFIELD, firefieldStat, fireRainStat, fireStat, FOCUS, focusStat, FROST_ARMOR, frostArmorStat, frostStat, gearDiff, gearSize, giantStat, isPassive, KEY_CD, KEY_LABEL, KEYS, LANDS, PLATE, plateStat, unbowedStat, learnBlock, slotsOf, plagueTab, DARK_NAMES, LORD, lordStat, mastered, monsterName, outcome, pierceStat, PLAGUE, plagueStat, POTION, PRISON, prisonStat, RANGER, RAIN, rainStat, RANK_MAX, RESPEC, ROLL, shoutStat, SKILLS, SLOTS, spearStat, spreadStat, STATIC, staticStat, TEMPEST, tempestStat, TREES, WARD, wardStat, xpToNext, MAX_LEVEL, type Affix, type BagItem, type GearItem, type HeroClass, type Land, type SkillId, type SkillName, type Slot, type World, LEGEND2, RIFT, type SetId, FORGE, type Awake, heroMax, hookStuck, grappleStat, flipStat, momentumStat, breathStat, GRAPPLE, FLIP, MOMENTUM } from './sim/world';
 import { fillName, NAME_FALLBACK } from './name';
 import { awakeChoices, forgeCost, starOf } from './sim/forge';
 import { crownPct } from './sim/core';
@@ -443,18 +443,30 @@ const SKILL_TEXT: Record<SkillId, SkillText> = {
   banner: { name: '깃발 꽂기', desc: '가리킨 곳에 원정대 깃발을 꽂는다. 원정대 병사 둘이 달려와 함께 싸운다', stat: () => `${LEGEND2.bannerLife}초 · 재사용 ${LEGEND2.bannerCd}초` },
   graveKing: { name: '무덤 왕의 귀환', desc: '땅을 가르고 거대한 해골 왕의 상반신을 불러낸다. 곁을 따라다니며 다가오는 적을 양팔로 번갈아 내리친다', stat: (w) => { const s = graveKingStat(w); return `${sec(GRAVE_KING.life)} 동안 따라다님 · 체력 ${s.hp} · 둘레 ${m(GRAVE_KING.reach)} 안의 적 모두에게 ${wd(s.mult)}${cd(s.cd)}`; } },
   prison: { name: '뼈 감옥', desc: '지정한 곳 주변의 적을 뼈 감옥에 가둔다', stat: (w) => { const s = prisonStat(w); return `반경 ${m(s.radius)} 안의 적에게 ${wd(s.mult)} · ${sec(s.time)} 속박(보스 ${sec(PRISON.big)})${cd(s.cd)}`; } },
-  // 역병 탭(2회차 역병 루트, 직업 없이 같다)
-  blackClaw: { name: '검은 손톱', desc: '앞쪽을 세 번 할퀸다. 맞은 적의 체력을 빼앗아 내 체력을 채운다', stat: (w) => { const s = clawStat(w); return `앞쪽 ${m(BLIGHT.claw.reach)}를 세 번, 한 번에 ${wd(s.mult)} · 준 피해의 ${pct(s.leech)}만큼 회복${cd(s.cd)}`; } },
-  shadowStep: { name: '그림자 걸음', desc: '검은 안개가 되어 앞으로 미끄러진다. 미끄러지는 동안은 피해를 받지 않고, 지나친 적은 피해를 입는다', stat: (w) => { const s = stepStat(w); return `${m(BLIGHT.step.dist)} · 지나친 적에게 ${wd(s.mult)}${cd(s.cd)}`; } },
-  blackBlood: { name: '검은 피', desc: '역병 게이지가 찰수록 주는 피해는 오르고 체력 상한은 내려간다. 때릴 때와 적을 쓰러뜨릴 때 체력을 조금씩 빨아들인다', stat: (w) => `게이지가 가득하면 주는 피해 +${pct(BLIGHT.blood.dmg)} · 체력 상한 −${pct(BLIGHT.blood.hp)} · 준 피해의 ${pct(bloodStat(w).leech)} 흡수 · 처치할 때 체력 상한의 ${pct(bloodStat(w).kill)} 회복` },
-  plagueKing: { name: '역병의 왕', desc: '역병 게이지가 가득할 때만 쓸 수 있다. 게이지를 모두 써서 2분 동안 검은 기사가 된다. 밀려나지 않고, 받는 피해가 줄고, 준 피해만큼 체력을 빨아들인다. Q W E R이 검은 기사의 스킬로 바뀐다', stat: (w) => `게이지 ${PLAGUE_MAX}를 모두 써서 ${sec(BLIGHT.king.time)} 동안 · 받는 피해 −${pct(BLIGHT.king.guard)} · 준 피해의 ${pct(BLIGHT.king.leech)} 흡수 · 검은 기사의 피해 +${pct(BLIGHT.king.per * Math.max(0, (w.ranks.plagueKing ?? 1) - 1))}` },
-  // 검은 기사(역병의 왕으로 변신한 동안의 Q W E R)
-  kingSlash: { name: '검붉은 베기', desc: '앞쪽을 넓게 긴 검으로 벤다. 벤 자리에 붉은 줄이 남아 1초 뒤 한 번 더 터진다', stat: () => `앞쪽 ${m(BLIGHT.king.slash.r)} 안의 적에게 ${wd(BLIGHT.king.slash.mult)}, 1초 뒤 ${wd(BLIGHT.king.slash.scarMult)}${cd(BLIGHT.king.slash.cd)}` },
-  kingCharge: { name: '검은 돌진', desc: '앞으로 길게 돌진한다. 길 위의 적을 모두 들이받아 옆으로 날려 보낸다', stat: () => `${m(BLIGHT.king.charge.dist)} · 길 위의 적에게 ${wd(BLIGHT.king.charge.mult)}${cd(BLIGHT.king.charge.cd)}` },
-  kingThread: { name: '검은 실', desc: '둘레 적들을 검은 실로 꿰어 내 앞으로 끌어오고 묶는다. 무거운 적은 끌려오지 않는다', stat: () => `둘레 ${m(BLIGHT.king.thread.r)} · ${sec(BLIGHT.king.thread.stun)} 묶음 · ${wd(BLIGHT.king.thread.mult)}${cd(BLIGHT.king.thread.cd)}` },
-  kingEnd: { name: '역병의 군주', desc: '긴 검을 땅에 꽂아 검은 웅덩이를 크게 터뜨린다. 변신이 그 자리에서 끝나며, 남은 시간이 많을수록 세게 터진다', stat: () => `둘레 ${m(BLIGHT.king.end.r)} · ${wd(BLIGHT.king.end.base)}~${wd(BLIGHT.king.end.base + BLIGHT.king.end.per)}` },
+  // 역병 루트의 물약 칸(배우지 않는다)
+  plagueKing: { name: '역병의 왕', desc: '역병 게이지가 가득할 때만 쓸 수 있다. 게이지를 모두 써서 2분 동안 검은 기사가 된다. 밀려나지 않고, 받는 피해가 줄고, 준 피해만큼 체력을 빨아들인다. 기억한 검은 스킬이 Q W E R에 깨어난다', stat: () => `게이지 ${PLAGUE_MAX}를 모두 써서 ${sec(BLIGHT.king.time)} 동안 · 받는 피해 −${pct(BLIGHT.king.guard)} · 준 피해의 ${pct(BLIGHT.king.leech)} 흡수` },
+  kingEnd: { name: '역병의 군주', desc: '긴 검을 땅에 꽂는다. 둘레 적을 모두 끌어당기고 검은 웅덩이가 크게 터진다. 변신은 이어진다', stat: () => `둘레 ${m(BLIGHT.king.lord.pull)}를 끌어당겨 ${sec(BLIGHT.king.lord.stun)} 묶음 · 반경 ${m(BLIGHT.king.lord.r)} ${wd(BLIGHT.king.lord.mult)}${cd(BLIGHT.king.lord.cd)}` },
 };
 export const skillName = (id: SkillId) => SKILL_TEXT[id].name;
+// 검은 판(역병 루트, 검은 기사인 동안 그 칸에서): 원래 스킬로 친다(단계·룬·전설이 그대로)
+const DARK_TEXT: Partial<Record<SkillId, string>> = {
+  cleave: '긴 검으로 둘레를 거의 한 바퀴 벤다. 벤 줄이 1초 뒤 한 번 더 터진다',
+  dash: '두 배 길게 내달려 길 위의 적을 끌고 가다 끝에서 내동댕이친다',
+  throw: '도끼가 검은 실을 끌고 날아가, 맞은 적들을 꿰어 내 앞으로 끌어온다',
+  graze: '지나친 적마다 0.5초 뒤 검은 잔상이 한 번 더 벤다',
+  fireball: '터진 자리에 검은 불길이 3초 남는다',
+  frost: '얼었던 적이 깨질 때 검은 가시 파편이 사방으로 튄다',
+  lightning: '세 줄기가 연달아 떨어진다',
+  chain: '튈 때마다 피해가 줄지 않고 늘어난다',
+  pierce: '굵은 검은 화살. 꿰뚫은 적마다 가시가 터진다',
+  spread: '일곱 갈래로 쏜다',
+  rain: '떨어진 자리에 가시 장판이 남는다',
+  swoop: '매 대신 까마귀 떼가 덮친다',
+  bones: '해골 대신 작은 검은 기사들이 선다',
+  curse: '표식 붙은 적이 죽으면 둘레 적에게 옮는다',
+  spear: '바닥에서 검은 창이 줄지어 솟는다',
+  corpseBlast: '터진 자리에 검은 가시가 솟아 둘레 적을 붙잡는다',
+};
 
 // 스킬 아이콘: skill_icons.png(64px 8×10, tools/skill_sheet.py)의 몇 번째 칸인가. 줄 순서는 TABS(한 줄에 탭 둘) + 전설 스킬. 23·71번은 빈 칸
 const ICON: Record<SkillId, number> = {
@@ -467,7 +479,7 @@ const ICON: Record<SkillId, number> = {
   rain: 48, fireRain: 49, downpour: 50, arrowStorm: 51, swoop: 52, ride: 53, assist: 54, flock: 55,
   bones: 56, giant: 57, boneMastery: 58, lord: 59, curse: 60, plague: 61, curseMastery: 62, corpseBlast: 63,
   spear: 64, boneArmor: 65, drain: 66, prison: 67, graveKing: 68, march: 69, runaway: 70,
-  blackClaw: 72, shadowStep: 73, blackBlood: 74, plagueKing: 75, kingSlash: 76, kingCharge: 77, kingThread: 78, kingEnd: 79,
+  plagueKing: 75, kingEnd: 79,
 };
 function paintIcon(el: HTMLElement, id: SkillId | null, size: number) {
   const i = id && ICON[id === 'cleave' && learned.chainAxe ? 'chainAxe' : id]; // 사슬 도끼를 배우면 가르기 자리에 사슬 그림
@@ -492,7 +504,7 @@ function showClass(c: HeroClass) {
 // 스킬 한 줄 설명(툴팁·스킬 창): 지금 단계(안 배웠으면 1단계) 수치, 다음 단계, 5단계 효과
 function skillLines(w: World, id: SkillId): string[] {
   const t = SKILL_TEXT[id];
-  if (KING_SKILLS.includes(id)) return [t.desc, t.stat?.(w) ?? '', '역병의 왕이 끝나면 원래 스킬로 돌아온다'].filter(Boolean); // 검은 기사: 단계 없음
+  if (SKILLS[id].cls === 'plague') return [t.desc, t.stat?.(w) ?? ''].filter(Boolean); // 물약 칸: 단계 없음
   const r = w.ranks[id] ?? 0;
   const at = (n: number) => t.stat?.({ ...w, ranks: { ...w.ranks, [id]: n } }) ?? '';
   return [t.desc, isPassive(id) ? '' : `비용: ${resName(w.cls)} ${skillCost(w.cls, id)}`, r ? `현재: ${at(r)}` : `배우면: ${at(1)}`, r && r < RANK_MAX ? `다음 단계: ${at(r + 1)}` : '', t.cap ? `5단계 달성 시: ${t.cap}${mastered(w, id) ? ' ✓' : ''}` : '', r && gearBonus(w, id) ? `장비: +${rank(w, id) - r}단계${rank(w, id) > RANK_MAX ? ' (초월)' : ''}` : ''].filter(Boolean);
@@ -503,11 +515,11 @@ const SKILL_PX = matchMedia('(pointer: coarse)').matches ? 56 : 40; // 터치 �
 let shownKeys = '';
 function showKeys(w: World) {
   learned = w.ranks; // 되돌리기(respec)는 ranks를 새 객체로 바꾼다
-  const key = JSON.stringify([w.ranks, w.points, w.keys, w.level, w.mods]);
+  const key = JSON.stringify([w.ranks, w.points, w.keys, w.level, w.mods, w.route, kingOn(w), w.gifts]);
   if (key === shownKeys) return;
   shownKeys = key;
   for (const [btn, k] of SKILL_BUTTONS()) {
-    const id = w.keys[k] ?? null;
+    const id = k === 'fifth' ? (w.route === 'plague' ? fifthSkill(w) : null) : (w.keys[k] ?? null); // 역병 루트의 물약 칸: 역병의 왕, 변신 중엔 역병의 군주(2막 엔딩 전엔 잠김)
     const r = id ? (w.ranks[id] ?? 0) : 0;
     paintIcon(btn, id, SKILL_PX);
     const rk = btn.querySelector<HTMLElement>('.rank')!;
@@ -518,14 +530,13 @@ function showKeys(w: World) {
     const up = !!id && !learnBlock(w, id);
     btn.classList.toggle('can', up || (!id && !!w.points));
     (btn.querySelector('.up') as HTMLElement).hidden = !up;
-    if (k === 'fifth' && kingOn(w)) btn.classList.add('locked'); // 검은 기사인 동안 다섯째 칸은 잠긴다
-    btn.title = id ? `${SKILL_TEXT[id].name} (${KEY_LABEL[k]}) · ${r}단계\n${skillLines(w, id).join('\n')}` + (up ? '\n[+] 또는 Shift+키: 단계 올리기' : '') + '\nT: 스킬 창' : `${KEY_LABEL[k]} 칸 비어 있음 — T(스킬 창)에서 배운 스킬을 끼운다`;
+    btn.title = k === 'fifth' && !id ? '역병의 군주 — 2막 엔딩을 지나면 깨어난다' : id ? `${SKILL_TEXT[id].name} (${KEY_LABEL[k]}) · ${r}단계\n${skillLines(w, id).join('\n')}` + (up ? '\n[+] 또는 Shift+키: 단계 올리기' : '') + '\nT: 스킬 창' : `${KEY_LABEL[k]} 칸 비어 있음 — T(스킬 창)에서 배운 스킬을 끼운다`;
   }
 }
 
 // 스킬 트리 창: 계열 탭 셋 중 고른 탭의 [1단계, 2단계, 패시브, 궁극기]. 배우기 [+], 칸 끼우기 Q W E R, 모두 되돌리기(금화)
 let treeTab = 0; // 고른 탭(창을 닫았다 열어도 그대로)
-export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: SkillName, id: SkillId): void; respec(): void; learnLight(i: number): void }) {
+export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: SkillName, id: SkillId): void; respec(): void }) {
   learned = w.ranks;
   const dlg = document.querySelector<HTMLDialogElement>('#tree')!;
   const el = (tag: string, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
@@ -541,50 +552,43 @@ export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: Skil
     });
     bar.append(b);
   });
-  // 빛 루트: 칸 강화 탭(sim/light.ts), 역병 루트: 역병 탭(PLAGUE_TAB) — 직업 탭 뒤에 하나 더
+  // 빛 루트: 빛 탭(sim/light.ts), 역병 루트: 역병 탭(직업 주력 넷의 검은 판) — 직업 탭 뒤에 하나 더. 둘 다 배우지 않는다(2막 보스를 쓰러뜨리면 열린다)
   const lightTab = w.route === 'light' ? TREES[w.cls].length : -1;
-  const plagueTab = w.route === 'plague' ? TREES[w.cls].length : -1;
-  if (treeTab >= TREES[w.cls].length && treeTab !== lightTab && treeTab !== plagueTab) treeTab = 0;
-  if (plagueTab >= 0) {
-    const spent = PLAGUE_TAB.skills.reduce((s, id) => s + (w.ranks[id] ?? 0), 0);
-    const b = el('button', `plague${treeTab === plagueTab ? ' on' : ''}`, `${PLAGUE_TAB.name}${spent ? ` · ${spent}` : ''}${PLAGUE_TAB.skills.some((id) => !learnBlock(w, id)) ? ' ●' : ''}`);
-    b.addEventListener('click', () => ((treeTab = plagueTab), showTree(w, h)));
+  const darkTab = w.route === 'plague' ? TREES[w.cls].length : -1;
+  if (treeTab >= TREES[w.cls].length && treeTab !== lightTab && treeTab !== darkTab) treeTab = 0;
+  const opened = [0, 1, 2, 3, GIFT_END].filter((b) => hasGift(w.gifts, b)).length;
+  if (darkTab >= 0 || lightTab >= 0) {
+    const b = el('button', `${darkTab >= 0 ? 'plague' : 'light'}${treeTab === TREES[w.cls].length ? ' on' : ''}`, `${darkTab >= 0 ? '역병' : '빛'} · ${opened}/5`);
+    b.addEventListener('click', () => ((treeTab = TREES[w.cls].length), showTree(w, h)));
     bar.append(b);
   }
-  if (lightTab >= 0) {
-    const n = [0, 1, 2, 3].filter((i) => ((w.light ?? 0) >> i) & 1).length;
-    const b = el('button', `light${treeTab === lightTab ? ' on' : ''}`, `빛${n ? ` · ${n}` : ''}${[0, 1, 2, 3].some((i) => !lightBlock(w, i)) ? ' ●' : ''}`);
-    b.addEventListener('click', () => ((treeTab = lightTab), showTree(w, h)));
-    bar.append(b);
-  }
-  if (treeTab === lightTab) {
-    const col = el('section', 'light-tab');
-    col.append(el('p', 'light-note', '그 칸에 무엇을 끼우든, 그 칸의 스킬을 쓰면 빛이 함께 나간다. 빈 칸에는 없다.'));
-    for (let i = 0; i < 4; i++) {
-      const on = !!(((w.light ?? 0) >> i) & 1);
-      const block = lightBlock(w, i);
-      const card = el('div', `sk light${on ? '' : ' unlearned'}`);
-      const icon = el('div', 'ic light-ic', KEY_LABEL[KEYS[i]]);
+  if (treeTab === lightTab || treeTab === darkTab) {
+    const light = treeTab === lightTab;
+    const col = el('section', light ? 'light-tab' : 'plague-tab');
+    col.append(el('p', 'light-note', light ? '내 스킬·장비는 그대로, 그 위에 빛이 얹힌다. 2막 우두머리를 구할 때마다 하나씩 열린다.' : `역병 게이지 ${Math.round(w.plague ?? 0)}/${PLAGUE_MAX} — 무엇으로든 적을 쓰러뜨리면 찬다. 가득 차면 물약 칸(1)으로 「역병의 왕」. 검은 기사가 되면 기억한 검은 스킬이 Q W E R에 깨어난다.`));
+    const rows: [string, string, boolean, SkillId | null][] = light
+      ? LIGHT_GIFTS.map((name, i) => [name, LIGHT_GIFT_TEXT[i], hasGift(w.gifts, i === 4 ? GIFT_END : i), null])
+      : [...plagueTab(w.cls).skills.map((id, i): [string, string, boolean, SkillId | null] => [DARK_NAMES[id]!, DARK_TEXT[id] ?? '', i < giftCount(w.gifts), id]), ['역병의 군주', SKILL_TEXT.kingEnd.desc, hasGift(w.gifts, GIFT_END), 'kingEnd']];
+    const where = ['뱃사공', '약탈자 우두머리', '광산 감독관', '문지기 사제', '2막 엔딩'];
+    rows.forEach(([name, text, on, id], i) => {
+      const card = el('div', `sk ${light ? 'light' : 'dark'}${on ? '' : ' unlearned'}`);
+      const icon = el('div', light ? 'ic light-ic' : 'ic');
+      if (id) paintIcon(icon, id, 32);
+      else icon.textContent = '✦';
       const body = el('div', 'body');
       const head = el('div', 'head');
-      head.append(el('b', '', LIGHT_NAMES[i]), el('span', 'lv', on ? '배움' : i < (w.lightOpen ?? 0) ? '열림' : '제단'), el('i', '', `${KEY_LABEL[KEYS[i]]} 칸`));
-      if (!block) {
-        const up = el('button', 'up', '+');
-        up.title = '배우기 (스킬 포인트 1)';
-        up.addEventListener('click', () => h.learnLight(i));
-        head.append(up);
-      }
-      body.append(head, el('small', '', LIGHT_TEXT[i]));
-      if (block && block !== '스킬 포인트 없음' && block !== '배움') body.append(el('small', 'why', `🔒 ${block}`));
+      head.append(el('b', '', name), el('span', 'lv', on ? (light ? '열림' : '기억함') : '잠김'));
+      if (!light && id && id !== 'kingEnd') head.append(el('i', '', `${KEY_LABEL[KEYS[i]]} 칸 · ${SKILL_TEXT[id].name}`));
+      body.append(head, el('small', '', text));
+      if (!on) body.append(el('small', 'why', `🔒 ${where[i]}${i < 4 ? '을(를) 쓰러뜨리면' : '에서'}`));
       card.append(icon, body);
       col.append(card);
-    }
+    });
     $('#tree-tabs').replaceChildren(bar, col);
   } else $('#tree-tabs').replaceChildren(
     bar,
-    ...[treeTab === plagueTab ? PLAGUE_TAB : TREES[w.cls][treeTab]].map((tab) => {
-      const col = el('section', treeTab === plagueTab ? 'plague-tab' : '');
-      if (treeTab === plagueTab) col.append(el('p', 'light-note', `역병 게이지 ${Math.round(w.plague ?? 0)}/${PLAGUE_MAX} — 무엇으로든 적을 쓰러뜨리면 찬다. 물약 칸은 다섯째 스킬 칸(1)이 되었다.`));
+    ...[TREES[w.cls][treeTab]].map((tab) => {
+      const col = el('section', '');
       // 탭의 스킬 4개 + 입은 전설이 이 탭에 주는 스킬(주황 테두리, 포인트로 못 올린다)
       const gear = GEAR_SKILL_LIST.filter((id) => SKILLS[id].cls === w.cls && SKILLS[id].tab === treeTab && rank(w, id));
       for (const id of [...tab.skills, ...gear]) {
@@ -626,7 +630,7 @@ export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: Skil
       return col;
     }),
   );
-  const spent = Object.values(w.ranks).reduce((s, r) => s + (r ?? 0), 0) - 1 + [0, 1, 2, 3].filter((i) => ((w.light ?? 0) >> i) & 1).length;
+  const spent = Object.values(w.ranks).reduce((s, r) => s + (r ?? 0), 0) - 1;
   const respecBtn = $('#tree-respec') as HTMLButtonElement;
   respecBtn.textContent = `포인트 모두 되돌리기 — 금화 ${RESPEC} (지금 ${w.gold})`;
   respecBtn.disabled = spent <= 0 || w.gold < RESPEC;

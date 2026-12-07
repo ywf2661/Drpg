@@ -31,13 +31,12 @@ import { warden } from './warden';
 import { stitchBlocksPotion } from './stitch';
 import { HEART, PALADIN } from './sanctum';
 import { paladin } from './paladin';
-import { BLINK, BREATH, FORM, FORM_SKILLS, FINALE, GEAR_SKILLS, FIERCE, XP_CAP, GRAVE, ICICLE, type Point, type Skin, CAMP, REST, LEGEND_DROP, AGGRO, AMOVE, CAST, CHEST, COMBO, DT, ELITE_KIND_LIST, GOLD_CHEST, HIT_AT, isPassive, KEY_CD, KEYS, ALL_KEYS, KING_SKILLS, ownSkill, tabOf, MAGE, POTION, RADIUS, RANK_MAX, REPATH, RESPEC, SEAL, SKILLS, TELL, TEMPER, TIER_LEVEL, startSkill, type Chest, type Ferry, type Keg, type Gate, type HeroClass, type SkillId, type SkillName, type Command, type Entity, type Exit, type Item, type Kind, type Prop, type World, LEGEND2 } from './rules';
-import { shrineCount } from './loop2';
+import { BLINK, BREATH, FORM, FORM_SKILLS, FINALE, GEAR_SKILLS, FIERCE, XP_CAP, GRAVE, ICICLE, type Point, type Skin, CAMP, REST, LEGEND_DROP, AGGRO, AMOVE, CAST, CHEST, COMBO, DT, ELITE_KIND_LIST, GOLD_CHEST, HIT_AT, isPassive, KEY_CD, KEYS, ALL_KEYS, ownSkill, tabOf, MAGE, POTION, RADIUS, RANK_MAX, REPATH, RESPEC, SEAL, SKILLS, TELL, TEMPER, TIER_LEVEL, startSkill, type Chest, type Ferry, type Keg, type Gate, type HeroClass, type SkillId, type SkillName, type Command, type Entity, type Exit, type Item, type Kind, type Prop, type World, LEGEND2 } from './rules';
 
 import { rackSwing, tickRack, wearsRack } from './rack';
 import { tickLegends3 } from './legends3';
-import { holyWave, lightCast, lightCount, potionMax, tickLight } from './light';
-import { blackClaw, kingCharge, kingEnd, kingOn, kingSlash, kingSweep, kingThread, plagueKing, shadowStep, tickBlight } from './blight';
+import { holyDrink, potionMax, tickLight } from './light';
+import { fifthSkill, kingEnd, kingOn, kingSweep, plagueKing, tickBlight } from './blight';
 export * from './rules';
 export { hookStuck } from './abilities';
 export { afterimageStat, lingerStat, retraceStat, swapStat } from './afterimage';
@@ -408,15 +407,14 @@ function pickup(w: World, hero: Entity) {
 }
 
 // 이 판의 칸: Q W E R, 역병 루트면 다섯째까지
-export const slotsOf = (w: World) => (w.route === 'plague' ? ALL_KEYS : KEYS);
+export const slotsOf = (_w: World) => KEYS; // 물약 칸(fifth)은 끼우는 칸이 아니다(역병 루트: 역병의 왕·역병의 군주 — fifthSkill)
 
 // 배울 수 없는 까닭(배울 수 있으면 null): 다른 직업, 최고 단계, 레벨, 같은 탭 아래 단계, 포인트
 export function learnBlock(w: World, id: SkillId): string | null {
   const { cls, tab, tier } = SKILLS[id];
   if (!ownSkill(w, id)) return cls === 'plague' ? '역병 루트에서만' : '다른 직업의 스킬';
   if (GEAR_SKILLS[id]) return '전설 장비가 주는 스킬';
-  if (KING_SKILLS.includes(id)) return '검은 기사의 스킬'; // 변신한 동안만, 단계 없음
-  if (cls === 'plague' && !baseRank(w, id) && tier >= shrineCount(w.shrines ?? 0)) return `검은 심장 ${tier + 1}개를 삼켜야 함`; // 2회차 1막 보스 맵 구석의 검게 물든 정예
+  if (cls === 'plague') return '역병 게이지로 쓴다'; // 물약 칸: 배우지 않는다
   if (baseRank(w, id) >= RANK_MAX) return '최고 단계';
   if (w.level < TIER_LEVEL[tier]) return `레벨 ${TIER_LEVEL[tier]}부터 배울 수 있음`;
   const below = tier ? tabOf(cls, tab).skills[tier - 1] : null;
@@ -451,9 +449,8 @@ export function bind(w: World, key: SkillName, id: SkillId) {
 
 // 금화 RESPEC으로 스킬 포인트를 모두 되돌린다(새 판처럼 첫 스킬만 1단계로 Q에). 연계·거인의 칼·눈보라·칼 강화는 멈춘다
 export function respec(w: World) {
-  const spent = Object.values(w.ranks).reduce((s, r) => s + (r ?? 0), 0) - 1 + lightCount(w); // 빛 칸도 되돌린다
+  const spent = Object.values(w.ranks).reduce((s, r) => s + (r ?? 0), 0) - 1;
   if (w.gold < RESPEC || spent <= 0) return;
-  w.light = 0;
   w.gold -= RESPEC;
   Object.assign(w, newSkills(w.cls), { points: w.points + spent, form: { last: null, t: 0, n: 0 }, sky: null, bigT: 0, auraT: 0, ghosts: [], memos: [], hawk: null, flock: [] });
   clearEdge(w);
@@ -465,7 +462,7 @@ function drink(w: World, hero: Entity) {
   if (stitchBlocksPotion(w)) return; // 2막 엔딩: 틈을 꿰매는 동안은 못 마신다
   w.healing = { total: Math.round(hero.maxHp * POTION.heal), given: 0, t: 0 };
   w.potions--;
-  if (w.route === 'light') holyWave(w, hero); // 성수: 둘레에 빛 파동
+  if (w.route === 'light') holyDrink(w, hero); // 성수(빛 루트: 성역 — light.ts)
 }
 
 // 주인공이 서 있는 바깥 출구 칸(없으면 null)
@@ -540,7 +537,7 @@ const CASTS: Partial<Record<SkillId, Cast>> = {
   fireball, firefield, comet, frost, ward, blizzard, lightning, chain: chainLightning, tempest, afterimage, swap, retrace, swoop, ride, flock,
   pierce, spread: spreadShot, focus, grapple, flip, breath, rain, fireRain, arrowStorm,
   bones, giant, lord, curse, plague, corpseBlast, spear, boneArmor, prison,
-  blackClaw, shadowStep, plagueKing, kingSlash, kingCharge, kingThread, kingEnd,
+  plagueKing, kingEnd,
   runaway: (w) => runaway(w),
 };
 const recast: Recast = (w, id, p, x, z) => CASTS[id]?.(w, p, x, z) ?? 0; // 잔상이 주문을 다시 쓰는 길
@@ -566,8 +563,8 @@ function cast(w: World, hero: Entity, c: Command) {
   const rush = running(w); // 폭주하는 시간: 재사용 대기·마력을 보지 않는다
   if (rush && hero.state === 'attack' && hero.skill) return; // 휘두르던 스킬은 끝까지(연타로 끊기지 않게)
   const key = CMD_KEY[c.type];
-  if (key === 'fifth' && (w.route !== 'plague' || kingOn(w))) return; // 다섯째 칸은 역병 루트에만, 검은 기사인 동안은 잠긴다
-  const id = key && w.keys[key];
+  if (key === 'fifth' && w.route !== 'plague') return; // 물약 칸이 스킬 칸인 것은 역병 루트뿐
+  const id = key === 'fifth' ? fifthSkill(w) : key && w.keys[key];
   if (key && id === 'breath' && w.slowT > 0) return releaseBreath(w, key);
   if (w.ride && (id === 'grapple' || id === 'flip')) return; // 배 위에서는 날아가거나 구르지 않는다 // 숨 멈춤 중 다시 누르면 바로 풀린다
   const pulling = id === 'cleave' && !!hookStuck(w); // 거대적에 박힌 사슬을 당겨 날아간다: 재사용 대기·기력과 상관없이, 기력도 안 든다
@@ -589,7 +586,6 @@ function cast(w: World, hero: Entity, c: Command) {
     remember(w, id, hero, x, z); // 지나온 길
     momentEcho(w, hero, id, x0, z0, x, z); // 찰나의 검: 1초 뒤 쓴 자리에서 잔상이 한 번 더
     otherEcho(w, hero, x, z); // 다른 시간의 메아리: 가끔 다른 직업의 스킬이 함께
-    if (w.light) lightCast(w, hero, key); // 빛 탭: 이 칸의 강화
   }
 }
 

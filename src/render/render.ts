@@ -102,6 +102,8 @@ const focus = new THREE.Vector3();
 // 연출 중 카메라가 바라볼 곳(null = 주인공)
 let gaze: { x: number; z: number } | null = null;
 export const setGaze = (g: typeof gaze) => (gaze = g);
+// 연출이 대신 그리는 엔티티(쓰러진 보스 → 사람 그림, render/redeem.ts): 그 판자를 숨긴다
+export const veiled = new Set<number>();
 // 연출 전경: 카메라를 이만큼 멀리 뺀다(줌 < 1, 천천히). null = 평소
 let overview: number | null = null;
 export const setOverview = (z: number | null) => (overview = z);
@@ -382,7 +384,7 @@ export function draw(world: World, dt: number) {
     s.mat.color.copy(TORCH_TINT).multiply(s.tint).multiplyScalar(e === hero ? (view.day ? 1.05 : 1.15 * flicker) : light(e.x, e.z));
     // 낮: 시야 밖의 적은 서서히 사라진다(발밑 고리도 판자의 자식이라 같이)
     const seen = e === hero ? 1 : fadeOf(gaze ?? hero, e); // 연출로 카메라가 다른 곳(보스)을 비추는 동안은 그 자리에서 본다
-    s.mesh.visible = seen > 0 && !hidden(e) && e.skin !== 'raid_king'; // 모래 속 개미귀신은 깨기 전엔 안 보인다, 국왕은 3D 모형(raidfx.ts kingLive)
+    s.mesh.visible = seen > 0 && !hidden(e) && e.skin !== 'raid_king' && !veiled.has(e.id); // 모래 속 개미귀신은 깨기 전엔 안 보인다, 국왕은 3D 모형(raidfx.ts kingLive)
     s.mat.transparent = seen < 1;
     s.mat.opacity = seen;
     s.mat.alphaTest = Math.max(0.01, 0.5 * seen); // 투명도까지 곱한 알파로 자르므로 같이 낮춘다

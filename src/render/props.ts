@@ -662,6 +662,53 @@ function card(s: Sheet, name: string, x: number, z: number, flat: boolean): Card
   return { mesh, mat, info: s.info, clip, t: (cellHash(x, z) % 1000) / 1000, glow: name === 'brazier' ? 1 : 0, dir: 0 };
 }
 
+// 2회차 보스가 쓰러진 뒤 사람으로 돌아온 모습(render/redeem.ts): 야영지 사람 그림 하나를 그 자리에 세운다.
+// pose: 0 서 있음 → 1 웅크려 무릎 꿇음(빛) / 쓰러져 누움(역병, lie). 숨: 가슴이 미세하게 오르내린다
+export type PersonLook = 'ferryman' | 'chief' | 'foreman' | 'priest' | 'smith' | 'guard';
+const PERSON: Record<PersonLook, [Sheet, THREE.Color | undefined, number]> = {
+  ferryman: [npcs.villager2, new THREE.Color(0.85, 0.95, 1.1), 1],
+  chief: [npcs.villager3, new THREE.Color(1.1, 0.88, 0.8), 1.08],
+  foreman: [npcs.villager4, new THREE.Color(1.0, 0.95, 0.8), 1],
+  priest: [npcs.villager1, PRIEST_ROBE, 1],
+  smith: [npcs.villager3, SMITH_APRON, 1.12],
+  guard: [guardSheet, undefined, 1],
+};
+const posers = new Set<() => void>(); // 사람 그림의 숨(updateProps가 돌린다)
+export type Person = { set: (o: { kneel?: number; lie?: number; alpha?: number; glow?: number; dir?: number }) => void; remove: () => void };
+export function scenePerson(look: PersonLook, x: number, z: number): Person {
+  const [sheet, tint, size] = PERSON[look];
+  const c = Object.assign(card(sheet, 'stance', x, z, false), { dir: NPC_DIR, tint });
+  c.mat.transparent = true;
+  group.add(c.mesh);
+  cards.push(c);
+  let [kneel, lie] = [0, 0];
+  const t0 = time;
+  const pose = () => {
+    const breath = 1 + 0.025 * Math.sin((time - t0) * 2.2);
+    c.mesh.scale.set(size, size * (1 - 0.38 * kneel) * (lie ? 1 : breath), size * (lie ? breath : 1));
+    c.mesh.rotation.set(0, Math.PI / 4, (-Math.PI / 2) * lie);
+    c.mesh.position.y = 0.12 * lie;
+  };
+  posers.add(pose);
+  pose();
+  return {
+    set: (o) => {
+      if (o.kneel !== undefined) kneel = o.kneel;
+      if (o.lie !== undefined) lie = o.lie;
+      if (o.alpha !== undefined) (c.mat.opacity = o.alpha), (c.mat.alphaTest = Math.max(0.01, 0.5 * o.alpha));
+      if (o.glow !== undefined) c.glow = o.glow;
+      if (o.dir !== undefined) c.dir = o.dir;
+      pose();
+    },
+    remove: () => {
+      posers.delete(pose);
+      group.remove(c.mesh);
+      cards = cards.filter((k) => k !== c);
+      free(c);
+    },
+  };
+}
+
 const free = (c: Card) => {
   c.mat.map!.dispose();
   c.mat.dispose();
@@ -1424,6 +1471,7 @@ export function updateProps(dt: number, light: (x: number, z: number) => number)
   });
   if (runWorld?.land === 'outskirts') vomitFx(spots[0]?.x ?? 0, spots[0]?.z ?? 0, spots[0]?.face ?? 0, spots[0]?.shown ? spots[0].vomit : undefined);
   for (const b of beams) (b.line.material as THREE.LineBasicMaterial).opacity = 0.45 + 0.3 * Math.sin(time * 9 + b.id);
+  posers.forEach((f) => f());
   for (const c of cards) {
     c.t += dt;
     const f = frameAt(c.clip, c.t);

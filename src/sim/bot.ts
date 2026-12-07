@@ -1,7 +1,7 @@
 // 테스트용 봇: sim만으로 1~5층을 끝까지 플레이한다(밸런스 회귀 테스트·조정용).
 import { bossScale, cyclePower, FLOORS, floorPower, hitScale, loopBossBars, loopCycle, loopPower } from './dungeon';
 import { kingOn } from './blight';
-import { learnLight, potionMax } from './light';
+import { potionMax } from './light';
 import { PLAGUE_MAX, type Route } from './loop2';
 import { makeMap, opposite, type Side } from './wilds';
 import { buy, deathGold, sell } from '../shop';
@@ -70,9 +70,10 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
   const ready = (k: SkillName) => !!w.keys[k] && w.keys[k] !== 'plagueKing' && w[KEY_CD[k]] <= 0 && canAfford(w, w.keys[k]!); // 칸에 스킬이 있고 재사용 대기가 끝났고 기력·마나가 된다(역병의 왕은 따로)
   const plague = w.route === 'plague';
   const king = plague && kingOn(w); // 검은 기사: Q W E R가 검은 기사 스킬이다
-  const wiz = w.cls === 'wizard';
-  const rng = w.cls === 'ranger';
-  const nec = w.cls === 'necromancer';
+  // 검은 기사 동안 평타는 긴 검 베기(근접)라 원거리 직업도 붙어 싸운다(거리 벌리기 없이)
+  const wiz = w.cls === 'wizard' && !king;
+  const rng = w.cls === 'ranger' && !king;
+  const nec = w.cls === 'necromancer' && !king;
   if (skills && w.points > 0) {
     // 포인트는 배울 수 있는 것 중 가장 낮은 단계부터(같으면 LEARN 순서)
     const free = (ids: SkillId[]) => ids.filter((id) => !learnBlock(w, id) && !(id === 'flameEdge' && w.ranks.flameEdge)); // 불 벼림은 1점만
@@ -81,10 +82,9 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
     if (can.length) cmds.push({ type: 'learn', skill: can.reduce((a, b) => ((w.ranks[b] ?? 0) < (w.ranks[a] ?? 0) ? b : a)) });
   }
   // 예전 스킬 넷은 예전 칸에(봇의 판단이 칸 이름을 스킬로 본다)
-  // 역병 루트: 넷째 칸(R)은 역병의 왕, 다섯째 칸은 검은 손톱(회복). 검은 기사인 동안은 칸을 건드리지 않는다
-  const slots = plague ? [...(SLOTS[build] ?? BASIC[w.cls]).slice(0, 3), 'plagueKing' as SkillId] : SLOTS[build] ?? BASIC[w.cls];
-  if (skills && !king) KEYS.forEach((k, i) => w.ranks[slots[i]] && w.keys[k] !== slots[i] && cmds.push({ type: 'bind', key: k, skill: slots[i] }));
-  if (skills && plague && !king && w.ranks.blackClaw && w.keys.fifth !== 'blackClaw') cmds.push({ type: 'bind', key: 'fifth', skill: 'blackClaw' });
+  // 역병 루트: 물약 칸이 역병의 왕(변신 중엔 역병의 군주)
+  const slots = SLOTS[build] ?? BASIC[w.cls];
+  if (skills) KEYS.forEach((k, i) => w.ranks[slots[i]] && w.keys[k] !== slots[i] && cmds.push({ type: 'bind', key: k, skill: slots[i] }));
   // 예고된 위험 구역 안이면 다른 일은 접고 바깥으로 걸어 나간다
   const zone = dodge && w.zones.find((z) => d(z.x, z.z) < z.r + 0.3);
   if (zone) {
@@ -101,20 +101,12 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
   }
   if (dodge && ROLL.on && w.rollCd <= 0 && hero.phase === 'none' && w.shots.some((s) => (s.kind === 'arrow' || s.kind === 'fire') && d(s.x, s.z) < 2.5)) return [...cmds, { type: 'roll' }];
   if (skills && plague && !king) {
-    // 역병 루트: 붙은 적은 검은 손톱으로 할퀴어 체력을 채우고, 게이지가 가득하면 보스·해골 왕 앞이나 셋 넘게 모였을 때 검은 기사로
-    const f = foes[0];
-    if (f && d(f.x, f.z) < 2.5 && ready('fifth')) cmds.push({ type: 'fifth', x: f.x, z: f.z });
+    // 역병 루트: 게이지가 가득하면 보스·해골 왕 앞이나 셋 넘게 모였을 때 검은 기사로
     const big = foes.some((e) => (e.kind === 'boss' || e.kind === 'king') && d(e.x, e.z) < 7);
-    if ((w.plague ?? 0) >= PLAGUE_MAX && w.keys.throw === 'plagueKing' && (big || near(5) >= 3)) cmds.push({ type: 'throw' });
+    if ((w.plague ?? 0) >= PLAGUE_MAX && (big || near(5) >= 3)) cmds.push({ type: 'fifth' });
   }
-  if (king) {
-    // 검은 기사: 붙으면 검붉은 베기, 떨어진 적에겐 검은 돌진, 셋 넘게 둘러싸면 검은 실, 1초 남으면 역병의 군주로 끝낸다
-    const f = foes[0];
-    if (skills && f && d(f.x, f.z) < 3.4 && ready('cleave')) cmds.push({ type: 'skill', x: f.x, z: f.z });
-    else if (skills && f && d(f.x, f.z) > 2.5 && d(f.x, f.z) < 7 && ready('dash')) cmds.push({ type: 'dash', x: f.x, z: f.z });
-    if (skills && near(6) >= 3 && ready('shout')) cmds.push({ type: 'shout' });
-    if (skills && w.blight!.king!.t < 1 && near(4.5) >= 1 && ready('throw')) cmds.push({ type: 'throw' });
-  } else if (wiz) {
+  if (skills && king && near(5) >= 2) cmds.push({ type: 'fifth' }); // 검은 기사: 둘 넘게 붙으면 역병의 군주(2막 엔딩 전이면 잠겨 있다)
+  if (wiz) {
     // 마법사: 화염구는 가까운 적에게, 낙뢰는 보스·해골 왕 또는 가까운 적에게, 붙으면 서리 고리, 맞고 있으면 방패
     const t = foes.find((e) => d(e.x, e.z) < 8);
     const big = foes.find((e) => (e.kind === 'boss' || e.kind === 'king') && d(e.x, e.z) < 8);
@@ -157,9 +149,7 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
     if (skills && t && ready('dash')) cmds.push({ type: 'dash' });
     if (skills && ready('throw') && (big || near(6) >= 3)) cmds.push({ type: 'throw' });
   } else if (build !== 'iaido' && near(2) >= 2) cmds.push({ type: 'skill' });
-  if (king) {
-    // 검은 기사는 위에서
-  } else if (skills && w.cls === 'knight' && build === 'iaido') {
+  if (skills && w.cls === 'knight' && build === 'iaido') {
     // 발도: 무리면 일섬, 가까운 적은 스쳐 베기로 지나가고, 붙은 적엔 그어두기, 둘 넘게 붙으면 가르기(칼의 여운이 실린다)
     const f = foes[0];
     if (near(6) >= 3 && ready('shout')) cmds.push({ type: 'shout' });
@@ -397,21 +387,17 @@ export function probe(seed: number, cls: HeroClass, land: Land, n: number, cycle
 }
 
 // 2회차 루트 측정(밸런스): 그 구역을 게임과 같은 세기(main.ts makeFloor: 회차 배율·한 방 %·보스 깊이 배율·2회차 보스 체력 세 줄)로 만들고
-// 레벨 50·장비 4단계(옵션 없음) 봇을 time초 둔다. route: 빛(빛 탭 넷 + 성수 넷), 역병(물약 없음, 역병의 왕 1 + 검은 손톱·검은 피), null(루트 없이)
+// 레벨 50·장비 4단계(옵션 없음) 봇을 time초 둔다. route: 빛(성수 넷, 2막 엔딩까지 열린 것), 역병(물약 없음, 검은 피 흡수, 게이지 가득), null(루트 없이)
 // 결과: probe와 같은 처치·받은 피해에 더해, 채운 체력(물약·성수·흡수·재생 모두)과 검은 기사로 변신한 횟수
-export const PLAGUE_PICK: SkillId[] = ['blackClaw', 'shadowStep', 'blackBlood', 'plagueKing', 'blackClaw', 'blackBlood', 'blackClaw', 'blackBlood', 'blackClaw', 'blackBlood']; // 역병 탭에 먼저 넣는 10점(아래 단계부터: 손톱 → 걸음 → 검은 피 → 왕)
 export function probeLoop(seed: number, cls: HeroClass, land: Land, n: number, loop: number, route: Route, time = 180, level = MAX_LEVEL) {
   const depth = depthOf(land, n);
   const w = createWorld(seed, makeMap(seed, n, land, 'w', LAND_LIST), floorPower(depth) * loopPower(depth, loop), loopPower(depth, loop), LANDS[land].skins, depth > FLOORS);
   w.hitScale = hitScale(depth, loopCycle(depth, loop));
   loadCarry(w, { ...START(cls), gear: { weapon: 4, armor: 4, helm: 4, boots: 4 }, level, points: level - 1 }, land, tierOf(depth));
-  Object.assign(w, { route, loop, light: 0, lightOpen: 4, shrines: 15, plague: route === 'plague' ? PLAGUE_MAX : 0 }); // 역병: 게이지를 채워 온 채로(한 층에 한 번 변신하는 셈)
+  Object.assign(w, { route, loop, gifts: 0b11111, plague: route === 'plague' ? PLAGUE_MAX : 0 }); // 2막 엔딩 뒤처럼 다 열림. 역병: 게이지를 채워 온 채로(한 층에 한 번 변신하는 셈)
   w.potions = potionMax(w, 8);
   toughenBoss(w, bossScale(depth));
   if (loopBossBars(loop) > 1) for (const e of w.entities) if (e.kind === 'boss' && !e.skin?.startsWith('raid_')) [e.hp, e.maxHp, e.bars] = [e.hp * 3, e.maxHp * 3, 3];
-  // 루트 탭에 먼저 찍고 남은 포인트를 직업 스킬에
-  if (route === 'light') for (let i = 0; i < 4; i++) learnLight(w, i);
-  if (route === 'plague') for (const id of PLAGUE_PICK) learn(w, id);
   for (let c = think(w, true, true, land).find((c) => c.type === 'learn'); c?.type === 'learn'; c = think(w, true, true, land).find((c) => c.type === 'learn')) learn(w, c.skill);
   const hero = w.entities[0];
   const first = new Map<number, number>();

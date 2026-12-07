@@ -17,9 +17,8 @@ export type SkillId =
   | 'afterimage' | 'swap' | 'lingering' | 'retrace'
   | 'swoop' | 'ride' | 'assist' | 'flock'
   | 'finale' | 'graveKing' | 'march' | 'banner' // 전설 무기가 주는 스킬(GEAR_SKILLS, 트리 밖)
-  | 'blackClaw' | 'shadowStep' | 'blackBlood' | 'plagueKing' // 역병 탭(2회차 역병 루트, 직업 없이 누구나 — PLAGUE_TAB, sim/blight.ts)
   | 'runaway' // 「태엽이 풀린 지팡이」가 주는 스킬(GEAR_SKILLS, 시간 전설 — sim/timelegends.ts)
-  | 'kingSlash' | 'kingCharge' | 'kingThread' | 'kingEnd'; // 검은 기사로 변신한 동안의 Q W E R(KING_SKILLS, 배우지 않는다)
+  | 'plagueKing' | 'kingEnd'; // 역병 루트의 물약 칸(배우지 않는다): 역병의 왕(변신), 변신 중엔 역병의 군주(2막 엔딩부터 — sim/blight.ts)
 export type Tab = { name: string; skills: [SkillId, SkillId, SkillId, SkillId] };
 export const TREES: Record<HeroClass, Tab[]> = {
   knight: [
@@ -59,18 +58,29 @@ export const GEAR_SKILLS: Partial<Record<SkillId, { cls: HeroClass; tab: number;
   runaway: { cls: 'wizard', tab: 3, u: 'windStaff' }, // 시간 전설: 잔상 탭 끝에
 };
 export const GEAR_SKILL_LIST = Object.keys(GEAR_SKILLS) as SkillId[];
-// 역병 탭: 2회차 성소 5층에서 기도하는 자의 손을 뿌리치면 생긴다. 직업과 상관없이 같은 스킬(SKILLS의 cls = 'plague'). 스킬 창에서는 직업 탭 뒤
-export const PLAGUE_TAB: Tab = { name: '역병', skills: ['blackClaw', 'shadowStep', 'blackBlood', 'plagueKing'] };
 export type SkillCls = HeroClass | 'plague';
-// 「역병의 왕」으로 변신한 동안 Q W E R이 이것들로 바뀐다(sim/blight.ts startKing). 변신 중에만 1단계, 비용 없음
-export const KING_SKILLS: SkillId[] = ['kingSlash', 'kingCharge', 'kingThread', 'kingEnd'];
+// 역병 루트(설계: docs/superpowers/specs/2026-12-07-loop2-final-routes-design.md §4-3): 검은 기사가 되면 Q W E R이 그 직업 주력 넷의 「검은 판」이 된다.
+// 검은 판은 원래 스킬로 친다(단계·룬·전설이 그대로 붙는다). 2막 보스를 하나 쓰러뜨릴 때마다 하나씩 기억한다(이 순서). 스킬 창에서는 직업 탭 뒤 「역병」 탭
+export const DARK: Record<HeroClass, [SkillId, SkillId, SkillId, SkillId]> = {
+  knight: ['cleave', 'dash', 'throw', 'graze'],
+  wizard: ['fireball', 'frost', 'lightning', 'chain'],
+  ranger: ['pierce', 'spread', 'rain', 'swoop'],
+  necromancer: ['bones', 'curse', 'spear', 'corpseBlast'],
+};
+export const DARK_NAMES: Partial<Record<SkillId, string>> = {
+  cleave: '검은 가르기', dash: '검은 돌진', throw: '검은 도끼', graze: '그림자 베기',
+  fireball: '검은 불덩이', frost: '검은 서리', lightning: '검붉은 낙뢰', chain: '역병 번개',
+  pierce: '검은 창 화살', spread: '일곱 갈래', rain: '검은 비', swoop: '검은 까마귀',
+  bones: '검은 기사단', curse: '역병 표식', spear: '검은 창', corpseBlast: '검은 폭발',
+};
+export const plagueTab = (cls: HeroClass): Tab => ({ name: '역병', skills: DARK[cls] });
+const PLAGUE_SLOT: SkillId[] = ['plagueKing', 'kingEnd'];
 export const SKILLS = Object.fromEntries([
   ...(Object.keys(TREES) as HeroClass[]).flatMap((cls) => TREES[cls].flatMap((t, tab) => t.skills.map((id, tier) => [id, { cls, tab, tier }]))),
   ...GEAR_SKILL_LIST.map((id) => [id, { cls: GEAR_SKILLS[id]!.cls, tab: GEAR_SKILLS[id]!.tab, tier: 3 }]), // 비용은 궁극기(3단계)만큼
-  ...PLAGUE_TAB.skills.map((id, tier) => [id, { cls: 'plague', tab: -1, tier }]), // tab −1: 탭 옵션(+N 그 탭)은 붙지 않는다
-  ...KING_SKILLS.map((id) => [id, { cls: 'plague', tab: -1, tier: 0 }]),
+  ...PLAGUE_SLOT.map((id) => [id, { cls: 'plague', tab: -1, tier: 3 }]), // tab −1: 탭 옵션(+N 그 탭)은 붙지 않는다
 ]) as Record<SkillId, { cls: SkillCls; tab: number; tier: number }>;
-export const tabOf = (cls: SkillCls, tab: number) => (cls === 'plague' ? PLAGUE_TAB : TREES[cls][tab]);
+export const tabOf = (cls: SkillCls, tab: number) => TREES[cls === 'plague' ? 'knight' : cls][tab];
 // 이 판의 주인공이 쓸 수 있는 스킬: 제 직업의 스킬, 역병 루트면 역병 탭도
 export const ownSkill = (w: Pick<World, 'cls' | 'route'>, id: SkillId) => SKILLS[id]?.cls === w.cls || (SKILLS[id]?.cls === 'plague' && w.route === 'plague');
 export const isPassive = (id: SkillId) => SKILLS[id].tier === 2 || id === 'chainAxe'; // 사슬 도끼는 궁극기지만 가르기를 바꾸는 패시브
@@ -392,11 +402,9 @@ export type World = {
   wreck?: import('./act3end').Wreck; // 무너진 천막 장면(3막 엔딩)
   stroll?: number; // 연출 걷기: 주인공 이동 속도 배율(국왕 뒤 천막으로 천천히)
   calm?: string; // 싸움 없이 끝난 구역(이미 쓰러진 기도하는 자): 클리어 배너 대신 이 한 줄
-  route?: import('./loop2').Route; // 2회차 루트(main이 넣는다. 성수·빛 탭·역병 칸)
-  light?: number; // 빛 탭에서 찍은 칸(비트 0~3 = Q W E R)
-  lightOpen?: number; // 천막의 기도하는 자가 열어 준 빛 칸 수(0~4)
-  shrines?: number; // 2회차 1막 보스 맵 구석(비트): 빛 = 밝힌 제단, 역병 = 삼킨 검은 심장(역병 탭 스킬은 심장 수만큼 열린다)
-  lit?: import('./light').Lit; // 빛 칸 효과(재발동 간격·사슬·기둥·후광·낙인)
+  route?: import('./loop2').Route; // 2회차 루트(main이 넣는다. 성수·역병 칸)
+  gifts?: number; // 2회차 루트에서 열린 것(비트, sim/loop2.ts GIFT): 0~3 = 2막 보스 넷(뱃사공·우두머리·감독관·사제), 4 = 2막 엔딩. main이 넣는다
+  lit?: import('./light').Lit; // 빛 루트의 진행(성역·사슬·빛벼림·빛 게이지·기도하는 자)
   plague?: number; // 역병 게이지 0~PLAGUE_MAX(역병 루트. main이 층 사이로 넘긴다)
   loop?: number; // 회차(main이 넣는다. 시간 전설은 2회차부터)
   clock?: import('./timelegends').Clock; // 시간 전설의 진행(폭주하는 시간)
@@ -966,7 +974,7 @@ export const TIER_COST: Record<ResourceKind, { tier1: number; tier2: number; ult
   energy: { tier1: 16, tier2: 24, ultimate: 36 }, // 봇 30판: 시작값(20·30·45 / 25·40·70)이면 마법사 클리어 21 → 2, ×0.8로 11
   mana: { tier1: 20, tier2: 32, ultimate: 56 },
 };
-export const COST_OVERRIDE: Partial<Record<SkillId, number>> = { mark: 12, afterimage: 12, swap: 20, retrace: 36, plagueKing: 0, kingSlash: 0, kingCharge: 0, kingThread: 0, kingEnd: 0, runaway: 0 }; // 역병의 왕: 게이지로 쓴다. 폭주하는 시간: 지팡이만 있으면
+export const COST_OVERRIDE: Partial<Record<SkillId, number>> = { mark: 12, afterimage: 12, swap: 20, retrace: 36, plagueKing: 0, kingEnd: 0, runaway: 0 }; // 역병의 왕: 게이지로 쓴다. 폭주하는 시간: 지팡이만 있으면
 // 근접 평타의 준비 시간(초): 휘두르기 시작 후 이만큼 지나야 맞는다. 남은 휘두르기 시간이 빈틈. 없는 종류는 간격 × HIT_AT
 export const TELL: Partial<Record<Kind, number>> = { minion: 0.5, warrior: 0.8, king: 0.9, boss: 0.9 };
 

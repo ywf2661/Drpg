@@ -20,8 +20,8 @@ import { setHeroDark, setHeroPose } from './render/sprites';
 import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, tickBack, vanishPatrol } from './render/patrol';
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
-import { BLIGHT, kingKeys } from './sim/blight';
-import { LIGHT_NAMES, learnLight, potionMax } from './sim/light';
+import { kingKeys } from './sim/blight';
+import { potionMax } from './sim/light';
 import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
 import { startHoles, startStitch, stitchState, STITCH } from './sim/stitch';
 import { setHideBeams, setHoldHalo } from './render/props';
@@ -41,7 +41,8 @@ import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, 
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CANAL, CX } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
-import { PRAYER_ALL, PRAYER_IDLE, PRAYER_LAMPS, PRAYER_OPEN, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, shrineCount, LOOP2_QUESTS, LAMP_LIT, HEART_EAT } from './sim/loop2';
+import { PRAYER_IDLE, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, LOOP2_QUESTS, BOSS_OF, BOSS_LIGHT, BOSS_MEMORY, BOSS_NAME, GIFT, GIFT_END, giftNotice, hasGift, type BossKey } from './sim/loop2';
+import { clearRedeemed, endRedeem, redeemOrb, startRedeem, tickRedeem } from './render/redeem';
 import { BEAR, BEAR_TITLE, CHOOSE, finResume, GIVE, GIVE_EPILOGUE, GIVE_TITLE, LOOP_WAKE, nextLoop, PATROL_A, PATROL_B, PATROL_END, PATROL_PICK, PATROL_REPLY, PATROL_SHAKE, REALIZE, startWreck, stepWreck, WRECK, WRECK_ARRIVE, wreckCine } from './sim/act3end';
 import { flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight, turnKing, type FlightPhase } from './sim/flight';
 import { ALL_RELICS, ARENA, HEART, hasAllRelics, hasHorse, missAfter, nameSalt, prayerDone, PRAYER_FALL, PRAYER_MEET, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
@@ -71,8 +72,7 @@ let next: { land: Land; from: Side; floor: number } = { land, from, floor: 1 }; 
 let cycle = 0; // 1 = 1막 이야기를 다 깼다(지역 자유). 회차가 아니다
 let route: Route = null; // 2회차 루트: 성소 5층에서 기도하는 자의 손을 잡았나(light)·뿌리쳤나(plague). 회차마다 다시 고른다(sim/loop2.ts)
 let prayerTalks = 0; // 천막의 기도하는 자에게 그냥 말을 건 횟수(한 줄씩 돌아가며)
-let lightOpen = 0; // 빛 루트: 천막의 기도하는 자가 열어 준 빛 칸 수(0~4)
-let shrines = 0; // 2회차 1막 보스 맵 구석(비트 STORY 순서): 빛 = 밝힌 제단(그만큼 기도하는 자가 칸을 연다), 역병 = 삼킨 검은 심장
+let gifts = 0; // 2회차 루트에서 열린 것(비트, sim/loop2.ts GIFT): 2막 보스 넷·2막 엔딩·3막 이야기
 let plague = 0; // 역병 게이지 0~100(역병 루트, 맵을 옮겨도 이어진다)
 let stalled = false; // 멈칫하는 시계: 지난 프레임에 시간이 느려져 있었다
 let loop = 1; // 회차: 3막 엔딩을 보고 1막부터 다시 하는 판(화면에 표시하지 않음). 몬스터 세기는 이것으로만
@@ -172,9 +172,11 @@ let outro: number | null = null;
 const outroOn = () => outro !== null && outro < OUTRO.end;
 let ending = false; // 엔딩 2(검은 화면·후일담·크레딧)를 보는 중
 const letterbox = (on: boolean) => ($('#letterbox').classList.toggle('on', on), document.body.classList.toggle('cine', on)); // 연출: 띠 + UI 숨김
+// 2회차 보스를 쓰러뜨린 뒤 레터박스 이벤트(render/redeem.ts): wait = 쓰러지는 그림을 보는 시간, say = 빛 대사가 떠 있다
+let redeem: { key: BossKey; id: number; wait: number; say: boolean } | null = null;
 let riftCine = false; // 틈이 벌어질 때(꿰매기 안내 전까지)·다 꿰맨 뒤 닫히는 연출
 // 지금 연출 중인가: 매 프레임 이것으로 띠를 켜고 끈다(여러 연출이 겹쳐도 하나가 끝났다고 띠가 걷히지 않게). 연출 동안 적은 제자리에 선다(world.hold)
-const cineOn = () => (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0 || flightCine(world.flight ?? null) || wreckCine(world.wreck) || finale; // 웨이브 시작: 주민들이 성당으로 피신하는 장면
+const cineOn = () => redeem !== null || (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0 || flightCine(world.flight ?? null) || wreckCine(world.wreck) || finale; // 웨이브 시작: 주민들이 성당으로 피신하는 장면
 let entry: Carry = startOf('knight'); // 이 층에 들어올 때의 물약·장비·레벨(사망 후 다시 시작하면 이것으로)
 // 지역 의뢰: 지금 이야기 단계의 지역에서만. 이 구역에 놓을 대상 글자(2·3·4구역, 아직 안 끝낸 구역)
 const questHere = () => STORY[stage].land === land;
@@ -206,7 +208,7 @@ const SMITH_INTRO = [
 ];
 const CHEST_SIGN: Partial<Record<string, string>> = { elder: '순찰대장', merchant: '상인', asker: '주민', stash: '창고', smith: '대장장이', priest: '사제', sick: '앓는 주민', keg: '화약통', crystal: '보랏빛 결정', handle: '자칼 손잡이', wheel: '수문 핸들', pyre: '봉화', king: '국왕', guard: '근위대장', litter: '가마', blacksmith: '대장장이', bellringer: '종지기', herbalist: '약초방 주인', prayer: '기도하는 자', lamp: '꺼진 제단' };
 // 머리 위 !: 순찰대장은 새 이야기가 있을 때, 의뢰인은 아직 안 맡긴 부탁이 있을 때
-const alertOf = (kind?: string) => (kind === 'litter' ? !!world.palanquin?.wait : kind === 'king' ? act3 === 1 || (land === 'outskirts' && world.chests.some((c) => c.kind === 'king' && !c.open)) : (FEAST_TALK as readonly string[]).includes(kind ?? '') && act3 === 2 ? !world.chests.find((c) => c.kind === kind)?.wave : kind === 'elder' ? news : kind === 'priest' ? act2 < 2 : kind === 'prayer' ? shrineCount(shrines) > lightOpen : kind === 'smith' ? !smithMet && land === 'tent' : kind === 'asker' && !questOn(stage, took) && !(loop >= 2 && marks === 7));
+const alertOf = (kind?: string) => (kind === 'litter' ? !!world.palanquin?.wait : kind === 'king' ? act3 === 1 || (land === 'outskirts' && world.chests.some((c) => c.kind === 'king' && !c.open)) : (FEAST_TALK as readonly string[]).includes(kind ?? '') && act3 === 2 ? !world.chests.find((c) => c.kind === kind)?.wave : kind === 'elder' ? news : kind === 'priest' ? act2 < 2 : kind === 'prayer' ? false : kind === 'smith' ? !smithMet && land === 'tent' : kind === 'asker' && !questOn(stage, took) && !(loop >= 2 && marks === 7));
 const QUEST_CHESTS = ['clue', 'beacon', 'keeper', 'seal'];
 const GONE = ['citizen', 'king', 'guard', 'blacksmith', 'bellringer', 'herbalist']; // 열림 = 흩어졌다(이름표를 뗀다)
 function signsOf(w: World): Sign[] & { chests?: number } {
@@ -233,7 +235,7 @@ function startCeremony() {
   Object.assign(world.entities[0], { path: [], state: 'idle' });
   showTalks(CEREMONY);
 }
-const progress = () => ({ name, floor, ...entry, cycle, loop, stats, land, from, stage, marks, news, took, beat, marksBy: [...marksBy], relics, relicMiss: [...relicMiss], stash, act2, act3, hands: [...hands], heard: signal1, heard2: signal2, smith: smithMet, fieldSeed, card, route, plague, lightOpen, shrines, ...(dropLeft().length > 0 && { drop: [...pendingDrop] }) }); // 저장할 진행
+const progress = () => ({ name, floor, ...entry, cycle, loop, stats, land, from, stage, marks, news, took, beat, marksBy: [...marksBy], relics, relicMiss: [...relicMiss], stash, act2, act3, hands: [...hands], heard: signal1, heard2: signal2, smith: smithMet, fieldSeed, card, route, plague, gifts, ...(dropLeft().length > 0 && { drop: [...pendingDrop] }) }); // 저장할 진행
 
 // 층마다 새 시드(sim 밖이라 Math.random 사용). 몬스터 세기·떨어지는 장비 상한은 이야기 깊이(5k + n)로 — 지역을 넘어 이어진다
 function makeFloor(n: number, carry: Carry): World {
@@ -242,21 +244,16 @@ function makeFloor(n: number, carry: Carry): World {
   const fixed = land === 'field' && n === 1; // 초원 1구역: 맵은 늘 같은 시드·야영지 쪽(서)에서 들어온 모양
   if (fixed && !fieldSeed) fieldSeed = seed || 1;
   let map = makeMap(fixed ? fieldSeed : seed, n, land, fixed ? 'w' : from, [...openLands(stage, cycle), ...(hasAllRelics(relics) ? (['sanctum'] as const) : []), ...(act2 ? (['tent'] as const) : []), ...(act2 >= 3 ? (['raid'] as const) : []), ...(act2 >= 4 ? (['mine'] as const) : []), ...(act2 >= 5 ? (['temple'] as const) : []), ...(act2 >= 6 ? (['warp'] as const) : []), ...(act3 ? (['capital'] as const) : [])], markLetter());
-  // 2회차 1막 보스 층의 구석: 뒤틀린 의뢰 물건, 빛 루트의 꺼진 제단 / 역병 루트의 검게 물든 정예(아직이면)
-  const k1 = runeRow(land);
-  const spots = loop >= 2 && n === FLOORS && k1 >= 0 ? corners(map) : [];
-  const nook = spots[0] && (route === 'light' ? '¤' : route === 'plague' && !((shrines >> k1) & 1) ? 'W' : '');
-  if (nook) map = putAt(map, spots[0], nook);
+  // 2회차 1막 보스 층의 구석: 뒤틀린 의뢰 물건
+  const spots = loop >= 2 && n === FLOORS && runeRow(land) >= 0 ? corners(map) : [];
   if (spots[1] && questHere() && questOn(stage, took) && marks !== 7) map = putAt(map, spots[1], 'L');
   const w = createWorld(seed, land === 'tent' && route === 'light' ? withPrayer(map) : fixed && (came === 'snow' || came === 'ruins') ? arriveAt(map, came === 'snow' ? 'S' : 'R') : land === 'outskirts' && came === 'tent' ? arriveAt(map, 'x') : map, floorPower(depth) * loopPower(depth, loop), loopPower(depth, loop), LANDS[land].skins, depth > FLOORS);
   w.cls = carry.cls;
-  for (const c of w.chests) if (c.kind === 'lamp') c.open = !!((shrines >> k1) & 1);
-  for (const e of w.entities) if (nook === 'W' && e.elite && Math.floor(e.x) === spots[0][0] && Math.floor(e.z) === spots[0][1]) e.eliteKind = 'blackened';
   w.stashLegends = stash.map(uniqueOf).filter((u) => u !== undefined); // 수집가의 왕관
   w.hitScale = hitScale(depth, loopCycle(depth, loop)); // 2막·2회차 이상: 몬스터 한 방을 기준 체력의 %로
   w.rest = land === 'field' || land === 'lake' || land === 'raid' || land === 'capital' || isHub(land); // 초원·호숫가·거점 모닥불에서 쉴 수 있다
   w.land = land;
-  Object.assign(w, { route, light: carry.light ?? 0, lightOpen, shrines, plague, loop }); // loop: 시간 전설은 2회차부터
+  Object.assign(w, { route, gifts, plague, loop }); // loop: 시간 전설은 2회차부터
   w.potions = Math.min(carry.potions, potionMax(w, POTION.max)); // 빛 루트: 성수는 넷까지
   w.gear = { ...carry.gear };
   w.mods = copyMods(carry.mods);
@@ -345,6 +342,8 @@ function enterFloor(n: number, carry: Carry) {
   if (land === 'sanctum' && n === FLOORS && prayerGone(route) && !finale) emptySanctum(); // 3막 엔딩(짊어진다)은 아직 쓰러진 모습으로 — 루트 엔딩은 다음 설계
   else if (land === 'sanctum' && n === FLOORS && prayerDone(relics)) fallenSanctum();
   riftCine = false;
+  clearRedeemed();
+  redeem = null;
   letterbox(false);
   setGaze(null);
   setOverview(null);
@@ -456,23 +455,9 @@ function talkTo(t: NonNullable<World['talk']>) {
     return showTalk(TRACES[floor - 1].name, TRACES[floor - 1].text);
   }
   if (t === 'asker') return askerTalk();
-  if (t === 'lamp') {
-    shrines |= 1 << runeRow(land);
-    world.shrines = shrines;
-    hint(LAMP_LIT);
-    return changed();
-  }
   if (t === 'well') return say(world.sluice?.wells.some((w) => w.dirty) ? WELL.dirty : WELL.clean);
   if (t === 'sick') return showTalk('앓는 주민', world.sluice?.purified ? SICK.well : SICK.ill);
-  if (t === 'prayer') {
-    const due = shrineCount(shrines);
-    if (due <= lightOpen) return showTalk('기도하는 자', lightOpen >= LIGHT_NAMES.length ? PRAYER_ALL : prayerTalks++ % 2 ? PRAYER_IDLE[(prayerTalks >> 1) % PRAYER_IDLE.length] : PRAYER_LAMPS);
-    const opened = LIGHT_NAMES.slice(lightOpen, due);
-    lightOpen = world.lightOpen = due;
-    showTalk('기도하는 자', PRAYER_OPEN);
-    hint(`빛 탭: ${opened.join('·')} 칸이 열렸다 — 스킬 창(T)에서 찍는다`);
-    return changed();
-  }
+  if (t === 'prayer') return showTalk('기도하는 자', PRAYER_IDLE[prayerTalks++ % PRAYER_IDLE.length]);
   if (t === 'priest') {
     if (act2 >= 2) return showTalk('사제', PRIEST_AGAIN);
     act2 = 2;
@@ -512,13 +497,7 @@ function changed() {
 // 성물을 주웠다(바닥에서든 보스를 깨고 야영지로 가며 챙겼든)
 function gotRelic(k: number) {
   world.relicGot = -1;
-  if (k === HEART) {
-    // 2회차 역병 루트: 검은 심장을 삼켰다(이 지역 비트). 역병 탭 스킬이 하나 더 열린다
-    shrines |= 1 << runeRow(land);
-    world.shrines = shrines;
-    hint(`${HEART_EAT} — 역병 탭 스킬 ${shrineCount(shrines)}개째를 배울 수 있다`);
-    return changed();
-  }
+  if (k === HEART) return; // 옛 역병 루트의 검은 심장(2026-12-07에 뺐다 — 이제 2막 보스가 검은 스킬을 준다)
   if ((relics >> k) & 1) return;
   relics |= 1 << k;
   world.relics = relics;
@@ -772,7 +751,6 @@ function renderTree() {
     learn: (id) => (learnNow(world, id), renderTree()),
     bind: (key, id) => (bind(world, key, id), renderTree()),
     respec: () => (respec(world), renderTree()),
-    learnLight: (i) => (learnLight(world, i), renderTree()),
   });
 }
 function openTree() {
@@ -835,7 +813,6 @@ const AIM: Partial<Record<SkillId, (w: World) => AimShape>> = {
   plague: (w) => ({ kind: 'circle', range: PLAGUE.range, r: plagueStat(w).radius }),
   corpseBlast: () => ({ kind: 'circle', range: CORPSE.range, r: CORPSE.radius }),
   prison: (w) => ({ kind: 'circle', range: PRISON.range, r: prisonStat(w).radius }),
-  shadowStep: () => ({ kind: 'line', len: BLIGHT.step.dist, width: BLIGHT.step.r * 2 }),
 };
 // 칸에 끼운 스킬의 조준 모양(표에 없으면 null = 누르면 바로 쓴다)
 function aimShape(cmd: AimCmd): AimShape | null {
@@ -900,7 +877,7 @@ const pickClass = (cls: HeroClass, id: string, n: number) => {
   setHeroName(name);
   stats = newStats();
   pendingDrop = [];
-  [route, plague, lightOpen, shrines] = [null, 0, 0, 0];
+  [route, plague, gifts] = [null, 0, 0];
   [cycle, loop, stage, land, from, marks, news, took, beat, marksBy, relics, relicMiss, stash, act2, signal1, fieldSeed] = [0, 1, 0, 'camp', 'w', 0, true, false, 0, [0, 0, 0, 0], 0, [0, 0, 0, 0], [], 0, false, 0];
   // 검은 화면에 1막 머리말 → 그 아래에서 야영지를 열고 밝아진다(건너뛸 수 없다). 처음 하는 사람에게는 그 뒤 조작법
   card = 1;
@@ -941,7 +918,7 @@ initHud({
     ({ cycle, stage, land, from, marks, news, took, beat, relics, act2 } = saved);
     act3 = saved.act3 ?? 0;
     loop = saved.loop ?? 1;
-    [route, plague, lightOpen, shrines] = [saved.route ?? null, saved.plague ?? 0, saved.lightOpen ?? 0, saved.shrines ?? 0];
+    [route, plague, gifts] = [saved.route ?? null, saved.plague ?? 0, saved.gifts ?? 0];
     hands = [...(saved.hands ?? [])];
     signal1 = !!saved.heard;
     signal2 = !!saved.heard2;
@@ -995,7 +972,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (document.querySelector('dialog[open]')) return; // 창을 보는 동안은 게임 키를 쌓지 않는다
-  if (e.shiftKey && SKILL_KEYS[e.code] && (e.code !== 'Digit1' || world.route === 'plague')) return learn(SKILL_KEYS[e.code]); // Shift + 스킬 키 = 포인트로 단계 올리기
+  if (e.shiftKey && SKILL_KEYS[e.code] && e.code !== 'Digit1') return learn(SKILL_KEYS[e.code]); // Shift + 스킬 키 = 포인트로 단계 올리기
   if (e.code === 'KeyQ') skillKey('skill');
   else if (e.code === 'KeyW') skillKey('dash');
   else if (e.code === 'KeyE') skillKey('shout');
@@ -1127,7 +1104,7 @@ if (new URLSearchParams(location.search).has('test')) {
   // 2회차 성소: 결전 준비 + 2회차(루트를 아직 안 고름) → 성소 5층, 기도하는 자가 손을 내민다
   $('#test-loop2').addEventListener('click', () => {
     if (!playing()) return;
-    [loop, route, plague, lightOpen, shrines] = [Math.max(loop, 2), null, 0, 0, 0];
+    [loop, route, plague, gifts] = [Math.max(loop, 2), null, 0, 0];
     readyPrayer();
   });
   // 2회차 루트 바로 가기: 레벨 50(스킬 포인트도), 2회차, 그 루트로 호숫가 1구역. 빛은 빛 탭 넷을 열어 두고 성수 넷, 역병은 게이지를 가득 채워서
@@ -1135,7 +1112,7 @@ if (new URLSearchParams(location.search).has('test')) {
     $(`#test-${r}`).addEventListener('click', () => {
       if (!playing()) return;
       for (let i = 0; i < 60 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
-      [loop, route, plague, lightOpen, shrines, act2, land] = [Math.max(loop, 2), r, r === 'plague' ? PLAGUE_MAX : 0, r === 'light' ? 4 : 0, 15, Math.max(act2, 1), 'lake'];
+      [loop, route, plague, gifts, act2, land] = [Math.max(loop, 2), r, r === 'plague' ? PLAGUE_MAX : 0, 0b11111, Math.max(act2, 1), 'lake'];
       world.potions = r === 'light' ? 4 : 0;
       enterFloor(1, carryOf(world));
       say(r === 'light' ? '빛 루트 — 스킬 창(T) 마지막 탭에서 빛 칸 넷을 찍을 수 있다' : '역병 루트 — 게이지 가득. 스킬 창(T) 역병 탭에서 배우고, 다섯째 칸(1)');
@@ -1240,7 +1217,7 @@ if (new URLSearchParams(location.search).has('test')) {
   }
 }
 // 헤드리스 확인용: 현재 world, 명령 큐, 층 바로 가기
-if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, set shrines(v: number) { shrines = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, get gifts() { return gifts; }, set gifts(v: number) { gifts = world.gifts = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
 
 // 뒤틀린 차원 결전장 첫 연출 한 프레임(wIntro 참고). 연출 중엔 sim이 서 있고 명령을 버린다. 클릭하면 이름 카드로 건너뛴다
 function wardenIntroStep(dt: number) {
@@ -1363,6 +1340,45 @@ async function loopWake() {
     showTalks(monoLines([t]));
     await until(() => !talking(), 600);
     await sleep(0.8);
+  }
+}
+// 2회차 보스가 쓰러지면: 빛은 빛줄 속에서 사람으로 돌아와 기도하고 빛을 건넨다, 역병은 검은 것을 빨아들이고 기억이 스친다(설계 2026-12-07 §2)
+function redeemStep(dt: number) {
+  if (!redeem && loop >= 2 && (route === 'light' || route === 'plague')) {
+    const keyOf = (e: Entity) => (e.kind === 'boss' && e.state === 'dead' && e.skin ? BOSS_OF[e.skin] : undefined);
+    const b = world.entities.find((e) => { const k = keyOf(e); return k && !hasGift(gifts, GIFT[k]); });
+    if (b) redeem = { key: keyOf(b)!, id: b.id, wait: 1.2, say: false };
+  }
+  const r = redeem;
+  if (!r || talking()) return;
+  const boss = world.entities[r.id];
+  if (r.wait > 0) {
+    setGaze({ x: boss.x, z: boss.z });
+    if ((r.wait -= dt) <= 0) {
+      // 물 위(뱃사공)처럼 설 수 없는 자리에서 쓰러졌으면 주인공 쪽 가장 가까운 땅에 사람을 눕힌다
+      const hero = world.entities[0];
+      const d = Math.hypot(boss.x - hero.x, boss.z - hero.z) || 1;
+      let at = { id: boss.id, x: boss.x, z: boss.z };
+      for (let k = 0; k <= d && !walkable(world.grid, Math.floor(at.x), Math.floor(at.z)); k += 0.5) at = { id: boss.id, x: boss.x + ((hero.x - boss.x) * k) / d, z: boss.z + ((hero.z - boss.z) * k) / d };
+      startRedeem(route === 'light' ? 'light' : 'plague', at, r.key, () => world.entities[0], BOSS_MEMORY[r.key]);
+      setGaze({ x: at.x, z: at.z });
+    }
+    return;
+  }
+  if (r.say) (r.say = false), redeemOrb(), setGaze({ x: (boss.x + world.entities[0].x) / 2, z: (boss.z + world.entities[0].z) / 2 });
+  const ev = tickRedeem(dt);
+  if (ev === 'say') (r.say = true), showTalks([[BOSS_NAME[r.key], BOSS_LIGHT[r.key]]]);
+  if (ev === 'orbHit' || ev === 'flash') {
+    gifts = world.gifts = gifts | (1 << GIFT[r.key]);
+    entry = carryOf(world);
+    saveRun(progress());
+  }
+  if (ev === 'end') {
+    endRedeem();
+    setGaze(null);
+    redeem = null;
+    const n = giftNotice(route, GIFT[r.key], world.cls);
+    if (n) say(n);
   }
 }
 async function finaleRun() {
@@ -1774,6 +1790,7 @@ requestAnimationFrame(function frame(now) {
     }
     sg.result = null;
   }
+  redeemStep(dt);
   const o = outcome(world);
   if (!paused && !o) stats.time += dt;
   if (o === 'dead' && lostGold === null) {
@@ -1879,6 +1896,8 @@ requestAnimationFrame(function frame(now) {
     if (riftDone && !talking()) {
       riftDone = false;
       act2 = Math.max(act2, 7);
+      const endGift = loop >= 2 && (route === 'light' || route === 'plague') && !hasGift(gifts, GIFT_END) ? giftNotice(route, GIFT_END, world.cls) : null; // 2막 엔딩: 기도의 응답 / 역병의 군주 — 이제 다 열림
+      if (endGift) gifts = world.gifts = gifts | (1 << GIFT_END);
       // 엔딩 보상: 흐르는 깃의 갑옷(가방, 자리가 없으면 창고, 둘 다 차면 천막에 돌아와 주인공 곁 바닥에)
       const it = makeUnique(world, 'flowWings', world.entities[0].x, world.entities[0].z, world.maxTier);
       const g = { kind: it.kind as Slot, tier: it.tier, affixes: it.affixes! };
@@ -1901,10 +1920,11 @@ requestAnimationFrame(function frame(now) {
           return i >= 0 && equipFromBag(world, i);
         });
         say(`${UNIQUES.flowWings.name}을 얻었다 — ${inBag ? '가방에 넣었다' : inStash ? '창고에 넣었다' : '가방·창고가 가득 차 발밑에 떨어뜨렸다'}`);
+        if (endGift) setTimeout(() => say(endGift), 2600);
       });
     }
   }
-  if (o === 'clear' && !talking() && !outroOn() && !(sw && sw.phase !== 'closed')) clearT += dt; // 엔딩 1이면 레터박스가 걷힌 뒤부터, 꿰매는 동안은 멈춘다
+  if (o === 'clear' && !talking() && !outroOn() && !redeem && !(sw && sw.phase !== 'closed')) clearT += dt; // 엔딩 1이면 레터박스가 걷힌 뒤부터, 꿰매는 동안은 멈춘다
   // 성소 5층: 체력 절반에 기사가 일어날 때 한 줄, 쓰러지는 모습이 끝나면 대화(전리품 시간은 대화를 닫은 뒤부터)
   if (land === 'sanctum' && floor === FLOORS) {
     if (world.knightsUp && !risen) {
@@ -1917,7 +1937,7 @@ requestAnimationFrame(function frame(now) {
       if (route === 'refused') {
         route = 'plague';
         Object.assign(world, { route, plague }); // 역병 루트: 물약 칸이 다섯째 스킬 칸으로, 역병 탭이 생긴다(sim/blight.ts)
-        say('물약 칸이 검게 물들었다 — 다섯째 스킬 칸(1). 스킬 창(T)에 역병 탭이 생겼다. 1막 우두머리 땅 구석의 검게 물든 놈에게서 검은 심장을 거두면 하나씩 배울 수 있다');
+        say('물약 칸이 검게 물들었다 — 「역병의 왕」(1). 적을 쓰러뜨려 역병 게이지를 채우면 검은 기사가 된다. 스킬 창(T)에 역병 탭이 생겼다'); 
       }
       showTalks(PRAYER_FALL); // 긴 대화 → 엔딩 1(기도하는 자는 회차에 한 번만 싸운다)
       if (world.horseDrop && boss) {

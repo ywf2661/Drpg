@@ -3,7 +3,7 @@ import { SMITH, smithTake } from './blacksmith';
 import { GUARD, guardTake } from './guardcap';
 import { kingTake, royalSlow, ROYAL } from './kingraid';
 import { findPath, seeThrough, walkable, type Cell, type Grid } from './path';
-import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BLIZZARD, BONES, BOUNCE,  DRAIN, FOCUS, KEY_CD, KEYS, ALL_KEYS, KING_SKILLS, tabOf, PLATE, UNBOWED, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, act3Land, LEGEND3, RAID_OWNER, LANTERN_SKINS, type RaidOwner, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
+import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BLIZZARD, BONES, BOUNCE,  DRAIN, FOCUS, KEY_CD, KEYS, ALL_KEYS, tabOf, PLATE, UNBOWED, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, act3Land, LEGEND3, RAID_OWNER, LANTERN_SKINS, type RaidOwner, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
 import { rackCrit, rackSlow } from './rack';
 import { flagKill, heroHurt3, robeSave, sheathMult } from './legends3'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 import { HEART, HORSE, warded } from './sanctum';
@@ -14,8 +14,7 @@ import { KEEPER, keeperShielded } from './keeper';
 import { wardenGuard, wardenSlow } from './warden';
 import { FOREMAN } from './foreman';
 import { flipGlass, glassDmg, glassHurt, sandHold, timePick } from './timelegends';
-import { BLIGHT, blightKill, bloodDmg, bloodHp, bloodLeech, kingOn } from './blight';
-import { haloBlock, popBrand } from './light';
+import { BLIGHT, blightKill, bloodLeech, kingOn } from './blight';
 import { chill, popCharge } from './wizard'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 
 // 레벨·경험치를 정하고 주인공 체력을 그 레벨의 최대치로(main이 층을 만들 때)
@@ -41,7 +40,7 @@ export const pay = (w: World, id: SkillId) => void (w.res -= skillCost(w.cls, id
 // 스킬 단계(0 = 안 배움) = 포인트로 찍은 기본 단계 + 장비 보너스(배운 스킬만, 초월 상한 RANK_MAX + RANK_OVER).
 // 1단계에서 더 올린 단계 수(수치 표의 기본값 = 1단계), 5단계 완성 효과
 // 기본 단계: 배운 단계. 전설이 주는 스킬(GEAR_SKILLS)은 그 전설을 입은 동안 1
-export const baseRank = (w: World, id: SkillId) => (GEAR_SKILLS[id] ? (hasUnique(w, GEAR_SKILLS[id]!.u) ? 1 : 0) : KING_SKILLS.includes(id) ? (w.blight?.king?.on ? 1 : 0) : (w.ranks[id] ?? 0)); // 검은 기사의 Q W E R: 변신한 동안만
+export const baseRank = (w: World, id: SkillId) => (GEAR_SKILLS[id] ? (hasUnique(w, GEAR_SKILLS[id]!.u) ? 1 : 0) : id === 'plagueKing' || id === 'kingEnd' ? (w.route === 'plague' ? 1 : 0) : (w.ranks[id] ?? 0)); // 역병 루트의 물약 칸: 늘 1단계
 // 한 옵션이 그 스킬에 주는 단계 보너스
 const bonusOf = (a: Affix, id: SkillId) => (a.kind === 'skill' ? (a.skill === id ? a.value : 0) : a.kind === 'tab' ? (a.tab === SKILLS[id].tab ? a.value : 0) : a.kind === 'allSkills' ? a.value : 0);
 export const gearBonus = (w: World, id: SkillId) => SLOTS.reduce((s, sl) => s + w.mods[sl].reduce((t, a) => t + bonusOf(a, id), 0), 0);
@@ -147,7 +146,6 @@ export function skillHit(w: World, e: Entity, raw: number) {
   const alive = e.state !== 'dead';
   hurt(w, e, kind ? Math.round(raw * r * COMBO[kind]) : r === 1 ? raw : Math.round(raw * r), w.entities[0]);
   if (alive && e.state === 'dead' && hasUnique(w, 'fireworks')) w.fireworks.push({ id: w.nextItem++, x: e.x, z: e.z, t: LEGEND3.fireworks.rise, dmg: Math.round(raw * LEGEND3.fireworks.mult) }); // 잔치의 불꽃 지팡이
-  if (w.lit?.brands[e.id]) popBrand(w, e); // 빛의 낙인: 다른 스킬에 맞으면 터진다
   if (w.charge[e.id]) popCharge(w, e); // 전하(마법사): 주문에 맞으면 터진다
   if (w.elem >= 0 && hasUnique(w, 'elemStaff')) elemHit(w, e, raw);
   if (w.cls === 'wizard' && hasUnique(w, 'wellScepter')) wellHit(w, e, raw);
@@ -184,7 +182,7 @@ export function rage(w: World) {
 
 // 주인공 최대 체력 = 직업·레벨 + 투구 + 모든 부위의 '튼튼한' 옵션
 // 왕관 없는 왕의 망토: × LEGEND_FX.cloakHp
-export const heroMax = (w: World) => Math.round((heroMaxHp(w.level, w.cls) + CLASSES[w.cls].helms[w.gear.helm - 1].hp + worn(w, 'life')) * (hasUnique(w, 'crownless') ? LEGEND_FX.cloakHp : 1) * bloodHp(w)); // 검은 피: 게이지가 찰수록 상한이 깎인다
+export const heroMax = (w: World) => Math.round((heroMaxHp(w.level, w.cls) + CLASSES[w.cls].helms[w.gear.helm - 1].hp + worn(w, 'life')) * (hasUnique(w, 'crownless') ? LEGEND_FX.cloakHp : 1)); 
 
 // 옵션 목록에서 한 종류의 값 합
 export const mod = (list: Affix[], kind: AffixKind) => list.reduce((s, a) => s + (a.kind === kind ? a.value : 0), 0);
@@ -540,7 +538,7 @@ export function roll(w: World, a: Entity) {
   // 주인공의 무기 옵션: 데미지%, 치명타(옵션이 있을 때만 굴림 → 옵션 없는 판은 난수열이 그대로)
   // 몬스터: hitScale이 있으면 기준 체력 × 종류 비율(굴림은 평균 대비 비율로만 쓴다), 없으면 층 배율 공식
   const mob = w.hitScale > 0 ? (hitBase(w.cls) * HIT[a.kind] * w.hitScale) / ((lo + hi) / 2) : (1 + (a.power - 1) * DMG_SCALE) * MONSTER_DMG;
-  const scale = a.kind === 'hero' ? (1 + 0.05 * (w.level - 1) + (w.cls === 'knight' ? KNIGHT_LATE.dmg * Math.max(0, w.level - KNIGHT_LATE.from) : 0)) * (1 + worn(w, 'dmg') / 100) * (w.trophies.warlord ? SET_HUNTER.aura : 1) * (w.buff?.kind === 'fury' ? 1 + SHRINE.fury : w.buff?.kind === 'sharp' ? 1 + SHRINE.sharp : 1) * (1 + crownBonus(w)) * formMult(w) * bloodDmg(w) * glassDmg(w) : mob * (a.elite ? ELITE.dmg : 1) * (led(w, a) ? ELITE_FX.auraDmg : 1);
+  const scale = a.kind === 'hero' ? (1 + 0.05 * (w.level - 1) + (w.cls === 'knight' ? KNIGHT_LATE.dmg * Math.max(0, w.level - KNIGHT_LATE.from) : 0)) * (1 + worn(w, 'dmg') / 100) * (w.trophies.warlord ? SET_HUNTER.aura : 1) * (w.buff?.kind === 'fury' ? 1 + SHRINE.fury : w.buff?.kind === 'sharp' ? 1 + SHRINE.sharp : 1) * (1 + crownBonus(w)) * formMult(w) * glassDmg(w) : mob * (a.elite ? ELITE.dmg : 1) * (led(w, a) ? ELITE_FX.auraDmg : 1);
   const crit = a.kind === 'hero' ? worn(w, 'crit') + rackCrit(w) : 0; // 진열대 도끼: 치명 +
   const twice = crit > 0 && rand(w) < crit / 100 ? 2 : 1;
   return Math.round((lo + Math.floor(rand(w) * (hi - lo + 1))) * scale * (a.kind === 'hero' ? w.ghostScale : 1)) * twice; // 잔상 몫이면 줄인다
@@ -580,7 +578,6 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = fal
     w.combos.push({ id: w.nextItem++, x: t.x, z: t.z, kind: 'dodge', age: 0 }); // 구르는 중: 무적
     return 0;
   }
-  if (t.kind === 'hero' && !sand && t.state !== 'dead' && haloBlock(w, raw, from)) return 0; // 빛 탭 후광: 공격 하나를 막아 되돌린다
   if (t.skin === 'raider_chief' && !t.openT && t.state !== 'dead') {
     if (!w.combos.some((c) => c.kind === 'ward' && c.age < 0.4)) w.combos.push({ id: w.nextItem++, x: t.x, z: t.z, kind: 'ward', age: 0 }); // 약탈자 우두머리: 기절한 동안만 맞는다(화약통 들이받기)
     return 0;

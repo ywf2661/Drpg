@@ -3,7 +3,7 @@
 // three.js·Math.random 금지.
 import { prayerDone, type Line } from './sanctum';
 import { FLOORS } from './dungeon';
-import type { Land } from './rules';
+import { DARK, DARK_NAMES, type HeroClass, type Land } from './rules';
 
 export type Route = 'light' | 'plague' | 'refused' | null; // refused = 손을 뿌리쳤고 아직 그를 쓰러뜨리지 못했다(쓰러뜨리면 plague)
 export const PLAGUE_MAX = 100; // 역병 게이지 상한
@@ -44,10 +44,6 @@ export function withPrayer(map: string[]): string[] {
   return map.map((row, z) => (z === c + dz ? row.slice(0, c + dx) + '†' + row.slice(c + dx + 1) : row));
 }
 export const PRAYER_IDLE = ['그분께 닿는 길을 찾고 있소. 서두르지는 않겠소. 백 년도 기다렸으니.', '…그대가 본 앞날을, 나도 밤마다 떠올리오. 이번엔 다르게 흘러가야 하오.'];
-export const PRAYER_OPEN = '그대의 손에 빛을 얹어 드리겠소.';
-// 아직 열 칸이 남았는데 밝힌 제단이 모자라다: 어디서 찾는지
-export const PRAYER_LAMPS = '이 땅 네 곳, 우두머리가 버티던 자리의 구석마다 꺼진 제단이 있소. 그것을 밝혀 주시오. 밝힌 만큼 그대의 손에 빛을 얹어 드리겠소.';
-export const PRAYER_ALL = '내가 가진 빛은 모두 건넸소. 나머지는 그대의 몫이오.';
 // 빛 루트에서 성소 5층에 다시 왔을 때 한 줄
 export const SANCTUM_EMPTY = '빛기둥이 맑게 서 있다. 기도하던 자리는 비어 있다';
 
@@ -92,7 +88,6 @@ export function corners(map: string[], n = 2): [number, number][] {
   return out;
 }
 export const putAt = (map: string[], [x, z]: [number, number], ch: string) => map.map((row, i) => (i === z ? row.slice(0, x) + ch + row.slice(x + 1) : row));
-export const shrineCount = (s: number) => [1, 2, 4, 8].filter((b) => s & b).length;
 
 // 2회차 의뢰: 시간이 돌며 뒤틀렸다. 1회차의 부탁(2~4구역 셋)이 보스 층(5구역)의 물건 하나로 바뀐다(STORY 순서).
 // ask = 의뢰인 주민의 뒤틀린 부탁(1회차에 부탁이 있던 초원·설원만), name·sign = 임무 줄·이름표, text = 찾았을 때
@@ -120,6 +115,46 @@ export const LOOP2_QUESTS: { ask?: string; name: string; sign: string; text: str
     text: '봉인 제단은 이미 깨져 있다. 갈라진 돌 위에 내 것과 똑같은 손자국이 찍혀 있다. 언제 깼는지 기억나지 않는다.',
   },
 ];
-// 빛 루트: 꺼진 제단을 밝혔다 / 역병 루트: 검은 심장을 삼켰다
-export const LAMP_LIT = '꺼진 제단에 빛이 돌아왔다 — 천막의 기도하는 자에게 가 보자';
-export const HEART_EAT = '검은 심장을 삼켰다. 몸속에서 무언가가 검게 번진다';
+
+// ── 보스를 쓰러뜨린 뒤 — 레터박스 이벤트(설계: 2026-12-07-loop2-final-routes-design.md §1·§2) ──
+// 2막 보스 넷은 순서가 고정이라 보스마다 열리는 것도 고정이다(gifts 비트). 2막 엔딩 = GIFT_END. 3막 대장장이·근위대장은 이야기만(STORY_SMITH·STORY_GUARD 비트로 한 번)
+export type BossKey = 'ferryman' | 'chief' | 'foreman' | 'priest' | 'smith' | 'guard';
+export const BOSS_OF: Record<string, BossKey> = { plague_ferryman: 'ferryman', raider_chief: 'chief', mine_foreman: 'foreman', temple_keeper: 'priest', raid_smith: 'smith', raid_guard: 'guard' };
+export const GIFT: Record<BossKey, number> = { ferryman: 0, chief: 1, foreman: 2, priest: 3, smith: 5, guard: 6 };
+export const GIFT_END = 4;
+export const hasGift = (gifts: number | undefined, bit: number) => !!(((gifts ?? 0) >> bit) & 1);
+export const giftCount = (gifts: number | undefined) => [0, 1, 2, 3].filter((b) => hasGift(gifts, b)).length; // 2막 보스 넷 중 쓰러뜨린 수
+// 빛: 보스가 스스로 기도하며 하는 말 / 역병: 빨아들일 때 스치는 그 사람의 기억(만드는 쪽이 정함)
+export const BOSS_LIGHT: Record<BossKey, string> = {
+  ferryman: '…물이 맑소. 얼마 만인지.',
+  chief: '보랏빛 솥을 깨 다오. …아니, 이미 깼구나.',
+  foreman: '등불이 다시 켜지는군. 아이들이 기다릴 텐데.',
+  priest: '문은 닫는 데만 쓰는 게 아니었소. 빛을 들이는 데도 쓰오.',
+  smith: '자네 칼은 내가 갈았지. 고맙네.',
+  guard: '폐하를… 아직 늦지 않았소.',
+};
+export const BOSS_MEMORY: Record<BossKey, string> = {
+  ferryman: '검은 물에 등불을 띄우던 밤',
+  chief: '보랏빛 솥 앞의 첫 밤',
+  foreman: '등불이 꺼지던 갱도',
+  priest: '문을 처음 잠그던 날',
+  smith: '달아오른 모루',
+  guard: '다리 위의 마지막 명령',
+};
+export const BOSS_NAME: Record<BossKey, string> = { ferryman: '뱃사공', chief: '약탈자 우두머리', foreman: '광산 감독관', priest: '문지기 사제', smith: '대장장이', guard: '근위대장' };
+// 빛 루트에서 열리는 것(비트 순서 0~4)
+export const LIGHT_GIFTS = ['성역', '빛의 사슬', '빛벼림', '성역·빛의 사슬 강화', '기도의 응답'];
+export const LIGHT_GIFT_TEXT = [
+  '성수를 마시면 나를 따라다니는 빛의 원이 생긴다. 원이 있는 동안 스킬 재사용 대기가 두 배 빨리 돈다',
+  '스킬에 맞은 적끼리 빛의 사슬로 이어진다. 하나가 맞으면 나머지도 그 피해를 나눠 받는다',
+  '스킬이 적에게 맞을 때마다 금빛 칼빛과 함께 빛 속성 추가타가 들어간다',
+  '빛의 원이 넓고 오래가며, 사슬이 더 많이 잇고 더 많이 나눈다',
+  '스킬을 맞힐수록 빛 게이지가 찬다. 가득 차면 성수 칸이 「기도의 응답」으로 바뀐다 — 기도하는 자가 내려와 함께 싸운다',
+];
+// 레터박스가 걷히며 뜨는 알림. 3막 대장장이·근위대장은 늘어나는 것이 없어 알림도 없다
+export function giftNotice(route: Route, bit: number, cls: HeroClass): string | null {
+  if (bit > GIFT_END) return null;
+  if (route === 'light') return `「${LIGHT_GIFTS[bit]}」을 얻었다`;
+  if (route !== 'plague') return null;
+  return bit === GIFT_END ? '검은 기사가 「역병의 군주」를 깨웠다' : `검은 기사가 「${DARK_NAMES[DARK[cls][bit]]}」을 기억했다`;
+}
