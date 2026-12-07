@@ -81,7 +81,7 @@ export function nextLoop(r: Run, start: Pick<Run, 'potions' | 'gear' | 'mods' | 
   return {
     name: r.name, pity: r.pity, cls: r.cls, autoEquip: r.autoEquip, stats: r.stats, fieldSeed: r.fieldSeed, bag, stash, ...(drop.length > 0 && { drop }),
     potions: start.potions, gear: { ...start.gear }, mods: { weapon: [], armor: [], helm: [], boots: [] }, ranks: { ...start.ranks }, points: start.points, keys: { ...start.keys },
-    level: 1, xp: 0, gold: 0, ore: 0, hearts: 0, runes: {},
+    level: 1, xp: 0, gold: 0, ore: 0, hearts: 0, runes: { ...r.runes }, // 룬 주머니도 아이템처럼 이어진다
     cycle: 0, loop: (r.loop ?? 1) + 1, floor: 0, land: 'camp', from: 'w', stage: 0, marks: 0, news: true, took: false, beat: 0, marksBy: [0, 0, 0, 0], relics: 0, relicMiss: [0, 0, 0, 0], act2: 0, // card 없음(0) = 2회차 첫 독백(LOOP_WAKE)을 아직 안 했다
   };
 }

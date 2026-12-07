@@ -14,7 +14,6 @@ import { setStitchDemo, STITCH_DEMO } from './render/stitchfx';
 import { rumble } from './render/feel';
 import { setIntroGhost, setWardenHold } from './render/wardenfx';
 import { setWarpFrozen } from './render/warp';
-import { RAID_KINDS, RAID_NAME, raidShown, showRaid } from './render/raidfx';
 import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setOverview, setPatrol, setVoid, setWorld } from './render/render';
 import { setHeroDark, setHeroPose } from './render/sprites';
 import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, tickBack, vanishPatrol } from './render/patrol';
@@ -1013,6 +1012,8 @@ if (new URLSearchParams(location.search).has('test')) {
   $('#test-level').addEventListener('click', () => {
     if (playing()) for (let i = 0; i < 5; i++) gainXp(world, xpToNext(world.level) - world.xp); // 5레벨씩
   });
+  // 재화 가득: 금화 9999, 담금질 재료(보랏빛 광석·심장 조각) 100개씩
+  $('#test-rich').addEventListener('click', () => void Object.assign(world, { gold: 9999, ore: 100, hearts: 100 }));
   $('#test-floor').addEventListener('click', () => playing() && floor < FLOORS && enterFloor(floor + 1, carryOf(world)));
   $('#test-land').addEventListener('click', () => {
     if (!playing()) return;
@@ -1180,13 +1181,6 @@ if (new URLSearchParams(location.search).has('test')) {
     for (let i = 0; i < 50 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
     [act2, act3, land, hands, came] = [7, ACT3_WAVE0 + 6, 'outskirts', [], 'capital'];
     enterFloor(1, carryOf(world));
-  });
-  // 3막 레이드 보스 그림 미리보기: 누를 때마다 다음 보스(마지막 다음은 끔)
-  $('#test-raid').addEventListener('click', (e) => {
-    const next = RAID_KINDS[RAID_KINDS.indexOf(raidShown()!) + 1] ?? null;
-    const hero = world.entities[0];
-    showRaid(next, hero.x, hero.z);
-    (e.currentTarget as HTMLElement).textContent = next ? `레이드: ${RAID_NAME[next]}` : '레이드 보스';
   });
   // 엔딩 보기: 결전 준비 → 첫 만남 연출을 건너뛰고 성소를 끈 채 기도하는 자를 한 번에 쓰러뜨린다. 목마가 있어도 "처음 쓰러뜨리는 판"으로
   // 엔딩 보기: 1막·2막 엔딩 목록

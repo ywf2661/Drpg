@@ -53,13 +53,14 @@ const plate = { kind: 'armor' as const, tier: 4, affixes: [] };
 const endRun: Run = { name: '용사', pity: 0.5, cls: 'knight', floor: 1, potions: 4, gear: { weapon: 4, armor: 3, helm: 4, boots: 2 }, mods: { weapon: [{ kind: 'dmg', value: 20 }], armor: [], helm: [], boots: [] }, ...newSkills('knight'), points: 9, bag: [{ ...plate, x: 0, y: 0 }], autoEquip: true, level: 50, xp: 300, gold: 9000, ore: 40, hearts: 3, cycle: 1, loop: 1, stats: { time: 9000, kills: 3000, deaths: 9 }, land: 'wreck', from: 'w', stage: 2, marks: 3, news: false, took: true, runes: { gale: 2 }, beat: 15, marksBy: [1, 2, 3, 4], relics: 31, relicMiss: [1, 0, 0, 0], stash: [{ ...plate, x: 0, y: 0 }], act2: 7, act3: 9, hands: [1, 2], heard: true, heard2: true, smith: true, fieldSeed: 77, card: 2 };
 const start = { potions: 2, gear: { weapon: 2, armor: 2, helm: 2, boots: 2 }, mods: { weapon: [], armor: [], helm: [], boots: [] }, ...newSkills('knight'), points: 0 };
 
-test('2회차: 아이템(가방·창고)과 이름·직업·기록·초원 시드만 남고 나머지는 처음으로, 끼던 장비 넷은 가방에', () => {
+test('2회차: 아이템(가방·창고·룬)과 이름·직업·기록·초원 시드만 남고 나머지는 처음으로, 끼던 장비 넷은 가방에', () => {
   const r = nextLoop(endRun, start);
   expect(r.loop).toBe(2);
   expect([r.level, r.xp, r.gold, r.ore, r.hearts, r.points, r.potions]).toEqual([1, 0, 0, 0, 0, 0, 2]);
   expect([r.act3 ?? 0, r.act2, r.relics, r.stage, r.cycle, r.card ?? 0, r.beat, r.marks]).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
   expect([r.news, r.took, r.heard ?? false, r.heard2 ?? false, r.smith ?? false, r.hands ?? []]).toEqual([true, false, false, false, false, []]);
-  expect([r.land, r.floor, r.runes]).toEqual(['camp', 0, {}]);
+  expect([r.land, r.floor]).toEqual(['camp', 0]);
+  expect(r.runes).toEqual({ gale: 2 }); // 룬 주머니는 그대로
   expect(r.gear).toEqual(start.gear);
   expect([r.name, r.cls, r.fieldSeed, r.stats]).toEqual([endRun.name, endRun.cls, endRun.fieldSeed, endRun.stats]);
   expect(r.bag.length).toBe(endRun.bag.length + 4);
