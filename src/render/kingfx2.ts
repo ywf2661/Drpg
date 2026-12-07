@@ -13,9 +13,10 @@ import { scenePerson, type Person, type PersonLook } from './props';
 import { KLIGHT, lightKing } from '../sim/kinglight';
 import { KING_POSES, makeKingRig, mix, poseKing, REST, type KingRig } from './kingmodel';
 import { streakTexture } from './fxkit';
+import { plaguePhase } from './kingfx3';
 
 export const king2Group = new THREE.Group();
-const canvasTex = (w: number, h: number, paint: (x: CanvasRenderingContext2D) => void) => {
+export const canvasTex = (w: number, h: number, paint: (x: CanvasRenderingContext2D) => void) => {
   const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
   paint(c.getContext('2d')!);
   const t = new THREE.CanvasTexture(c);
@@ -23,7 +24,7 @@ const canvasTex = (w: number, h: number, paint: (x: CanvasRenderingContext2D) =>
   return t;
 };
 let texs: { hand: THREE.Texture; wave: THREE.Texture; vein: THREE.Texture } | null = null;
-function textures() {
+export function textures() {
   if (texs) return texs;
   // 손바닥 그림자(예고): 손바닥 + 손가락 다섯, 가장자리 붉게
   const hand = canvasTex(128, 128, (x) => {
@@ -92,7 +93,7 @@ let seen = 0;
 let lastWorld: World | null = null;
 
 // 국왕 손(어깨 위 높이)에서 to까지 위로 휘는 검은 팔
-function arm(key: string, from: THREE.Vector3, to: THREE.Vector3, thick: number) {
+export function arm(key: string, from: THREE.Vector3, to: THREE.Vector3, thick: number) {
   let m = arms.get(key);
   if (!m) {
     const mat = new THREE.MeshBasicMaterial({ map: textures().vein, toneMapped: false });
@@ -235,6 +236,7 @@ export function king2Fx(world: World, time: number, dt: number) {
   if (shadow) shadow.visible = false;
   for (const m of [...warnLines, ...waves, ...arms.values()]) m.visible = false;
   lightPhase(world, time, dt); // 숨긴 뒤에 그린다(스며드는 줄도 arm이다)
+  plaguePhase(world, time, dt); // 역병 2단계(kingfx3.ts)
   if (!two || !s || !e) return;
   const hero = world.entities[0];
   const palm = (side: number) => new THREE.Vector3(e.x + Math.sin(e.facing + side * 0.9) * 1.4, 2.6, e.z + Math.cos(e.facing + side * 0.9) * 1.4);
@@ -305,6 +307,10 @@ export function king2Fx(world: World, time: number, dt: number) {
     if (ev === 'tide') rumble(0.3);
     if (ev === 'cut') burst(e.x, 1.6, e.z, 16, 3, [0xffd070, 0x0a0204], 6, 0.6), impact(2);
     if (ev === 'seep') glowAt(e.x, e.z, 0x601018, 4, 0.6), rumble(0.3);
+    if (ev === 'lake') rumble(0.5), glowAt(e.x, e.z, 0x601018, 6, 1.2, 14), burst(e.x, 1, e.z, 40, 6, [0x0a0204, 0x401018, 0xe02838], 3, 1, true, 1.8);
+    if (ev === 'drained') glowAt(e.x, e.z, 0xff2030, 6, 0.8), burst(e.x, 3, e.z, 30, 3, [0x0a0204, 0xff3040], -1, 0.8, true, 1.6), rumble(0.3);
+    if (ev === 'webbed') burst(hero.x, 0.9, hero.z, 16, 2, [0x0a0204, 0x601018], 3, 0.5, true, 1.3), impact(2);
+    if (ev === 'webCut') burst(hero.x, 0.9, hero.z, 10, 3, [0x0a0204, 0xe02838], 6, 0.5, true, 1.2);
     if (ev === 'unbound') glowAt(e.x, e.z, 0xffe0a0, 8, 1.2, 14), shockwave(e.x, e.z, 7, 0xffe0a0, 1), impact(5), pause(0.15);
   }
 }

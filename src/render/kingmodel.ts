@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { pause, rumble } from './feel';
 import { kingState, ROYAL, type Mark } from '../sim/kingraid';
 import { kingSpared } from '../sim/kinglight';
+import { kingGrown, KPLAGUE } from '../sim/kingplague';
 import type { World } from '../sim/world';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -554,7 +555,7 @@ export function kingLive(world: World, dt: number, time: number) {
   L.yaw += d * Math.min(1, dt * 10);
   k.g.position.set(e.x, 0, e.z);
   k.g.rotation.y = L.yaw;
-  k.g.scale.setScalar(lerp(0.35, 1, ease(L.age / 1.4))); // 무릎 꿇은 사람에서 거인으로
+  k.g.scale.setScalar(lerp(0.35, 1, ease(L.age / 1.4)) * (1 + (KPLAGUE.grow - 1) * ease(kingGrown(world)))); // 무릎 꿇은 사람에서 거인으로, 역병 2단계엔 검은 호수를 머금고 더
   k.cape.sway = -d * 1.5;
   // 자세
   const idle = (i: number): ArmPose => ({ ...REST, lift: REST.lift + Math.sin(time * 1.3 + i * 2) * 0.05, curl: REST.curl + Math.sin(time * 3 + i) * 0.08 });
@@ -617,6 +618,20 @@ export function kingLive(world: World, dt: number, time: number) {
       arms[i] = p < 0.65 ? mix(FIST, RAISE, ease(p / 0.65)) : whip(RAISE, FIST, (p - 0.65) / 0.35);
     }
     [lean, jaw, rage] = [0.15, 1, 0.8];
+  } else if (s.phase === 'rain' || s.phase === 'crown') {
+    // 역병 2단계: 두 손을 하늘로 — 검은 비를 부른다 / 왕관을 떨어뜨린다(끝에 주먹으로 내리꽂는다)
+    const c = KPLAGUE[s.phase].cast, up = ease(t / (c * 0.7));
+    const down = s.phase === 'crown' ? ease((t - c * 0.7) / (c * 0.3)) : 0;
+    arms[0] = mix(mix(idle(0), SKY, up), FIST, down);
+    arms[1] = mix(mix(idle(1), SKY, up), FIST, down);
+    palm[0] = palm[1] = up * (1 - down);
+    [lean, jaw, rage] = [-0.3 * up + 0.5 * down, up, 0.5 + up];
+  } else if (s.phase === 'web') {
+    // 거미줄: 두 팔을 벌려 들판을 가로지르는 실을 잡아당긴다
+    const k2 = ease(t / KPLAGUE.web.cast);
+    arms[0] = mix(idle(0), { ...PULL, out: 1.2 }, k2);
+    arms[1] = mix(idle(1), { ...PULL, out: 1.2 }, k2);
+    [lean, jaw, rage] = [0.25 * k2, 0.5 * k2, 0.6];
   } else if (s.phase === 'roar') {
     // 숨을 들이켠다: 몸을 뒤로 젖히고 팔을 벌리고, 바닥 고리 둘레의 흙먼지가 입으로 빨려 든다, 땅이 점점 떨린다
     const k2 = ease(t / ROYAL.roar.wind);

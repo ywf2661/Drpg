@@ -12,6 +12,7 @@ import { spawnNear } from './gimmicks';
 import { PLAGUE_MAX } from './loop2';
 import type { KingState } from './kingraid';
 import { tickLight } from './kinglight';
+import { tickPlague } from './kingplague';
 
 export const ROYAL2 = {
   hp: 9, // 2회차 체력(기존 보스의 배수. 1회차는 ROYAL.hp)
@@ -54,6 +55,7 @@ export function tickRoyal2(w: World, e: Entity, s: KingState) {
   const hero = w.entities[0];
   for (const k of ['grab', 'tide', 'devour'] as const) two.cd[k] = Math.max(0, two.cd[k] - DT);
   tickLight(w, e, s, two); // 빛 2단계(kinglight.ts)
+  tickPlague(w, e, s, two); // 역병 2단계(kingplague.ts)
   const G = ROYAL2.grab, T = ROYAL2.tide, D = ROYAL2.devour;
   // 손아귀
   const g = two.grab;
