@@ -1,7 +1,7 @@
 // 마법사: 마력탄(원거리 평타), 화염구·서리 고리·낙뢰·마나 방패·순간이동
 import { expect, test } from 'vitest';
 import { gearName } from '../render/labels';
-import { BLINK, BOLT, boltStat, createWorld, frostStat, heroMax, setLevel, step, useClass, WARD, WIZ, type Command, type World } from './world';
+import { BLINK, BOLT, boltStat, createWorld, DT, frostStat, heroMax, setLevel, step, useClass, wardStat, WIZ, type Command, type World } from './world';
 import { hurt } from './core';
 
 function wizard(map: string[]): World {
@@ -66,17 +66,30 @@ test('낙뢰: 조준점도 가까운 적도 없으면 쓰지 않는다(재사용
   expect(w.shoutCd).toBe(0);
 });
 
-test('마나 방패: 흡수량까지는 체력이 줄지 않고, 넘친 피해만 받는다', () => {
+test('얼음 껍질: 깨질 때까지 남아 흡수하고(그동안 대기는 멈춰 있다), 넘친 피해만 받고, 깨진 뒤부터 대기가 돈다', () => {
   const w = wizard(['H']);
   const hero = w.entities[0];
-  run(w, 1, [{ type: 'throw' }]);
+  run(w, Math.round(20 / DT), [{ type: 'throw' }]);
   const shield = w.wardHp;
-  expect(shield).toBe(Math.round(heroMax(w) * WARD.absorb));
+  expect(shield).toBe(Math.round(heroMax(w) * wardStat(w).absorb));
+  expect(w.throwCd).toBe(w.cdFull.throw);
   hurt(w, hero, shield - 5);
   expect(hero.hp).toBe(hero.maxHp);
   hurt(w, hero, 20);
   expect(w.wardHp).toBe(0);
   expect(hero.hp).toBe(hero.maxHp - 15);
+  run(w, 3);
+  expect(w.throwCd).toBeLessThan(w.cdFull.throw);
+});
+
+test('얼음 껍질: 깨지면 둘레 적이 언다', () => {
+  const w = wizard(['H.m']);
+  const [hero, m] = w.entities;
+  run(w, 1, [{ type: 'throw' }]);
+  m.stunT = 0;
+  hurt(w, hero, w.wardHp);
+  run(w, 1);
+  expect(m.stunT).toBeGreaterThan(0);
 });
 
 test('순간이동: 조준한 쪽으로 최대 5m, 벽 앞에서 멈추고 잠깐 무적', () => {

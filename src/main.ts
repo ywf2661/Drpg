@@ -30,7 +30,7 @@ import { loadSlots, saveRun, useSlot, type Keys, type Mods, type Ranks, type Sta
 import { buy, deathGold, sell } from './shop';
 import { bossScale, FLOORS, floorPower, hitScale, loopBossBars, loopCycle, loopPower } from './sim/dungeon';
 import { arriveAt, makeMap, opposite, themeOf, type Side } from './sim/wilds';
-import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear, makeUnique, hurt, bagSpot, type Slot, FREE_AGAIN, FREE_GOAL, runeRow, socketRune, unsocketRune, afterClear, bossHpScale, bossName, MARK_LETTER, markBit, markCount, markGold, captainNews, PROLOGUE, questOn, depthOf, tierOf, openLands, STORY, canAfford, LANDS, LAND_LIST, type Land, BLINK, ROLL, SKILL, CURSE, curseStat, AXE, BOLT, boltStat, PIERCE, RAIN, rainStat, bind, chainStat, COMET, cometStat, copyMods, CORPSE, createWorld, exitAt, sideOf, DASH, GRAZE, dashStat, discardFromBag, DT, equipFromBag, moveGear, BAG, STASH, FIREBALL, FIREFIELD, firefieldStat, fireRainStat, gainXp, KEY_CD, RESOLVE, resolveStat, learn as learnNow, newSkills, PLAGUE, plagueStat, PRISON, prisonStat, respec, TEMPEST, xpToNext, moveInBag, outcome, setLevel, step, type BagItem, type Gear, type GearItem, type HeroClass, type SkillId, type SkillName, type World } from './sim/world';
+import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear, makeUnique, hurt, bagSpot, type Slot, FREE_AGAIN, FREE_GOAL, runeRow, socketRune, unsocketRune, afterClear, bossHpScale, bossName, MARK_LETTER, markBit, markCount, markGold, captainNews, PROLOGUE, questOn, depthOf, tierOf, openLands, STORY, canAfford, LANDS, LAND_LIST, type Land, BLINK, ROLL, SKILL, CURSE, curseStat, AXE, BOLT, boltStat, PIERCE, RAIN, rainStat, bind, chainStat, COMET, cometStat, copyMods, CORPSE, createWorld, exitAt, sideOf, DASH, GRAZE, dashStat, discardFromBag, DT, equipFromBag, moveGear, BAG, STASH, FIREBALL, FIREFIELD, firefieldStat, fireRainStat, gainXp, KEY_CD, RESOLVE, resolveStat, learn as learnNow, newSkills, PLAGUE, plagueStat, PRISON, prisonStat, respec, xpToNext, moveInBag, outcome, setLevel, step, type BagItem, type Gear, type GearItem, type HeroClass, type SkillId, type SkillName, type World } from './sim/world';
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, riftClosed, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
@@ -821,11 +821,10 @@ const AIM: Partial<Record<SkillId, (w: World) => AimShape>> = {
   throw: AXE_LINE,
   bounce: AXE_LINE,
   fireball: () => ({ kind: 'line', len: FIREBALL.flight, width: FIREBALL.hit * 2 }),
-  firefield: (w) => ({ kind: 'circle', range: FIREFIELD.range, r: firefieldStat(w).radius }),
+  firefield: (w) => ({ kind: 'circle', range: FIREFIELD.range, r: firefieldStat(w).len / 2 }), // ponytail: 불벽은 가로 선이지만 원(지름 = 벽 길이)으로 보여 준다. 선 모양이 필요하면 AimShape에 wall을 더한다
   comet: (w) => ({ kind: 'circle', range: COMET.range, r: cometStat(w).radius }),
   lightning: (w) => ({ kind: 'circle', range: BOLT.range, r: boltStat(w).radius }),
   chain: (w) => ({ kind: 'circle', range: BOLT.range, r: chainStat(w).radius }),
-  tempest: () => ({ kind: 'circle', range: TEMPEST.range, r: TEMPEST.radius }),
   pierce: ARROW,
   spread: ARROW,
   grapple: ARROW, // 갈고리 화살: 쏘는 쪽 직선

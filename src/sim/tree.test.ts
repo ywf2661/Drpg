@@ -2,8 +2,9 @@
 import { expect, test } from 'vitest';
 import { shaft } from './ranger';
 import { hookStuck } from './abilities';
-import { hurt } from './core';
-import { CHAIN_AXE } from './rules';
+import { hurt, skillHit } from './core';
+import { CHAIN_AXE, type Fire } from './rules';
+import { light } from './wizard';
 import { axeStat, BASIC, BOUNCE, bind, bonesStat, cleaveStat, createWorld, critStat, DT, isPassive, KEY_CD, KEYS, PLATE, UNBOWED, heroMax, learn, learnBlock, newSkills, RESPEC, respec, setLevel, SPREAD, step, TIER_LEVEL, TREES, useClass, type Command, type HeroClass, type SkillId, type World } from './world';
 
 const run = (w: World, sec: number, cmds: Command[] = []) => {
@@ -214,6 +215,7 @@ test('마법사: 불바다는 지점을 태우고, 잔불은 화염구 자리를
   expect(f.fires).toHaveLength(1);
   run(f, 2);
   expect(lost(f)).toBeGreaterThan(0);
+  expect(Math.abs(f.fires[0].z1 - f.fires[0].z0), '불벽은 바라보는 쪽에 가로로').toBeCloseTo(6);
   const e = make(['H...m'], 'wizard', { embers: 1 });
   run(e, 1.5, [{ type: 'skill', x: 4.5, z: 0.5 }]);
   expect(e.fires.length).toBeGreaterThan(0);
@@ -225,37 +227,93 @@ test('마법사: 불바다는 지점을 태우고, 잔불은 화염구 자리를
   expect(c.fires).toHaveLength(1);
 });
 
-test('마법사: 눈보라는 따라다니며 때리고 얼리고, 서리 갑옷은 냉기 스킬을 쓰면 받는 피해를 줄인다', () => {
+test('마법사: 번지는 불길은 불타는 자리 둘이 가까우면 그 사이를 잇는다', () => {
+  const at = (x: number): Fire => ({ id: x, x0: x, z0: 0, x1: x, z1: 0, t: 2, acc: 0, r: 1, mult: 0.3, spot: true });
+  const w = make(['H'], 'wizard', { embers: 1 });
+  light(w, at(0));
+  light(w, at(4));
+  expect(w.fires).toHaveLength(3);
+  light(w, at(20));
+  expect(w.fires).toHaveLength(4);
+  const plain = make(['H'], 'wizard');
+  light(plain, at(0));
+  light(plain, at(4));
+  expect(plain.fires).toHaveLength(2);
+});
+
+test('마법사: 눈보라는 따라다니며 때리고 얼리고, 화살을 없애고, 받는 피해를 줄인다. 서리 갑옷은 때린 적을 얼린다', () => {
   const w = make(['Hm..'], 'wizard', { blizzard: 1 }, 'blizzard');
   w.entities[1].stunT = 0;
   run(w, 1.2, [{ type: 'skill' }]);
   expect(w.auraT).toBeGreaterThan(0);
   expect(lost(w)).toBeGreaterThan(0);
   expect(w.entities[1].stunT).toBeGreaterThan(0);
-  const plain = make(['Hm..'], 'wizard');
-  step(plain, [{ type: 'dash' }]);
-  expect(plain.shoutT).toBe(0);
+  w.shots.push({ id: 999, x: 1, z: 0.5, dx: -1, dz: 0, dmg: 5, left: 5, kind: 'arrow' });
+  step(w, []);
+  expect(w.shots.some((s) => s.id === 999)).toBe(false);
+  const plain = make(['H'], 'wizard');
+  const [a, b] = [w.entities[0], plain.entities[0]];
+  a.hp = b.hp = 1000;
+  hurt(w, a, 100);
+  hurt(plain, b, 100);
+  expect(1000 - a.hp).toBeLessThan(1000 - b.hp);
   const armor = make(['Hm..'], 'wizard', { frostArmor: 1 });
-  step(armor, [{ type: 'dash' }]);
-  expect(armor.shoutT).toBeGreaterThan(0);
+  const m = armor.entities[1];
+  m.stunT = 0;
+  hurt(armor, armor.entities[0], 5, m);
+  expect(m.stunT).toBeGreaterThan(0);
+  m.stunT = 0;
+  hurt(armor, armor.entities[0], 5, m);
+  expect(m.stunT, '같은 적은 잠시 다시 얼지 않는다').toBe(0);
+  const none = make(['Hm..'], 'wizard');
+  none.entities[1].stunT = 0;
+  hurt(none, none.entities[0], 5, none.entities[1]);
+  expect(none.entities[1].stunT).toBe(0);
 });
 
-test('마법사: 연쇄 번개는 이어서 튀고, 정전기는 마력탄을 옆 적에게 튀기고, 천둥 폭풍은 벼락을 잇따라', () => {
+test('마법사: 연쇄 번개는 이어서 튀고, 전하가 걸린 적에게서는 두 갈래로', () => {
   const c = make(['H...m.m.m', '.........'], 'wizard', { chain: 1 }, 'chain');
   step(c, [{ type: 'skill', x: 4.5, z: 0.5 }]);
   expect([1, 2, 3].every((i) => lost(c, i) > 0)).toBe(true);
-  const s = make(['H...m.m'], 'wizard', { static: 1 });
-  run(s, 2, [{ type: 'attack', targetId: 1 }]);
-  expect(lost(s, 2)).toBeGreaterThan(0);
-  const n = make(['H...m.m'], 'wizard');
-  run(n, 2, [{ type: 'attack', targetId: 1 }]);
-  expect(lost(n, 2)).toBe(0);
-  const t = make(['H........', '.........', '.........', '.........', '....m....', '.........', '.........', '.........', '.........'], 'wizard', { tempest: 1 }, 'tempest');
-  step(t, [{ type: 'skill', x: 4.5, z: 4.5 }]);
-  expect(t.storm.length).toBeGreaterThan(5);
-  run(t, 3);
+  // 가운데(3번) 둘레 4m에 서로 먼 적 넷: 한 줄기는 하나에만, 전하가 걸려 있으면 둘에
+  const ring = ['H...m....', '.........', '.........', '.........', 'm...m...m', '.........', '.........', '.........', '....m....'];
+  const hit = (pre: boolean) => {
+    const w = make(ring, 'wizard', { chain: 1, static: 1 }, 'chain');
+    if (pre) w.charge[3] = 3;
+    step(w, [{ type: 'skill', x: 4.5, z: 4.5 }]);
+    return [1, 2, 3, 4, 5].filter((i) => lost(w, i) > 0).length;
+  };
+  expect([hit(false), hit(true)]).toEqual([2, 3]);
+});
+
+test('마법사: 전하는 번개에 걸리고, 다른 주문에 맞으면 터져 옆 적을 감전시키며 옮겨 붙는다(같은 순간엔 다시 안 터진다)', () => {
+  const s = make(['H...m.m'], 'wizard', { lightning: 1, static: 1 }, 'lightning');
+  step(s, [{ type: 'skill', x: 4.5, z: 0.5 }]);
+  const [, m1, m2] = s.entities;
+  expect([s.charge[1] > 0, lost(s, 2)]).toEqual([true, 0]);
+  skillHit(s, m1, 1);
+  expect([s.charge[1], lost(s, 2) > 0, s.charge[2] > 0]).toEqual([undefined, true, true]);
+  const before = lost(s, 1);
+  skillHit(s, m2, 1);
+  expect([lost(s, 1), s.charge[2] > 0]).toEqual([before, true]);
+  const n = make(['H...m.m'], 'wizard', { lightning: 1 }, 'lightning');
+  step(n, [{ type: 'skill', x: 4.5, z: 0.5 }]);
+  expect(n.charge).toEqual({});
+});
+
+test('마법사: 뇌운은 따라다니며 가까운 적에게 벼락을 내리고, 전하가 걸린 적을 먼저 노린다', () => {
+  const t = make(['H.m...m'], 'wizard', { tempest: 1 }, 'tempest');
+  t.charge[2] = 30;
+  step(t, [{ type: 'skill' }]);
+  expect(t.storm).toHaveLength(1);
+  step(t, []);
+  expect([lost(t, 1), lost(t, 2) > 0]).toEqual([0, true]);
+  run(t, 10);
   expect(t.storm).toEqual([]);
-  expect(lost(t)).toBeGreaterThan(0);
+  expect(lost(t, 1)).toBeGreaterThan(0);
+  const none = make(['H'], 'wizard', { tempest: 1 }, 'tempest');
+  step(none, [{ type: 'skill' }]);
+  expect([none.storm.length, none.skillCd]).toEqual([0, 0]);
 });
 
 test('궁수: 세 갈래는 셋(5단계 다섯), 치명은 화살을 2배로', () => {

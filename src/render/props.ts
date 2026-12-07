@@ -755,6 +755,35 @@ export function syncFires(world: World) {
   }
 }
 
+// 뇌운: 벼락을 내리는 먹구름(납작한 구 넷)이 따라다니는 자리 위에 떠서 천천히 돈다. 벼락 자체는 thunder 폭발 기록
+const cloudMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+const cloudGeo = (() => {
+  const g = new THREE.SphereGeometry(1, 14, 10);
+  const [lo, hi] = [new THREE.Color(0x12141f), new THREE.Color(0x5b6278)]; // 밑면은 어둡고 윗면은 밝게: 덩어리져 보이게
+  const ys = g.getAttribute('position').array as Float32Array;
+  const col = new Float32Array(ys.length);
+  for (let i = 0; i < ys.length; i += 3) new THREE.Color().lerpColors(lo, hi, (ys[i + 1] + 1) / 2).toArray(col, i);
+  return g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+})();
+const clouds: THREE.Group[] = [];
+function syncClouds(world: World) {
+  world.storm.forEach((s, i) => {
+    if (!clouds[i]) {
+      clouds[i] = new THREE.Group();
+      for (const [x, y, z, r] of [[0, 0, 0, 1], [0.9, 0, 0.2, 0.7], [-0.8, 0, -0.1, 0.75], [0.2, 0.35, 0.1, 0.65], [-0.35, 0.3, -0.05, 0.55]]) {
+        const m = new THREE.Mesh(cloudGeo, cloudMat);
+        m.position.set(x, y, z);
+        m.scale.set(r, r * 0.55, r);
+        clouds[i].add(m);
+      }
+    }
+    if (clouds[i].parent !== group) group.add(clouds[i]);
+    clouds[i].position.set(s.x, 2.6, s.z);
+    clouds[i].rotation.y += 0.004;
+  });
+  for (const c of clouds.slice(world.storm.length)) c.removeFromParent();
+}
+
 // 열린 문의 판자는 치운다(먼지 효과는 폭발 기록으로 따로 뜬다)
 export function syncGates(world: World) {
   for (const g of world.gates) {
@@ -841,7 +870,8 @@ export function syncEffects(world: World) {
     group.add(c.mesh);
   }
   impact(slashes); // 터진 적 수만큼 멈춤·흔들림
-  syncWard(world); // 마나 방패(ward.ts)
+  syncWard(world); // 보호막(ward.ts)
+  syncClouds(world);
   effects = effects.filter((c) => {
     if (c.t * 1000 < c.clip.ms) return true;
     c.mesh.removeFromParent();

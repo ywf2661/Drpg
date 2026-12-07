@@ -368,7 +368,7 @@ export type Combo = { id: number; x: number; z: number; kind: 'counter' | 'stunn
 
 // 돌진 '불길'이 남긴 불타는 길(선분). t초 동안, acc가 TRAIL.tick을 넘을 때마다 길 위의 적에게 피해
 // r: 폭(반경), mult: 한 번 피해 배율(× 주인공 굴림). 불바다·잔불·운석은 점(x0 = x1)에 넓은 r
-export type Fire = { id: number; x0: number; z0: number; x1: number; z1: number; t: number; acc: number; r: number; mult: number };
+export type Fire = { id: number; x0: number; z0: number; x1: number; z1: number; t: number; acc: number; r: number; mult: number; spot?: true }; // spot: 번지는 불길이 잇는 불타는 자리(화염구·불벽·운석)
 
 // 화염구 폭발 기록(렌더·소리용). age초 뒤 지운다
 // slam = 전사 내려찍기가 떨어진 자리, 나머지는 마법사: thunder 낙뢰, spark 연쇄 번개, frost 서리 고리(시전자), ice 얼어붙은 적, blink 순간이동, heal 치유, nova 방패 폭발
@@ -541,11 +541,14 @@ export type World = {
   cleaves: number; // 가르기 타격 횟수(렌더·소리용)
   markSlashes: number; // 그어두기 타격 횟수(렌더용)
   shoutCd: number; // 전투의 함성 재사용까지(초)
-  shoutT: number; // 받는 피해 감소가 남은 시간(초): 기사 함성, 마법사 서리 갑옷
-  wardHp: number; // 마나 방패가 흡수할 남은 피해(0 = 없음)
-  wardT: number; // 마나 방패 남은 시간(초)
-  wardBroke: boolean; // 이번 틱에 방패가 깨졌다(5단계 폭발)
-  storm: { x: number; z: number; t: number; r: number; mult: number }[]; // 천둥 폭풍: t초 뒤 떨어질 벼락(반경 r 안 적에게 굴림 × mult, 잠깐 기절)
+  shoutT: number; // 받는 피해 감소가 남은 시간(초): 기사 함성
+  wardHp: number; // 얼음 껍질·뼈 갑옷·철갑이 흡수할 남은 피해(0 = 없음)
+  wardT: number; // 남은 시간(초). 얼음 껍질은 Infinity(깨질 때까지)
+  wardBroke: boolean; // 이번 틱에 껍질이 깨졌다(둘레를 얼린다)
+  storm: { x: number; z: number; t: number; acc: number; mult: number; follow: boolean }[]; // 뇌운: t초 남음, acc 다음 벼락까지 쌓인 시간, follow = 주인공을 따라다닌다(잔상 몫은 제자리)
+  charge: Record<number, number>; // 전하: 적 id → 남은 초
+  zapped: number[]; // 이번 틱에 전하가 옮겨 붙은 적(같은 순간에 다시 터지지 않게)
+  chilled: Record<number, number>; // 서리 갑옷: 적 id → 다시 얼리기까지 남은 초
   focusT: number; // 궁수 집중 남은 시간(초)
   grapple: { x: number; z: number; dx: number; dz: number; left: number; drag?: number; back?: boolean } | null; // 날고 있는 갈고리 화살(drag: 끌어오는 작은 적 id, back: 되감는 중). w.shots가 아니라 여기서 돈다(숨 멈춤에도 제 속도)
   grappleSpare: boolean; // 갈고리 5단계: 한 번 더 쓸 여분이 있다
@@ -922,7 +925,7 @@ export const FLASH = { cd: 14, range: 6, max: 5, hit: 0.5, cut: 1.5, speed: 30, 
 // reforgeR·reforge·reforgeFreeze 덧벼림 반경·배율·빙결, time·cd 해방 시간·대기, len·width·slash 해방 참격 길이·폭·배율
 export const TEMPER = { charges: 6, flame: 0.4, flameCd: 4, burstR: 1.5, burst: 0.6, hits: 3, freeze: 1, frostCd: 6, reforgeR: 2.5, reforge: 0.3, reforgeFreeze: 0.8, time: 6, cd: 15, len: 3, width: 0.8, slash: 0.5, hitAge: 0.5 };
 // 철벽 탭(2026-12-01, 설계: docs/superpowers/specs/2026-12-01-knight-ironwall-design.md)
-// 철갑(패시브): near m 안의 적을 칠 때마다 최대 체력의 gain만큼 보호막(마나 방패와 같은 wardHp), 최대 max(단계마다 +maxStep). keep초 동안 못 치면 사라진다
+// 철갑(패시브): near m 안의 적을 칠 때마다 최대 체력의 gain만큼 보호막(얼음 껍질과 같은 wardHp), 최대 max(단계마다 +maxStep). keep초 동안 못 치면 사라진다
 export const PLATE = { near: 2.5, gain: 0.02, max: 0.2, maxStep: 0.04, keep: 4 };
 // 불굴(궁극): 재사용(단계마다 −cdStep), time초(단계마다 +timeStep) 동안 체력이 1 밑으로 안 내려가고, 끝날 때 그동안 준 피해의 heal(단계마다 +healStep)만큼 회복
 export const UNBOWED = { cd: 30, cdStep: 1, time: 4, timeStep: 0.25, heal: 0.3, healStep: 0.05 };
@@ -963,7 +966,7 @@ export const TIER_COST: Record<ResourceKind, { tier1: number; tier2: number; ult
   energy: { tier1: 16, tier2: 24, ultimate: 36 }, // 봇 30판: 시작값(20·30·45 / 25·40·70)이면 마법사 클리어 21 → 2, ×0.8로 11
   mana: { tier1: 20, tier2: 32, ultimate: 56 },
 };
-export const COST_OVERRIDE: Partial<Record<SkillId, number>> = { mark: 12, plagueKing: 0, kingSlash: 0, kingCharge: 0, kingThread: 0, kingEnd: 0, runaway: 0 }; // 역병의 왕: 게이지로 쓴다. 폭주하는 시간: 지팡이만 있으면
+export const COST_OVERRIDE: Partial<Record<SkillId, number>> = { mark: 12, afterimage: 12, swap: 20, retrace: 36, plagueKing: 0, kingSlash: 0, kingCharge: 0, kingThread: 0, kingEnd: 0, runaway: 0 }; // 역병의 왕: 게이지로 쓴다. 폭주하는 시간: 지팡이만 있으면
 // 근접 평타의 준비 시간(초): 휘두르기 시작 후 이만큼 지나야 맞는다. 남은 휘두르기 시간이 빈틈. 없는 종류는 간격 × HIT_AT
 export const TELL: Partial<Record<Kind, number>> = { minion: 0.5, warrior: 0.8, king: 0.9, boss: 0.9 };
 
@@ -1102,24 +1105,25 @@ export const WIZ = { range: 6.5, speed: 12, flight: 8, hit: 0.45 };
 // 화염구(Q): 재사용, 속도, 비행 거리, 맞는 반경, 폭발 반경, 배율, 5단계 세 갈래 각도(라디안), 자동 조준 거리
 export const FIREBALL = { cd: 5, speed: 11, flight: 9, hit: 0.5, radius: 1.6, mult: 1.5, spread: 0.3, aim: 8 };
 // 서리 고리(냉기 1): 재사용, 반경, 얼리는 시간, 배율
-export const FROST = { cd: 9, radius: 3.5, freeze: 1.2, mult: 0.8 };
-// 서리 갑옷(냉기 패시브): 서리 고리·마나 방패·눈보라를 쓰면 time초 동안 받는 피해 −(reduce + per × (단계 − 1))
-export const FROST_ARMOR = { time: 5, reduce: 0.15, per: 0.04 };
-// 눈보라(냉기 궁극): 재사용, 시간, 반경, 타격 간격, 배율, 맞은 적을 얼리는 시간
-export const BLIZZARD = { cd: 15, time: 6, radius: 3, tick: 0.5, mult: 0.4, freeze: 0.3 };
+export const FROST = { cd: 6, radius: 3.5, freeze: 1.2, mult: 0.8 };
+// 서리 갑옷(냉기 패시브): 나를 때린 적을 freeze + per × (단계 − 1)초 얼린다. 같은 적은 gap초에 한 번
+export const FROST_ARMOR = { freeze: 0.8, per: 0.1, gap: 4 };
+// 눈보라(냉기 궁극): 재사용, 시간, 반경, 타격 간격, 배율, 맞은 적을 얼리는 시간, 두르는 동안 받는 피해 감소(반경 안 적 투사체는 얼려 없앤다)
+export const BLIZZARD = { cd: 15, time: 6, radius: 3, tick: 0.5, mult: 0.4, freeze: 0.3, guard: 0.3 };
 // 낙뢰(번개 1): 재사용, 사거리, 반경, 배율, 기절
 export const BOLT = { cd: 6, range: 8, radius: 1.4, mult: 1.6, stun: 0.6 };
-// 연쇄 번개(번개 2): 재사용, 튀는 횟수(2단계마다 +1), 찾는 거리, 배율, 튈 때 배율
-export const CHAIN = { cd: 7, count: 3, range: 4, mult: 1.4, hop: 0.6 };
-// 정전기(번개 패시브): 마력탄이 맞은 적에서 range 안의 적에게 튄다(3단계부터 둘). 배율 mult + 단계마다 0.08
-export const STATIC = { range: 3.5, mult: 0.3 };
-// 천둥 폭풍(번개 궁극): 재사용, 사거리, 반경, 벼락 수, 걸리는 시간, 벼락 하나의 반경·배율·기절
-export const TEMPEST = { cd: 16, range: 8, radius: 3.5, strikes: 10, time: 2.5, hit: 1.2, mult: 1, stun: 0.3 };
-// 마나 방패(냉기 2): 재사용, 시간, 흡수(최대 체력 비율), 막은 피해 반사 비율, 5단계 폭발(반경·배율)
-export const WARD = { cd: 15, time: 6, absorb: 0.2, reflect: 0.3, nova: 2.5, novaMult: 1.2 };
-// 불바다(화염 2): 재사용, 사거리, 반경, 시간, 한 번 피해 배율. 잔불(화염 패시브): 화염구 폭발 자리가 반경 r로 time + 0.5 × (단계 − 1)초 탄다
-export const FIREFIELD = { cd: 8, range: 8, radius: 1.8, time: 4, mult: 0.35 };
-export const EMBERS = { radius: 1, time: 2, mult: 0.3 };
+// 연쇄 번개(번개 2): 재사용, 튀는 횟수(2단계마다 +1), 찾는 거리, 배율, 튈 때 배율(줄지 않는다). 전하가 걸린 적에서는 두 갈래
+export const CHAIN = { cd: 7, count: 3, range: 4, mult: 1.4, hop: 1 };
+// 전하(번개 패시브, id static): 번개에 맞은 적에게 time초. 다른 주문에 맞으면 터져 range 안 적을 굴림 × (mult + 단계마다 0.1)로 감전시키고 전하를 옮긴다
+export const STATIC = { time: 3, range: 3, mult: 0.5 };
+// 뇌운(번개 궁극, id tempest): 재사용, 따라다니는 시간, 벼락 간격, 노리는 거리, 벼락 반경·배율·기절
+export const TEMPEST = { cd: 14, time: 8, every: 0.6, range: 8, hit: 1.2, mult: 0.8, stun: 0.3 };
+// 얼음 껍질(냉기 2, id ward): 재사용(깨진 뒤부터), 흡수(최대 체력 비율, 단계마다 +5%), 깨질 때 둘레 r m(5단계 rBig) 적을 freeze초 얼린다
+export const WARD = { cd: 10, absorb: 0.35, r: 3, rBig: 4.5, freeze: 1 };
+// 불벽(화염 2, id firefield): 재사용, 사거리, 벽 길이·두께(반경), 시간, 한 번 피해 배율
+export const FIREFIELD = { cd: 8, range: 8, len: 6, radius: 0.7, time: 4, mult: 0.35 };
+// 번지는 불길(화염 패시브, id embers): 화염구 폭발 자리가 반경 r로 time + 0.5 × (단계 − 1)초 탄다. 불타는 자리 둘이 link m 안이면 그 사이도 탄다
+export const EMBERS = { radius: 1, time: 2, mult: 0.3, link: 5 };
 // 운석(화염 궁극): 재사용, 사거리, 떨어지기까지, 반경, 배율, 떨어진 자리가 타는 시간
 export const COMET = { cd: 12, range: 9, delay: 1, radius: 2.2, mult: 3, burn: 3 };
 // 순간이동(스페이스): 재사용, 거리, 무적 시간(초)

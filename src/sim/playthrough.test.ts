@@ -21,8 +21,8 @@ test('마법사 봇도 5층까지 깨지만 여러 번 죽고, 스킬 없이는 
   const deaths = (rs: ReturnType<typeof play>) => rs.reduce((a, r) => a + r.deaths, 0);
   const withSkills = play(true);
   const standing = play(true, false);
-  expect(withSkills.filter((r) => r.cleared).length).toBeGreaterThanOrEqual(3); // 지금 11(마나 뒤. 비용 없을 때 21). MONSTER_DMG 3.25(사용자: 너무 쉽다) 뒤. 봇은 층마다 4번 죽으면 포기해 사망 수가 포화한다 — 그 전 수치는 git 기록
-  expect(deaths(withSkills)).toBeGreaterThanOrEqual(110); // 지금 122(마나 뒤. 비용 없을 때 113)
+  expect(withSkills.filter((r) => r.cleared).length).toBeGreaterThanOrEqual(3); // 지금 21(스킬 개편 전 18). MONSTER_DMG 3.25(사용자: 너무 쉽다) 뒤. 봇은 층마다 4번 죽으면 포기해 사망 수가 포화한다 — 그 전 수치는 git 기록
+  expect(deaths(withSkills)).toBeGreaterThanOrEqual(70); // 지금 81(스킬 개편 전 111: 서리 고리 대기 9→6초가 약 20, 깨질 때까지 남는 얼음 껍질이 약 10 줄였다)
   expect(deaths(withSkills)).toBeLessThanOrEqual(165);
   expect(standing.filter((r) => r.cleared).length).toBeLessThan(withSkills.filter((r) => r.cleared).length); // 피하지 않으면 더 못 깬다. 지금 1
   expect(play(false).filter((r) => r.cleared).length).toBeLessThanOrEqual(3); // 마력탄만으로는 못 깬다. 지금 0

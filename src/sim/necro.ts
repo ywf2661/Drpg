@@ -1,6 +1,6 @@
 // 강령술사 스킬: 뼈 화살(평타 = 마법사 마력탄), 소환(해골 소환·시체 거인·해골 숙련·해골 왕 강림), 저주(죽음의 표식·역병·표식 숙련·시체 폭발),
 // 뼈(뼈 창·뼈 갑옷·생명 흡수·뼈 감옥). 스페이스는 기사 구르기. 스킬은 쓰이면 재사용 대기(초)를, 쓰지 못했으면 0을 돌려준다.
-// 표식 배율·생명 흡수는 core의 hurt, 뼈 갑옷은 마나 방패와 같은 흡수(wardHp)
+// 표식 배율·생명 흡수는 core의 hurt, 뼈 갑옷은 얼음 껍질과 같은 흡수(wardHp)
 import { walkable } from './path';
 import { LEGEND2, RANGE, STATS, GRAVE_KING, LEGEND_FX, BONE_ARMOR, BONE_KINDS, BONE_MASTERY, BONES, CORPSE, CURSE, CURSE_MASTERY, DT, GIANT, HIT_AT, LORD, PIERCE, PLAGUE, PRISON, RADIUS, REPATH, SPEAR, WIZ, type Ally, type Entity, type Kind, type SkillId, type World } from './rules';
 import { hasUnique, clearLine, dist, cdExt, ext, face, heroMax, hurt, makeEntity, mastered, pathTo, rank, roll, skillHit, syn, walk } from './core';
@@ -324,7 +324,7 @@ export function spear(w: World, hero: Entity, x?: number, z?: number): number {
   return st.cd;
 }
 
-// 뼈 갑옷: 최대 체력 비율만큼 피해를 흡수(마나 방패와 같은 wardHp, 되돌림·폭발은 없다)
+// 뼈 갑옷: 최대 체력 비율만큼 피해를 흡수(얼음 껍질과 같은 wardHp, 시간이 있고 깨져도 얼리지 않는다)
 export function boneArmor(w: World): number {
   const st = boneArmorStat(w);
   Object.assign(w, { wardHp: Math.round(heroMax(w) * st.absorb), wardT: BONE_ARMOR.time, wardBroke: false });

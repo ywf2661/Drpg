@@ -3,7 +3,7 @@
 import { seeThrough, walkable } from './path';
 import { AXE, BREATH, FLIP, GRAPPLE, MOMENTUM, KEY_CD, LEGEND2, STORM_BOW, ARROW_STORM, CRIT, DOWNPOUR, DT, FIRE_RAIN, FOCUS, KNOCK, LEGEND3, PIERCE, RAIN, RANGER, SPREAD, TRAIL, type Entity, type Shot, type SkillName, type World } from './rules';
 import { attackInterval, hasUnique, cdExt, ext, heavy, hurt, keyOf, knock, mastered, rand, rank, roll, skillHit, syn } from './core';
-import { aimDir, blast, foes, spot, stun } from './wizard';
+import { aimDir, blast, foes, light, spot, stun } from './wizard';
 import { openGate } from './abilities'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 import { assist } from './hawk';
 import { planted } from './legends3';
@@ -283,7 +283,7 @@ export function tickVolleys(w: World, hero: Entity) {
         if (v.blast === 'rain') assist(w, e); // 협공(매): 화살비만(운석은 아니다)
       }
     if (v.blast === 'rain' && hasUnique(w, 'galeBow')) gale(w, v.x, v.z);
-    if (v.burn) w.fires.push({ id: w.nextItem++, x0: v.x, z0: v.z, x1: v.x, z1: v.z, t: TRAIL.time, acc: 0, r: v.burn, mult: TRAIL.mult * (v.scale ?? 1) });
+    if (v.burn) light(w, { id: w.nextItem++, x0: v.x, z0: v.z, x1: v.x, z1: v.z, t: TRAIL.time, acc: 0, r: v.burn, mult: TRAIL.mult * (v.scale ?? 1), spot: true }); // 운석 자리는 번지는 불길이 잇는다
     v.left--;
     v.t = DOWNPOUR.every;
     v.mult = v.later;

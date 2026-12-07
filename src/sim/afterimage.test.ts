@@ -19,7 +19,7 @@ test('마법사는 탭 넷(넷째 = 잔상)', () => {
   expect(TREES.wizard[3].skills).toEqual(['afterimage', 'swap', 'lingering', 'retrace']);
   expect(SKILLS.lingering).toEqual({ cls: 'wizard', tab: 3, tier: 2 });
   expect(isPassive('lingering')).toBe(true);
-  expect([skillCost('wizard', 'afterimage'), skillCost('wizard', 'swap'), skillCost('wizard', 'retrace')]).toEqual([20, 32, 56]);
+  expect([skillCost('wizard', 'afterimage'), skillCost('wizard', 'swap'), skillCost('wizard', 'retrace')]).toEqual([12, 20, 36]);
 });
 test('잔상 수치: 1단계 시작값, 5단계', () => {
   const w = arena(['H'], { afterimage: 1, swap: 1, retrace: 1 });
@@ -157,7 +157,7 @@ test('지나온 길: 1m 안은 잔상 하나로 묶고, 1초 동안 차례로 �
   ];
   w.res = resMax(w);
   step(w, [{ type: 'skill' }]);
-  expect(w.res).toBeLessThan(resMax(w) - 50);
+  expect(w.res).toBeLessThan(resMax(w) - 30);
   step(w, []); // 잔상 처리는 명령보다 먼저라 다음 틱에 선다
   expect(w.ghosts.map((g) => [g.kind, g.queue.length])).toEqual([['retrace', 0], ['retrace', 1]]); // 첫 잔상은 바로 서서 둘을 다시 썼다
   expect(w.ghosts[1].wait).toBeCloseTo(0.5 - DT, 5);

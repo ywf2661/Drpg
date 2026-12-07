@@ -3,7 +3,7 @@ import { SMITH, smithTake } from './blacksmith';
 import { GUARD, guardTake } from './guardcap';
 import { kingTake, royalSlow, ROYAL } from './kingraid';
 import { findPath, seeThrough, walkable, type Cell, type Grid } from './path';
-import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BONES, BOUNCE,  DRAIN, FOCUS, FROST_ARMOR, KEY_CD, KEYS, ALL_KEYS, KING_SKILLS, tabOf, PLATE, UNBOWED, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WARD, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, act3Land, LEGEND3, RAID_OWNER, LANTERN_SKINS, type RaidOwner, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
+import { GREATSWORD, THRUST, RESOLVE, FORM, REEL, FORD_SLOW, PUDDLE, PRAYER_WEAPON, ELEM_STAFF, FINALE, GEAR_SKILLS, GEAR_SKILL_LIST, REWIND, RUNE, RUNE_DROP, STAT_RUNES, runeAffix, runeRow, plainAffixes, socketsOf, runesIn, type Rune, KNIGHT_LATE, steady, GOLD_CHEST, PIT, SHRINE, SLEEP, TREASURE, SET_HUNTER, BONE_KINDS, LEGEND_FX, LEGEND_DROP, UNIQUES, UNIQUE_LIST, type UniqueId, RANK_OVER, SKILL_AFFIX, COST_OVERRIDE, ENERGY, MANA, RESOURCE, TIER_COST, AFFIXES, ARCHER, AXES, BLIZZARD, BONES, BOUNCE,  DRAIN, FOCUS, KEY_CD, KEYS, ALL_KEYS, KING_SKILLS, tabOf, PLATE, UNBOWED, SKILLS, SYNERGY, TRAIL, TEMPER, MARK, GRAZE, ECHO, FLASH, TREES, type Ally, RANGER, BAG, CLASSES, SLOTS, WIZ, type Gear, type HeroClass, type Slot, AXE, COMBO, DASH, DMG_SCALE, DT, ELITE, ELITE_FX, SKINS, METEOR, MONSTER_DMG, RANK_MAX, SHOUT, SKILL, SLAM, TELL, type SkillId, type SkillName, GEAR_DROP, GOLD, GOLD_ELITE, KING, MAGE, POTION, QUALITY, RANGE, STATS, XP, heroMaxHp, xpToNext, MAX_LEVEL, type Affix, type AffixKind, type BagItem, type Entity, type GearItem, GEAR_SIZE, type Item, type Kind, type Point, type World, HIT, hitBase, act2Land, act3Land, LEGEND3, RAID_OWNER, LANTERN_SKINS, type RaidOwner, LEGEND2, RIFT, CUT, type SetId, FORGE } from './rules';
 import { rackCrit, rackSlow } from './rack';
 import { flagKill, heroHurt3, robeSave, sheathMult } from './legends3'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 import { HEART, HORSE, warded } from './sanctum';
@@ -16,6 +16,7 @@ import { FOREMAN } from './foreman';
 import { flipGlass, glassDmg, glassHurt, sandHold, timePick } from './timelegends';
 import { BLIGHT, blightKill, bloodDmg, bloodHp, bloodLeech, kingOn } from './blight';
 import { haloBlock, popBrand } from './light';
+import { chill, popCharge } from './wizard'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 
 // 레벨·경험치를 정하고 주인공 체력을 그 레벨의 최대치로(main이 층을 만들 때)
 export function setLevel(w: World, level: number, xp: number) {
@@ -147,6 +148,7 @@ export function skillHit(w: World, e: Entity, raw: number) {
   hurt(w, e, kind ? Math.round(raw * r * COMBO[kind]) : r === 1 ? raw : Math.round(raw * r), w.entities[0]);
   if (alive && e.state === 'dead' && hasUnique(w, 'fireworks')) w.fireworks.push({ id: w.nextItem++, x: e.x, z: e.z, t: LEGEND3.fireworks.rise, dmg: Math.round(raw * LEGEND3.fireworks.mult) }); // 잔치의 불꽃 지팡이
   if (w.lit?.brands[e.id]) popBrand(w, e); // 빛의 낙인: 다른 스킬에 맞으면 터진다
+  if (w.charge[e.id]) popCharge(w, e); // 전하(마법사): 주문에 맞으면 터진다
   if (w.elem >= 0 && hasUnique(w, 'elemStaff')) elemHit(w, e, raw);
   if (w.cls === 'wizard' && hasUnique(w, 'wellScepter')) wellHit(w, e, raw);
   if (setCount(w, 'rift') >= 2) iceTrail(w, e);
@@ -625,23 +627,23 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = fal
   if (amp) dmg = Math.round(dmg * (1 + amp));
   if (from?.kind === 'hero' && t.kind !== 'hero') dmg = Math.round(dmg * sheathMult(w)); // 베지 못한 칼집: 쉰 만큼 한 번
   if (from?.kind === 'hero' && (t.elite || t.kind === 'boss' || t.kind === 'king') && setCount(w) >= 2) dmg = Math.round(dmg * SET_HUNTER.dmg); // 정예 사냥꾼 2부위
-  // 주인공: 갑옷(+단단한) 감소, 함성·서리 갑옷 중이면 추가 감소, 마나 방패·뼈 갑옷이 먼저 흡수(마나 방패는 공격자에게 일부 되돌림)
+  // 주인공: 갑옷(+단단한) 감소, 함성·눈보라 중이면 추가 감소, 얼음 껍질·뼈 갑옷·철갑이 먼저 흡수. 서리 갑옷은 때린 적을 얼린다(막혀도)
   if (t.kind !== 'hero' && asleep(t)) wake(w, t); // 잠든 몬스터는 맞으면 깬다
   if (t.skin === 'treasure' && !t.cd) Object.assign(t, { cd: 1, fearT: TREASURE.run }); // 보물 고블린: 멀리서 맞아도 도망
   if (t.kind === 'hero' && !sand) {
+    if (from && from.kind !== 'hero' && from.state !== 'dead' && w.cls === 'wizard' && rank(w, 'frostArmor')) chill(w, from);
     if (w.buff?.kind === 'guard') dmg = Math.round(dmg * (1 - SHRINE.guard)); // 수호의 성소
     if (w.form.n) dmg = Math.round(dmg * (1 - w.form.n * FORM.guard)); // 기사의 검식: 단마다 덜 아프다
     if (w.trophies.unyielding) dmg = Math.round(dmg * SET_HUNTER.steady); // 불굴의 정예에게서 얻은 특성
     if (kingOn(w)) dmg = Math.round(dmg * (1 - BLIGHT.king.guard)); // 검은 기사
     if (w.glass) dmg = Math.round(dmg * glassHurt(w)); // 떨어지는 모래시계: 다 떨어지면 더 아프다
-    dmg = Math.max(1, Math.round(dmg * (1 - Math.min(0.75, CLASSES[w.cls].armors[w.gear.armor - 1].reduce + worn(w, 'guard') / 100)) * (w.shoutT > 0 ? 1 - (w.cls === 'wizard' ? FROST_ARMOR.reduce + FROST_ARMOR.per * ext(w, 'frostArmor') : shoutStat(w).reduce) : 1)));
+    dmg = Math.max(1, Math.round(dmg * (1 - Math.min(0.75, CLASSES[w.cls].armors[w.gear.armor - 1].reduce + worn(w, 'guard') / 100)) * (w.shoutT > 0 ? 1 - shoutStat(w).reduce : 1) * (w.auraT > 0 ? 1 - BLIZZARD.guard : 1)));
     if (hasUnique(w, 'lootSack')) dmg = Math.max(1, Math.round(dmg * (1 - w.sack / 100))); // 전리품 자루
     const absorbed = Math.min(w.wardHp, dmg);
     if (absorbed > 0) {
       w.wardHp -= absorbed;
       dmg -= absorbed;
-      if (rank(w, 'ward') && from && from.state !== 'dead') hurt(w, from, Math.round(absorbed * WARD.reflect));
-      if (!w.wardHp) w.wardBroke = true; // 깨짐(5단계 폭발은 wizard.ts가 다음 틱에)
+      if (!w.wardHp) w.wardBroke = true; // 깨짐(얼음 껍질이 둘레를 얼리는 것은 wizard.ts가 다음 틱에)
     }
     if (t.state !== 'dead' && sandHold(w, dmg)) dmg = 0; // 거꾸로 흐르는 모래: 2초에 걸쳐 흘러내린다
   }

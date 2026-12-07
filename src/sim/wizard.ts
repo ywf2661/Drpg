@@ -1,12 +1,13 @@
-// 마법사 스킬: 마력탄(평타), 화염(화염구·불바다·잔불·운석), 냉기(서리 고리·마나 방패·서리 갑옷·눈보라), 번개(낙뢰·연쇄 번개·정전기·천둥 폭풍), 순간이동(스페이스).
+// 마법사 스킬: 마력탄(평타), 화염(화염구·불벽·번지는 불길·운석), 냉기(서리 고리·얼음 껍질·서리 갑옷·눈보라), 번개(낙뢰·연쇄 번개·전하·뇌운), 순간이동(스페이스).
+// 설계: docs/superpowers/specs/2026-12-04-wizard-skill-rework-design.md (id는 옛 이름 그대로: ward = 얼음 껍질, firefield = 불벽, embers = 번지는 불길, static = 전하, tempest = 뇌운)
 // 스킬은 쓰이면 재사용 대기(초)를, 쓰지 못했으면 0을 돌려준다(칸에 적는 것은 world의 cast). 조준·지점 도구(aimDir·spot·stun)는 다른 직업도 쓴다
 import { walkable } from './path';
-import { steady, LEGEND_FX, BLINK, BLIZZARD, BOLT, CHAIN, COMET, DT, EMBERS, FIREBALL, FIREFIELD, FROST, FROST_ARMOR, KNOCK, ROLL, STATIC, TEMPEST, WARD, WIZ, type Blast, type Entity, type Shot, type World } from './rules';
-import { emberLine, hasUnique, clearLine, dist, cdExt, ext, heroMax, hurt, knock, mastered, rank, roll, skillHit, syn } from './core';
+import { steady, LEGEND_FX, BLINK, BLIZZARD, BOLT, CHAIN, COMET, DT, EMBERS, FIREBALL, FIREFIELD, FROST, FROST_ARMOR, KEY_CD, KNOCK, ROLL, STATIC, TEMPEST, WARD, WIZ, type Blast, type Entity, type Fire, type Shot, type World } from './rules';
+import { emberLine, hasUnique, clearLine, dist, cdExt, ext, heroMax, hurt, keyOf, knock, mastered, rank, roll, skillHit, syn } from './core';
 
 // 스킬 단계별 수치(1단계 = 기본값). 5단계가 바꾸는 수치도 여기서. 피해 배율에는 시너지가 붙는다
 export const fireStat = (w: World) => ({ cd: FIREBALL.cd - 0.3 * cdExt(w, 'fireball'), radius: FIREBALL.radius + 0.15 * ext(w, 'fireball'), mult: (FIREBALL.mult + 0.25 * ext(w, 'fireball')) * syn(w, 'fireball') });
-export const firefieldStat = (w: World) => ({ cd: FIREFIELD.cd - 0.4 * cdExt(w, 'firefield'), radius: FIREFIELD.radius + 0.1 * ext(w, 'firefield'), mult: (FIREFIELD.mult + 0.07 * ext(w, 'firefield')) * syn(w, 'firefield') });
+export const firefieldStat = (w: World) => ({ cd: FIREFIELD.cd - 0.4 * cdExt(w, 'firefield'), len: FIREFIELD.len + 0.5 * ext(w, 'firefield'), mult: (FIREFIELD.mult + 0.07 * ext(w, 'firefield')) * syn(w, 'firefield') });
 export const embersStat = (w: World) => ({ time: EMBERS.time + 0.5 * ext(w, 'embers'), mult: EMBERS.mult * (1 + 0.2 * ext(w, 'embers')) });
 export const cometStat = (w: World) => ({ cd: COMET.cd - 0.5 * cdExt(w, 'comet'), radius: COMET.radius, mult: (COMET.mult + 0.5 * ext(w, 'comet')) * syn(w, 'comet') });
 export const frostStat = (w: World) => ({
@@ -15,8 +16,8 @@ export const frostStat = (w: World) => ({
   freeze: FROST.freeze + 0.25 * ext(w, 'frost'),
   mult: (FROST.mult + 0.15 * ext(w, 'frost')) * syn(w, 'frost'),
 });
-export const wardStat = (w: World) => ({ cd: WARD.cd - cdExt(w, 'ward'), absorb: WARD.absorb + 0.05 * ext(w, 'ward') });
-export const frostArmorStat = (w: World) => ({ reduce: FROST_ARMOR.reduce + FROST_ARMOR.per * ext(w, 'frostArmor') });
+export const wardStat = (w: World) => ({ cd: WARD.cd - 0.5 * cdExt(w, 'ward'), absorb: WARD.absorb + 0.05 * ext(w, 'ward'), r: mastered(w, 'ward') ? WARD.rBig : WARD.r });
+export const frostArmorStat = (w: World) => ({ freeze: FROST_ARMOR.freeze + FROST_ARMOR.per * ext(w, 'frostArmor') });
 export const blizzardStat = (w: World) => ({ cd: BLIZZARD.cd - 0.5 * cdExt(w, 'blizzard'), time: BLIZZARD.time, radius: BLIZZARD.radius, mult: (BLIZZARD.mult + 0.08 * ext(w, 'blizzard')) * syn(w, 'blizzard') });
 export function boltStat(w: World) {
   const big = mastered(w, 'lightning'); // 5단계: 범위 ×1.3, 기절 ×2
@@ -28,8 +29,8 @@ export function boltStat(w: World) {
   };
 }
 export const chainStat = (w: World) => ({ cd: CHAIN.cd - 0.4 * cdExt(w, 'chain'), count: CHAIN.count + Math.floor(ext(w, 'chain') / 2), radius: BOLT.radius, stun: BOLT.stun, mult: (CHAIN.mult + 0.3 * ext(w, 'chain')) * syn(w, 'chain') });
-export const staticStat = (w: World) => ({ count: rank(w, 'static') >= 3 ? 2 : 1, mult: STATIC.mult + 0.08 * ext(w, 'static') });
-export const tempestStat = (w: World) => ({ cd: TEMPEST.cd - 0.5 * cdExt(w, 'tempest'), strikes: TEMPEST.strikes + ext(w, 'tempest'), mult: (TEMPEST.mult + 0.2 * ext(w, 'tempest')) * syn(w, 'tempest') });
+export const staticStat = (w: World) => ({ mult: STATIC.mult + 0.1 * ext(w, 'static') });
+export const tempestStat = (w: World) => ({ cd: TEMPEST.cd - 0.5 * cdExt(w, 'tempest'), time: TEMPEST.time + 0.5 * ext(w, 'tempest'), mult: (TEMPEST.mult + 0.15 * ext(w, 'tempest')) * syn(w, 'tempest') });
 
 const ORB_GAP = 0.8; // 작은 화염구가 폭발 중심에서 떨어져 나오는 거리(m): 맞은 적에게서 바로 다시 터지지 않게
 // 주인공이 아닌 산 것. 종류로 거른다: 잔상 자리에 선 주인공 사본(afterimage.ts)을 넘겨도 주인공이 적으로 잡히지 않게
@@ -83,7 +84,7 @@ export function fireball(w: World, hero: Entity, x?: number, z?: number): number
   return st.cd;
 }
 
-// 화염구 폭발: 반경 안 적 모두 피해·밀어냄. 잔불(화염 패시브)이면 그 자리가 잠시 탄다.
+// 화염구 폭발: 반경 안 적 모두 피해·밀어냄. 번지는 불길(화염 패시브)이면 그 자리가 잠시 탄다.
 // 쪼개지는 구슬(전설): 작은 화염구 LEGEND_FX.orbs개가 사방으로(작은 것은 다시 쪼개지지 않는다)
 // scale: 잔상이 쏜 화염구(잔불·작은 화염구에도 곱한다)
 export function fireBurst(w: World, hero: Entity, x: number, z: number, dmg: number, small = false, scale = 1) {
@@ -103,16 +104,30 @@ export function fireBurst(w: World, hero: Entity, x: number, z: number, dmg: num
   }
   if (rank(w, 'embers')) {
     const st = embersStat(w);
-    w.fires.push({ id: w.nextItem++, x0: x, z0: z, x1: x, z1: z, t: st.time, acc: 0, r: EMBERS.radius, mult: st.mult * scale });
+    light(w, { id: w.nextItem++, x0: x, z0: z, x1: x, z1: z, t: st.time, acc: 0, r: EMBERS.radius, mult: st.mult * scale, spot: true });
   }
 }
 
-// 불바다: 지점이 FIREFIELD.time초 동안 불탄다
+// 불타는 자리(화염구·불벽·운석)를 놓는다. 번지는 불길을 배웠으면 EMBERS.link m 안의 다른 불타는 자리와 그 사이도 탄다(먼저 꺼지는 쪽까지)
+const mid = (f: Fire) => [(f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2];
+export function light(w: World, f: Fire) {
+  if (rank(w, 'embers')) {
+    const [cx, cz] = mid(f);
+    for (const o of w.fires.filter((o) => o.spot)) {
+      const [ox, oz] = mid(o);
+      if (Math.hypot(ox - cx, oz - cz) <= EMBERS.link) w.fires.push({ id: w.nextItem++, x0: cx, z0: cz, x1: ox, z1: oz, t: Math.min(f.t, o.t), acc: 0, r: EMBERS.radius * 0.7, mult: embersStat(w).mult });
+    }
+  }
+  w.fires.push(f);
+}
+
+// 불벽: 찍은 곳에, 주인공 쪽에서 볼 때 가로로 길게 FIREFIELD.time초 동안 불탄다
 export function firefield(w: World, hero: Entity, x?: number, z?: number): number {
   const at = spot(w, hero, FIREFIELD.range, x, z);
   if (!at) return 0;
   const st = firefieldStat(w);
-  w.fires.push({ id: w.nextItem++, x0: at[0], z0: at[1], x1: at[0], z1: at[1], t: FIREFIELD.time, acc: 0, r: st.radius, mult: st.mult });
+  const [hx, hz] = [(Math.cos(hero.facing) * st.len) / 2, (-Math.sin(hero.facing) * st.len) / 2]; // 바라보는 쪽에 수직인 반 길이
+  light(w, { id: w.nextItem++, x0: at[0] - hx, z0: at[1] - hz, x1: at[0] + hx, z1: at[1] + hz, t: FIREFIELD.time, acc: 0, r: FIREFIELD.radius, mult: st.mult, spot: true });
   blast(w, 'fire', at[0], at[1]);
   w.casts++;
   return st.cd;
@@ -128,30 +143,52 @@ export function comet(w: World, hero: Entity, x?: number, z?: number): number {
   return st.cd;
 }
 
-// 비행 중인 마력탄·화염구(fly가 부른다): 처음 닿는 몬스터에게 마력탄은 피해(정전기면 옆 적에게 튄다), 화염구는 폭발. 계속 날아가면 true
+// 비행 중인 마력탄·화염구(fly가 부른다): 처음 닿는 몬스터에게 마력탄은 피해, 화염구는 폭발. 계속 날아가면 true
 export function magicHit(w: World, hero: Entity, s: Shot): boolean {
   const r = s.kind === 'bolt' ? WIZ.hit : FIREBALL.hit;
   const t = foes(w, hero).find((e) => Math.hypot(e.x - s.x, e.z - s.z) <= r);
   if (!t) return true;
   if (s.kind === 'fireball') fireBurst(w, hero, s.x, s.z, s.dmg, s.small, s.scale);
-  else {
-    hurt(w, t, s.dmg, hero);
-    if (rank(w, 'static')) {
-      const st = staticStat(w);
-      for (const e of foes(w, hero)
-        .filter((e) => e !== t && dist(e, t) <= STATIC.range && clearLine(w, t, e))
-        .sort((a, b) => dist(a, t) - dist(b, t))
-        .slice(0, st.count)) {
-        blast(w, 'spark', e.x, e.z);
-        hurt(w, e, Math.round(s.dmg * st.mult), hero);
-      }
-    }
-  }
+  else hurt(w, t, s.dmg, hero);
   return false;
 }
 
-// 서리 갑옷(냉기 패시브): 냉기 스킬을 쓰면 잠시 받는 피해 감소(core의 hurt가 shoutT를 본다)
-const armor = (w: World) => rank(w, 'frostArmor') && (w.shoutT = FROST_ARMOR.time);
+// 적 투사체를 얼려 없앤다(서리 고리 5단계·눈보라). 화살·불덩이만 적 것이다(rules의 Shot)
+const melt = (w: World, at: Entity, r: number) => (w.shots = w.shots.filter((s) => (s.kind !== 'arrow' && s.kind !== 'fire') || Math.hypot(s.x - at.x, s.z - at.z) > r));
+
+// 서리 갑옷(냉기 패시브, core의 hurt가 부른다): 나를 때린 적은 그 자리에서 언다. 같은 적은 FROST_ARMOR.gap초에 한 번
+export function chill(w: World, e: Entity) {
+  if (w.chilled[e.id] > 0) return;
+  w.chilled[e.id] = FROST_ARMOR.gap;
+  if (stun(e, frostArmorStat(w).freeze)) blast(w, 'ice', e.x, e.z);
+}
+
+// 전하(번개 패시브): 번개에 맞은 적에게 STATIC.time초
+const charge = (w: World, e: Entity) => rank(w, 'static') && e.state !== 'dead' && (w.charge[e.id] = STATIC.time);
+const charged = (w: World, e: Entity) => w.charge[e.id] > 0;
+// 전하가 걸린 적이 주문에 맞았다(core의 skillHit이 부른다): 터져 둘레 적을 감전시키고 전하를 옮긴다. 이번 틱에 옮겨 붙은 전하는 터지지 않는다(무한 연쇄 없음)
+export function popCharge(w: World, e: Entity) {
+  if (!charged(w, e) || w.zapped.includes(e.id)) return;
+  delete w.charge[e.id];
+  const hero = w.entities[0];
+  const mult = staticStat(w).mult;
+  for (const o of foes(w, hero)) {
+    if (o === e || dist(o, e) > STATIC.range || !clearLine(w, e, o)) continue;
+    w.blasts.push({ id: w.nextItem++, x: o.x, z: o.z, fx: e.x, fz: e.z, age: 0, kind: 'spark' });
+    hurt(w, o, Math.round(roll(w, hero) * mult), hero);
+    if (o.state !== 'dead') (w.charge[o.id] = STATIC.time), w.zapped.push(o.id);
+  }
+}
+// 마법사 매 틱: 전하·서리 갑옷 시간이 흐른다. 전하가 걸린 적은 0.5초마다 지직(spark)
+export function tickWizard(w: World) {
+  w.zapped = [];
+  for (const id in w.charge) {
+    const [e, t] = [w.entities[+id], w.charge[id]];
+    if (!e || e.state === 'dead' || (w.charge[id] = t - DT) <= 0) delete w.charge[id];
+    else if (Math.ceil((t - DT) / 0.5) < Math.ceil(t / 0.5)) blast(w, 'spark', e.x, e.z);
+  }
+  for (const id in w.chilled) if ((w.chilled[id] -= DT) <= 0) delete w.chilled[id];
+}
 
 // 서리 고리: 반경 안 적에게 피해 후 얼린다(기절 → 약점 연계). 5단계는 반경 안의 적 투사체도 지운다
 export function frost(w: World, hero: Entity): number {
@@ -162,17 +199,15 @@ export function frost(w: World, hero: Entity): number {
     skillHit(w, e, Math.round(roll(w, hero) * st.mult));
     if (stun(e, st.freeze)) blast(w, 'ice', e.x, e.z);
   }
-  if (mastered(w, 'frost')) w.shots = w.shots.filter((s) => s.kind === 'axe' || s.kind === 'bolt' || s.kind === 'fireball' || Math.hypot(s.x - hero.x, s.z - hero.z) > st.radius);
-  armor(w);
+  if (mastered(w, 'frost')) melt(w, hero, st.radius);
   w.casts++;
   return st.cd;
 }
 
-// 눈보라: BLIZZARD.time초 동안 주인공 둘레에 냉기장(tickAura가 때리고 얼린다)
+// 눈보라: BLIZZARD.time초 동안 주인공 둘레에 냉기장(tickAura가 때리고 얼리고 적 투사체를 없앤다. 그동안 받는 피해 감소는 core의 hurt)
 export function blizzard(w: World): number {
   const st = blizzardStat(w);
   Object.assign(w, { auraT: st.time, auraAcc: BLIZZARD.tick });
-  armor(w);
   w.casts++;
   return st.cd;
 }
@@ -180,6 +215,7 @@ export function blizzard(w: World): number {
 export function tickAura(w: World, hero: Entity) {
   w.auraT = Math.max(0, w.auraT - DT);
   if (hero.state === 'dead') return void (w.auraT = 0);
+  melt(w, hero, blizzardStat(w).radius);
   if ((w.auraAcc += DT) < BLIZZARD.tick - 1e-9) return;
   w.auraAcc = 0;
   auraHit(w, hero);
@@ -196,12 +232,13 @@ export function auraHit(w: World, at: Entity) {
   }
 }
 
-// 벼락 한 번: (x, z) 반경 r 안 적에게 피해 + 기절. 맞은 적들
+// 벼락 한 번: (x, z) 반경 r 안 적에게 피해 + 기절 + 전하. 맞은 적들
 function strike(w: World, hero: Entity, x: number, z: number, r: number, mult: number, stunT: number): Entity[] {
   const struck = foes(w, hero).filter((e) => Math.hypot(e.x - x, e.z - z) <= r);
   for (const e of struck) {
     skillHit(w, e, Math.round(roll(w, hero) * mult));
     stun(e, stunT);
+    charge(w, e);
   }
   return struck;
 }
@@ -217,77 +254,90 @@ export function lightning(w: World, hero: Entity, x?: number, z?: number): numbe
   return st.cd;
 }
 
-// 연쇄 번개: 낙뢰처럼 떨어진 뒤 맞은 적에서 가까운 적으로 count번 튄다(튈 때 배율 CHAIN.hop)
+// 연쇄 번개: 낙뢰처럼 떨어진 뒤 맞은 적에서 가까운 적으로 count번 튄다(위력이 줄지 않는다). 쓰기 전부터 전하가 걸려 있던 적에서는 두 갈래로
 export function chainLightning(w: World, hero: Entity, x?: number, z?: number): number {
   const at = spot(w, hero, BOLT.range, x, z);
   if (!at) return 0;
   const st = chainStat(w);
+  const before = new Set(foes(w, hero).filter((e) => charged(w, e)).map((e) => e.id));
   blast(w, 'thunder', at[0], at[1], st.radius);
   const struck = strike(w, hero, at[0], at[1], st.radius, st.mult, st.stun);
-  let from = struck[0];
-  for (let k = 0; from && k < st.count; k++) {
-    const next = foes(w, hero)
-      .filter((e) => !struck.includes(e) && dist(e, from) <= CHAIN.range && clearLine(w, from, e))
-      .sort((a, b) => dist(a, from) - dist(b, from))[0];
-    if (!next) break;
-    blast(w, 'spark', next.x, next.z);
-    skillHit(w, next, Math.round(roll(w, hero) * st.mult * CHAIN.hop));
-    struck.push(next);
-    from = next;
+  let heads = struck.slice(0, 1);
+  for (let k = 0; heads.length && k < st.count; k++) {
+    const next: Entity[] = [];
+    for (const from of heads)
+      for (const e of foes(w, hero)
+        .filter((e) => !struck.includes(e) && dist(e, from) <= CHAIN.range && clearLine(w, from, e))
+        .sort((a, b) => dist(a, from) - dist(b, from))
+        .slice(0, before.has(from.id) ? 2 : 1)) {
+        w.blasts.push({ id: w.nextItem++, x: e.x, z: e.z, fx: from.x, fz: from.z, age: 0, kind: 'spark' });
+        skillHit(w, e, Math.round(roll(w, hero) * st.mult * CHAIN.hop));
+        charge(w, e);
+        struck.push(e);
+        next.push(e);
+      }
+    heads = next;
   }
   w.casts++;
   return st.cd;
 }
 
-// 천둥 폭풍: 지점 둘레 여러 곳에 벼락이 TEMPEST.time초에 걸쳐 잇따라 떨어진다(해바라기 씨 배열로 고르게, 벽 칸은 건너뜀)
-export function tempest(w: World, hero: Entity, x?: number, z?: number): number {
-  const at = spot(w, hero, TEMPEST.range, x, z);
-  if (!at) return 0;
+// 뇌운: 먹구름이 주인공을 따라다니며(잔상 몫은 잔상 자리에) TEMPEST.every초마다 TEMPEST.range m 안의 적 하나에게 벼락. 전하가 걸린 적을 먼저, 없으면 가장 가까운 적.
+// 둘레에 적이 없으면 쓰지 않는다
+export function tempest(w: World, hero: Entity): number {
+  if (!nearest(w, hero, TEMPEST.range)) return 0;
   const st = tempestStat(w);
-  for (let k = 0; k < st.strikes; k++) {
-    const a = k * 2.39996 + w.nextItem, r = TEMPEST.radius * Math.sqrt((k + 0.5) / st.strikes);
-    const [sx, sz] = [at[0] + Math.sin(a) * r, at[1] + Math.cos(a) * r];
-    if (walkable(w.grid, Math.floor(sx), Math.floor(sz))) w.storm.push({ x: sx, z: sz, t: ((k + 1) / st.strikes) * TEMPEST.time, r: TEMPEST.hit, mult: st.mult });
-  }
+  w.storm.push({ x: hero.x, z: hero.z, t: st.time, acc: TEMPEST.every, mult: st.mult, follow: hero === w.entities[0] });
   w.casts++;
   return st.cd;
 }
 
 export function tickStorm(w: World, hero: Entity) {
   for (const s of w.storm) {
-    if ((s.t -= DT) > 0) continue;
-    blast(w, 'thunder', s.x, s.z);
-    strike(w, hero, s.x, s.z, s.r, s.mult, TEMPEST.stun);
+    s.t -= DT;
+    if (s.follow) [s.x, s.z] = [hero.x, hero.z];
+    if ((s.acc += DT) < TEMPEST.every - 1e-9 || hero.state === 'dead') continue;
+    const d = (e: Entity) => Math.hypot(e.x - s.x, e.z - s.z);
+    const t = foes(w, hero)
+      .filter((e) => d(e) <= TEMPEST.range)
+      .sort((a, b) => +charged(w, b) - +charged(w, a) || d(a) - d(b))[0];
+    if (!t) continue; // 적이 들어오면 바로 친다
+    s.acc = 0;
+    blast(w, 'thunder', t.x, t.z, TEMPEST.hit);
+    strike(w, hero, t.x, t.z, TEMPEST.hit, s.mult, TEMPEST.stun);
   }
   w.storm = w.storm.filter((s) => s.t > 0);
 }
 
-// 마나 방패: 최대 체력 비율만큼 피해를 흡수(hurt가 깎고, 막은 피해 일부를 공격자에게 되돌린다). 5단계: 방패가 깨지면 주변 폭발
+// 얼음 껍질: 최대 체력 비율만큼 피해를 흡수(hurt가 깎는다). 시간 제한 없이 깨질 때까지. 껍질이 있으면 다시 쓰지 않는다
 export function ward(w: World): number {
+  if (w.wardHp > 0) return 0;
   const st = wardStat(w);
-  Object.assign(w, { wardHp: Math.round(heroMax(w) * st.absorb), wardT: WARD.time, wardBroke: false });
-  armor(w);
+  Object.assign(w, { wardHp: Math.round(heroMax(w) * st.absorb), wardT: Infinity, wardBroke: false });
   w.casts++;
   return st.cd;
 }
 
-function nova(w: World, hero: Entity) {
-  blast(w, 'nova', hero.x, hero.z);
-  for (const e of foes(w, hero)) {
-    const d = dist(e, hero);
-    if (d > WARD.nova) continue;
-    skillHit(w, e, Math.round(roll(w, hero) * WARD.novaMult));
-    knock(w, e, d > 1e-6 ? (e.x - hero.x) / d : 1, d > 1e-6 ? (e.z - hero.z) / d : 0, KNOCK.cleave);
-  }
-}
-
-// 방패(마나 방패·뼈 갑옷) 한 틱: 깨졌으면(마나 방패 5단계) 폭발, 시간이 다 되면 사라진다
+// 보호막(얼음 껍질·뼈 갑옷·철갑) 한 틱: 얼음 껍질이 깨졌으면 둘레를 얼린다. 껍질이 있는 동안은 그 칸 대기가 꽉 찬 채 멈춰 있다(깨진 순간부터 돈다).
+// 시간이 있는 막은 다 되면 사라진다
 export function tickWard(w: World, hero: Entity) {
+  const ice = w.cls === 'wizard' && rank(w, 'ward');
   if (w.wardBroke) {
     w.wardBroke = false;
-    if (mastered(w, 'ward') && hero.state !== 'dead') nova(w, hero);
+    if (ice) {
+      w.wardT = 0;
+      if (hero.state !== 'dead') shatter(w, hero);
+    }
   }
+  const k = ice && w.wardHp > 0 && keyOf(w, 'ward');
+  if (k) w[KEY_CD[k]] = w.cdFull[k];
   if (w.wardT > 0 && (w.wardT = Math.max(0, w.wardT - DT)) === 0) w.wardHp = 0;
+}
+
+function shatter(w: World, hero: Entity) {
+  const r = wardStat(w).r;
+  blast(w, 'frost', hero.x, hero.z, r);
+  for (const e of foes(w, hero)) if (dist(e, hero) <= r && stun(e, WARD.freeze)) blast(w, 'ice', e.x, e.z);
 }
 
 // 순간이동: 조준점 쪽으로 BLINK.dist까지(조준점이 더 가까우면 거기까지), 벽 앞에서 멈춘다. 조준이 없으면 가까운 적의 반대쪽.

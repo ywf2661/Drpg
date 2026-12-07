@@ -1,4 +1,4 @@
-// 마나 방패 연출: 주인공을 감싼 푸른 막(가장자리가 빛나는 타원체, 위로 흐르는 물결) + 발밑에서 도는 룬 고리.
+// 보호막 연출(마법사 얼음 껍질·강령술사 뼈 갑옷·기사 철갑): 주인공을 감싼 푸른 막(가장자리가 빛나는 타원체, 위로 흐르는 물결) + 발밑에서 도는 룬 고리.
 // 쓰면 튀어나오듯 커지고, 피해를 흡수할 때마다 번쩍이며 흔들리고, 남은 흡수량만큼 옅어지고, 끝나 갈 때 깜빡인다.
 // 깨지면(피해로 0) 부풀며 터지고 파편이 튄다. 시간이 다 되면 사그라든다
 import * as THREE from 'three';
@@ -6,6 +6,7 @@ import type { World } from '../sim/world';
 
 const COLOR = new THREE.Color(0x4fa6ff);
 const PLATE_COLOR = new THREE.Color(0xffc861); // 기사 철갑: 금빛 강철
+const ICE_COLOR = new THREE.Color(0xa8ecff); // 마법사 얼음 껍질: 옅은 얼음빛
 const SHARDS = 28;
 const BURST = 0.35; // 깨지거나 사그라드는 시간(초)
 const WARN = 1.5; // 남은 시간이 이보다 적으면 깜빡인다(초)
@@ -105,7 +106,7 @@ export function syncWard(w: World) {
   const on = w.wardHp > 0 && hero.state !== 'dead';
   [st.x, st.z] = [hero.x, hero.z];
   const plate = w.cls === 'knight'; // 철갑: 벨 때마다 조금씩 쌓인다 — 처음에만 튀어나오고, 쌓일 땐 살짝 번쩍
-  bubbleMat.uniforms.color.value = runeMat.color = plate ? PLATE_COLOR : COLOR;
+  bubbleMat.uniforms.color.value = runeMat.color = plate ? PLATE_COLOR : w.cls === 'wizard' ? ICE_COLOR : COLOR;
   if (on && plate && st.on && w.wardHp > st.hp) Object.assign(st, { max: Math.max(st.max, w.wardHp), flash: 0.3 });
   else if (on && (!st.on || w.wardHp > st.hp)) Object.assign(st, { max: w.wardHp, popT: 0, flash: 0.6 }); // 새로 씀
   else if (on && w.wardHp < st.hp) st.flash = 1; // 흡수
