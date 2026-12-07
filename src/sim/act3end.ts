@@ -56,7 +56,8 @@ export function stepWreck(w: World, dt: number) {
 export const wreckCine = (k: Wreck | undefined) => !!k && k.phase !== 'fight';
 
 // 이어할 때 어디서: 국왕 뒤(8) 들판이면 그대로(플레이어가 서쪽 출구로 걸어간다), 천막·야영지면 무너진 천막, 9(천막 전투를 이김)면 깨달음부터
-export const finResume = (act3: number, land: Land): 'wreck' | 'realize' | null => (act3 >= 9 ? 'realize' : act3 === 8 && land !== 'outskirts' ? 'wreck' : null);
+// routed = 2회차 빛·역병 루트: 국왕 뒤엔 무너진 천막·깨달음 대신 루트 엔딩(main routeEnding — sim/routeend.ts)
+export const finResume = (act3: number, land: Land, routed = false): 'wreck' | 'realize' | null => (routed ? null : act3 === 9 ? 'realize' : act3 === 8 && land !== 'outskirts' ? 'wreck' : null);
 
 // 깨달음(§2): 독백 다섯 줄(사이마다 창이 닫혔다 열린다) → 선택지
 export const REALIZE = ['(…그 누구보다 역병의 근원에 가까웠던 사람…)', '(…차원의 틈에, 누구보다 가까이 갔던 사람…)', '(…………)', '(…………)', '(…나였구나.)'];

@@ -23,8 +23,12 @@ import { wardenState } from './sim/warden';
 import { kingKeys, kingOn, kingRising } from './sim/blight';
 import { lit, potionMax } from './sim/light';
 import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
+import { SIZE } from './sim/dungeon';
 import { startHoles, startStitch, stitchState, STITCH } from './sim/stitch';
-import { setHideBeams, setHoldHalo } from './render/props';
+import { scenePerson, setHideBeams, setHideFolk, setHoldHalo, type Person } from './render/props';
+import { burst, glowAt } from './render/fxkit';
+import { ACT3_END, LIGHT_CAMP, LIGHT_FREED, LIGHT_SHRINE, LIGHT_SLEEP, LIGHT_TITLE, LIGHT_WITCH, PLAGUE_SWALLOW, PLAGUE_TENT, PLAGUE_TITLE, PLAGUE_VOICES, routed } from './sim/routeend';
+import { royal2 } from './sim/kingraid2';
 import { walkable } from './sim/path';
 import { loadSlots, saveRun, useSlot, type Keys, type Mods, type Ranks, type Stats } from './save';
 import { buy, deathGold, sell } from './shop';
@@ -309,7 +313,7 @@ function makeFloor(n: number, carry: Carry): World {
 }
 
 function enterFloor(n: number, carry: Carry) {
-  const end = finResume(act3, land);
+  const end = finResume(act3, land, routed(loop, route));
   if (!finale && ((end === 'wreck' && isHub(land)) || (end === 'realize' && land !== 'wreck'))) [land, n] = ['wreck', 1]; // 국왕 뒤 천막·야영지로 온 판·엔딩 도중 새로고침: 무너진 천막으로
   floor = n;
   lostGold = null;
@@ -392,7 +396,7 @@ function leave() {
     ({ land, from } = next);
     enterFloor(next.floor, carryOf(world));
   };
-  if (to === 'tent' && act3 === ACT3_WAVE0 + 6) return void epilogue(go, [], false); // 국왕 뒤 천막으로: 어두워졌다 밝아지며 무너진 천막
+  if (to === 'tent' && act3 === ACT3_WAVE0 + 6 && !routed(loop, route)) return void epilogue(go, [], false); // 국왕 뒤 천막으로: 어두워졌다 밝아지며 무너진 천막
   if (to === 'tent' && act2 === 1 && card < 2) return void ((card = 2), epilogue(go, [ACT2_TITLE], false)); // 원정길 첫 천막: 검은 화면에 「2막 짊어지는 자」
   go();
 }
@@ -936,6 +940,7 @@ initHud({
     pendingDrop = [...(saved.drop ?? [])];
     begin(saved.floor, saved);
     if (loop >= 2 && card === 0) void loopWake();
+    if (routed(loop, route) && act3 === ACT3_WAVE0 + 6) void routeEnding(); // 루트 엔딩 도중 새로고침: 처음부터 다시
   },
   pick: pickClass,
   smart: (on) => {
@@ -1220,7 +1225,7 @@ if (new URLSearchParams(location.search).has('test')) {
   }
 }
 // 헤드리스 확인용: 현재 world, 명령 큐, 층 바로 가기
-if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, get gifts() { return gifts; }, set slow(v: number) { devSlow = v; }, set gifts(v: number) { gifts = world.gifts = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, get kingdom() { return plagueKingdom(world); }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, get gifts() { return gifts; }, set slow(v: number) { devSlow = v; }, set gifts(v: number) { gifts = world.gifts = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, get kingdom() { return plagueKingdom(world); }, get shrine() { return shrine; }, get finale() { return finale; }, get land() { return land; }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
 
 // 뒤틀린 차원 결전장 첫 연출 한 프레임(wIntro 참고). 연출 중엔 sim이 서 있고 명령을 버린다. 클릭하면 이름 카드로 건너뛴다
 function wardenIntroStep(dt: number) {
@@ -1457,6 +1462,154 @@ async function giveUp() {
   setHeroDark(0);
   setHeroPose(null);
   await actCard(GIVE_TITLE);
+}
+// ── 2회차 루트 엔딩(설계 §6, sim/routeend.ts). 도중엔 저장하지 않는다(finale) — 새로고침하면 처음부터 ──
+let shrine: number | null = null; // 빛 엔딩 성소 장면의 마녀 시간(render/ending.ts OUTRO 타임라인을 빌린다)
+const scene: Person[] = [];
+const clearScene = () => (scene.splice(0).forEach((p) => p.remove()), setHideFolk(false));
+const person = (look: Parameters<typeof scenePerson>[0], x: number, z: number) => (scene.push(scenePerson(look, x, z)), scene.at(-1)!);
+const talkThrough = async (lines: Parameters<typeof showTalks>[0]) => (showTalks(lines), await until(() => !talking(), 600));
+async function routeEnding() {
+  if (finale) return;
+  finale = true;
+  try {
+    await (route === 'light' ? lightEnding() : plagueEnding());
+    act3 = ACT3_END;
+    entry = carryOf(world);
+    saveRun(progress());
+    showFloor(floor, land, goalLine()); // 임무 줄: 이제 자유롭게
+  } finally {
+    finale = false;
+    shrine = null;
+    setOutro(null);
+    setHeroPose(null);
+    setHeroDark(0);
+    clearScene();
+  }
+}
+// 마녀 시간을 a → b로 흘린다(대화창이 열린 동안은 기다린다)
+async function shrineTo(b: number, at: { x: number; z: number }) {
+  while (shrine! < b) {
+    await sleep(1 / 30);
+    if (talking()) continue;
+    shrine = Math.min(b, shrine! + 1 / 30);
+    setOutro({ t: shrine!, x: at.x, z: at.z, face: Math.PI, hx: world.entities[0].x, hz: world.entities[0].z });
+  }
+}
+// 빛 — 놓아주는 자
+async function lightEnding() {
+  const king = world.entities.find((e) => e.skin === 'raid_king');
+  await sleep(2.8); // 거구가 사람의 크기로 오그라든다
+  if (king) person('king', king.x, king.z).set({ kneel: 1 });
+  await sleep(1);
+  await talkThrough(LIGHT_FREED);
+  await sleep(1);
+  // 성소 5층 빛기둥 아래: 기도하는 자와 나란히 무릎 꿇는다
+  const [cx, cz] = [ARENA.center[0] + 0.5, ARENA.center[1] + 0.5];
+  await blackOut(() => {
+    clearScene();
+    land = 'sanctum';
+    enterFloor(FLOORS, carryOf(world));
+    emptySanctum();
+    sound.playMusic('');
+    Object.assign(world.entities[0], { x: cx - 0.7, z: cz + 1.6, path: [], facing: Math.PI });
+    person('prayer', cx + 0.7, cz + 1.6);
+    setGaze({ x: cx, z: cz + 0.8 });
+  });
+  await blackIn();
+  await talkThrough(LIGHT_SHRINE);
+  setHeroPose('kneel');
+  scene[0]?.set({ kneel: 1 });
+  shrine = 0;
+  await shrineTo(OUTRO.say, { x: cx, z: cz });
+  await talkThrough(LIGHT_WITCH);
+  glowAt(cx, cz, 0xfff2d2, 8, 1.5, 14);
+  burst(cx, 1.5, cz, 60, 4, [0xfff2d2, 0xffd070], -1, 1.2, false, 1.6);
+  shrine = OUTRO.turn; // 고리는 떨어지지 않는다: 마녀가 일어나 돌아보고 흐려진다
+  await shrineTo(OUTRO.end, { x: cx, z: cz });
+  await sleep(1);
+  // 천막 모닥불가: 구한 일곱
+  await epilogue(() => {
+    shrine = null;
+    setOutro(null);
+    setHeroPose(null);
+    setGaze(null);
+    clearScene();
+    land = 'tent';
+    enterFloor(0, carryOf(world));
+    clearFoes();
+    sound.playMusic('');
+    const fire = world.props.filter((q) => q.kind === 'brazier').sort((a, b) => Math.hypot(a.x - SIZE / 2, a.z - SIZE / 2) - Math.hypot(b.x - SIZE / 2, b.z - SIZE / 2))[0]; // 마당 모닥불
+    const [c, cz] = fire ? [fire.x + 0.5, fire.z + 0.5] : [SIZE / 2, SIZE / 2];
+    setHideFolk(true);
+    const seven = ['ferryman', 'chief', 'foreman', 'priest', 'smith', 'guard', 'king'] as const;
+    seven.forEach((look, i) => {
+      const a = Math.PI * 0.15 + (i / seven.length) * Math.PI * 1.7;
+      person(look, c + Math.sin(a) * 2.4, cz + Math.cos(a) * 2.4);
+    });
+    Object.assign(world.entities[0], { x: c + Math.sin(Math.PI * 1.95) * 2.4, z: cz + Math.cos(Math.PI * 1.95) * 2.4, path: [] });
+    person('prayer', c + Math.sin(Math.PI * 2.1) * 3.2, cz + Math.cos(Math.PI * 2.1) * 3.2).set({ lie: 1 }); // 곁에서 잠든다
+    setGaze({ x: c, z: cz + 0.6 });
+  }, LIGHT_CAMP, false, true);
+  await blackIn();
+  await sleep(2.5);
+  await talkThrough([['', LIGHT_SLEEP]]);
+  await sleep(2.5);
+  await blackOut();
+  await actCard(LIGHT_TITLE);
+  await epilogue(() => (clearScene(), setGaze(null)), [], true);
+}
+// 역병 — 끌어안는 자
+async function plagueEnding() {
+  const hero = world.entities[0];
+  setHeroDark(1);
+  await sleep(1.5);
+  // 왕도의 검은 것이 모두 빨려 든다 + 행렬 사람들이 살아서 일어난다
+  const two = royal2(world);
+  for (const f of two?.folk ?? []) if (f.state !== 'gone') Object.assign(f, { state: 'free', t: 0 });
+  for (let i = 0; i < 30; i++) {
+    const a = i * 2.4, r = 9 - i * 0.28;
+    burst(hero.x + Math.cos(a) * r, 0.6, hero.z + Math.sin(a) * r, 6, 1.5, [0x0a0204, 0x601018, 0xe02838], -2, 0.6, true, 1.6);
+    if (i % 6 === 0) glowAt(hero.x, hero.z, 0x801020, 3 + i * 0.1, 0.4);
+    await sleep(0.08);
+  }
+  rumble(0.8);
+  await talkThrough(PLAGUE_SWALLOW);
+  await sleep(1.2);
+  // 천막: 사람들이 놀라 물러선다
+  const c = SIZE / 2;
+  await blackOut(() => {
+    land = 'tent';
+    enterFloor(0, carryOf(world));
+    clearFoes();
+    sound.playMusic('');
+    setHideFolk(true);
+    Object.assign(world.entities[0], { x: c + 2.5, z: c + 2, path: [], facing: -Math.PI / 2 });
+    const folk = [['captain', 0.6, 1.4], ['merchant', -0.6, 2.8], ['foreman', 1.6, 3.6], ['priest', -0.4, 0.4]] as const;
+    for (const [look, dx, dz] of folk) person(look, c + dx, c + dz);
+    setGaze({ x: c + 1.2, z: c + 2 });
+  });
+  await blackIn();
+  await talkThrough(PLAGUE_TENT.slice(0, 1));
+  const from = scene.map((_, i) => [[0.6, 1.4], [-0.6, 2.8], [1.6, 3.6], [-0.4, 0.4]][i]);
+  for (let k = 0; k <= 1; k += 1 / 45) {
+    scene.forEach((p, i) => {
+      const [dx, dz] = from[i];
+      const [ux, uz] = [dx - 2.5, dz - 2];
+      const d = Math.hypot(ux, uz) || 1;
+      p.set({ x: c + dx + (ux / d) * 1.8 * k, z: c + dz + (uz / d) * 1.8 * k, anim: k < 1 - 1 / 45 ? 'move' : 'stance' });
+    });
+    await sleep(1 / 30);
+  }
+  await talkThrough(PLAGUE_TENT.slice(1));
+  await sleep(1);
+  // 검은 기사 모습 그대로 동쪽으로 홀로 걷는다
+  setGaze(null);
+  await walkTo(SIZE - 4, c + 2, 14);
+  await sleep(0.5);
+  await epilogue(() => (clearScene(), setGaze(null)), PLAGUE_VOICES, false, true);
+  await actCard(PLAGUE_TITLE);
+  await epilogue(() => {}, [], true);
 }
 // 패트롤(§5): 칠흑 속에 패트롤만. 화면 밖의 플레이어에게 말을 건다 → 흔들림 → 시간이 뒤틀려 2회차 저장 → 타이틀
 async function patrolScene() {
@@ -1767,7 +1920,8 @@ requestAnimationFrame(function frame(now) {
       act3 = Math.max(act3, ACT3_WAVE0 + 6); // 국왕을 쓰러뜨렸다 — 아무도 남지 않았다
       entry = carryOf(world);
       saveRun(progress());
-      hint(KING_FELL);
+      if (routed(loop, route)) void routeEnding(); // 2회차 빛·역병: 루트 엔딩(무너진 천막·깨달음 대신)
+      else hint(KING_FELL);
     }
     flightSeen = fl.phase;
   }
@@ -1969,7 +2123,7 @@ requestAnimationFrame(function frame(now) {
       if (was < OUTRO.say && outro >= OUTRO.say) showTalks(WITCH_LINES);
       if (outro >= OUTRO.end) setGaze(null);
     }
-    if (outro !== null && boss) setOutro({ t: outro, x: boss.x, z: boss.z, face: boss.facing, hx: world.entities[0].x, hz: world.entities[0].z });
+    if (outro !== null && boss && shrine === null) setOutro({ t: outro, x: boss.x, z: boss.z, face: boss.facing, hx: world.entities[0].x, hz: world.entities[0].z });
   } // 저장은 지우지 않는다(야영지로 가기 전에 탭을 닫아도 캐릭터가 남는다)
   const [hero, st] = [world.entities[0], world.stairs];
   if (stayed && (!st || Math.hypot(hero.x - st[0] - 0.5, hero.z - st[1] - 0.5) > STAIRS_AWAY) && !exitAt(world)) stayed = false; // 계단·출구에서 벗어나야 상점이 다시 열린다

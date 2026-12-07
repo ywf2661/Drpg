@@ -11,6 +11,13 @@ test('이어하기 지점: 국왕 뒤(8)는 들판이면 그대로(직접 걸어
   expect(finResume(9, 'wreck')).toBe('realize');
   expect(finResume(9, 'camp')).toBe('realize');
   expect(finResume(7, 'outskirts')).toBeNull();
+  expect(finResume(10, 'tent')).toBeNull(); // 2회차 루트 엔딩 뒤(자유롭게)
+});
+
+test('2회차 빛·역병 루트: 국왕 뒤에도 무너진 천막·깨달음으로 끌고 가지 않는다(루트 엔딩이 이어받는다)', () => {
+  expect(finResume(8, 'tent', true)).toBeNull();
+  expect(finResume(8, 'camp', true)).toBeNull();
+  expect(finResume(9, 'camp', true)).toBeNull();
 });
 
 test('무너진 천막: 출구·NPC가 없고, 좀비가 된 순찰대장·대장장이(정예)와 병사들이 등을 돌리고 섰다가 다 쓰러뜨리면 won', () => {
