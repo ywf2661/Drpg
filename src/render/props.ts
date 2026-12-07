@@ -82,6 +82,7 @@ import paladinUrl from '../assets/sprites/fallen_paladin.png';
 import { BUILDINGS, BUILDING_SIZE, CX } from '../sim/capitalmap';
 import { bandSpots, bearerSpots, litterSpot } from './parade';
 import { inReach } from '../sim/parade';
+import { tintTexture } from './fxkit';
 import { FLIGHT, flightSpots } from '../sim/flight';
 // 3막 왕도 건물(tools/capital.py): 건물마다 시트 하나, 동작 d0~d3 = 그림 방향
 const CAP_URL = import.meta.glob('../assets/sprites/capital_*.png', { eager: true, import: 'default', query: '?url' }) as Record<string, string>;
@@ -504,14 +505,14 @@ function iceField(x: number, z: number, r: number, cursed = false) {
       const cx = x + Math.cos(ang) * d;
       const cz = z + Math.sin(ang) * d;
       if (!floorAt(cx, cz)) continue;
-      const c = card(wiz.frost, 'frost', cx, cz, false);
-      c.mat.color.copy(cursed ? CURSE_TINT : ICE_TINT);
+      const c = card(wiz.frost, 'frost', cx, cz, false, true);
+      if (!darkFx) c.mat.color.copy(cursed ? CURSE_TINT : ICE_TINT);
       const row = Math.floor(hash01(seed + k * 7) * 3); // 결정 모양 3가지
       c.mat.map!.offset.set(0, 1 - (row + 1) / wiz.frost.info.rows);
       c.mesh.scale.set(0, 0, 0);
       group.add(c.mesh);
       const end = ICE.grow + ICE.hold + hash01(seed + k * 11) * 0.25 - (1 - f) * 0.15;
-      crystals.push({ mesh: c.mesh, mat: c.mat, at: ICE.grow * f, end, s: (0.85 - f * 0.35) * (0.8 + hash01(seed + k * 5) * 0.4) });
+      crystals.push({ mesh: c.mesh, mat: c.mat, at: ICE.grow * f, end, s: (darkFx ? DARK_FX : 1) * (0.85 - f * 0.35) * (0.8 + hash01(seed + k * 5) * 0.4) });
     }
   }
   // 얼음 파편: 가운데 근처에서 사방으로 튀어 떨어진다
@@ -650,13 +651,20 @@ export async function loadProps() {
   }
 }
 
-function card(s: Sheet, name: string, x: number, z: number, flat: boolean): Card {
-  const map = s.tex!.clone(); // 이미지는 공유, 프레임 위치(offset)만 판자별
+// 검은 기사(역병의 왕, 변신을 마친 뒤): 주인공 스킬 효과 시트를 검붉게 물들이고(fxkit plague) DARK_FX배로(설계 §7-3 검은 판 공통). render.ts가 프레임마다 정한다
+export const DARK_FX = 1.4;
+let darkFx = false;
+export const setDarkFx = (on: boolean) => (darkFx = on);
+// hero: 주인공 스킬 효과(검은 기사인 동안 물든다)
+function card(s: Sheet, name: string, x: number, z: number, flat: boolean, hero = false): Card {
+  const dark = hero && darkFx;
+  const map = (dark ? tintTexture(s.tex!, 'plague') : s.tex!).clone(); // 이미지는 공유, 프레임 위치(offset)만 판자별
   map.repeat.set(1 / s.info.cols, 1 / s.info.rows);
   const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, toneMapped: false, depthWrite: !flat });
   const mesh = new THREE.Mesh(s.geo, mat);
   mesh.rotation.y = Math.PI / 4; // 카메라(+x+z) 쪽을 향한다
   mesh.position.set(x, 0, z);
+  if (dark) mesh.scale.setScalar(DARK_FX);
   mesh.renderOrder = flat ? 1 : 0; // 눕힌 것(계단·잔해)은 시체처럼 바닥 다음, 캐릭터 전에 그리고 깊이를 남기지 않는다
   const clip = s.info.anims[name];
   return { mesh, mat, info: s.info, clip, t: (cellHash(x, z) % 1000) / 1000, glow: name === 'brazier' ? 1 : 0, dir: 0 };
@@ -727,7 +735,7 @@ const free = (c: Card) => {
 // 열린 상자는 열린 그림으로
 // 화살비 빛줄기가 닿은 자리에 꽂힌 화살(잠시 남는다). dir: 방향 행 0~7
 export function stickArrow(x: number, z: number, dir: number) {
-  const c = card(stuckFx, 'stuck', x, z, false);
+  const c = card(stuckFx, 'stuck', x, z, false, true);
   Object.assign(c, { t: 0, dir });
   effects.push(c);
   cards.push(c);
@@ -791,7 +799,7 @@ export function syncFires(world: World) {
       const t = len > 1e-6 ? (k * FLAME_GAP) / len : 0;
       const side = ((cellHash(f.id, k) % 100) / 100 - 0.5) * 0.5; // 길 옆으로 ±0.25m
       const a = k * 2.39996, r = f.r * 0.9 * Math.sqrt((k + 0.5) / Math.max(1, spots)); // 해바라기 씨 배열
-      const c = spots ? card(flameFx, 'flame', f.x0 + Math.sin(a) * r, f.z0 + Math.cos(a) * r, false) : card(flameFx, 'flame', f.x0 + (f.x1 - f.x0) * t + side, f.z0 + (f.z1 - f.z0) * t - side, false);
+      const c = spots ? card(flameFx, 'flame', f.x0 + Math.sin(a) * r, f.z0 + Math.cos(a) * r, false, true) : card(flameFx, 'flame', f.x0 + (f.x1 - f.x0) * t + side, f.z0 + (f.z1 - f.z0) * t - side, false, true);
       Object.assign(c, { t: (cellHash(k, f.id) % 500) / 1000, glow: 1 });
       c.mesh.renderOrder = 2;
       list.push(c);
@@ -828,10 +836,10 @@ export function syncGates(world: World) {
 export function syncEffects(world: World) {
   if (world.cleaves > cleavesSeen) {
     const hero = world.entities[0];
-    const c = card(cleaveFx, 'cleave', hero.x, hero.z, false);
+    const c = card(cleaveFx, 'cleave', hero.x, hero.z, false, true);
     Object.assign(c, { t: 0, glow: 1, dir: dirIndex(hero.facing) });
     c.mesh.renderOrder = 2;
-    if (world.bigT > 0) c.mesh.scale.setScalar(GREATSWORD.radius); // 거인의 칼: 휘두르기 자국도 크게
+    if (world.bigT > 0) c.mesh.scale.multiplyScalar(GREATSWORD.radius); // 거인의 칼: 휘두르기 자국도 크게
     if (world.markSlashes > markSeen) {
       // 그어두기: 가늘고 흰 초승달, 빠르게(0.12초)
       Object.assign(c, { tint: MARK_FX, clip: { ...c.clip, ms: 120 } });
@@ -859,8 +867,8 @@ export function syncEffects(world: World) {
     if (b.kind === 'slash') {
       // 검흔 터짐: 흰 칼선 n개(iaido.ts) + 붉은 폭발, 목록 순서대로 엇갈려
       slashBurst(b.x, b.z, b.n ?? 1, slashes++ * SLASH_STAGGER, () => {
-        const c = card(blastFx, 'blast', b.x, b.z, false);
-        Object.assign(c, { t: 0, glow: 1, tint: SLASH_RED });
+        const c = card(blastFx, 'blast', b.x, b.z, false, true);
+        Object.assign(c, { t: 0, glow: 1, tint: darkFx ? undefined : SLASH_RED });
         c.mesh.renderOrder = 2;
         effects.push(c);
         cards.push(c);
@@ -887,10 +895,10 @@ export function syncEffects(world: World) {
     const c = flat
       ? card(quakeFx, 'quake', b.x, b.z, true)
       : b.kind === 'fire' || b.kind === 'nova'
-        ? card(blastFx, 'blast', b.x, b.z, false)
-        : card(wiz[b.kind as 'thunder' | 'spark' | 'ice' | 'blink' | 'heal'], b.kind, b.x, b.z, false);
+        ? card(blastFx, 'blast', b.x, b.z, false, true)
+        : card(wiz[b.kind as 'thunder' | 'spark' | 'ice' | 'blink' | 'heal'], b.kind, b.x, b.z, false, true);
     Object.assign(c, { t: 0, glow: 1 });
-    if (b.kind === 'thunder') c.mesh.scale.setScalar(1.5); // 벼락 줄기를 굵고 길게
+    if (b.kind === 'thunder') c.mesh.scale.multiplyScalar(1.5); // 벼락 줄기를 굵고 길게
     if (b.kind === 'slam' || b.kind === 'thunder') rumble(b.kind === 'slam' ? 0.2 : 0.12);
     if (!flat) c.mesh.renderOrder = 2;
     effects.push(c);
@@ -1009,7 +1017,8 @@ export function syncShots(world: World) {
     let c = shots.get(s.id);
     if (!c) {
       const fire = s.kind === 'fire' || s.kind === 'fireball';
-      c = fire ? card(fireballFx, 'fireball', s.x, s.z, false) : s.kind === 'axe' || s.kind === 'hook' ? card(axeFx, 'axe', s.x, s.z, false) : s.kind === 'bolt' ? card(wiz.ember, 'ember', s.x, s.z, false) : card(arrow, 'fly', s.x, s.z, false);
+      const mine = s.kind !== 'fire' && s.kind !== 'arrow'; // 주인공이 쏜 것(검은 기사면 물든다)
+      c = fire ? card(fireballFx, 'fireball', s.x, s.z, false, mine) : s.kind === 'axe' || s.kind === 'hook' ? card(axeFx, 'axe', s.x, s.z, false, mine) : s.kind === 'bolt' ? card(wiz.ember, 'ember', s.x, s.z, false, mine) : card(arrow, 'fly', s.x, s.z, false, mine);
       c.dir = dirIndex(Math.atan2(s.dx, s.dz));
       c.glow = fire || s.kind === 'bolt' ? 1 : 0.7; // 화염구·마력탄은 스스로 빛난다
       c.mesh.renderOrder = 2;

@@ -1,7 +1,7 @@
 // 화면 위 HTML: 체력·경험치·레벨, 물약·스킬·장비 칸, 대상·보스 체력바, 층 제목, 알림, 배너. 게임 상태를 읽어 그리기만 한다.
 import { stitchState } from './sim/stitch';
 import { act2Land, SKINS } from './sim/rules';
-import { BLIGHT, fifthSkill, kingOn } from './sim/blight';
+import { BLIGHT, darkOn, fifthSkill, kingOn, kingSlot } from './sim/blight';
 import { recoiling, running, sandLeft, TIME } from './sim/timelegends';
 import { GIFT, GIFT_END, giftCount, hasGift, LIGHT_GIFT_TEXT, LIGHT_GIFTS, PLAGUE_MAX } from './sim/loop2';
 import { answerReady, LIGHT, potionMax } from './sim/light';
@@ -549,8 +549,10 @@ function showKeys(w: World) {
   if (key === shownKeys) return;
   shownKeys = key;
   for (const [btn, k] of SKILL_BUTTONS()) {
-    const id = k === 'fifth' ? (w.route === 'plague' ? fifthSkill(w) : null) : (w.keys[k] ?? null); // 역병 루트의 물약 칸: 역병의 왕, 변신 중엔 역병의 군주(2막 엔딩 전엔 잠김)
-    const r = id ? (w.ranks[id] ?? 0) : 0;
+    const id = k === 'fifth' ? (w.route === 'plague' ? fifthSkill(w) : null) : kingSlot(w, k); // 역병 루트의 물약 칸: 역병의 왕, 변신 중엔 역병의 군주(2막 엔딩 전엔 잠김). 변신 중 Q W E R = 기억한 검은 판
+    const dark = k !== 'fifth' && !!id && darkOn(w, id);
+    btn.classList.toggle('dark', dark);
+    const r = id ? Math.max(w.ranks[id] ?? 0, dark ? 1 : 0) : 0;
     paintIcon(btn, id, SKILL_PX);
     const rk = btn.querySelector<HTMLElement>('.rank')!;
     rk.textContent = id && r ? String(rank(w, id)) : '';
@@ -560,7 +562,7 @@ function showKeys(w: World) {
     const up = !!id && !learnBlock(w, id);
     btn.classList.toggle('can', up || (!id && !!w.points));
     (btn.querySelector('.up') as HTMLElement).hidden = !up;
-    btn.title = k === 'fifth' && !id ? '역병의 군주 — 2막 엔딩을 지나면 깨어난다' : id ? `${SKILL_TEXT[id].name} (${KEY_LABEL[k]}) · ${r}단계\n${skillLines(w, id).join('\n')}` + (up ? '\n[+] 또는 Shift+키: 단계 올리기' : '') + '\nT: 스킬 창' : `${KEY_LABEL[k]} 칸 비어 있음 — T(스킬 창)에서 배운 스킬을 끼운다`;
+    btn.title = k === 'fifth' && !id ? '역병의 군주 — 2막 엔딩을 지나면 깨어난다' : id && dark ? `${DARK_NAMES[id]} (${KEY_LABEL[k]}) · ${r}단계 — 검은 판\n${DARK_TEXT[id] ?? ''}\n${skillLines(w, id).join('\n')}` : id ? `${SKILL_TEXT[id].name} (${KEY_LABEL[k]}) · ${r}단계\n${skillLines(w, id).join('\n')}` + (up ? '\n[+] 또는 Shift+키: 단계 올리기' : '') + '\nT: 스킬 창' : `${KEY_LABEL[k]} 칸 비어 있음 — T(스킬 창)에서 배운 스킬을 끼운다`;
   }
 }
 

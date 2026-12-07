@@ -6,8 +6,8 @@
 // three.js·Math.random 금지.
 import { clearLine, dist, ext, heavy, hurt, roll, skillHit } from './core';
 import { walkable } from './path';
-import { hasGift, GIFT_END, PLAGUE_MAX } from './loop2';
-import { DT, RADIUS, type Entity, type World } from './rules';
+import { giftCount, hasGift, GIFT_END, PLAGUE_MAX } from './loop2';
+import { DARK, DT, KEYS, RADIUS, type Entity, type SkillId, type SkillName, type World } from './rules';
 import { stun } from './wizard';
 
 // gain: 쓰러뜨린 적의 게이지(일반·정예·보스)
@@ -19,21 +19,35 @@ export const BLIGHT = {
   // sweep: 평타(앞쪽 arc, 사거리 reach). lord(역병의 군주): 둘레 pull m 적을 끌어당겨 front m에 모으고 r m 검은 웅덩이 — 무기 피해 × mult, stun초 묶음(무거운 적은 끌려오지 않는다)
   king: {
     time: 120, guard: 0.3, leech: 0.12, reach: 2.4, per: 0.1, look: 1.5, // look: 그림만 1.5배(충돌 반지름은 그대로)
+    // rise: 변신 장면(sim 초, 무적·제자리). 화면은 그동안 0.3배로 흘러 약 1.5초(main.ts KING_SLOW). roar: 끝나는 순간 포효 — r m 안 적 stun초 넘어짐, 일반 적은 fear초 겁먹고 물러선다
+    rise: 0.45, roar: { r: 5, stun: 1, fear: 1.2 },
+    fear: { every: 3, r: 3, t: 0.6 }, // 변신 중: every초마다 r m 안의 일반 적이 t초 겁먹어 물러선다(정예·보스는 그대로)
     sweep: { arc: (Math.PI * 8) / 9, mult: 1.1 },
     lord: { cd: 12, pull: 7, front: 1.2, r: 4.5, mult: 4, stun: 1.5 },
   },
 };
 
 // fx: 그림용 한 번짜리(할퀴기 자국·안개 터짐·흡수). age는 tickBlight가 올린다
-// kinds: leech 처치 흡수, rise 변신(검은 불티), pool 역병의 군주(n = 반지름)
-export type BlightFx = { id: number; kind: 'leech' | 'rise' | 'pool'; x: number; z: number; facing: number; n: number; age: number };
-// king: 변신. on = 변신이 시작됐다(시전한 다음 틱에)
-export type King = { on: boolean; t: number };
+// kinds: leech 처치 흡수, rise 변신(검은 불티), roar 변신 끝의 포효(n = 반지름), pool 역병의 군주(n = 반지름)
+export type BlightFx = { id: number; kind: 'leech' | 'rise' | 'roar' | 'pool'; x: number; z: number; facing: number; n: number; age: number };
+// king: 변신. on = 변신이 시작됐다(시전한 다음 틱에), rise = 남은 변신 장면(초), fearT = 다음 겁주기까지
+export type King = { on: boolean; t: number; rise: number; fearT: number };
 export type Blight = { fx: BlightFx[]; king?: King | null; lordCd: number };
 export const BLIGHT_FX_AGE = 0.4;
 export const KING_FX_AGE = 0.7; // rise·pool은 길게
 const state = (w: World): Blight => (w.blight ??= { fx: [], lordCd: 0 });
 export const kingOn = (w: World) => !!w.blight?.king?.on;
+// 변신 장면 중(무적·제자리, 명령을 받지 않는다). 0~1 진행도는 kingRise
+export const kingRising = (w: World) => (w.blight?.king?.rise ?? 0) > 0;
+export const kingRise = (w: World) => (w.blight?.king ? 1 - (w.blight.king.on ? w.blight.king.rise : BLIGHT.king.rise) / BLIGHT.king.rise : 0);
+// 검은 판(§4-3): 2막 보스를 하나 쓰러뜨릴 때마다 DARK 순서로 하나씩 기억한다. 변신 중 Q W E R = 기억한 검은 판(못 한 자리는 원래 칸 그대로)
+export const darkList = (w: Pick<World, 'route' | 'cls' | 'gifts'>): SkillId[] => (w.route === 'plague' ? DARK[w.cls].slice(0, giftCount(w.gifts)) : []);
+export const darkOn = (w: World, id: SkillId) => kingOn(w) && darkList(w).includes(id);
+export function kingSlot(w: World, key: SkillName): SkillId | null {
+  const i = KEYS.indexOf(key);
+  const d = kingOn(w) && i >= 0 ? darkList(w)[i] : undefined;
+  return d ?? w.keys[key] ?? null;
+}
 // 층을 옮길 때 넘길 칸(변신해도 칸은 바꾸지 않는다 — 검은 판은 원래 스킬로 친다)
 export const kingKeys = (w: Pick<World, 'keys'>): World['keys'] => w.keys;
 // 물약 칸에 지금 걸린 것: 변신 중이면 역병의 군주(2막 엔딩부터, 아니면 잠김 null), 아니면 역병의 왕
@@ -78,7 +92,7 @@ export function tickBlight(w: World, hero: Entity) {
   w.potions = 0;
   const B = w.blight;
   if (!B) return;
-  B.fx = B.fx.filter((f) => (f.age += DT) <= (f.kind === 'rise' || f.kind === 'pool' ? KING_FX_AGE : BLIGHT_FX_AGE));
+  B.fx = B.fx.filter((f) => (f.age += DT) <= (f.kind === 'leech' ? BLIGHT_FX_AGE : KING_FX_AGE));
   B.lordCd = Math.max(0, B.lordCd - DT);
   if (B.king) tickKing(w, hero, B, B.king);
 }
@@ -90,7 +104,7 @@ const kingMult = (w: World) => 1 + BLIGHT.king.per * ext(w, 'plagueKing');
 export function plagueKing(w: World): number {
   const B = state(w);
   if ((w.plague ?? 0) < PLAGUE_MAX || B.king) return 0;
-  B.king = { on: false, t: BLIGHT.king.time };
+  B.king = { on: false, t: BLIGHT.king.time, rise: BLIGHT.king.rise, fearT: BLIGHT.king.fear.every };
   return 1;
 }
 
@@ -101,9 +115,33 @@ function tickKing(w: World, hero: Entity, B: Blight, K: King) {
     Object.assign(hero, { phase: 'none', state: 'idle', attackT: 0, skill: false });
     B.fx.push({ id: w.nextItem++, kind: 'rise', x: hero.x, z: hero.z, facing: hero.facing, n: 0, age: 0 });
   }
+  if (K.rise > 0) {
+    // 변신 장면: 제자리에 서서(무적 — core.ts hurt) 검은 갑주가 차오른다. 끝나는 순간 포효
+    Object.assign(hero, { state: 'idle', path: [], target: null, attackT: 0, skill: false });
+    if ((K.rise -= DT) <= 1e-9) (K.rise = 0), roar(w, hero, B);
+    return;
+  }
+  if ((K.fearT -= DT) <= 0) {
+    K.fearT = BLIGHT.king.fear.every;
+    const f = BLIGHT.king.fear;
+    for (const e of foes(w, hero)) if (meek(e) && dist(e, hero) <= f.r) e.fearT = Math.max(e.fearT, f.t);
+  }
   K.t -= DT;
   w.plague = Math.max(0, (PLAGUE_MAX * K.t) / BLIGHT.king.time); // 게이지가 남은 시간만큼
   if (K.t <= 0) endKing(w);
+}
+
+// 겁먹는 일반 적(정예·보스·무거운 적은 그대로)
+const meek = (e: Entity) => !e.elite && e.kind !== 'boss' && e.kind !== 'king' && !heavy(e) && e.id >= 0;
+// 포효: 둘레 적이 넘어지고(기절) 일반 적은 겁먹어 물러선다
+function roar(w: World, hero: Entity, B: Blight) {
+  const r = BLIGHT.king.roar;
+  for (const e of foes(w, hero)) {
+    if (dist(e, hero) > r.r + RADIUS) continue;
+    if (!heavy(e)) stun(e, r.stun);
+    if (meek(e)) e.fearT = Math.max(e.fearT, r.stun + r.fear);
+  }
+  B.fx.push({ id: w.nextItem++, kind: 'roar', x: hero.x, z: hero.z, facing: hero.facing, n: r.r, age: 0 });
 }
 
 // 변신이 끝났다: 게이지 0

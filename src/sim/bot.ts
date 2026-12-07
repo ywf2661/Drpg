@@ -1,6 +1,6 @@
 // 테스트용 봇: sim만으로 1~5층을 끝까지 플레이한다(밸런스 회귀 테스트·조정용).
 import { bossScale, cyclePower, FLOORS, floorPower, hitScale, loopBossBars, loopCycle, loopPower } from './dungeon';
-import { kingOn } from './blight';
+import { kingOn, kingSlot } from './blight';
 import { answerReady, potionMax } from './light';
 import { PLAGUE_MAX, type Route } from './loop2';
 import { makeMap, opposite, type Side } from './wilds';
@@ -68,7 +68,7 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
   const ok = (x: number, z: number) => !seen || seen[Math.floor(z) * w.grid.w + Math.floor(x)] === 1;
   const foes = w.entities.filter((e) => e.kind !== 'hero' && e.state !== 'dead' && ok(e.x, e.z)).sort((a, b) => d(a.x, a.z) - d(b.x, b.z));
   const near = (r: number) => foes.filter((e) => d(e.x, e.z) < r).length;
-  const ready = (k: SkillName) => !!w.keys[k] && w.keys[k] !== 'plagueKing' && w[KEY_CD[k]] <= 0 && canAfford(w, w.keys[k]!); // 칸에 스킬이 있고 재사용 대기가 끝났고 기력·마나가 된다(역병의 왕은 따로)
+  const ready = (k: SkillName) => { const id = kingSlot(w, k); return !!id && id !== 'plagueKing' && w[KEY_CD[k]] <= 0 && canAfford(w, id); }; // 칸에 스킬이 있고(검은 기사면 검은 판) 재사용 대기가 끝났고 기력·마나가 된다(역병의 왕은 따로)
   const plague = w.route === 'plague';
   const king = plague && kingOn(w); // 검은 기사: Q W E R가 검은 기사 스킬이다
   // 검은 기사 동안 평타는 긴 검 베기(근접)라 원거리 직업도 붙어 싸운다(거리 벌리기 없이)
@@ -107,6 +107,11 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
     if ((w.plague ?? 0) >= PLAGUE_MAX && (big || near(5) >= 3)) cmds.push({ type: 'fifth' });
   }
   if (skills && king && near(5) >= 2) cmds.push({ type: 'fifth' }); // 검은 기사: 둘 넘게 붙으면 역병의 군주(2막 엔딩 전이면 잠겨 있다)
+  if (skills && king && w.cls !== 'knight') {
+    // 검은 기사(원거리 직업): 6m 안에 적이 있으면 Q W E R의 검은 판을 가까운 적에게 차례로
+    const t = foes.find((e) => d(e.x, e.z) < 6);
+    if (t) for (const [k, type] of [['cleave', 'skill'], ['dash', 'dash'], ['shout', 'shout'], ['throw', 'throw']] as const) if (ready(k)) cmds.push({ type, x: t.x, z: t.z });
+  }
   if (wiz) {
     // 마법사: 화염구는 가까운 적에게, 낙뢰는 보스·해골 왕 또는 가까운 적에게, 붙으면 서리 고리, 맞고 있으면 방패
     const t = foes.find((e) => d(e.x, e.z) < 8);

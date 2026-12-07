@@ -14,7 +14,7 @@ import { KEEPER, keeperShielded } from './keeper';
 import { wardenGuard, wardenSlow } from './warden';
 import { FOREMAN } from './foreman';
 import { flipGlass, glassDmg, glassHurt, sandHold, timePick } from './timelegends';
-import { BLIGHT, blightKill, bloodLeech, kingOn } from './blight';
+import { BLIGHT, blightKill, bloodLeech, darkOn, kingOn, kingRising } from './blight';
 import { lightHit, lightSlow } from './light';
 import { chill, popCharge } from './wizard'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 
@@ -41,7 +41,7 @@ export const pay = (w: World, id: SkillId) => void (w.res -= skillCost(w.cls, id
 // 스킬 단계(0 = 안 배움) = 포인트로 찍은 기본 단계 + 장비 보너스(배운 스킬만, 초월 상한 RANK_MAX + RANK_OVER).
 // 1단계에서 더 올린 단계 수(수치 표의 기본값 = 1단계), 5단계 완성 효과
 // 기본 단계: 배운 단계. 전설이 주는 스킬(GEAR_SKILLS)은 그 전설을 입은 동안 1
-export const baseRank = (w: World, id: SkillId) => (GEAR_SKILLS[id] ? (hasUnique(w, GEAR_SKILLS[id]!.u) ? 1 : 0) : id === 'plagueKing' || id === 'kingEnd' ? (w.route === 'plague' ? 1 : 0) : (w.ranks[id] ?? 0)); // 역병 루트의 물약 칸: 늘 1단계
+export const baseRank = (w: World, id: SkillId) => (GEAR_SKILLS[id] ? (hasUnique(w, GEAR_SKILLS[id]!.u) ? 1 : 0) : id === 'plagueKing' || id === 'kingEnd' ? (w.route === 'plague' ? 1 : 0) : Math.max(w.ranks[id] ?? 0, darkOn(w, id) ? 1 : 0)); // 역병 루트의 물약 칸: 늘 1단계. 검은 판은 안 배운 원래 스킬이라도 1단계로 친다
 // 한 옵션이 그 스킬에 주는 단계 보너스
 const bonusOf = (a: Affix, id: SkillId) => (a.kind === 'skill' ? (a.skill === id ? a.value : 0) : a.kind === 'tab' ? (a.tab === SKILLS[id].tab ? a.value : 0) : a.kind === 'allSkills' ? a.value : 0);
 export const gearBonus = (w: World, id: SkillId) => SLOTS.reduce((s, sl) => s + w.mods[sl].reduce((t, a) => t + bonusOf(a, id), 0), 0);
@@ -579,6 +579,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = fal
     w.combos.push({ id: w.nextItem++, x: t.x, z: t.z, kind: 'dodge', age: 0 }); // 구르는 중: 무적
     return 0;
   }
+  if (t.kind === 'hero' && kingRising(w)) return 0; // 역병의 왕 변신 장면: 무적
   if (t.skin === 'raider_chief' && !t.openT && t.state !== 'dead') {
     if (!w.combos.some((c) => c.kind === 'ward' && c.age < 0.4)) w.combos.push({ id: w.nextItem++, x: t.x, z: t.z, kind: 'ward', age: 0 }); // 약탈자 우두머리: 기절한 동안만 맞는다(화약통 들이받기)
     return 0;

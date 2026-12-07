@@ -36,7 +36,7 @@ import { BLINK, BREATH, FORM, FORM_SKILLS, FINALE, GEAR_SKILLS, FIERCE, XP_CAP, 
 import { rackSwing, tickRack, wearsRack } from './rack';
 import { tickLegends3 } from './legends3';
 import { answer, cdRate, holyDrink, potionMax, tickLight } from './light';
-import { fifthSkill, kingEnd, kingOn, kingSweep, plagueKing, tickBlight } from './blight';
+import { fifthSkill, kingEnd, kingOn, kingRising, kingSlot, kingSweep, plagueKing, tickBlight } from './blight';
 export * from './rules';
 export { hookStuck } from './abilities';
 export { afterimageStat, lingerStat, retraceStat, swapStat } from './afterimage';
@@ -276,6 +276,7 @@ export function step(w: World, cmds: Command[]): void {
     cmds = [w.queued, ...cmds]; // 구르기·돌진 중에 누른 이동·공격을 이제 따른다
     w.queued = null;
   }
+  if (kingRising(w)) cmds = []; // 변신 장면: 명령을 받지 않는다
   for (const c of cmds) command(w, hero, c);
   advance(w, hero);
   tickGrapple(w, hero); // 숨 멈춤에도 제 속도
@@ -566,7 +567,7 @@ function cast(w: World, hero: Entity, c: Command) {
   if (rush && hero.state === 'attack' && hero.skill) return; // 휘두르던 스킬은 끝까지(연타로 끊기지 않게)
   const key = CMD_KEY[c.type];
   if (key === 'fifth' && w.route !== 'plague') return; // 물약 칸이 스킬 칸인 것은 역병 루트뿐
-  const id = key === 'fifth' ? fifthSkill(w) : key && w.keys[key];
+  const id = key === 'fifth' ? fifthSkill(w) : key && kingSlot(w, key); // 검은 기사: 기억한 검은 판
   if (key && id === 'breath' && w.slowT > 0) return releaseBreath(w, key);
   if (w.ride && (id === 'grapple' || id === 'flip')) return; // 배 위에서는 날아가거나 구르지 않는다 // 숨 멈춤 중 다시 누르면 바로 풀린다
   const pulling = id === 'cleave' && !!hookStuck(w); // 거대적에 박힌 사슬을 당겨 날아간다: 재사용 대기·기력과 상관없이, 기력도 안 든다

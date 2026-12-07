@@ -83,6 +83,7 @@ export function musicFor(floor: number) {
   return floor === FLOORS ? 'boss_theme' : 'dungeon_theme';
 }
 
+export const nowPlaying = () => track; // 지금 정해 둔 곡(역병의 왕이 끝나면 되돌린다)
 // 곡을 정한다. 소리를 켠 뒤(첫 입력 이후)에만 실제로 재생
 export function playMusic(name: string) {
   track = name;

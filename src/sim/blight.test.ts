@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { bind, createWorld, DT, hurt, learnBlock, step, type World } from './world';
-import { BLIGHT, kingSweep } from './blight';
-import { dist, knock } from './core';
+import { BLIGHT, darkList, kingRising, kingSlot, kingSweep } from './blight';
+import { dist, knock, rank } from './core';
 import { GIFT_END, PLAGUE_MAX } from './loop2';
 
 const run = (w: World, s: number) => {
@@ -99,7 +99,7 @@ test('검은 기사: 받는 피해 −30%, 밀려나지 않는다, 준 피해만
   const plain = plagueWorld(['mmm', '.H.', '...']);
   const w = kingWorld(['mmm', '.H.', '...']);
   step(w, [{ type: 'fifth' }]);
-  step(w, []);
+  run(w, BLIGHT.king.rise + 2 * DT); // 변신 장면이 끝난 뒤
   const [hero, ph] = [w.entities[0], plain.entities[0]];
   hero.hp = ph.hp = 500;
   const foe = w.entities[1];
@@ -140,4 +140,50 @@ test('역병의 군주(변신 중 물약 칸): 2막 엔딩 전엔 잠김. 둘레
   run(w, BLIGHT.king.lord.cd + 0.1);
   step(w, [{ type: 'fifth' }]);
   expect(foe.hp).toBeLessThan(hp);
+});
+
+test('변신 장면: 제자리에서 무적·명령을 받지 않고, 끝나면 포효 — 둘레 적이 넘어지고 일반 적은 겁먹는다(정예는 넘어지기만)', () => {
+  const w = kingWorld(['H.m.N', '.....', '.....', '.....', '.....', '.....', '.....', '.....', '......m']);
+  for (const e of w.entities.slice(1)) e.stunT = 0;
+  step(w, [{ type: 'fifth' }]);
+  step(w, []);
+  const hero = w.entities[0];
+  expect(kingRising(w)).toBe(true);
+  hurt(w, hero, 500, w.entities[1]);
+  expect(hero.hp).toBe(hero.maxHp);
+  const [x, z] = [hero.x, hero.z];
+  step(w, [{ type: 'move', x: 5, z: 5 }]);
+  run(w, BLIGHT.king.rise / 2);
+  expect([hero.x, hero.z]).toEqual([x, z]);
+  run(w, BLIGHT.king.rise / 2 + DT);
+  expect(kingRising(w)).toBe(false);
+  const [mob, elite, far] = [w.entities[1], w.entities[2], w.entities[3]];
+  expect(mob.stunT).toBeGreaterThan(0.5);
+  expect(mob.fearT).toBeGreaterThan(mob.stunT);
+  expect(elite.stunT).toBeGreaterThan(0.5);
+  expect(elite.fearT).toBe(0);
+  expect(far.stunT).toBe(0);
+  expect(w.blight!.fx.some((f) => f.kind === 'roar')).toBe(true);
+});
+
+test('검은 판: 변신 중 Q W E R = 기억한 검은 판(DARK 순서), 못 한 자리는 원래 칸. 안 배운 원래 스킬도 1단계로 친다', () => {
+  const w = kingWorld(['H......m']);
+  w.keys = { cleave: 'cleave', dash: null, shout: 'shout', throw: null };
+  w.gifts = 0b11; // 뱃사공·약탈자 우두머리를 삼켰다
+  w.ranks = { ...w.ranks, dash: 0 };
+  expect(darkList(w)).toEqual(['cleave', 'dash']);
+  expect(kingSlot(w, 'dash')).toBe(null); // 변신 전엔 원래 칸
+  expect(rank(w, 'dash')).toBe(0);
+  step(w, [{ type: 'fifth' }]);
+  step(w, []);
+  expect(kingSlot(w, 'cleave')).toBe('cleave');
+  expect(kingSlot(w, 'dash')).toBe('dash');
+  expect(kingSlot(w, 'shout')).toBe('shout');
+  expect(kingSlot(w, 'throw')).toBe(null);
+  expect(rank(w, 'dash')).toBe(1);
+  run(w, BLIGHT.king.rise + 1.2);
+  const hero = w.entities[0];
+  step(w, [{ type: 'dash', x: 7.5, z: 0.5 }]);
+  expect(hero.phase).toBe('charge'); // 안 배운 돌진 베기가 검은 돌진으로 나간다
+  expect(w.keys.dash).toBe(null); // 칸 자체는 그대로
 });

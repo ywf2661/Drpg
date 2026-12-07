@@ -20,7 +20,7 @@ import { setHeroDark, setHeroPose } from './render/sprites';
 import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, tickBack, vanishPatrol } from './render/patrol';
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
-import { kingKeys } from './sim/blight';
+import { kingKeys, kingOn, kingRising } from './sim/blight';
 import { lit, potionMax } from './sim/light';
 import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
 import { startHoles, startStitch, stitchState, STITCH } from './sim/stitch';
@@ -1578,6 +1578,17 @@ function introStep(dt: number, cut: boolean) {
 let heard = snapshot(world); // 직전 프레임 상태(효과음 비교용)
 let acc = 0;
 let last = performance.now();
+// 역병의 왕(설계 §7-3): 변신 장면 동안 시간이 0.3배로 흐르고(약 1.5초), 포효와 함께 곡이 검은 기사 곡(결전 곡)으로. 끝나면 원래 곡
+const KING_SLOW = 0.3;
+let kingCue = { world: null as World | null, on: false, rising: false, track: '' };
+function kingSound() {
+  const [on, rising] = [kingOn(world), kingRising(world)];
+  if (kingCue.world !== world) kingCue = { world, on, rising, track: '' }; // 층이 바뀌었다(곡은 새 층이 정했다)
+  if (on && !kingCue.on) (kingCue.track = sound.nowPlaying()), sound.synth('inhale');
+  if (kingCue.rising && !rising && on) sound.synth('roar'), sound.playMusic('boss_theme');
+  if (!on && kingCue.on && kingCue.track) sound.playMusic(kingCue.track);
+  Object.assign(kingCue, { on, rising });
+}
 requestAnimationFrame(function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.25); // 탭 전환 후 복귀 시 수천 틱 몰아서 돌지 않게
   last = now;
@@ -1598,7 +1609,8 @@ requestAnimationFrame(function frame(now) {
   setAim(aiming ? aimGuide() : null);
   renderer.domElement.classList.toggle('aiming', !!aiming || amoving);
   if (paused || hitstop > 0) acc = 0; // 타격 멈춤 동안은 sim이 서 있다(명령은 큐에 남는다)
-  else for (acc += dt; acc >= DT; acc -= DT) step(world, commands.splice(0));
+  else for (acc += dt * (kingRising(world) ? KING_SLOW : 1); acc >= DT; acc -= DT) step(world, commands.splice(0));
+  kingSound();
   if (world.route === 'light' && world.lit) glow = world.lit.gauge;
   if (world.route === 'plague') plague = world.blight?.king ? 0 : (world.plague ?? 0); // 변신 중이면 0(다 쓴다). 역병 게이지는 층에 들어올 때로 되돌리지 않는다(죽어도 이어진다)
   if (world.talk) {

@@ -28,7 +28,7 @@ import ruinsWallUrl from '../assets/tiles/wall_ruins.png';
 import type { Theme } from '../sim/dungeon';
 import { makeCutaway } from './cutaway';
 import { hitstop, impact, popNumber, rumble, updateFeel } from './feel';
-import { BRAZIER_RANGE, braziers, buildProps, floorVariant, stickArrow, wallVariant, loadProps, syncChests, syncLantern, syncEffects, syncFires as syncFlames, syncComets, syncGates, syncItems, syncShots, syncSpikes, updateProps } from './props';
+import { BRAZIER_RANGE, braziers, buildProps, floorVariant, stickArrow, wallVariant, loadProps, setDarkFx, syncChests, syncLantern, syncEffects, syncFires as syncFlames, syncComets, syncGates, syncItems, syncShots, syncSpikes, updateProps } from './props';
 import { syncBeams, syncFires, syncJudge, syncSwords, syncZones, zoneGroup } from './zones';
 import { runeTexture } from './ward';
 import { blizzard, fadeOf, SIGHT, view, warnBlizzard } from './sight';
@@ -44,6 +44,7 @@ import { legendFx, legendGroup, resetLegendFx } from './legendfx';
 import { lightFx, lightGroup, resetLightFx } from './lightfx';
 import { kitGroup, tickKit } from './fxkit';
 import { blightFx, blightGroup, kingLook } from './blightfx';
+import { kingOn, kingRising } from '../sim/blight';
 import { ageLook, timeFx, timeGroup } from './timefx';
 import { legends3Fx, legends3Group, resetLegends3Fx } from './legends3fx';
 import { bridgeLive, guardLive, raidBits, raidFx, raidGroup, raidLive, raidView } from './raidfx';
@@ -430,6 +431,7 @@ export function draw(world: World, dt: number) {
   fadeTrees(hero.x, hero.z);
   syncRaid(world, time);
   syncItems(world);
+  setDarkFx(world.route === 'plague' && kingOn(world) && !kingRising(world)); // 검은 기사: 스킬 효과가 검붉게
   syncShots(world);
   syncComets(world);
   syncEffects(world);
@@ -446,7 +448,7 @@ export function draw(world: World, dt: number) {
   hawkFx(world, sprites[0].mesh.position, time, frozen ? 0 : dt * timeScale(world)); // 궁수의 매
   acroFx(world, sprites[0].mesh.position); // 곡예: 갈고리 줄·기세 고리·숨 멈춤 막
   lightFx(world, time, frozen ? 0 : dt); // 빛 루트: 사슬·빛기둥·후광·낙인·성수 파동
-  blightFx(world, time); // 역병 루트: 할퀸 자국·그림자 걸음 안개·처치 흡수
+  blightFx(world, time, frozen ? 0 : dt); // 역병 루트: 할퀸 자국·그림자 걸음 안개·처치 흡수
   timeFx(world, time, frozen ? 0 : dt); // 시간 전설: 폭주하는 시간의 시계 문자판
   legendFx(world, frozen ? 0 : dt, time); // 전설 무기: 무덤 왕·종언 검기·천둥새
   legends3Fx(world, frozen ? 0 : dt, time); // 3막 전설: 진열대·쇳물·성벽·칼집·불꽃·검은 실·예복
