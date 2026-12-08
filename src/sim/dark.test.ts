@@ -4,15 +4,16 @@ import { BLIGHT } from './blight';
 import { DARKV } from './dark';
 import { dist } from './core';
 import { PLAGUE_MAX } from './loop2';
-import type { HeroClass } from './rules';
+import { DARK, KEYS, type HeroClass } from './rules';
 
 const run = (w: World, s: number) => {
   for (let i = 0; i < Math.round(s / DT); i++) step(w, []);
 };
-// 역병 루트·2막 보스 넷을 삼킨 검은 기사(변신 장면이 끝난 뒤). 적은 튼튼하고 기절해 있다
+// 역병 루트·2막 보스 넷을 삼킨 검은 기사(변신 장면이 끝난 뒤). 주력 넷을 배워 DARK 순서로 Q W E R에 끼웠다. 적은 튼튼하고 기절해 있다
 function blackWorld(map: string[], cls: HeroClass = 'knight') {
   const w = createWorld(1, map);
   useClass(w, cls);
+  DARK[cls].forEach((id, i) => ((w.ranks[id] = Math.max(1, w.ranks[id] ?? 0)), (w.keys[KEYS[i]] = id)));
   Object.assign(w, { route: 'plague', plague: PLAGUE_MAX, level: 50, points: 0, gifts: 0b1111, res: 999 });
   for (const e of w.entities.slice(1)) Object.assign(e, { hp: 1e6, maxHp: 1e6, stunT: 99 });
   w.entities[0].maxHp = w.entities[0].hp = 1e6;

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { bind, createWorld, DT, hurt, learnBlock, step, type World } from './world';
-import { BLIGHT, darkList, kingRising, kingSlot, kingSweep } from './blight';
+import { BLIGHT, darkList, darkOn, kingRising, kingSlot, kingSweep } from './blight';
 import { dist, knock, rank } from './core';
 import { GIFT_END, PLAGUE_MAX } from './loop2';
 
@@ -166,24 +166,22 @@ test('변신 장면: 제자리에서 무적·명령을 받지 않고, 끝나면 
   expect(w.blight!.fx.some((f) => f.kind === 'roar')).toBe(true);
 });
 
-test('검은 판: 변신 중 Q W E R = 기억한 검은 판(DARK 순서), 못 한 자리는 원래 칸. 안 배운 원래 스킬도 1단계로 친다', () => {
+test('검은 판: 변신해도 칸은 그대로. 칸 스킬은 단계가 오르고 기억한 것이면 검은 판. 안 배운 검은 판은 없다', () => {
   const w = kingWorld(['H......m']);
   w.keys = { cleave: 'cleave', dash: null, shout: 'shout', throw: null };
   w.gifts = 0b11; // 뱃사공·약탈자 우두머리를 삼켰다
   w.ranks = { ...w.ranks, dash: 0 };
   expect(darkList(w)).toEqual(['cleave', 'dash']);
-  expect(kingSlot(w, 'dash')).toBe(null); // 변신 전엔 원래 칸
-  expect(rank(w, 'dash')).toBe(0);
+  const [cleave0, shout0] = [rank(w, 'cleave'), rank(w, 'shout')];
   step(w, [{ type: 'fifth' }]);
   step(w, []);
-  expect(kingSlot(w, 'cleave')).toBe('cleave');
-  expect(kingSlot(w, 'dash')).toBe('dash');
+  expect(kingSlot(w, 'dash')).toBe(null); // 칸은 그대로
   expect(kingSlot(w, 'shout')).toBe('shout');
-  expect(kingSlot(w, 'throw')).toBe(null);
-  expect(rank(w, 'dash')).toBe(1);
+  expect(rank(w, 'dash')).toBe(0); // 안 배운 검은 판은 1단계로 치지 않는다
+  expect(darkOn(w, 'cleave')).toBe(true);
+  expect(rank(w, 'cleave')).toBe(cleave0 + BLIGHT.king.lift); // 칸 스킬은 검은 판도
+  expect(rank(w, 'shout')).toBe(shout0 + BLIGHT.king.lift);
   run(w, BLIGHT.king.rise + 1.2);
-  const hero = w.entities[0];
   step(w, [{ type: 'dash', x: 7.5, z: 0.5 }]);
-  expect(hero.phase).toBe('charge'); // 안 배운 돌진 베기가 검은 돌진으로 나간다
-  expect(w.keys.dash).toBe(null); // 칸 자체는 그대로
+  expect(w.entities[0].phase).not.toBe('charge'); // 빈 칸은 빈 칸
 });

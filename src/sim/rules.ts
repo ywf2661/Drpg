@@ -59,7 +59,7 @@ export const GEAR_SKILLS: Partial<Record<SkillId, { cls: HeroClass; tab: number;
 };
 export const GEAR_SKILL_LIST = Object.keys(GEAR_SKILLS) as SkillId[];
 export type SkillCls = HeroClass | 'plague';
-// 역병 루트(설계: docs/superpowers/specs/2026-12-07-loop2-final-routes-design.md §4-3): 검은 기사가 되면 Q W E R이 그 직업 주력 넷의 「검은 판」이 된다.
+// 역병 루트(설계: docs/superpowers/specs/2026-12-07-loop2-final-routes-design.md §4-3): 검은 기사가 되면 칸에 끼운 스킬 중 그 직업 주력 넷(기억한 것)이 「검은 판」으로 나간다(칸은 그대로, 칸 스킬은 모두 단계가 오른다 — blight.ts kingLift).
 // 검은 판은 원래 스킬로 친다(단계·룬·전설이 그대로 붙는다). 2막 보스를 하나 쓰러뜨릴 때마다 하나씩 기억한다(이 순서). 스킬 창에서는 직업 탭 뒤 「역병」 탭
 export const DARK: Record<HeroClass, [SkillId, SkillId, SkillId, SkillId]> = {
   knight: ['cleave', 'dash', 'throw', 'graze'],

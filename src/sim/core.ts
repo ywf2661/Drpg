@@ -14,7 +14,7 @@ import { KEEPER, keeperShielded } from './keeper';
 import { wardenGuard, wardenSlow } from './warden';
 import { FOREMAN } from './foreman';
 import { flipGlass, glassDmg, glassHurt, sandHold, timePick } from './timelegends';
-import { BLIGHT, blightKill, bloodLeech, darkOn, kingOn, kingRising } from './blight';
+import { BLIGHT, blightKill, bloodLeech, kingLift, kingOn, kingRising } from './blight';
 import { lightHit, lightSlow } from './light';
 import { chill, popCharge } from './wizard'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 
@@ -41,13 +41,13 @@ export const pay = (w: World, id: SkillId) => void (w.res -= skillCost(w.cls, id
 // 스킬 단계(0 = 안 배움) = 포인트로 찍은 기본 단계 + 장비 보너스(배운 스킬만, 초월 상한 RANK_MAX + RANK_OVER).
 // 1단계에서 더 올린 단계 수(수치 표의 기본값 = 1단계), 5단계 완성 효과
 // 기본 단계: 배운 단계. 전설이 주는 스킬(GEAR_SKILLS)은 그 전설을 입은 동안 1
-export const baseRank = (w: World, id: SkillId) => (GEAR_SKILLS[id] ? (hasUnique(w, GEAR_SKILLS[id]!.u) ? 1 : 0) : id === 'plagueKing' || id === 'kingEnd' ? (w.route === 'plague' ? 1 : 0) : Math.max(w.ranks[id] ?? 0, darkOn(w, id) ? 1 : 0)); // 역병 루트의 물약 칸: 늘 1단계. 검은 판은 안 배운 원래 스킬이라도 1단계로 친다
+export const baseRank = (w: World, id: SkillId) => (GEAR_SKILLS[id] ? (hasUnique(w, GEAR_SKILLS[id]!.u) ? 1 : 0) : id === 'plagueKing' || id === 'kingEnd' ? (w.route === 'plague' ? 1 : 0) : w.ranks[id] ?? 0); // 역병 루트의 물약 칸: 늘 1단계
 // 한 옵션이 그 스킬에 주는 단계 보너스
 const bonusOf = (a: Affix, id: SkillId) => (a.kind === 'skill' ? (a.skill === id ? a.value : 0) : a.kind === 'tab' ? (a.tab === SKILLS[id].tab ? a.value : 0) : a.kind === 'allSkills' ? a.value : 0);
 export const gearBonus = (w: World, id: SkillId) => SLOTS.reduce((s, sl) => s + w.mods[sl].reduce((t, a) => t + bonusOf(a, id), 0), 0);
-export function rank(w: World, id: SkillId) {
+export function rank(w: World, id: SkillId): number {
   const base = baseRank(w, id);
-  return base ? Math.min(base + gearBonus(w, id), RANK_MAX + RANK_OVER) : 0;
+  return base ? Math.min(base + gearBonus(w, id) + kingLift(w, id), RANK_MAX + RANK_OVER) : 0; // 검은 기사: 칸 스킬은 단계가 오른다
 }
 export const ext = (w: World, id: SkillId) => Math.max(0, rank(w, id) - 1);
 // 재사용 대기용 단계: 초월(RANK_MAX 위)은 2단계까지만 대기를 줄이고, 그 위(8~10)는 피해·범위 같은 다른 수치만 올린다
@@ -780,9 +780,9 @@ function mulberry(t: number) {
 
 export const dist = (a: Entity, b: Entity) => Math.hypot(a.x - b.x, a.z - b.z);
 
-// 사거리(궁수 ARCHER.range, 마법사 MAGE.range) 안이고, 둘 사이 직선이 벽 칸을 지나지 않아야(0.1m 간격 샘플) 칠 수 있다
+// 사거리(궁수 ARCHER.range, 마법사 MAGE.range, 검은 기사는 기사와 같은 RANGE — 긴 검 BLIGHT.king.reach는 베기 범위만, 멀리 서면 가르기·칼선이 빗나간다) 안이고, 둘 사이 직선이 벽 칸을 지나지 않아야(0.1m 간격 샘플) 칠 수 있다
 export function canHit(w: World, a: Entity, b: Entity) {
-  const reach = a.kind === 'hero' && kingOn(w) ? BLIGHT.king.reach : a.kind === 'archer' ? ARCHER.range : a.kind === 'mage' ? MAGE.range : a.kind === 'hero' && (w.cls === 'wizard' || w.cls === 'necromancer') ? WIZ.range : a.kind === 'hero' && w.cls === 'ranger' ? RANGER.range : RANGE;
+  const reach = a.kind === 'hero' && kingOn(w) ? RANGE : a.kind === 'archer' ? ARCHER.range : a.kind === 'mage' ? MAGE.range : a.kind === 'hero' && (w.cls === 'wizard' || w.cls === 'necromancer') ? WIZ.range : a.kind === 'hero' && w.cls === 'ranger' ? RANGER.range : RANGE;
   return dist(a, b) <= reach + (b.skin === 'raid_smith' ? SMITH.body : b.skin === 'raid_guard' ? GUARD.body : b.skin === 'raid_king' ? ROYAL.body : 0) && clearLine(w, a, b); // 거인은 몸이 커서 더 멀리서도 닿는다
 }
 

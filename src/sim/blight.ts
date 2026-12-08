@@ -10,6 +10,7 @@ import { giftCount, hasGift, GIFT_END, PLAGUE_MAX } from './loop2';
 import { DARK, DT, KEYS, RADIUS, type Entity, type SkillId, type SkillName, type World } from './rules';
 import { stun } from './wizard';
 import { plagueKingdom } from './kingplague';
+import { temper } from './temper';
 
 // gain: 쓰러뜨린 적의 게이지(일반·정예·보스)
 // blood: 처치할 때 체력 상한의 kill만큼 회복, 준 피해의 leech만큼 흡수(봇 측정: 원거리 직업은 흡수 없이 못 버틴다)
@@ -20,6 +21,7 @@ export const BLIGHT = {
   // sweep: 평타(앞쪽 arc, 사거리 reach). lord(역병의 군주): 둘레 pull m 적을 끌어당겨 front m에 모으고 r m 검은 웅덩이 — 무기 피해 × mult, stun초 묶음(무거운 적은 끌려오지 않는다)
   king: {
     time: 120, guard: 0.3, leech: 0.12, reach: 2.4, per: 0.1, look: 1.5, // look: 그림만 1.5배(충돌 반지름은 그대로)
+    lift: 2, // 변신 중 Q W E R에 끼운 스킬(검은 판도): +lift단계(역병의 왕 단계마다 +1 더). 검은 판을 얻을수록 손해가 나지 않게 검은 판에도
     // rise: 변신 장면(sim 초, 무적·제자리). 화면은 그동안 0.3배로 흘러 약 1.5초(main.ts KING_SLOW). roar: 끝나는 순간 포효 — r m 안 적 stun초 넘어짐, 일반 적은 fear초 겁먹고 물러선다
     rise: 0.45, roar: { r: 5, stun: 1, fear: 1.2 },
     fear: { every: 3, r: 3, t: 0.6 }, // 변신 중: every초마다 r m 안의 일반 적이 t초 겁먹어 물러선다(정예·보스는 그대로)
@@ -41,14 +43,12 @@ export const kingOn = (w: World) => !!w.blight?.king?.on;
 // 변신 장면 중(무적·제자리, 명령을 받지 않는다). 0~1 진행도는 kingRise
 export const kingRising = (w: World) => (w.blight?.king?.rise ?? 0) > 0;
 export const kingRise = (w: World) => (w.blight?.king ? 1 - (w.blight.king.on ? w.blight.king.rise : BLIGHT.king.rise) / BLIGHT.king.rise : 0);
-// 검은 판(§4-3): 2막 보스를 하나 쓰러뜨릴 때마다 DARK 순서로 하나씩 기억한다. 변신 중 Q W E R = 기억한 검은 판(못 한 자리는 원래 칸 그대로)
+// 검은 판(§4-3): 2막 보스를 하나 쓰러뜨릴 때마다 DARK 순서로 하나씩 기억한다. 칸은 바꾸지 않는다 — 변신 중 칸에 끼운 스킬이 기억한 것이면 검은 판으로 나간다
 export const darkList = (w: Pick<World, 'route' | 'cls' | 'gifts'>): SkillId[] => (w.route === 'plague' ? DARK[w.cls].slice(0, giftCount(w.gifts)) : []);
 export const darkOn = (w: World, id: SkillId) => kingOn(w) && darkList(w).includes(id);
-export function kingSlot(w: World, key: SkillName): SkillId | null {
-  const i = KEYS.indexOf(key);
-  const d = kingOn(w) && i >= 0 ? darkList(w)[i] : undefined;
-  return d ?? w.keys[key] ?? null;
-}
+export const kingSlot = (w: World, key: SkillName): SkillId | null => w.keys[key] ?? null;
+// 변신 중 칸 스킬이 더 받는 단계(core.ts rank). 내 빌드도 변신하면 세진다
+export const kingLift = (w: World, id: SkillId): number => (kingOn(w) && KEYS.some((k) => w.keys[k] === id) ? BLIGHT.king.lift + ext(w, 'plagueKing') : 0);
 // 층을 옮길 때 넘길 칸(변신해도 칸은 바꾸지 않는다 — 검은 판은 원래 스킬로 친다)
 export const kingKeys = (w: Pick<World, 'keys'>): World['keys'] => w.keys;
 // 물약 칸에 지금 걸린 것: 변신 중이면 역병의 군주(2막 엔딩부터, 아니면 잠김 null), 아니면 역병의 왕
@@ -157,7 +157,9 @@ export function endKing(w: World) {
 // 평타: 긴 검으로 앞쪽을 넓게(world.ts swing)
 export function kingSweep(w: World, hero: Entity) {
   const k = BLIGHT.king;
-  for (const e of inArc(w, hero, hero.x, hero.z, hero.facing, k.reach, k.sweep.arc)) hurt(w, e, Math.round(roll(w, hero) * k.sweep.mult * kingMult(w)), hero);
+  const hit = inArc(w, hero, hero.x, hero.z, hero.facing, k.reach, k.sweep.arc);
+  for (const e of hit) hurt(w, e, Math.round(roll(w, hero) * k.sweep.mult * kingMult(w)), hero);
+  temper(w, hero, hit); // 벼린 칼날(기사)은 검은 평타에도
 }
 
 // 역병의 군주(변신 중 물약 칸, 2막 엔딩부터): 긴 검을 땅에 꽂는다 → 둘레 적을 모두 끌어당기고 검은 웅덩이가 크게 터진다. 변신은 끝나지 않는다
