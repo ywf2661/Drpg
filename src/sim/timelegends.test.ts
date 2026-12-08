@@ -87,6 +87,17 @@ test('찰나의 검: 돌진은 잔상도 옛 자리에서 같은 길로 달린�
   expect(lost(w)[0]).toBeGreaterThan(first);
 });
 
+test('찰나의 검: 잔상이 쓰는 스킬에 주인공은 맞지 않는다', () => {
+  for (const [type, map] of [['skill', ['.m.', '.H.', '...']], ['dash', ['H..m....']], ['throw', ['H..m....']]] as const) {
+    const w = knight([...map]);
+    const [hero, foe] = [w.entities[0], w.entities[1]];
+    Object.assign(hero, { hp: 1e6, maxHp: 1e6 });
+    step(w, [{ type, x: foe.x, z: foe.z }]);
+    run(w, 2);
+    expect(hero.hp, type).toBe(1e6);
+  }
+});
+
 // 마법사, 태엽이 풀린 지팡이
 function wizard() {
   const w = createWorld(1, ['H......m']);

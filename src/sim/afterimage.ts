@@ -36,12 +36,17 @@ function asGhost(w: World, hero: Entity, g: Ghost, scale: number, fn: (p: Entity
   const keep = { casts: w.casts, shoutT: w.shoutT };
   const n = { fires: w.fires.length, volleys: w.volleys.length, storm: w.storm.length, shots: w.shots.length };
   const p = stand(hero, g);
+  // 잔상 몸이 잠깐 주인공 자리에 선다: 스킬의 '자기 빼기'(e !== hero)가 진짜 주인공도 빼도록(안 그러면 잔상 가르기에 주인공이 맞는다)
+  const i = w.entities.indexOf(hero);
+  if (i >= 0) w.entities[i] = p;
   w.ghostScale = scale;
   try {
     fn(p);
   } finally {
     w.ghostScale = 1;
+    if (i >= 0) w.entities[i] = hero;
   }
+  hero.hp = Math.min(hero.maxHp, hero.hp + Math.max(0, p.hp - hero.hp)); // 잔상 몫 흡혈은 주인공에게
   for (const f of w.fires.slice(n.fires)) f.mult *= scale;
   for (const v of w.volleys.slice(n.volleys)) Object.assign(v, { mult: v.mult * scale, later: v.later * scale, scale });
   for (const s of w.storm.slice(n.storm)) s.mult *= scale;
