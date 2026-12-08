@@ -14,7 +14,7 @@ import { setStitchDemo, STITCH_DEMO } from './render/stitchfx';
 import { rumble } from './render/feel';
 import { setIntroGhost, setWardenHold } from './render/wardenfx';
 import { setWarpFrozen } from './render/warp';
-import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setOverview, setPatrol, setVoid, setWorld } from './render/render';
+import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setOverview, setPatrol, setVoid, setWorld, veiled } from './render/render';
 import { setHeroDark, setHeroPose } from './render/sprites';
 import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, tickBack, vanishPatrol } from './render/patrol';
 import { OUTRO, setOutro } from './render/ending';
@@ -36,7 +36,7 @@ import { arriveAt, makeMap, opposite, themeOf, type Side } from './sim/wilds';
 import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear, makeUnique, hurt, bagSpot, type Slot, FREE_AGAIN, FREE_GOAL, runeRow, socketRune, unsocketRune, afterClear, bossHpScale, bossName, MARK_LETTER, markBit, markCount, markGold, captainNews, PROLOGUE, questOn, depthOf, tierOf, openLands, STORY, canAfford, LANDS, LAND_LIST, type Land, BLINK, ROLL, SKILL, CURSE, curseStat, AXE, BOLT, boltStat, PIERCE, RAIN, rainStat, bind, chainStat, COMET, cometStat, copyMods, CORPSE, createWorld, exitAt, sideOf, DASH, GRAZE, dashStat, discardFromBag, DT, equipFromBag, moveGear, BAG, STASH, FIREBALL, FIREFIELD, firefieldStat, fireRainStat, gainXp, KEY_CD, RESOLVE, resolveStat, learn as learnNow, newSkills, PLAGUE, plagueStat, PRISON, prisonStat, respec, xpToNext, moveInBag, outcome, setLevel, step, type BagItem, type Gear, type GearItem, type HeroClass, type SkillId, type SkillName, type World } from './sim/world';
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
-import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, riftClosed, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
+import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, PATROL1_LATE, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, riftClosed, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
 import { plagueKingdom } from './sim/kingplague';
 import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, GUARD_MONO, SMITH_MONO, CUT_GO, CUT_WINGS, CUT_ROPE, CHASE, FIELD_ARRIVE, PREP_HINT, REJOIN, KING_TALK, KING_TURN, KING_GOAL, KING_WARD, KING_ROAR, KING_FRENZY, KING_FELL, KING_SPLIT, KING_LAKE, KING_DRAINED, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
 import { smithState } from './sim/blacksmith';
@@ -131,6 +131,7 @@ const RIFT_END = { walk: 8, dot: 0.9, muse: 3.4, pan: 7.5, zoom: 0.45 }; // 걷�
 let skipStitch = false; // 테스트 「2막 엔딩」: 꿰매기가 시작되면 다 꿰맨 순간으로 건너뛴다
 let [stitchGuide, riftDone, riftTalk] = [false, false, false]; // riftTalk = 틈이 벌어지고 신호를 띄울 차례 // 꿰매기 안내를 띄울 차례, 닫혀서 마지막 신호를 닫으면 후일담
 let patrolOn = false; // 신호 형상이 서 있다(대화창이 닫히면 끊긴다)
+let patrolLate = false; // 2회차 광산: 주인공이 내려간 빈 계단 앞에 패트롤이 늦게 나타나는 연출 중
 // 죽거나 보스를 깨면 돌아오는 거점: 2막 땅(지금은 천막뿐)에서는 원정대 천막, 그 밖은 야영지
 // ponytail: 2막 땅이 생기면 여기에 더한다(지금은 호숫가)
 const hubOf = (l: Land): Land => (l === 'capital' || l === 'outskirts' ? l : l === 'tent' || l === 'lake' || l === 'raid' || l === 'mine' || l === 'temple' || l === 'warp' ? 'tent' : 'camp');
@@ -181,7 +182,7 @@ const letterbox = (on: boolean) => ($('#letterbox').classList.toggle('on', on), 
 let redeem: { key: BossKey; id: number; wait: number; say: boolean } | null = null;
 let riftCine = false; // 틈이 벌어질 때(꿰매기 안내 전까지)·다 꿰맨 뒤 닫히는 연출
 // 지금 연출 중인가: 매 프레임 이것으로 띠를 켜고 끈다(여러 연출이 겹쳐도 하나가 끝났다고 띠가 걷히지 않게). 연출 동안 적은 제자리에 선다(world.hold)
-const cineOn = () => redeem !== null || (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0 || flightCine(world.flight ?? null) || wreckCine(world.wreck) || finale; // 웨이브 시작: 주민들이 성당으로 피신하는 장면
+const cineOn = () => redeem !== null || (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0 || flightCine(world.flight ?? null) || wreckCine(world.wreck) || finale || patrolLate; // 웨이브 시작: 주민들이 성당으로 피신하는 장면
 let entry: Carry = startOf('knight'); // 이 층에 들어올 때의 물약·장비·레벨(사망 후 다시 시작하면 이것으로)
 // 지역 의뢰: 지금 이야기 단계의 지역에서만. 이 구역에 놓을 대상 글자(2·3·4구역, 아직 안 끝낸 구역)
 const questHere = () => STORY[stage].land === land;
@@ -389,6 +390,7 @@ function leave() {
     marksBy[stage] = marks;
     [stage, marks, took] = [k, marksBy[k], true];
   }
+  if (loop >= 2 && land === 'mine' && to === 'mine' && next.floor === FLOORS && !signal1) return void lateSignal(); // 신호 1은 2회차엔 한발 늦는다
   if (!isHub(land) && !isHub(to) && !(act3Land(land) && act3Land(to))) return openShop(false); // 왕도 ↔ 성문 밖 들판은 쫓아가는 길이라 상인 없이 // 거점에서 나갈 때·거점으로 걸어 돌아갈 때(초원 1구역 → 야영지)는 상점 없이 바로
   if (to === 'tent' && captainLine?.includes(ACT2_OPEN)) [news, captainLine] = [false, null]; // 원정길 이야기를 안 듣고 왔어도 길은 찾았다(천막에서 "북쪽 길로" 소리를 하지 않게)
   const go = () => {
@@ -662,6 +664,26 @@ function patrolTalk(lines: string[]) {
   patrolOn = true;
   setPatrol({ x: world.entities[0].x + 1.3, z: world.entities[0].z - 1.3 });
   showTalks(lines.map((l): [string, string] => ['???', l]));
+}
+
+// 2회차 광산: 주인공이 5층 계단으로 사라진 뒤 카메라는 입구에 남고, 패트롤이 1회차처럼 나타나 말을 걸다가 아무도 없는 걸 안다 → 사라진다 → 다음 층으로
+async function lateSignal() {
+  const h = world.entities[0];
+  [signal1, patrolLate] = [true, true];
+  Object.assign(h, { path: [], state: 'idle' });
+  veiled.add(h.id);
+  setGaze({ x: h.x, z: h.z });
+  await sleep(0.8);
+  setPatrol({ x: h.x + 1.3, z: h.z - 1.3 });
+  await sleep(1.2);
+  await talkThrough(PATROL1_LATE.map((l): [string, string] => ['???', l]));
+  vanishPatrol();
+  await until(patrolGone, 4);
+  await sleep(0.4);
+  patrolLate = false;
+  veiled.delete(h.id);
+  setGaze(null);
+  openShop(false);
 }
 
 function goCamp() {
@@ -1742,7 +1764,7 @@ requestAnimationFrame(function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.25); // 탭 전환 후 복귀 시 수천 틱 몰아서 돌지 않게
   last = now;
   const paused = credits.open || help.open || bag.open || tree.open || talking() || choosing || shopping !== null || ending || wIntro !== null || bIntro !== null; // 결전장 첫 연출 동안도 sim이 서 있다 // 크레딧·조작법·보관함·상점·이어하기 고르는 동안은 멈춘다
-  const cut = intro === 'walk' || intro === 'look' || intro === 'ask' || outroOn() || wIntro !== null || bIntro !== null || world.flight?.phase === 'cut' || world.wreck?.phase === 'enter' || world.wreck?.phase === 'look' || world.wreck?.phase === 'turn' || finale; // 다리 끊기·3막 엔딩 걷기: 주인공은 대본대로
+  const cut = intro === 'walk' || intro === 'look' || intro === 'ask' || outroOn() || wIntro !== null || bIntro !== null || world.flight?.phase === 'cut' || world.wreck?.phase === 'enter' || world.wreck?.phase === 'look' || world.wreck?.phase === 'turn' || finale || patrolLate; // 다리 끊기·3막 엔딩 걷기: 주인공은 대본대로
   pollInput(world, dt, paused || cut);
   // 대화창(타임패트롤·엔딩 대사 등)이 떠 있거나 엔딩 연출 중이면 주인공은 선다 — 멈춘 sim 속에서 달리기 그림만 돌지 않게
   const me = world.entities[0];
@@ -1966,8 +1988,8 @@ requestAnimationFrame(function frame(now) {
     entry = { ...entry, gold: land === 'wreck' ? entry.gold : deathGold(entry.gold), level: world.level, xp: world.xp, points: entry.points + world.level - entry.level };
     saveRun({ ...progress(), land: hubOf(land), floor: isHub(hubOf(land)) ? 0 : 1, from: 'w' });
   }
-  // 사암 신전 결전: 문지기 사제를 처음 쓰러뜨리면 타임패트롤 신호 2(저장에 한 번). 대화가 끝나야 전리품 시간이 흐른다
-  if (o === 'clear' && land === 'temple' && floor === FLOORS && !signal2 && clearT >= 1) {
+  // 사암 신전 결전: 문지기 사제를 처음 쓰러뜨리면 타임패트롤 신호 2(저장에 한 번, 1회차만). 대화가 끝나야 전리품 시간이 흐른다
+  if (o === 'clear' && land === 'temple' && floor === FLOORS && !signal2 && loop < 2 && clearT >= 1) {
     [signal2, patrolOn] = [true, true];
     setPatrol({ x: world.entities[0].x + 1.3, z: world.entities[0].z - 1.3 });
     showTalks(PATROL2.map((l): [string, string] => ['???', l]));
@@ -2121,7 +2143,7 @@ requestAnimationFrame(function frame(now) {
   } // 저장은 지우지 않는다(야영지로 가기 전에 탭을 닫아도 캐릭터가 남는다)
   const [hero, st] = [world.entities[0], world.stairs];
   if (stayed && (!st || Math.hypot(hero.x - st[0] - 0.5, hero.z - st[1] - 0.5) > STAIRS_AWAY) && !exitAt(world)) stayed = false; // 계단·출구에서 벗어나야 상점이 다시 열린다
-  if (o === 'descend' && !shopping && !ending) { // 어두워지는 동안(맵 이동 암전)엔 출구 위에 서 있어도 다시 넘어가지 않는다
+  if (o === 'descend' && !shopping && !ending && !patrolLate) { // 어두워지는 동안(맵 이동 암전)엔 출구 위에 서 있어도 다시 넘어가지 않는다
     if (stayed) world.toStairs = false; // 계단 위에서 다시 눌러도 열리지 않는다
     else leave();
   }
