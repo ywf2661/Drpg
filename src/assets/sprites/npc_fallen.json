@@ -1,0 +1,21 @@
+{
+  "cell": [
+    60,
+    60
+  ],
+  "anchor": [
+    30,
+    45
+  ],
+  "ppm": 30,
+  "cols": 6,
+  "rows": 8,
+  "anims": {
+    "die": {
+      "row": 0,
+      "frames": 6,
+      "ms": 800,
+      "loop": "play_once"
+    }
+  }
+}

@@ -1217,8 +1217,19 @@ def witch():
     pack('witch', frames, meta, SCALE, 8)
 
 
+# 쓰러진 사람(2회차 역병 보스가 사람으로 돌아와 쓰러짐·엔딩에 잠든 이·국왕전 끌려가는 사람): 평상복 남자 아바타의 사망 동작 한 벌을 모두 돌려쓴다(색은 게임에서 사람마다 입힌다)
+FALLEN_LAYERS = {'feet': 'cloth_sandals', 'legs': 'cloth_pants', 'hands': 'default_hands', 'chest': 'cloth_shirt', 'head': 'head_short'}
+
+
+def fallen():
+    pack('npc_fallen', *frames_of({slot: f'avatar/male/{n}' for slot, n in FALLEN_LAYERS.items()}, {'die': 'die'}), SCALE, 8)
+
+
 if __name__ == '__main__':
     import sys
+    if sys.argv[1:] == ['fallen']:
+        fallen()
+        sys.exit()
     if sys.argv[1:] == ['witch']:  # 마녀만 다시 굽는다(CREDITS.txt는 전체 실행에서)
         witch()
         sys.exit()
@@ -1262,6 +1273,7 @@ if __name__ == '__main__':
     ruins()
     loot()
     witch()
+    fallen()
     SOUNDS.mkdir(parents=True, exist_ok=True)
     for f in SOUND_FILES:
         shutil.copy(fetch(f'mods/fantasycore/soundfx/{f}.ogg'), SOUNDS / f'{f.split("/")[-1]}.ogg')

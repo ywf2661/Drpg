@@ -1,6 +1,6 @@
 // 2회차 보스를 쓰러뜨린 뒤 레터박스 이벤트 그림(설계 2026-12-07 §2). main이 시간을 흘리고 이 모듈은 그리기만 한다.
 // 빛: 하늘에서 금빛 빛줄이 내려와 보스를 감싸고 검은 딱지가 빛 속에 타 없어진다 → 사람으로 돌아와 무릎 꿇고 기도 → 손에서 빛이 떠올라 주인공 가슴으로
-// 역병: 보스의 검은 것이 실처럼 풀려 주인공 가슴으로 빨려 든다 → 화면이 한 번 검게 깜빡이며 그 사람의 기억 한 줄 → 사람은 쓰러져 숨 쉰다
+// 역병: 보스의 검은 것이 실처럼 풀려 주인공 가슴으로 빨려 든다 → 사람으로 돌아와 쓰러지고 화면이 한 번 검게 깜빡 → 쓰러진 채 한마디
 import * as THREE from 'three';
 import { burst, dotTexture, glowAt, holdGlow, kitGroup, pillarTexture, rnd, shockwave } from './fxkit';
 import { scenePerson, type Person, type PersonLook } from './props';
@@ -10,12 +10,12 @@ import { COS30 } from './sprites';
 // 타임라인(초). 빛: say에서 대사를 띄우고 닫히면 orb부터 다시 흐른다(main이 hold로 멈춘다)
 export const REDEEM = {
   light: { pillar: 0.8, burn: 1.6, human: 2.6, say: 3.4, orb: 1.0, end: 1.8 },
-  plague: { thread: 0.8, human: 2.2, flash: 3.0, memory: 2.6, end: 5.8 },
+  plague: { thread: 0.8, human: 2.2, flash: 3.0, say: 4.5, end: 5.3 },
 };
 export type RedeemKind = 'light' | 'plague';
 type Pos = { x: number; z: number };
 
-let scene: { kind: RedeemKind; look: PersonLook; at: Pos; hero: () => Pos; id: number; t: number; person?: Person; pillar: THREE.Mesh; threads: THREE.Points[]; orb?: THREE.Sprite; flash: HTMLDivElement; memo: HTMLDivElement; memory: string; orbT: number } | null = null;
+let scene: { kind: RedeemKind; look: PersonLook; at: Pos; hero: () => Pos; id: number; t: number; person?: Person; pillar: THREE.Mesh; threads: THREE.Points[]; orb?: THREE.Sprite; flash: HTMLDivElement; orbT: number } | null = null;
 
 const flashDiv = () => {
   const d = document.createElement('div');
@@ -24,19 +24,11 @@ const flashDiv = () => {
   document.body.append(d);
   return d;
 };
-const memoDiv = (text: string) => {
-  const d = document.createElement('div');
-  d.textContent = text;
-  d.className = 'redeem-fx';
-  Object.assign(d.style, { position: 'fixed', left: '0', right: '0', top: '44%', textAlign: 'center', color: '#e8c8c0', font: 'italic 22px serif', letterSpacing: '0.12em', textShadow: '0 0 12px #6a0a0a', opacity: '0', pointerEvents: 'none', zIndex: '41' });
-  document.body.append(d);
-  return d;
-};
 
 const ramp = (t: number, a: number, b: number) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 
-// 보스 id·자리, 사람 그림, 기억 문구(역병)로 시작
-export function startRedeem(kind: RedeemKind, boss: { id: number; x: number; z: number }, look: PersonLook, hero: () => Pos, memory = '') {
+// 보스 id·자리, 사람 그림으로 시작
+export function startRedeem(kind: RedeemKind, boss: { id: number; x: number; z: number }, look: PersonLook, hero: () => Pos) {
   endRedeem();
   const pillar = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 14 / COS30), new THREE.MeshBasicMaterial({ map: pillarTexture(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
   pillar.rotation.y = Math.PI / 4;
@@ -56,7 +48,7 @@ export function startRedeem(kind: RedeemKind, boss: { id: number; x: number; z: 
     kitGroup.add(p);
     return p;
   }) : [];
-  scene = { kind, look, at: { x: boss.x, z: boss.z }, hero, id: boss.id, t: 0, pillar, threads, flash: flashDiv(), memo: memoDiv(memory), memory, orbT: -1 };
+  scene = { kind, look, at: { x: boss.x, z: boss.z }, hero, id: boss.id, t: 0, pillar, threads, flash: flashDiv(), orbT: -1 };
 }
 
 export const redeemOn = () => scene !== null;
@@ -82,8 +74,7 @@ export function endRedeem() {
   for (const p of s.threads) kitGroup.remove(p), p.geometry.dispose(), (p.material as THREE.Material).dispose();
   if (s.orb) kitGroup.remove(s.orb), s.orb.material.dispose();
   s.flash.remove();
-  s.memo.remove();
-  // 사람 그림은 층을 떠날 때까지 남는다(쓰러진 자리에 무릎 꿇고/누워 숨 쉰다)
+  // 사람 그림은 층을 떠날 때까지 남는다(빛은 선 채로, 역병은 쓰러진 채 숨 쉰다)
   if (s.person) kept.push(s.person);
 }
 const kept: Person[] = [];
@@ -93,7 +84,7 @@ export function clearRedeemed() {
   veiled.clear();
 }
 
-// 매 프레임. 반환: 이번 프레임에 넘은 순간('say' 대사 차례, 'orbHit' 빛이 가슴에 닿음, 'flash' 검게 깜빡, 'end' 끝)
+// 매 프레임. 반환: 이번 프레임에 넘은 순간('say' 대사 차례, 'orbHit' 빛이 가슴에 닿음, 'flash' 검게 깜빡, 'end' 끝). 대사 중엔 main이 멈춘다
 export function tickRedeem(dt: number): 'say' | 'orbHit' | 'flash' | 'end' | null {
   const s = scene;
   if (!s) return null;
@@ -172,14 +163,14 @@ export function tickRedeem(dt: number): 'say' | 'orbHit' | 'flash' | 'end' | nul
     burst(s.at.x, 0.6, s.at.z, 18, 1.6, [0x120a10, 0x2a0a10], 2, 0.4, true, 1.4);
   }
   if (s.person) s.person.set({ alpha: ramp(t, P.human, P.human + 0.8) });
-  // 검게 한 번 깜빡 + 그 사람의 기억 한 줄
+  // 검게 한 번 깜빡: 검은 것이 다 넘어왔다
   s.flash.style.opacity = String(t < P.flash ? 0 : t < P.flash + 0.12 ? 1 : Math.max(0, 1 - (t - P.flash - 0.12) / 0.7) * 0.9);
-  s.memo.style.opacity = String(ramp(t, P.flash + 0.1, P.flash + 0.6) * (1 - ramp(t, P.flash + P.memory - 0.6, P.flash + P.memory)));
   if (cross(P.flash)) {
     burst(hero.x, 1.0, hero.z, 24, 2.0, [0x1a0508, 0x6a0a14, 0xb01828], -1, 1, true, 1.2);
     shockwave(hero.x, hero.z, 1.6, 0x8a1020, 0.6);
     return 'flash';
   }
+  if (cross(P.say)) return 'say';
   if (cross(P.end)) return 'end';
   return null;
 }

@@ -45,7 +45,7 @@ import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, 
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CANAL, CX } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
-import { PRAYER_FIRST, PRAYER_IDLE, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, LOOP2_QUESTS, BOSS_OF, BOSS_LIGHT, BOSS_MEMORY, BOSS_NAME, GIFT, GIFT_END, giftNotice, hasGift, type BossKey } from './sim/loop2';
+import { PRAYER_FIRST, PRAYER_IDLE, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, LOOP2_QUESTS, BOSS_OF, BOSS_LIGHT, BOSS_PLAGUE, BOSS_NAME, GIFT, GIFT_END, giftNotice, hasGift, type BossKey } from './sim/loop2';
 import { clearRedeemed, endRedeem, redeemOrb, startRedeem, tickRedeem } from './render/redeem';
 import { BEAR, BEAR_TITLE, CHOOSE, finResume, GIVE, GIVE_EPILOGUE, GIVE_TITLE, LOOP_WAKE, nextLoop, PATROL_A, PATROL_B, PATROL_END, PATROL_PICK, PATROL_REPLY, PATROL_SHAKE, REALIZE, startWreck, stepWreck, WRECK, WRECK_ARRIVE, wreckCine } from './sim/act3end';
 import { flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight, turnKing, type FlightPhase } from './sim/flight';
@@ -1376,7 +1376,7 @@ async function loopWake() {
     await sleep(0.8);
   }
 }
-// 2회차 보스가 쓰러지면: 빛은 빛줄 속에서 사람으로 돌아와 기도하고 빛을 건넨다, 역병은 검은 것을 빨아들이고 기억이 스친다(설계 2026-12-07 §2)
+// 2회차 보스가 쓰러지면: 빛은 빛줄 속에서 사람으로 돌아와 기도하고 빛을 건넨다, 역병은 검은 것을 빨아들이고 제정신이 든 사람이 한마디(설계 2026-12-07 §2)
 function redeemStep(dt: number) {
   if (!redeem && loop >= 2 && (route === 'light' || route === 'plague')) {
     const keyOf = (e: Entity) => (e.kind === 'boss' && e.state === 'dead' && e.skin ? BOSS_OF[e.skin] : undefined);
@@ -1394,14 +1394,14 @@ function redeemStep(dt: number) {
       const d = Math.hypot(boss.x - hero.x, boss.z - hero.z) || 1;
       let at = { id: boss.id, x: boss.x, z: boss.z };
       for (let k = 0; k <= d && !walkable(world.grid, Math.floor(at.x), Math.floor(at.z)); k += 0.5) at = { id: boss.id, x: boss.x + ((hero.x - boss.x) * k) / d, z: boss.z + ((hero.z - boss.z) * k) / d };
-      startRedeem(route === 'light' ? 'light' : 'plague', at, r.key, () => world.entities[0], BOSS_MEMORY[r.key]);
+      startRedeem(route === 'light' ? 'light' : 'plague', at, r.key, () => world.entities[0]);
       setGaze({ x: at.x, z: at.z });
     }
     return;
   }
   if (r.say) (r.say = false), redeemOrb(), setGaze({ x: (boss.x + world.entities[0].x) / 2, z: (boss.z + world.entities[0].z) / 2 });
   const ev = tickRedeem(dt);
-  if (ev === 'say') (r.say = true), showTalks([[BOSS_NAME[r.key], BOSS_LIGHT[r.key]]]);
+  if (ev === 'say') (r.say = true), showTalks([[BOSS_NAME[r.key], (route === 'light' ? BOSS_LIGHT : BOSS_PLAGUE)[r.key]]]);
   if (ev === 'orbHit' || ev === 'flash') {
     gifts = world.gifts = gifts | (1 << GIFT[r.key]);
     entry = carryOf(world);

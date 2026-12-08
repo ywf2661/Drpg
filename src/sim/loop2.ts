@@ -131,7 +131,7 @@ export const GIFT: Record<BossKey, number> = { ferryman: 0, chief: 1, foreman: 2
 export const GIFT_END = 4;
 export const hasGift = (gifts: number | undefined, bit: number) => !!(((gifts ?? 0) >> bit) & 1);
 export const giftCount = (gifts: number | undefined) => [0, 1, 2, 3].filter((b) => hasGift(gifts, b)).length; // 2막 보스 넷 중 쓰러뜨린 수
-// 빛: 보스가 스스로 기도하며 하는 말 / 역병: 빨아들일 때 스치는 그 사람의 기억(만드는 쪽이 정함)
+// 빛: 보스가 스스로 기도하며 하는 말 / 역병: 검은 것을 빼앗기고 제정신이 든 그 사람이 주인공에게 하는 말
 export const BOSS_LIGHT: Record<BossKey, string> = {
   ferryman: '…물이 맑소. 얼마 만인지.',
   chief: '보랏빛 솥을 깨 다오. …아니, 이미 깼구나.',
@@ -140,13 +140,13 @@ export const BOSS_LIGHT: Record<BossKey, string> = {
   smith: '자네 칼은 내가 갈았지. …잘 써 주었구먼. 고맙네.',
   guard: '폐하를… 부탁하오. 아직 늦지 않았소.',
 };
-export const BOSS_MEMORY: Record<BossKey, string> = {
-  ferryman: '검은 물에 등불을 띄우던 밤',
-  chief: '보랏빛 솥 앞의 첫 밤',
-  foreman: '등불이 꺼지던 갱도',
-  priest: '문을 처음 잠그던 날',
-  smith: '달아오른 모루',
-  guard: '다리 위의 마지막 명령',
+export const BOSS_PLAGUE: Record<BossKey, string> = {
+  ferryman: '…몸이 가볍소. 그 검은 건 다 어디로 갔소?',
+  chief: '머리가 맑아졌어. …근데 네 눈은 왜 그렇게 검지?',
+  foreman: '갱도 냄새가 안 나는군. …자네가 다 삼킨 겐가.',
+  priest: '그것을 짊어지고 가겠다는 거요? …신께서 당신을 버리지 않으시길.',
+  smith: '손이 안 떨리는구먼. …자네, 그 짐을 지고 어쩌려고.',
+  guard: '정신이 드는군. …그 힘이면 폐하를 멈출 수 있겠소.',
 };
 export const BOSS_NAME: Record<BossKey, string> = { ferryman: '뱃사공', chief: '약탈자 우두머리', foreman: '광산 감독관', priest: '문지기 사제', smith: '대장장이', guard: '근위대장' };
 // 빛 루트에서 열리는 것(비트 순서 0~4)
