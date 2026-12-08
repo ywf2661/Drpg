@@ -7,9 +7,12 @@
 // - 역병의 군주: 검은 웅덩이·가시 고리·갈라짐. 검은 실은 world.threads(legends3fx)
 import * as THREE from 'three';
 import bkUrl from '../assets/sprites/black_knight.png';
+import bwUrl from '../assets/sprites/black_wizard.png';
+import brUrl from '../assets/sprites/black_ranger.png';
+import bnUrl from '../assets/sprites/black_necromancer.png';
 import { BLIGHT, KING_FX_AGE, BLIGHT_FX_AGE, kingRise, kingRising } from '../sim/blight';
 import { hasGift } from '../sim/loop2';
-import type { World } from '../sim/rules';
+import type { HeroClass, World } from '../sim/rules';
 import { impact, rumble } from './feel';
 import { burst, crackTexture, glowAt, holdGlow, rnd, shockwave, spikeTexture } from './fxkit';
 import { loadSheet, type Sprite } from './sprites';
@@ -170,9 +173,10 @@ function kingScene(world: World, hero: { x: number; z: number; state: string }, 
 }
 
 // ── 주인공 판자의 셰이더: 검은 갑주(아래부터 칠해 올라간다)·몸의 붉은 줄 ──
-// 검은 기사 시트(tools/guard_knight.py)는 주인공 시트와 칸 배치가 같아 같은 UV로 읽는다
-let bkTex: THREE.Texture | null = null;
-let bkLoading = false;
+// 검은 기사 시트(기사 tools/guard_knight.py, 나머지 직업 tools/black_forms.py — 직업 옷에 휘두르기 동작)는 주인공 시트와 칸 배치가 같아 같은 UV로 읽는다
+const BK_URL: Record<HeroClass, string> = { knight: bkUrl, wizard: bwUrl, ranger: brUrl, necromancer: bnUrl };
+const bkTex = new Map<string, THREE.Texture>();
+const bkLoading = new Set<string>();
 const U = { bkMap: { value: null as THREE.Texture | null }, kCut: { value: 0 }, veinMap: { value: null as THREE.Texture | null }, kVein: { value: 0 } };
 const patched = new WeakSet<THREE.Material>();
 function patch(m: THREE.MeshBasicMaterial) {
@@ -240,10 +244,12 @@ export function kingLook(world: World, s: Sprite) {
   const plague = world.route === 'plague';
   const king = plague && !!world.blight?.king && world.entities[0].state !== 'dead';
   if (plague) patch(s.mat);
-  if (king && !bkTex && !bkLoading) (bkLoading = true), void loadSheet(bkUrl).then((t) => (bkTex = t));
+  const url = BK_URL[world.cls];
+  if (king && !bkLoading.has(url)) bkLoading.add(url), void loadSheet(url).then((t) => bkTex.set(url, t));
+  const tex = bkTex.get(url);
   const p = king ? (world.blight!.king!.on ? kingRise(world) : 0) : 0;
-  U.bkMap.value = bkTex ?? s.mat.map;
-  U.kCut.value = king && bkTex ? (p >= 1 ? 2 : 0.02 + 1.05 * p) : 0;
+  U.bkMap.value = tex ?? s.mat.map;
+  U.kCut.value = king && tex ? (p >= 1 ? 2 : 0.02 + 1.05 * p) : 0;
   const n = plague ? veinCount(world.gifts) : 0;
   U.veinMap.value = veinsOf(n) ?? s.mat.map;
   U.kVein.value = n ? 0.6 + 0.25 * Math.sin(performance.now() / 380) : 0; // 숨 쉬듯 맥박
