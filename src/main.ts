@@ -1092,11 +1092,11 @@ if (new URLSearchParams(location.search).has('test')) {
     if (folded) $('#test-legends').hidden = $('#test-endings').hidden = true; // 접으면 펼친 목록도 닫는다(이제 버튼 줄 밖에 있다)
     (e.currentTarget as HTMLElement).textContent = folded ? '▶ 테스트' : '◀ 숨기기';
   });
-  // 전설 무기: 누르면 지금 직업이 쓸 수 있는 전설 무기 목록이 펼쳐지고, 고른 것을 4단계로 만들어 가방에 넣고 바로 입는다(입던 무기는 가방으로). 가방이 꽉 차면 그냥 입는다(입던 무기는 사라진다)
+  // 전설: 누르면 지금 직업이 쓸 수 있는 전설 목록(모든 부위)이 펼쳐지고, 고른 것을 4단계로 만들어 가방에 넣고 바로 입는다(입던 것은 가방으로). 가방이 꽉 차면 그냥 입는다(입던 것은 사라진다)
   const legends = $('#test-legends');
   $('#test-legend').addEventListener('click', () => {
     if (!(legends.hidden = !legends.hidden)) legends.replaceChildren(...UNIQUE_LIST
-      .filter((u) => (UNIQUES[u].slot === 'weapon' || UNIQUES[u].act3 || UNIQUES[u].time) && !UNIQUES[u].set && (!UNIQUES[u].cls || UNIQUES[u].cls === world.cls)) // 3막·시간 전설은 갑옷·투구·장화도
+      .filter((u) => u !== 'flowWings' && !UNIQUES[u].set && (!UNIQUES[u].cls || UNIQUES[u].cls === world.cls)) // 세트·날개 갑옷은 아래 버튼으로
       .sort((a, b) => +!!UNIQUES[b].time - +!!UNIQUES[a].time || +!!UNIQUES[b].act3 - +!!UNIQUES[a].act3) // 시간 전설, 3막 전설을 맨 위로
       .map((u) => {
         const b = document.createElement('button');
@@ -1104,7 +1104,7 @@ if (new URLSearchParams(location.search).has('test')) {
         b.title = UNIQUES[u].desc;
         b.onclick = () => { legends.hidden = true; wearLegend(u); };
         return b;
-      }), riftButton(), wingsButton());
+      }), setButton('hunter', '정예 사냥꾼'), setButton('rift', '틈에서 나온 자'), wingsButton());
   });
   // 흐르는 깃의 갑옷(2막 엔딩 보상): 4단계로 가방에 넣고 바로 입는다(엔딩에서만 얻는 것이라 목록에 따로)
   function wingsButton() {
@@ -1114,16 +1114,16 @@ if (new URLSearchParams(location.search).has('test')) {
     b.onclick = () => { legends.hidden = true; wearLegend('flowWings'); };
     return b;
   }
-  // 틈에서 나온 자 세트 4부위를 4단계로 한꺼번에 입는다(입던 장비는 사라진다)
-  function riftButton() {
+  // 세트 4부위를 4단계로 한꺼번에 입는다(입던 장비는 사라진다)
+  function setButton(set: 'hunter' | 'rift', name: string) {
     const b = document.createElement('button');
-    b.textContent = '틈에서 나온 자 세트(4부위)';
+    b.textContent = `${name} 세트(4부위)`;
     b.title = '세트 4부위를 4단계로 입는다. 입던 무기·갑옷·투구·장화는 사라진다';
     b.onclick = () => {
       legends.hidden = true;
       if (!playing()) return;
       const hero = world.entities[0];
-      for (const u of ['riftWeapon', 'riftArmor', 'riftHelm', 'riftBoots'] as const) {
+      for (const u of UNIQUE_LIST.filter((u) => UNIQUES[u].set === set)) {
         const it = makeUnique(world, u, hero.x, hero.z, 4);
         wearGear(world, { kind: it.kind as Slot, tier: it.tier, affixes: it.affixes! });
       }
