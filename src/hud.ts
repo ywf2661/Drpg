@@ -574,6 +574,7 @@ export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: Skil
   const el = (tag: string, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
   $('#tree-title').textContent = `스킬 — 포인트 ${w.points}` + (w.points ? ' (+로 배우기)' : '');
   // 탭 머리: 계열 이름 · 찍은 포인트, 지금 배울 수 있는 스킬이 있으면 ●
+  const barX = document.querySelector('#tree .tabbar')?.scrollLeft ?? 0; // 탭을 눌러 다시 그려도 밀어 둔 자리 그대로
   const bar = el('nav', 'tabbar');
   TREES[w.cls].forEach((tab, i) => {
     const spent = tab.skills.reduce((s, id) => s + (w.ranks[id] ?? 0), 0);
@@ -662,6 +663,7 @@ export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: Skil
       return col;
     }),
   );
+  bar.scrollLeft = barX;
   const spent = Object.values(w.ranks).reduce((s, r) => s + (r ?? 0), 0) - 1;
   const respecBtn = $('#tree-respec') as HTMLButtonElement;
   respecBtn.textContent = `포인트 모두 되돌리기 — 금화 ${RESPEC} (지금 ${w.gold})`;

@@ -212,8 +212,9 @@
       #tree { width: min(560px, 96vw); max-width: min(560px, 96vw); max-height: 92vh; box-sizing: border-box; padding: 14px 16px; color: var(--ink); background: var(--panel-bg); border: 1px solid var(--gold); border-radius: 4px; box-shadow: var(--frame); line-height: 1.45; overflow: hidden auto; overscroll-behavior: contain; } /* 창 전체만 위아래로, 끝에서 뒤 화면까지 끌려가지 않게 */
       #tree-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
       #tree-tabs { margin: 10px 0; }
-      #tree .tabbar { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; border-bottom: 1px solid var(--gold-lo); } /* 탭이 많으면 스크롤 대신 다음 줄로 */
-      #tree .tabbar button { flex: 1 1 auto; padding: 6px 4px; font-size: 13px; white-space: nowrap; color: var(--ink-dim); border-bottom: none; border-radius: 4px 4px 0 0; }
+      #tree .tabbar { display: flex; gap: 4px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; margin-bottom: 8px; border-bottom: 1px solid var(--gold-lo); } /* 탭이 많으면 막대 없이 옆으로 밀어서 넘긴다, 위아래로는 안 움직인다 */
+      #tree .tabbar::-webkit-scrollbar { display: none; }
+      #tree .tabbar button { flex: 1 0 auto; padding: 6px 4px; font-size: 13px; white-space: nowrap; color: var(--ink-dim); border-bottom: none; border-radius: 4px 4px 0 0; }
       #tree .tabbar button.on { color: #1a1006; background: var(--gold-hi); }
       #tree .sk { display: flex; gap: 8px; padding: 6px; margin-bottom: 6px; background: #0004; border: 1px solid #4a3a26; border-radius: 3px; }
       #tree .sk.unlearned .ic { filter: grayscale(1) brightness(0.55); }
