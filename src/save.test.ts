@@ -200,6 +200,8 @@ test('2막 진행(act2): 되읽고, 없으면 0, 범위 밖·2막 전에 천막�
   expect(decodeSave(encodeSave({ ...run, act2: 9 }))).toBeNull();
   expect(decodeSave(encodeSave({ ...run, heard: true }))?.heard).toBe(true); // 타임패트롤 신호 1을 들었다
   expect(decodeSave(encodeSave({ ...run, act2: 6, heard2: true }))).toMatchObject({ act2: 6, heard2: true }); // 신전을 지났다, 신호 2를 들었다
+  expect(decodeSave(encodeSave({ ...run, route: 'light', prayed: true }))).toMatchObject({ route: 'light', prayed: true }); // 빛 루트 천막의 기도하는 자와 이야기했다
+  expect(decodeSave(encodeSave(run))?.prayed).toBeUndefined();
   expect(decodeSave(encodeSave({ ...tent, act2: 0 }))).toMatchObject({ land: 'camp', floor: 0 }); // 버리지 않고 야영지로
 });
 

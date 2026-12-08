@@ -45,7 +45,7 @@ import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, 
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CANAL, CX } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
-import { PRAYER_IDLE, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, LOOP2_QUESTS, BOSS_OF, BOSS_LIGHT, BOSS_MEMORY, BOSS_NAME, GIFT, GIFT_END, giftNotice, hasGift, type BossKey } from './sim/loop2';
+import { PRAYER_FIRST, PRAYER_IDLE, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, LOOP2_QUESTS, BOSS_OF, BOSS_LIGHT, BOSS_MEMORY, BOSS_NAME, GIFT, GIFT_END, giftNotice, hasGift, type BossKey } from './sim/loop2';
 import { clearRedeemed, endRedeem, redeemOrb, startRedeem, tickRedeem } from './render/redeem';
 import { BEAR, BEAR_TITLE, CHOOSE, finResume, GIVE, GIVE_EPILOGUE, GIVE_TITLE, LOOP_WAKE, nextLoop, PATROL_A, PATROL_B, PATROL_END, PATROL_PICK, PATROL_REPLY, PATROL_SHAKE, REALIZE, startWreck, stepWreck, WRECK, WRECK_ARRIVE, wreckCine } from './sim/act3end';
 import { flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight, turnKing, type FlightPhase } from './sim/flight';
@@ -76,6 +76,7 @@ let next: { land: Land; from: Side; floor: number } = { land, from, floor: 1 }; 
 let cycle = 0; // 1 = 1막 이야기를 다 깼다(지역 자유). 회차가 아니다
 let route: Route = null; // 2회차 루트: 성소 5층에서 기도하는 자의 손을 잡았나(light)·뿌리쳤나(plague). 회차마다 다시 고른다(sim/loop2.ts)
 let prayerTalks = 0; // 천막의 기도하는 자에게 그냥 말을 건 횟수(한 줄씩 돌아가며)
+let prayerMet = false; // 빛 루트: 천막의 기도하는 자에게 처음 말을 걸어 이 길 이야기를 들었다(그 전엔 이름표에 느낌표). 회차마다 다시
 let glow = 0; // 빛 게이지(빛 루트, sim/light.ts) — 층을 옮겨도·죽어도 이어진다
 let gifts = 0; // 2회차 루트에서 열린 것(비트, sim/loop2.ts GIFT): 2막 보스 넷·2막 엔딩·3막 이야기
 let plague = 0; // 역병 게이지 0~100(역병 루트, 맵을 옮겨도 이어진다)
@@ -214,7 +215,7 @@ const SMITH_INTRO = [
 ];
 const CHEST_SIGN: Partial<Record<string, string>> = { elder: '순찰대장', merchant: '상인', asker: '주민', stash: '창고', smith: '대장장이', priest: '사제', sick: '앓는 주민', keg: '화약통', crystal: '보랏빛 결정', handle: '자칼 손잡이', wheel: '수문 핸들', pyre: '봉화', king: '국왕', guard: '근위대장', litter: '가마', blacksmith: '대장장이', bellringer: '종지기', herbalist: '약초방 주인', prayer: '기도하는 자', lamp: '꺼진 제단' };
 // 머리 위 !: 순찰대장은 새 이야기가 있을 때, 의뢰인은 아직 안 맡긴 부탁이 있을 때
-const alertOf = (kind?: string) => (kind === 'litter' ? !!world.palanquin?.wait : kind === 'king' ? act3 === 1 || (land === 'outskirts' && world.chests.some((c) => c.kind === 'king' && !c.open)) : (FEAST_TALK as readonly string[]).includes(kind ?? '') && act3 === 2 ? !world.chests.find((c) => c.kind === kind)?.wave : kind === 'elder' ? news : kind === 'priest' ? act2 < 2 : kind === 'prayer' ? false : kind === 'smith' ? !smithMet && land === 'tent' : kind === 'asker' && !questOn(stage, took) && !(loop >= 2 && marks === 7));
+const alertOf = (kind?: string) => (kind === 'litter' ? !!world.palanquin?.wait : kind === 'king' ? act3 === 1 || (land === 'outskirts' && world.chests.some((c) => c.kind === 'king' && !c.open)) : (FEAST_TALK as readonly string[]).includes(kind ?? '') && act3 === 2 ? !world.chests.find((c) => c.kind === kind)?.wave : kind === 'elder' ? news : kind === 'priest' ? act2 < 2 : kind === 'prayer' ? !prayerMet : kind === 'smith' ? !smithMet && land === 'tent' : kind === 'asker' && !questOn(stage, took) && !(loop >= 2 && marks === 7));
 const QUEST_CHESTS = ['clue', 'beacon', 'keeper', 'seal'];
 const GONE = ['citizen', 'king', 'guard', 'blacksmith', 'bellringer', 'herbalist']; // 열림 = 흩어졌다(이름표를 뗀다)
 function signsOf(w: World): Sign[] & { chests?: number } {
@@ -241,7 +242,7 @@ function startCeremony() {
   Object.assign(world.entities[0], { path: [], state: 'idle' });
   showTalks(CEREMONY);
 }
-const progress = () => ({ name, floor, ...entry, cycle, loop, stats, land, from, stage, marks, news, took, beat, marksBy: [...marksBy], relics, relicMiss: [...relicMiss], stash, act2, act3, hands: [...hands], heard: signal1, heard2: signal2, smith: smithMet, fieldSeed, card, route, plague, gifts, glow, ...(dropLeft().length > 0 && { drop: [...pendingDrop] }) }); // 저장할 진행
+const progress = () => ({ name, floor, ...entry, cycle, loop, stats, land, from, stage, marks, news, took, beat, marksBy: [...marksBy], relics, relicMiss: [...relicMiss], stash, act2, act3, hands: [...hands], heard: signal1, heard2: signal2, smith: smithMet, prayed: prayerMet, fieldSeed, card, route, plague, gifts, glow, ...(dropLeft().length > 0 && { drop: [...pendingDrop] }) }); // 저장할 진행
 
 // 층마다 새 시드(sim 밖이라 Math.random 사용). 몬스터 세기·떨어지는 장비 상한은 이야기 깊이(5k + n)로 — 지역을 넘어 이어진다
 function makeFloor(n: number, carry: Carry): World {
@@ -465,7 +466,12 @@ function talkTo(t: NonNullable<World['talk']>) {
   if (t === 'asker') return askerTalk();
   if (t === 'well') return say(world.sluice?.wells.some((w) => w.dirty) ? WELL.dirty : WELL.clean);
   if (t === 'sick') return showTalk('앓는 주민', world.sluice?.purified ? SICK.well : SICK.ill);
-  if (t === 'prayer') return showTalk('기도하는 자', PRAYER_IDLE[prayerTalks++ % PRAYER_IDLE.length]);
+  if (t === 'prayer') {
+    if (prayerMet) return showTalk('기도하는 자', PRAYER_IDLE[prayerTalks++ % PRAYER_IDLE.length]);
+    prayerMet = true;
+    showTalks(PRAYER_FIRST.map((l): [string, string] => ['기도하는 자', l]));
+    return changed();
+  }
   if (t === 'priest') {
     if (act2 >= 2) return showTalk('사제', PRIEST_AGAIN);
     act2 = 2;
@@ -954,6 +960,7 @@ initHud({
     signal1 = !!saved.heard;
     signal2 = !!saved.heard2;
     smithMet = !!saved.smith;
+    prayerMet = !!saved.prayed;
     fieldSeed = saved.fieldSeed ?? 0;
     card = saved.card ?? 0;
     if (hasHorse(relics) && !act2) [act2, news, captainLine] = [1, true, [ACT2_OPEN]]; // 2막이 생기기 전에 기도하는 자를 쓰러뜨린 판
