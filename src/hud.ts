@@ -1569,7 +1569,7 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
   if (lit) potionBtn.style.setProperty('--g', String(Math.round((100 * (world.lit?.gauge ?? 0)) / LIGHT.gauge.max)));
   const art = ready ? answerIcon() : potionIcon;
   if (potionImg.getAttribute('src') !== art) potionImg.src = art;
-  if (holy) potionBtn.title = ready ? '기도의 응답 (1) — 기도하는 자가 빛기둥을 타고 내려와 15초 함께 싸운다(성수는 그대로)' : `성수 (1) — 체력을 채운다${hasGift(world.gifts, GIFT.ferryman) ? ' · 성역: 나를 따라다니는 빛의 원(스킬 재사용 대기 두 배, 든 적은 타고 느려진다)' : ''}${lit ? ` · 빛 게이지 ${Math.floor(world.lit?.gauge ?? 0)}/${LIGHT.gauge.max}` : ''}`;
+  if (holy) potionBtn.title = ready ? '기도의 응답 (1) — 기도하는 자가 곁에 내려꽂혀 16초 동안 빛의 사슬과 성검의 비를 내리고, 떠나며 심판한다(성수는 그대로)' : `성수 (1) — 체력을 채운다${hasGift(world.gifts, GIFT.ferryman) ? ' · 성역: 나를 따라다니는 빛의 원(스킬 재사용 대기 두 배, 든 적은 타고 느려진다)' : ''}${lit ? ` · 빛 게이지 ${Math.floor(world.lit?.gauge ?? 0)}/${LIGHT.gauge.max}` : ''}`;
   $('#potion i').style.height = `${world.healing ? (1 - world.healing.t / POTION.time) * 100 : 0}%`; // 차는 동안은 다시 못 마신다
   goldLabel.textContent = String(world.gold);
   oreLabel.hidden = !act2Land(world.land) && world.land !== 'tent' && !world.ore;

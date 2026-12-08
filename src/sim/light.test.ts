@@ -3,7 +3,7 @@ import { createWorld, DT, hurt, step, type World } from './world';
 import { GIFT, GIFT_END } from './loop2';
 import { answerReady, cdRate, inSanctum, LIGHT, lightSlow, potionMax } from './light';
 
-test('성수: 빛 루트는 물약이 성수(최대 넷), 역병 루트는 0, 루트 없으면 그대로', () => {
+test('성수: 빛 루트는 물약이 성수(최대 여덟), 역병 루트는 0, 루트 없으면 그대로', () => {
   const w = createWorld(1, ['H']);
   expect(potionMax(w, 8)).toBe(8);
   w.route = 'light';
@@ -104,8 +104,8 @@ test('빛벼림(광산 감독관): 스킬이 맞을 때마다 빛 추가타(무�
   expect(lost(b, 1)).toBe(100);
 });
 
-test('기도의 응답(2막 엔딩): 스킬이 맞을수록 빛 게이지, 가득하면 성수 칸이 부른다 — 기도하는 자가 15초 함께 싸우고 성수는 그대로', () => {
-  const w = lightWorld(['H.mm..'], GIFT_END);
+test('기도의 응답(2막 엔딩): 스킬이 맞을수록 빛 게이지, 가득하면 성수 칸이 부른다 — 기도하는 자가 강림해 싸우고 성수는 그대로', () => {
+  const w = lightWorld(['H.mm.......m'], GIFT_END);
   skillHit(w, w.entities[1], 10);
   expect(w.lit!.gauge).toBe(LIGHT.gauge.hit);
   w.lit!.gauge = LIGHT.gauge.max;
@@ -114,11 +114,26 @@ test('기도의 응답(2막 엔딩): 스킬이 맞을수록 빛 게이지, 가�
   expect(w.potions).toBe(3);
   expect(w.lit!.gauge).toBe(0);
   expect(w.lit!.prayer).not.toBeNull();
-  run(w, 3);
-  expect(lost(w, 1) + lost(w, 2)).toBeGreaterThan(0);
+  const P = w.lit!.prayer!;
+  const [px, pz] = [P.x, P.z];
+  run(w, LIGHT.answer.land.at + 0.1);
+  expect(P.landed).toBe(true);
+  const landed = lost(w, 1);
+  expect(landed).toBeGreaterThan(0); // 내려꽂힘(곁)
+  expect(lost(w, 3)).toBe(0); // 먼 적(10m)은 아직
+  run(w, 1);
+  expect(P.links).toContain(1); // 빛의 사슬
+  expect(lost(w, 1)).toBeGreaterThan(landed);
+  run(w, LIGHT.answer.rain.at[0] + LIGHT.answer.rain.raise + LIGHT.answer.rain.delay - 1.5);
+  expect(w.lit!.fx.some((f) => f.kind === 'sword')).toBe(true); // 성검의 비
   expect(w.lit!.gauge).toBe(0); // 기도하는 자의 빛은 게이지를 채우지 않는다
+  w.entities[0].x += 3; // 주인공이 떠나도 그 자리에 선다
+  run(w, 1);
+  expect([P.x, P.z]).toEqual([px, pz]);
+  const far = lost(w, 3);
   run(w, LIGHT.answer.t);
   expect(w.lit!.prayer).toBeNull();
+  expect(lost(w, 3)).toBeGreaterThan(far); // 떠나며 심판: 넓게
   const early = lightWorld(['H'], GIFT.ferryman);
   early.lit = { fx: [], links: [], forged: {}, queue: [], gauge: LIGHT.gauge.max, prayer: null };
   expect(answerReady(early)).toBe(false); // 2막 엔딩 전

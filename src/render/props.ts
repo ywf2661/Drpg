@@ -687,8 +687,9 @@ const PERSON: Record<PersonLook, [Sheet, THREE.Color | undefined, number]> = {
 };
 const posers = new Set<() => void>(); // 사람 그림의 숨(updateProps가 돌린다)
 export type Person = { set: (o: { kneel?: number; lie?: number; alpha?: number; glow?: number; dir?: number; x?: number; z?: number; anim?: string }) => void; remove: () => void };
-export function scenePerson(look: PersonLook, x: number, z: number): Person {
-  const [sheet, tint, size] = PERSON[look];
+export function scenePerson(look: PersonLook, x: number, z: number, scale = 1): Person {
+  const [sheet, tint, base] = PERSON[look];
+  const size = base * scale;
   const c = Object.assign(card(sheet, 'stance', x, z, false), { dir: NPC_DIR, tint });
   c.mat.transparent = true;
   if (look === 'prayer') {

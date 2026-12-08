@@ -5,17 +5,17 @@
 // - 빛의 사슬(약탈자 우두머리): 스킬에 맞은 적끼리 이어지고, 하나가 맞으면 나머지가 그 피해를 나눠 받는다
 // - 빛벼림(광산 감독관): 스킬이 맞을 때마다 빛 속성 추가타(무기 피해의 일부, 한 적에 초당 몇 번까지, 되풀이 없음)
 // - 강화(문지기 사제): 원이 넓고 오래, 사슬이 더 많이 더 많이 나눈다
-// - 기도의 응답(2막 엔딩): 스킬을 맞힐수록 빛 게이지가 찬다. 가득하면 성수 칸이 기도의 응답 — 기도하는 자가 내려와 함께 싸운다
+// - 기도의 응답(2막 엔딩): 스킬을 맞힐수록 빛 게이지가 찬다. 가득하면 성수 칸이 기도의 응답 — 기도하는 자가 1막 보스 모습 그대로 내려와 그 자리에서 싸운다
 // "스킬이 맞았다" = 주인공이 준 피해 중 평타(휘두름·평타 화살·마력탄)가 아닌 것(core.ts hurt → lightHit, world.ts가 평타 동안 w.basic을 켠다).
 // three.js·Math.random 금지.
-import { dist, hurt, roll } from './core';
+import { dist, hurt, knock, roll } from './core';
 import { GIFT, GIFT_END, hasGift } from './loop2';
 import { walkable } from './path';
 import { DT, type Entity, type World } from './rules';
 import { stun } from './wizard';
 
 export const LIGHT = {
-  water: { max: 4 },
+  water: { max: 8 },
   // 성역: 반지름 m·초(강화), 원 안에서 재사용 대기가 도는 배수, 적이 타는 피해(초당 무기 피해 ×, tick초마다)·느려짐 배율
   sanctum: { r: 3, t: 8, rUp: 4, tUp: 12, cd: 2, burn: 0.3, tick: 0.5, slow: 0.6 },
   // 빛의 사슬: 이어져 있는 초, 한 번에 이어지는 수·나눠 받는 몫(강화)
@@ -24,13 +24,25 @@ export const LIGHT = {
   forge: { mult: 0.25, per: 5 },
   // 빛 게이지: 가득(max), 스킬이 맞을 때 hit, 사슬로 나눠 줄 때 share만큼
   gauge: { max: 120, hit: 1, share: 0.5 },
-  // 기도의 응답: 머무는 초, 곁(m), 빛줄(ray — cd초마다 사거리 range 안 적 하나, 무기 피해 × mult), 빛기둥(pillar — 예고 tell초 뒤 반지름 r, × mult, 기절 stun초)
-  answer: { t: 15, side: 1.6, ray: { cd: 0.9, range: 8, mult: 1.2 }, pillar: { cd: 4, tell: 0.6, r: 2.5, mult: 3, stun: 1 } },
+  // 기도의 응답 = 1막 보스 그대로 강림. 머무는 초(t), 곁(side m)에 내려와 그 자리에 선다(따라다니지 않는다). 무기 피해 × mult
+  // land: 내려꽂힐 때(at초) 둘레 r m 밀치기·기절. chain: 빛의 사슬 — 곁 range m 안 적 n에 빛줄, tick초마다
+  // rain: 성검의 비 — at초마다 치켜들고(raise) 적 n의 자리에 표식, delay초 뒤 성검이 꽂혀(반지름 r) 빈 칸은 wall초 벽
+  // judge: 떠나기 windup초 전부터 무릎 꿇고 기도 → 떠나며 심판(range m 안 적 모두)
+  answer: {
+    t: 16,
+    side: 1.8,
+    land: { at: 0.5, r: 4, mult: 2.5, push: 2.5, stun: 1.2 },
+    chain: { range: 9, n: 4, tick: 0.5, mult: 0.45 },
+    rain: { at: [2.5, 8], raise: 0.8, delay: 1, n: 8, range: 11, r: 0.9, mult: 1.8, stun: 0.8, wall: 4 },
+    judge: { windup: 2.5, range: 14, mult: 4, stun: 1.5 },
+  },
 };
 
-// 그림(render/lightfx.ts): wave 성수, forge 금빛 칼빛(X), share 사슬을 타고 달리는 빛 알갱이(x,z → tx,tz), ray 기도하는 자의 빛줄, mark 빛기둥 예고, pillar 빛기둥, descend 내려옴, ascend 흩어짐
-export type LightFx = { id: number; kind: 'wave' | 'forge' | 'share' | 'ray' | 'mark' | 'pillar' | 'descend' | 'ascend'; x: number; z: number; tx?: number; tz?: number; dmg?: number; ent?: number; age: number };
-export type Prayer = { x: number; z: number; t: number; rayCd: number; pillarCd: number; mark: { x: number; z: number; t: number } | null; facing: number };
+// 그림(render/lightfx.ts): wave 성수, forge 금빛 칼빛(X), share 사슬을 타고 달리는 빛 알갱이(x,z → tx,tz),
+// descend 내려옴, land 내려꽂힘, mark 성검 표식, sword 성검이 꽂힘, judge 심판, ascend 흩어짐
+export type LightFx = { id: number; kind: 'wave' | 'forge' | 'share' | 'descend' | 'land' | 'mark' | 'sword' | 'judge' | 'ascend'; x: number; z: number; tx?: number; tz?: number; dmg?: number; ent?: number; age: number };
+// 기도하는 자(강림): 남은 초 t, 빛의 사슬로 잇고 있는 적(links), 성검의 비(raise 치켜든 남은 초, swords 꽂힐 표식), 심판 기도 중(pray)
+export type Prayer = { x: number; z: number; t: number; facing: number; landed: boolean; links: number[]; acc: number; volley: number; raise: number; swords: { x: number; z: number; t: number }[]; pray: boolean };
 export type Lit = {
   fx: LightFx[];
   sanctum?: { t: number; r: number; burn: number }; // 성역(주인공을 따라다닌다)
@@ -41,7 +53,7 @@ export type Lit = {
   prayer: Prayer | null; // 기도의 응답으로 내려온 기도하는 자
 };
 export const FX_AGE = 0.6;
-const FX_LONG: Partial<Record<LightFx['kind'], number>> = { pillar: 0.9, ray: 0.35, descend: 1.2, ascend: 1.2, mark: LIGHT.answer.pillar.tell };
+const FX_LONG: Partial<Record<LightFx['kind'], number>> = { descend: 1.2, ascend: 1.2, land: 0.9, mark: LIGHT.answer.rain.delay, judge: 1.2 };
 
 export const lit = (w: World): Lit => (w.lit ??= { fx: [], links: [], forged: {}, queue: [], gauge: 0, prayer: null });
 export const potionMax = (w: Pick<World, 'route'>, base: number) => (w.route === 'light' ? LIGHT.water.max : w.route === 'plague' ? 0 : base); // 역병 루트: 물약 칸은 역병의 왕 칸
@@ -72,13 +84,13 @@ export function holyDrink(w: World, hero: Entity) {
   lit(w).sanctum = { t: upgraded(w) ? S.tUp : S.t, r: upgraded(w) ? S.rUp : S.r, burn: 0 };
 }
 
-// 기도의 응답: 성수 칸을 누르면(가득일 때) 기도하는 자가 빛기둥을 타고 주인공 곁에 내려온다. 게이지는 비고 성수 개수는 그대로
+// 기도의 응답: 성수 칸을 누르면(가득일 때) 기도하는 자가 빛기둥을 타고 주인공 곁에 내려와 그 자리에 선다. 게이지는 비고 성수 개수는 그대로
 export function answer(w: World, hero: Entity) {
   if (!answerReady(w)) return false;
   const L = lit(w);
   L.gauge = 0;
   const [x, z] = besideHero(w, hero);
-  L.prayer = { x, z, t: LIGHT.answer.t, rayCd: 0.6, pillarCd: 1.2, mark: null, facing: hero.facing };
+  L.prayer = { x, z, t: LIGHT.answer.t, facing: hero.facing, landed: false, links: [], acc: 0, volley: 0, raise: -1, swords: [], pray: false };
   fx(w, { kind: 'descend', x, z });
   return true;
 }
@@ -170,50 +182,84 @@ export function tickLight(w: World, hero: Entity) {
   tickPrayer(w, L, hero);
 }
 
-// 기도하는 자: 주인공 곁을 따라다니며 빛줄로 하나씩, 빛기둥으로 무리를 친다(1막 성기사의 빛줄·성검·후광 — 그림은 render/lightfx.ts). 맞지 않는다
+// 기도하는 자(강림): 1막 성소 5층의 기술을 적에게 쓴다 — 내려꽂힘, 빛의 사슬, 성검의 비, 떠나며 심판(그림은 render/lightfx.ts). 맞지 않고 움직이지 않는다
 function tickPrayer(w: World, L: Lit, hero: Entity) {
   const P = L.prayer;
   if (!P) return;
   const A = LIGHT.answer;
-  if ((P.t -= DT) <= 0 || hero.state === 'dead') {
-    fx(w, { kind: 'ascend', x: P.x, z: P.z });
-    L.prayer = null;
-    return;
-  }
-  // 곁으로(멀어지면 따라 걷는다)
-  const [gx, gz] = besideHero(w, hero);
-  const d = Math.hypot(gx - P.x, gz - P.z);
-  if (d > 0.3) {
-    const step = Math.min(d, 5 * DT);
-    [P.x, P.z] = [P.x + ((gx - P.x) / d) * step, P.z + ((gz - P.z) / d) * step];
-  }
   const me = { x: P.x, z: P.z } as Entity;
-  const near = foes(w).filter((e) => dist(me, e) <= A.ray.range).sort((a, b) => dist(me, a) - dist(me, b));
+  const dmg = (mult: number) => Math.round(roll(w, hero) * mult);
+  const was = A.t - P.t; // 내려온 지 몇 초
+  P.t -= DT;
+  const age = A.t - P.t;
   w.lightBusy = 'share'; // 기도하는 자의 빛은 내 스킬이 아니다(게이지·사슬·빛벼림 없음)
-  if ((P.rayCd -= DT) <= 0 && near.length) {
-    const t = near[0];
-    P.rayCd = A.ray.cd;
-    P.facing = Math.atan2(t.x - P.x, t.z - P.z);
-    fx(w, { kind: 'ray', x: P.x, z: P.z, tx: t.x, tz: t.z, ent: t.id });
-    hurt(w, t, Math.round(roll(w, hero) * A.ray.mult), hero);
-  }
-  if (P.mark && (P.mark.t -= DT) <= 0) {
-    const m = P.mark;
-    P.mark = null;
-    fx(w, { kind: 'pillar', x: m.x, z: m.z });
+  if (!P.landed && age >= A.land.at) {
+    P.landed = true;
+    fx(w, { kind: 'land', x: P.x, z: P.z });
     for (const e of foes(w)) {
-      if (Math.hypot(e.x - m.x, e.z - m.z) > A.pillar.r) continue;
-      hurt(w, e, Math.round(roll(w, hero) * A.pillar.mult), hero);
-      if (e.state !== 'dead') stun(e, A.pillar.stun);
+      const d = dist(me, e);
+      if (d > A.land.r) continue;
+      hurt(w, e, dmg(A.land.mult), hero);
+      if (e.state === 'dead') continue;
+      knock(w, e, d > 1e-6 ? (e.x - P.x) / d : 0, d > 1e-6 ? (e.z - P.z) / d : 1, A.land.push);
+      stun(e, A.land.stun);
     }
   }
-  if ((P.pillarCd -= DT) <= 0 && near.length && !P.mark) {
-    // 가장 많이 모인 적 자리에 빛기둥(예고 → 꽂힘)
-    const best = near.reduce((a, b) => (crowd(near, b) > crowd(near, a) ? b : a));
-    P.pillarCd = A.pillar.cd;
-    P.mark = { x: best.x, z: best.z, t: A.pillar.tell };
-    fx(w, { kind: 'mark', x: best.x, z: best.z });
+  // 성검의 비: 치켜든다 → 적 자리에 표식 → 꽂힌다
+  if (P.volley < A.rain.at.length && was < A.rain.at[P.volley] && age >= A.rain.at[P.volley]) {
+    P.volley++;
+    P.raise = A.rain.raise;
+  }
+  if (P.raise > 0 && (P.raise -= DT) <= 0) {
+    const targets = foes(w).filter((e) => dist(me, e) <= A.rain.range).sort((a, b) => dist(me, a) - dist(me, b)).slice(0, A.rain.n);
+    if (targets[0]) P.facing = Math.atan2(targets[0].x - P.x, targets[0].z - P.z);
+    for (const e of targets) {
+      P.swords.push({ x: e.x, z: e.z, t: A.rain.delay });
+      fx(w, { kind: 'mark', x: e.x, z: e.z });
+    }
+  }
+  for (const s of P.swords) if ((s.t -= DT) <= 0) landHolySword(w, hero, s.x, s.z);
+  P.swords = P.swords.filter((s) => s.t > 0);
+  // 심판: 떠나기 windup초 전부터 기도(사슬은 거둔다), 다 되면 떠나며 터진다
+  if (!P.pray && P.t <= A.judge.windup) [P.pray, P.links] = [true, []];
+  if (P.t <= 0 || hero.state === 'dead') {
+    if (P.t <= 0) {
+      fx(w, { kind: 'judge', x: P.x, z: P.z });
+      for (const e of foes(w)) {
+        if (dist(me, e) > A.judge.range) continue;
+        hurt(w, e, dmg(A.judge.mult), hero);
+        if (e.state !== 'dead') stun(e, A.judge.stun);
+      }
+    }
+    fx(w, { kind: 'ascend', x: P.x, z: P.z });
+    L.prayer = null;
+    w.lightBusy = undefined;
+    return;
+  }
+  // 빛의 사슬: 내려온 뒤 기도 전까지, 곁의 적 n에 빛줄을 잇고 tick초마다 태운다
+  if (P.landed && !P.pray) {
+    P.links = foes(w).filter((e) => dist(me, e) <= A.chain.range).sort((a, b) => dist(me, a) - dist(me, b)).slice(0, A.chain.n).map((e) => e.id);
+    if ((P.acc += DT) >= A.chain.tick) {
+      P.acc -= A.chain.tick;
+      for (const id of P.links) hurt(w, w.entities[id], dmg(A.chain.mult), hero);
+    }
+    const first = w.entities[P.links[0]];
+    if (first && P.raise <= 0) P.facing = Math.atan2(first.x - P.x, first.z - P.z);
   }
   w.lightBusy = undefined;
 }
-const crowd = (es: Entity[], c: Entity) => es.filter((e) => Math.hypot(e.x - c.x, e.z - c.z) <= LIGHT.answer.pillar.r).length;
+// 성검이 꽂힌다: 반지름 안 적이 다치고 기절, 그 칸이 비었으면 wall초 벽(1막처럼 — 꽂힌 칼은 render/zones.ts syncSwords, 시간은 paladin.ts tickPaladin)
+function landHolySword(w: World, hero: Entity, x: number, z: number) {
+  const A = LIGHT.answer.rain;
+  fx(w, { kind: 'sword', x, z });
+  for (const e of foes(w)) {
+    if (Math.hypot(e.x - x, e.z - z) > A.r) continue;
+    hurt(w, e, Math.round(roll(w, hero) * A.mult), hero);
+    if (e.state !== 'dead') stun(e, A.stun);
+  }
+  const [cx, cz] = [Math.floor(x), Math.floor(z)];
+  const taken = [...w.entities, ...w.allies].some((e) => e.state !== 'dead' && Math.floor(e.x) === cx && Math.floor(e.z) === cz);
+  if (taken || !walkable(w.grid, cx, cz)) return;
+  w.grid.blocked[cz * w.grid.w + cx] = 1;
+  w.swords.push({ id: w.nextItem++, x: cx, z: cz, t: A.wall });
+}

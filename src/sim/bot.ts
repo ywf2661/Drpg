@@ -103,6 +103,9 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
   // 2회차 국왕: 손아귀·검은 해일·왕관 고리·검은 비·왕의 역병 할퀴기를 피한다
   const royal = dodge ? kingDodge(w, hero) : null;
   if (royal) return [...cmds, royal];
+  // 기도의 응답: 내려온 기도하는 자는 제자리에 선다 — 멀어졌으면 그 곁으로 돌아가 함께 싸운다
+  const P = w.lit?.prayer;
+  if (P?.landed && d(P.x, P.z) > 5) return [...cmds, { type: 'move', x: P.x, z: P.z }];
   if (skills && kingDraining(w) && !king) cmds.push({ type: 'fifth' }); // 역병 2단계: 다 빨리기 전에 변신해 맞선다
   // 평타를 준비 중인 적이 닿을 거리거나 화살·화염구가 코앞이면 구른다(적 반대쪽, 구르는 동안 무적)
   const swings = foes.filter((e) => e.state === 'attack' && winding(e) && d(e.x, e.z) < RANGE + 0.3);
@@ -501,7 +504,7 @@ export function probe(seed: number, cls: HeroClass, land: Land, n: number, cycle
 }
 
 // 2회차 루트 측정(밸런스): 그 구역을 게임과 같은 세기(main.ts makeFloor: 회차 배율·한 방 %·보스 깊이 배율·2회차 보스 체력 세 줄)로 만들고
-// 레벨 50·장비 4단계(옵션 없음) 봇을 time초 둔다. route: 빛(성수 넷, 2막 엔딩까지 열린 것), 역병(물약 없음, 검은 피 흡수, 게이지 가득), null(루트 없이)
+// 레벨 50·장비 4단계(옵션 없음) 봇을 time초 둔다. route: 빛(성수 여덟, 2막 엔딩까지 열린 것), 역병(물약 없음, 검은 피 흡수, 게이지 가득), null(루트 없이)
 // 결과: probe와 같은 처치·받은 피해에 더해, 채운 체력(물약·성수·흡수·재생 모두)과 검은 기사로 변신한 횟수
 export function probeLoop(seed: number, cls: HeroClass, land: Land, n: number, loop: number, route: Route, time = 180, level = MAX_LEVEL) {
   const depth = depthOf(land, n);

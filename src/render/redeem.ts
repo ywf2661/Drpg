@@ -40,7 +40,7 @@ export function startRedeem(kind: RedeemKind, boss: { id: number; x: number; z: 
   endRedeem();
   const pillar = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 14 / COS30), new THREE.MeshBasicMaterial({ map: pillarTexture(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
   pillar.rotation.y = Math.PI / 4;
-  pillar.position.set(boss.x, 7, boss.z);
+  pillar.position.set(boss.x - 0.3, 7, boss.z - 0.3); // 사람 판 바로 뒤(카메라는 +x+z): 같은 면에 겹치면 둘이 번갈아 그려져 깜빡인다
   pillar.visible = kind === 'light';
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(7, 14 / COS30), new THREE.MeshBasicMaterial({ map: pillarTexture(), color: 0xffc860, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
   pillar.add(halo); // 바깥으로 번지는 옅은 금빛
@@ -125,7 +125,7 @@ export function tickRedeem(dt: number): 'say' | 'orbHit' | 'flash' | 'end' | nul
       s.person.set({ alpha: 0, glow: 1.4 });
       burst(s.at.x, 1.0, s.at.z, 22, 2.4, [0xfff6dc, 0xffd98a, 0xffffff], -1, 1);
     }
-    if (s.person && s.orbT < 0) s.person.set({ alpha: ramp(t, L.human, L.human + 0.6), kneel: ramp(t, L.human + 0.4, L.human + 1.0), glow: 1.4 - 0.4 * ramp(t, L.human, L.say) });
+    if (s.person && s.orbT < 0) s.person.set({ alpha: ramp(t, L.human, L.human + 0.6), glow: 1.4 - 0.4 * ramp(t, L.human, L.say) }); // 선 채로(무릎 그림이 없어 세로로 누르면 키가 줄어 보인다)
     if (cross(L.say)) return 'say';
     if (s.orb && s.orbT >= 0) {
       s.orbT += dt;

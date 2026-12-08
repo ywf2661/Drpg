@@ -260,7 +260,7 @@ function makeFloor(n: number, carry: Carry): World {
   w.land = land;
   Object.assign(w, { route, gifts, plague, loop });
   if (route === 'light' && glow > 0) lit(w).gauge = glow; // loop: 시간 전설은 2회차부터
-  w.potions = Math.min(carry.potions, potionMax(w, POTION.max)); // 빛 루트: 성수는 넷까지
+  w.potions = Math.min(carry.potions, potionMax(w, POTION.max)); // 빛 루트: 성수는 여덟까지
   w.gear = { ...carry.gear };
   w.mods = copyMods(carry.mods);
   w.gold = carry.gold;
@@ -1116,13 +1116,13 @@ if (new URLSearchParams(location.search).has('test')) {
     [loop, route, plague, gifts] = [Math.max(loop, 2), null, 0, 0];
     readyPrayer();
   });
-  // 2회차 루트 바로 가기: 레벨 50(스킬 포인트도), 2회차, 그 루트로 호숫가 1구역. 빛은 빛 탭 넷을 열어 두고 성수 넷, 역병은 게이지를 가득 채워서
+  // 2회차 루트 바로 가기: 레벨 50(스킬 포인트도), 2회차, 그 루트로 호숫가 1구역. 빛은 빛 탭 넷을 열어 두고 성수 여덟, 역병은 게이지를 가득 채워서
   for (const r of ['light', 'plague'] as const)
     $(`#test-${r}`).addEventListener('click', () => {
       if (!playing()) return;
       for (let i = 0; i < 60 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
       [loop, route, plague, gifts, act2, act3, land] = [Math.max(loop, 2), r, r === 'plague' ? PLAGUE_MAX : 0, 0b11111, 1, 0, 'lake']; // 2회차는 2막·3막을 처음부터(실제 회차 넘김처럼 — act3end.ts)
-      world.potions = r === 'light' ? 4 : 0;
+      world.potions = r === 'light' ? 8 : 0;
       enterFloor(1, carryOf(world));
       say(r === 'light' ? '빛 루트 — 스킬 창(T) 마지막 탭에서 빛 칸 넷을 찍을 수 있다' : '역병 루트 — 게이지 가득. 스킬 창(T) 역병 탭에서 배우고, 다섯째 칸(1)');
     });
