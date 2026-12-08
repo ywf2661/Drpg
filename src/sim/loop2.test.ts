@@ -26,7 +26,7 @@ test('조우와 선택지는 2회차 이상, 아직 안 골랐고, 이번 회차
 test('조우 대사: 설계서 순서, 목마 줄은 목마가 있을 때만, 선택지 둘', () => {
   const plain = meetLines(false);
   expect(plain[0][1]).toBe('…멈추시오. 칼은 아직 뽑지 마시오.');
-  expect(plain.at(-1)![1]).toBe('…내 기도가 그것을 불렀단 말이오.');
+  expect(plain.at(-1)![1]).toBe('…내 기도가 그 일을 불러왔단 말이오.');
   expect(plain.some(([, t]) => t.includes('목마'))).toBe(false);
   expect(meetLines(true).length).toBe(plain.length + 1);
   expect(meetLines(true)[3][1]).toContain('목마');

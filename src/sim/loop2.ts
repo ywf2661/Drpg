@@ -4,6 +4,7 @@
 import { prayerDone, type Line } from './sanctum';
 import { FLOORS } from './dungeon';
 import { DARK, DARK_NAMES, type HeroClass, type Land } from './rules';
+import { josa } from '../name';
 
 export type Route = 'light' | 'plague' | 'refused' | null; // refused = 손을 뿌리쳤고 아직 그를 쓰러뜨리지 못했다(쓰러뜨리면 plague)
 export const PLAGUE_MAX = 100; // 역병 게이지 상한
@@ -21,20 +22,20 @@ export function meetLines(horse: boolean): Line[] {
     [WHO, '그대에게서 그분의 기운이 느껴지오. 멈췄다가 다시 흐른 시간의 기운이.'],
     [WHO, '백 년을 빌어도 닿지 않던 곳이오. 그런데 그대는 그 너머에서 걸어왔구려.'],
     ...(horse ? [[WHO, '…그 목마. 내 품에 있는 것과 똑같소. 긁힌 자리까지.'] as Line] : []),
-    [WHO, '말해 주시오. 그대가 본 앞날에서, 이 땅은 어찌 되었소?'],
-    ['', '무너진 왕도, 검게 물든 사람들, 무너진 천막. 본 것을 털어놓았다.'],
-    [WHO, '…내 기도가 그것을 불렀단 말이오.'],
+    [WHO, '말해 주시오. 그대가 보고 온 앞날에, 이 땅은 어찌 되었소?'],
+    ['', '검게 물든 왕도와 사람들, 무너진 천막. 보고 온 것을 모두 털어놓았다.'],
+    [WHO, '…내 기도가 그 일을 불러왔단 말이오.'],
   ];
 }
 export const MEET_HUSH = 1.5; // 마지막 줄 뒤 정적(초)
-export const LOOP2_ASK: Line = [WHO, '그분께 닿는 길이 그대에게 있소. 그 길을 함께 걷게 해 주시오. 내 빛을 빌려드리겠소.'];
+export const LOOP2_ASK: Line = [WHO, '그대라면 그분께 닿을 수 있소. 나도 그 길에 데려가 주시오. 내 빛을 빌려드리리다.'];
 export const LOOP2_PICK = ['함께 간다', '믿을 수 없다'];
 export const LOOP2_YES: Line = [WHO, '고맙소. …이번엔, 다른 것을 빌어 보겠소.'];
 export const LOOP2_NO: Line = [WHO, '그렇다면 어쩔 수 없구려. 그 길, 베어서라도 열겠소.'];
 // 수락한 뒤 검은 화면(크레딧 없이) → 야영지
 export const LIGHT_EPILOGUE = ['기도하는 자가 손을 거두자, 성소 넷의 빛이 하나씩 잦아들었다.', '빛기둥만이 맑게 남았다.', '그는 금 간 빛 고리를 벗어 건넸다.', '"북쪽 원정대 천막에서 기다리겠소."'];
 // 빛 루트로 돌아왔을 때 순찰대장(뒤에 2막 여는 말)
-export const SANCTUM_LIGHT = '땅 밑에서 들리던 웅얼거림이 그쳤네. …{name}, 무슨 일이 있었는지는 모르겠네만, 자네 얼굴이 한결 가벼워 보이는군.';
+export const SANCTUM_LIGHT = '땅 밑에서 들리던 웅얼거림이 그쳤네. …{name}, 무슨 일이 있었는지는 모르겠네만, 자네 표정이 한결 가벼워 보이는군.';
 // 빛 루트: 천막의 기도하는 자(마당 북동쪽, 순찰대장과 상인 사이). 맵 글자 '†'
 export function withPrayer(map: string[]): string[] {
   const c = Math.floor(map.length / 2);
@@ -43,7 +44,13 @@ export function withPrayer(map: string[]): string[] {
   if (!dx) return map;
   return map.map((row, z) => (z === c + dz ? row.slice(0, c + dx) + '†' + row.slice(c + dx + 1) : row));
 }
-export const PRAYER_IDLE = ['그분께 닿는 길을 찾고 있소. 서두르지는 않겠소. 백 년도 기다렸으니.', '…그대가 본 앞날을, 나도 밤마다 떠올리오. 이번엔 다르게 흘러가야 하오.'];
+// 빛 루트: 천막에서 처음 말을 걸면 이 길이 어떤 길인지 짧게(그 전엔 이름표에 느낌표)
+export const PRAYER_FIRST = [
+  '왔구려. 이번엔 그대와 함께, 다른 길로 그분께 닿아 보겠소.',
+  '저 너머 땅의 우두머리들은 역병에 먹혀 있소. 그대가 그들을 구할 때마다 내 빛을 하나씩 나눠 주겠소.',
+  '빛이 다 모이면, 그대가 부를 때 내가 곁에 내려가 함께 싸우겠소.',
+];
+export const PRAYER_IDLE = ['그분께 닿는 길을 찾고 있소. 서두르지는 않겠소. 백 년도 기다렸으니.', '…그대가 들려준 앞날이 밤마다 떠오르오. 이번만은 달라야 하오.'];
 // 빛 루트에서 성소 5층에 다시 왔을 때 한 줄
 export const SANCTUM_EMPTY = '빛기둥이 맑게 서 있다. 기도하던 자리는 비어 있다';
 
@@ -99,20 +106,20 @@ export const LOOP2_QUESTS: { ask?: string; name: string; sign: string; text: str
     text: "일지 마지막 장에 낯익은 글씨가 있다. 내 글씨다. '모래가 꺼진 자리. 개미귀신. 이번에도.' 쓴 기억은 없다.",
   },
   {
-    ask: '설원 봉화가 하나둘 꺼졌… 아니, 다 잘 타고 있다고 들었는데. 이상하네요. 그런데 가장 깊은 곳 봉화 하나만은 아무리 붙여도 다시 꺼진대요. 한번 봐 주시겠어요?',
+    ask: '설원 봉화가 하나둘 꺼졌… 아니, 다 잘 타고 있다고 들었는데. 이상하네요. 그런데 가장 깊은 곳 봉화 하나만은 아무리 올려도 자꾸 꺼진대요. 한번 봐 주시겠어요?',
     name: '다시 꺼지는 봉화',
     sign: '꺼진 봉화',
-    text: '봉화 속 재를 헤치자 타다 만 심지가 나온다. 심지에 감긴 천 조각은 내 망토의 것이다. 망토는 멀쩡한데.',
+    text: '봉화 속 재를 헤치자 타다 만 심지가 나온다. 심지에 감긴 천 조각은 내 망토 자락이다. 망토는 멀쩡한데.',
   },
   {
     name: '맞춰진 열쇠',
     sign: '잠긴 궤',
-    text: '궤를 열자 녹슨 열쇠가 이미 온전한 모습으로 들어 있다. 조각을 맞춘 자리에 내 손때가 묻어 있다.',
+    text: '궤를 열자 녹슨 열쇠가 이미 다 맞춰진 채 들어 있다. 이음매마다 내 손때가 묻어 있다.',
   },
   {
     name: '이미 깨진 봉인',
     sign: '봉인 제단',
-    text: '봉인 제단은 이미 깨져 있다. 갈라진 돌 위에 내 것과 똑같은 손자국이 찍혀 있다. 언제 깼는지 기억나지 않는다.',
+    text: '봉인 제단은 이미 깨져 있다. 갈라진 돌 위에 내 손과 꼭 맞는 손자국이 찍혀 있다. 언제 깼는지 기억나지 않는다.',
   },
 ];
 
@@ -129,9 +136,9 @@ export const BOSS_LIGHT: Record<BossKey, string> = {
   ferryman: '…물이 맑소. 얼마 만인지.',
   chief: '보랏빛 솥을 깨 다오. …아니, 이미 깼구나.',
   foreman: '등불이 다시 켜지는군. 아이들이 기다릴 텐데.',
-  priest: '문은 닫는 데만 쓰는 게 아니었소. 빛을 들이는 데도 쓰오.',
-  smith: '자네 칼은 내가 갈았지. 고맙네.',
-  guard: '폐하를… 아직 늦지 않았소.',
+  priest: '문은 닫아걸기만 하는 게 아니었소. 열어 두면 빛이 드는 것을.',
+  smith: '자네 칼은 내가 갈았지. …잘 써 주었구먼. 고맙네.',
+  guard: '폐하를… 부탁하오. 아직 늦지 않았소.',
 };
 export const BOSS_MEMORY: Record<BossKey, string> = {
   ferryman: '검은 물에 등불을 띄우던 밤',
@@ -148,13 +155,14 @@ export const LIGHT_GIFT_TEXT = [
   '성수를 마시면 나를 따라다니는 빛의 원이 생긴다. 원이 있는 동안 스킬 재사용 대기가 두 배 빨리 돈다',
   '스킬에 맞은 적끼리 빛의 사슬로 이어진다. 하나가 맞으면 나머지도 그 피해를 나눠 받는다',
   '스킬이 적에게 맞을 때마다 금빛 칼빛과 함께 빛 속성 추가타가 들어간다',
-  '빛의 원이 넓고 오래가며, 사슬이 더 많이 잇고 더 많이 나눈다',
+  '빛의 원이 더 넓고 오래간다. 사슬은 더 많은 적을 잇고, 피해도 더 많이 나눈다',
   '스킬을 맞힐수록 빛 게이지가 찬다. 가득 차면 성수 칸이 「기도의 응답」으로 바뀐다 — 기도하는 자가 성소 5층의 모습 그대로 내려와 빛의 사슬·성검의 비를 내리고, 떠나며 심판한다',
 ];
+const quote = (s: string) => `「${s}」${josa(s, '을/를').slice(s.length)}`; // 「강화」를·「검은 가르기」를
 // 레터박스가 걷히며 뜨는 알림. 3막 대장장이·근위대장은 늘어나는 것이 없어 알림도 없다
 export function giftNotice(route: Route, bit: number, cls: HeroClass): string | null {
   if (bit > GIFT_END) return null;
-  if (route === 'light') return `「${LIGHT_GIFTS[bit]}」을 얻었다`;
+  if (route === 'light') return `${quote(LIGHT_GIFTS[bit])} 얻었다`;
   if (route !== 'plague') return null;
-  return bit === GIFT_END ? '검은 기사가 「역병의 군주」를 깨웠다' : `검은 기사가 「${DARK_NAMES[DARK[cls][bit]]}」을 기억했다`;
+  return bit === GIFT_END ? '검은 기사가 「역병의 군주」를 깨웠다' : `검은 기사가 ${quote(DARK_NAMES[DARK[cls][bit]]!)} 기억했다`;
 }

@@ -7,7 +7,7 @@ const batchim = (s: string): boolean | null => {
   return c >= 0 && c < 11172 ? c % 28 > 0 : null;
 };
 
-function josa(name: string, pair: string) {
+export function josa(name: string, pair: string) {
   const [hard, soft] = pair.split('/');
   const b = batchim(name);
   if (b !== null) return name + (b ? hard : soft);
