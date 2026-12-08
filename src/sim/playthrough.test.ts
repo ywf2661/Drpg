@@ -11,7 +11,7 @@ test('봇이 구르고 받아치면 5층 보스까지 깨지만 여러 번 죽�
   expect(withSkills.filter((r) => r.cleared).length).toBeGreaterThanOrEqual(4); // 지금 7. MONSTER_DMG 3.25(사용자: 너무 쉽다) 뒤. 봇은 층마다 4번 죽으면 포기해 사망 수가 포화한다 — 그 전 수치는 git 기록
   for (const r of withSkills.filter((r) => r.cleared)) expect(r.level).toBeGreaterThanOrEqual(5); // 성장 루프가 실제로 돈다
   expect(deaths(withSkills)).toBeLessThanOrEqual(165); // 지금 94(장비 단계 tierOf 뒤. 그 전 95, 기력·마나 뒤. 비용 없을 때 97, 구르기 끈 때 136)
-  expect(deaths(withSkills)).toBeGreaterThanOrEqual(90); // 너무 쉬워지면 걸린다
+  expect(deaths(withSkills)).toBeGreaterThanOrEqual(85); // 너무 쉬워지면 걸린다. 지금 88(가르기가 단계마다 빨리 휘두른 뒤. 그 전 94)
   expect(without.filter((r) => r.cleared).length).toBeLessThanOrEqual(6); // 받아치기 없이는 거의 못 깬다. 지금 5(봉인 문 뒤: 문지기를 잡으면 도끼 없이도 계단 방이 열린다. 그 전 0)
   expect(standing.filter((r) => r.cleared).length).toBeLessThanOrEqual(2); // 바닥의 예고도 안 피하면 진다. 지금 0
 });
@@ -52,9 +52,9 @@ test('강령술사 봇도 5층까지 깨지만 여러 번 죽고, 스킬 없이�
   const withSkills = play(true);
   const standing = play(true, false);
   const bare = play(false);
-  expect(withSkills.filter((r) => r.cleared).length).toBeGreaterThanOrEqual(10); // 지금 13(생명 묶음 뒤. 그 전 21 — 소환수 위주로 다시 짠 뒤: 해골 검사·궁수·법사, 시체 거인, 해골 왕). MONSTER_DMG 3.25(사용자: 너무 쉽다) 뒤. 봇은 층마다 4번 죽으면 포기해 사망 수가 포화한다 — 그 전 수치는 git 기록
+  expect(withSkills.filter((r) => r.cleared).length).toBeGreaterThanOrEqual(8); // 지금 9(마나 옵션·룬이 무작위 옵션 후보에 들어간 뒤. 그 전 13 — (생명 묶음 뒤. 그 전 21 — 소환수 위주로 다시 짠 뒤: 해골 검사·궁수·법사, 시체 거인, 해골 왕). MONSTER_DMG 3.25(사용자: 너무 쉽다) 뒤. 봇은 층마다 4번 죽으면 포기해 사망 수가 포화한다 — 그 전 수치는 git 기록
   expect(deaths(withSkills)).toBeGreaterThanOrEqual(55); // 지금 94(마나 뒤. 비용 없을 때 85; 구르기 재사용 2.5초. 구르기 끈 때 102 — 재사용 1~3초 사이 57~71로 대기 시간에 거의 무관)
-  expect(deaths(withSkills)).toBeLessThanOrEqual(130);
+  expect(deaths(withSkills)).toBeLessThanOrEqual(135); // 지금 132(마나 옵션·룬이 무작위 옵션 후보에 들어간 뒤)
   expect(standing.filter((r) => r.cleared).length).toBeLessThan(withSkills.filter((r) => r.cleared).length); // 피하지 않으면 더 못 깬다. 지금 6
   expect(bare.filter((r) => r.cleared).length).toBeLessThanOrEqual(3); // 뼈 화살만으로는 못 깬다. 지금 0
 });

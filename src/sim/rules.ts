@@ -175,7 +175,7 @@ export type Item = { id: number; x: number; z: number; kind: 'potion' | 'gold' |
 // skill·tab·allSkills = 스킬 단계 보너스(skill: 대상 스킬, tab: 대상 탭 0~4), unique = 고유 장비(전설·세트) 표식(u)
 // socket = 소켓 수(장비마다 하나, 맨 뒤 쪽), keyCd = 칸(key)의 재사용 대기 −value%(칸 룬). r = 꽂힌 룬(그 룬이 주는 옵션 한 줄)
 // star = 담금질 ★(그 부위 수치 한 줄, value = FORGE.up × ★), awake = 깨어남 한 줄(숫자 옵션 또는 kind 'awake' + u = 그 전설 효과). u 없는 'awake' = 아직 안 고른 깨어남(value = 후보 시드) — forge.ts
-export type AffixKind = 'dmg' | 'speed' | 'leech' | 'crit' | 'life' | 'guard' | 'regen' | 'thorns' | 'move' | 'skill' | 'tab' | 'allSkills' | 'unique' | 'socket' | 'keyCd' | 'awake';
+export type AffixKind = 'dmg' | 'speed' | 'leech' | 'crit' | 'life' | 'guard' | 'regen' | 'thorns' | 'move' | 'mana' | 'manaRegen' | 'skill' | 'tab' | 'allSkills' | 'unique' | 'socket' | 'keyCd' | 'awake';
 export type Affix = { kind: AffixKind; value: number; skill?: SkillId; tab?: number; u?: UniqueId; key?: SkillName; r?: Rune; star?: number; awake?: true };
 
 // 고유 장비(전설·세트). 설계: docs/superpowers/specs/2026-11-16-legendary-design.md
@@ -849,6 +849,8 @@ export const AFFIXES: Record<AffixKind, { slots: Slot[]; name: string; lo: numbe
   regen: { slots: ['armor', 'boots'], name: '재생의', lo: 5, hi: 15 },
   thorns: { slots: ['armor', 'helm'], name: '가시', lo: 20, hi: 40 },
   move: { slots: ['boots'], name: '날랜', lo: 5, hi: 10 },
+  mana: { slots: ['armor', 'helm'], name: '지혜의', lo: 15, hi: 30 }, // 최대 마나(기사·궁수는 기력)
+  manaRegen: { slots: ['weapon', 'helm'], name: '샘솟는', lo: 10, hi: 25 }, // 마나(기력) 차오르는 속도 %
   skill: { slots: ['weapon', 'armor', 'helm', 'boots'], name: '', lo: 1, hi: 2 },
   tab: { slots: ['weapon', 'armor', 'helm', 'boots'], name: '', lo: 1, hi: 1, special: true },
   allSkills: { slots: ['weapon', 'armor', 'helm', 'boots'], name: '', lo: 1, hi: 1, special: true },
@@ -922,7 +924,7 @@ export const CAMP = { radius: 6, gold: 2 };
 export const REST = { range: 2.5, calm: 3, rate: 0.03 };
 export const CHEST = { reach: 1.5, potion: 0.6, drop: 0.7 }; // 여는 거리, 물약 확률(나머지 장비), 떨어지는 거리(주인공 쪽)
 
-export const SKILL = { cd: 4, radius: 2, mult: 1.5, aim: 2.5 }; // 가르기: 재사용 대기, 범위, 데미지 배율, 자동 조준 거리
+export const SKILL = { cd: 4, radius: 2, mult: 1.5, aim: 2.5, swing: 0.15 }; // 가르기: 재사용 대기, 범위, 데미지 배율, 자동 조준 거리, 단계마다 휘두르기 빨라짐(5단계 ×1.6, 초월 ×1.9까지)
 
 export const RANK_MAX = 5;
 export const COMBO = { counter: 2, stunned: 1.5, back: 2, age: 0.6 }; // 연계 배율(예고 중·기절 중·도망치는 적에게 스킬), 기록 유지 시간
@@ -1228,8 +1230,10 @@ export const STAT_RUNES: Record<string, { name: string; land: Land; kind: AffixK
   flurry: { name: '연타', land: 'field', kind: 'speed', value: 5 },
   icewall: { name: '빙벽', land: 'snow', kind: 'guard', value: 3 },
   icespike: { name: '얼음 가시', land: 'snow', kind: 'thorns', value: 10 },
+  spring: { name: '샘', land: 'snow', kind: 'manaRegen', value: 8 },
   blood: { name: '피', land: 'dungeon', kind: 'leech', value: 2 },
   bone: { name: '뼈', land: 'dungeon', kind: 'life', value: 10 },
+  wisdom: { name: '지혜', land: 'dungeon', kind: 'mana', value: 10 },
   spark: { name: '불씨', land: 'ruins', kind: 'crit', value: 4 },
   cinder: { name: '잿불', land: 'ruins', kind: 'dmg', value: 8 },
 };
@@ -1240,7 +1244,7 @@ export const RUNE_DROP = { mob: 0.05, odds: { mob: [0.8, 0.2, 0], elite: [0.4, 0
 export const RUNE_COLOR = ['#e8e0d0', '#5aa0ff', '#ffd84a', '#ff4fd8']; // 흔함·보통·드묾·아주 드묾
 export const ROW_NAME = ['1단계', '2단계', '패시브', '궁극기'];
 // 룬 그림(src/assets/sprites/runes.png 칸 번호, tools/runes.py): 스탯 룬마다, 칸 룬마다, 스킬 룬은 줄마다 하나
-const RUNE_ICON = { stat: { gale: 5, flurry: 9, icewall: 3, icespike: 18, blood: 7, bone: 6, spark: 2, cinder: 4 } as Record<string, number>, key: { cleave: 10, dash: 11, shout: 12, throw: 13 } as Record<string, number>, row: [17, 1, 0, 19] };
+const RUNE_ICON = { stat: { gale: 5, flurry: 9, icewall: 3, icespike: 18, blood: 7, bone: 6, spark: 2, cinder: 4, spring: 8, wisdom: 14 } as Record<string, number>, key: { cleave: 10, dash: 11, shout: 12, throw: 13 } as Record<string, number>, row: [17, 1, 0, 19] };
 export function runeIcon(r: Rune): number {
   const a = runeAffix(r);
   return !a ? 0 : a.kind === 'keyCd' ? RUNE_ICON.key[a.key!] : a.kind === 'skill' ? RUNE_ICON.row[SKILLS[a.skill!].tier] : RUNE_ICON.stat[r];

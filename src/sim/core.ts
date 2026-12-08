@@ -28,8 +28,8 @@ export function setLevel(w: World, level: number, xp: number) {
 }
 
 // 기력·마나 최대치와 초당 회복(기력은 고정, 마나는 레벨마다 는다)
-export const resMax = (w: World) => (RESOURCE[w.cls] === 'energy' ? ENERGY.max : MANA.max + MANA.perLevel * (w.level - 1));
-export const resRegen = (w: World) => (RESOURCE[w.cls] === 'energy' ? ENERGY.regen : MANA.regen + MANA.regenPerLevel * (w.level - 1));
+export const resMax = (w: World) => (RESOURCE[w.cls] === 'energy' ? ENERGY.max : MANA.max + MANA.perLevel * (w.level - 1)) + worn(w, 'mana');
+export const resRegen = (w: World) => (RESOURCE[w.cls] === 'energy' ? ENERGY.regen : MANA.regen + MANA.regenPerLevel * (w.level - 1)) * (1 + worn(w, 'manaRegen') / 100);
 // 스킬 비용: 덮어쓰기가 있으면 그것, 아니면 트리 등급(0 1단계, 1 2단계, 2 패시브 = 0, 3 궁극)
 export function skillCost(cls: HeroClass, id: SkillId): number {
   const t = TIER_COST[RESOURCE[cls]];
@@ -83,7 +83,7 @@ export function cutCd(w: World, id: SkillId, by: number) {
 // 기사 스킬의 단계별 수치(1단계 = 기본값, 단계마다 조금씩 강해진다). 피해 배율에는 시너지가 붙는다
 const axeMod = (w: World) => ({ cd: 1 - AXES.cd * Math.min(rank(w, 'axes'), RANK_MAX + 2), dmg: 1 + AXES.dmg * rank(w, 'axes') }); // 도끼 숙련
 const big = (w: World, k: number) => (w.bigT > 0 ? k : 1); // 거인의 칼이 켜져 있으면 k배
-export const cleaveStat = (w: World) => ({ cd: SKILL.cd - 0.3 * cdExt(w, 'cleave'), radius: (SKILL.radius + 0.2 * ext(w, 'cleave')) * big(w, GREATSWORD.radius), mult: (SKILL.mult + 0.2 * ext(w, 'cleave')) * syn(w, 'cleave') * big(w, GREATSWORD.dmg) });
+export const cleaveStat = (w: World) => ({ swing: 1 + SKILL.swing * cdExt(w, 'cleave'), cd: SKILL.cd - 0.3 * cdExt(w, 'cleave'), radius: (SKILL.radius + 0.2 * ext(w, 'cleave')) * big(w, GREATSWORD.radius), mult: (SKILL.mult + 0.2 * ext(w, 'cleave')) * syn(w, 'cleave') * big(w, GREATSWORD.dmg) });
 export const greatswordStat = (w: World) => ({ cd: GREATSWORD.cd - GREATSWORD.cdStep * cdExt(w, 'greatsword'), time: GREATSWORD.time + GREATSWORD.timeStep * ext(w, 'greatsword') });
 export const thrustStat = (w: World) => ({ cd: THRUST.cd - 0.2 * cdExt(w, 'thrust'), mult: (THRUST.mult + THRUST.multStep * ext(w, 'thrust')) * syn(w, 'thrust') * big(w, GREATSWORD.dmg) });
 export const resolveStat = (w: World, n = w.form.n) => ({ r: RESOLVE.radius + RESOLVE.radiusN * n, time: RESOLVE.time + RESOLVE.timeN * n, cd: RESOLVE.cd - RESOLVE.cdStep * cdExt(w, 'resolve'), mult: (RESOLVE.mult + RESOLVE.multStep * ext(w, 'resolve')) * (1 + RESOLVE.perN * n) * syn(w, 'resolve') * big(w, GREATSWORD.dmg) });
@@ -529,7 +529,7 @@ export function dress(e: Entity, skins: World['skins']): Entity {
 
 // 한 번 휘두르는 데 걸리는 시간. 주인공은 장착 무기를 따른다
 export function attackInterval(w: World, e: Entity): number {
-  return e.kind === 'hero' ? CLASSES[w.cls].weapons[w.gear.weapon - 1].interval / (1 + worn(w, 'speed') / 100) / (w.focusT > 0 ? 1 + FOCUS.speed : 1) / (1 + rage(w)) / (w.trophies.swift ? ELITE_FX.swiftAttack : 1) / (w.trophies.frenzied ? SET_HUNTER.frenzy : 1) / (w.buff?.kind === 'haste' ? 1 + SHRINE.haste : 1) * (w.bigT > 0 ? GREATSWORD.slow : 1) * rackSlow(w) : STATS[e.kind].interval / (e.eliteKind === 'swift' ? ELITE_FX.swiftAttack : e.eliteKind === 'frenzied' ? ELITE_FX.frenzy : 1); // 궁수 집중 중엔 빠르게
+  return e.kind === 'hero' ? CLASSES[w.cls].weapons[w.gear.weapon - 1].interval / (1 + worn(w, 'speed') / 100) / (w.focusT > 0 ? 1 + FOCUS.speed : 1) / (1 + rage(w)) / (w.trophies.swift ? ELITE_FX.swiftAttack : 1) / (w.trophies.frenzied ? SET_HUNTER.frenzy : 1) / (w.buff?.kind === 'haste' ? 1 + SHRINE.haste : 1) * (w.bigT > 0 ? GREATSWORD.slow : 1) * rackSlow(w) / (e.skill && w.slash === 'cleave' ? cleaveStat(w).swing : 1) : STATS[e.kind].interval / (e.eliteKind === 'swift' ? ELITE_FX.swiftAttack : e.eliteKind === 'frenzied' ? ELITE_FX.frenzy : 1); // 궁수 집중 중엔 빠르게
 }
 
 // 공격자 a의 데미지 굴림(무기·레벨·층 배율)
