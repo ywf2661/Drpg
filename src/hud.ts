@@ -29,7 +29,7 @@ import { gearName, setRuneNamer } from './render/labels';
 import { FLOORS } from './sim/dungeon';
 import { RELIC_FROM, RELIC_TEXT, RELICS, SANCTUM, type Line } from './sim/sanctum';
 import { greatswordStat, GREATSWORD, thrustStat, resolveStat, formStat, RESOLVE, FORM, isHub, FINALE, GRAVE_KING, finaleStat, graveKingStat, GEAR_SKILLS, GEAR_SKILL_LIST, runeIcon, STAT_RUNES, GEAR_SIZE, RUNE_COLOR, runeAffix, runeGrade, plainAffixes, socketsOf, runesIn, type Rune, type RuneTarget, BUFFS, TREASURE, TRIAL, quality, setCount, SET_HUNTER, UNIQUES, uniqueOf, gearBonus, rank, canAfford, RESOURCE, resMax, skillCost, swoopStat, rideStat, assistStat, flockStat, HAWK, afterimageStat, swapStat, lingerStat, retraceStat, AFTERIMAGE, arrowStormStat, markStat, grazeStat, echoStat, flashStat, flameEdgeStat, frostEdgeStat, reforgeStat, unleashStat, TEMPER, CUT, GRAZE, FLASH, axeStat, AXES, CHAIN_AXE, BAG, STASH, bagBlocked, bagFits, BLINK, BLIZZARD, blizzardStat, BOLT, BONE_ARMOR, BONE_MASTERY, boneArmorStat, bonesStat, boltStat, bossName, bounceStat, chainStat, CLASSES, cleaveStat, COMBO, COMET, cometStat, CORPSE, corpseStat, CRIT, critStat, CURSE_MASTERY, curseStat, dashStat, DOWNPOUR, downpourStat, DRAIN, ELITE_KINDS, EMBERS, embersStat, FIREFIELD, firefieldStat, fireRainStat, fireStat, FOCUS, focusStat, FROST_ARMOR, frostArmorStat, frostStat, gearDiff, gearSize, giantStat, isPassive, KEY_CD, KEY_LABEL, KEYS, LANDS, PLATE, plateStat, unbowedStat, learnBlock, slotsOf, plagueTab, DARK_NAMES, LORD, lordStat, mastered, monsterName, outcome, pierceStat, PLAGUE, plagueStat, POTION, PRISON, prisonStat, RANGER, RAIN, rainStat, RANK_MAX, RESPEC, ROLL, shoutStat, SKILLS, SLOTS, spearStat, spreadStat, STATIC, staticStat, TEMPEST, tempestStat, TREES, WARD, wardStat, xpToNext, MAX_LEVEL, type Affix, type BagItem, type GearItem, type HeroClass, type Land, type SkillId, type SkillName, type Slot, type World, LEGEND2, RIFT, type SetId, FORGE, type Awake, heroMax, hookStuck, grappleStat, flipStat, momentumStat, breathStat, GRAPPLE, FLIP, MOMENTUM } from './sim/world';
-import { fillName, NAME_FALLBACK } from './name';
+import { fillName, josa, NAME_FALLBACK } from './name';
 import { awakeChoices, forgeCost, starOf } from './sim/forge';
 import { crownPct } from './sim/core';
 
@@ -474,8 +474,8 @@ const SKILL_TEXT: Record<SkillId, SkillText> = {
   graveKing: { name: '무덤 왕의 귀환', desc: '땅을 가르고 거대한 해골 왕의 상반신을 불러낸다. 곁을 따라다니며 다가오는 적을 양팔로 번갈아 내리친다', stat: (w) => { const s = graveKingStat(w); return `${sec(GRAVE_KING.life)} 동안 따라다님 · 체력 ${s.hp} · 둘레 ${m(GRAVE_KING.reach)} 안의 적 모두에게 ${wd(s.mult)}${cd(s.cd)}`; } },
   prison: { name: '뼈 감옥', desc: '지정한 곳 주변의 적을 뼈 감옥에 가둔다', stat: (w) => { const s = prisonStat(w); return `반경 ${m(s.radius)} 안의 적에게 ${wd(s.mult)} · ${sec(s.time)} 속박(보스 ${sec(PRISON.big)})${cd(s.cd)}`; } },
   // 역병 루트의 물약 칸(배우지 않는다)
-  plagueKing: { name: '역병의 왕', desc: '역병 게이지가 가득할 때만 쓸 수 있다(국왕이 게이지를 빨아들이는 동안엔 남은 만큼이라도 — 그만큼 짧게). 게이지를 모두 써서 2분 동안 검은 기사가 된다. 밀려나지 않고, 받는 피해가 줄고, 준 피해만큼 체력을 빨아들인다. 기억한 검은 스킬이 Q W E R에 깨어난다', stat: () => `게이지 ${PLAGUE_MAX}를 모두 써서 ${sec(BLIGHT.king.time)} 동안 · 받는 피해 −${pct(BLIGHT.king.guard)} · 준 피해의 ${pct(BLIGHT.king.leech)} 흡수` },
-  kingEnd: { name: '역병의 군주', desc: '긴 검을 땅에 꽂는다. 둘레 적을 모두 끌어당기고 검은 웅덩이가 크게 터진다. 변신은 이어진다', stat: () => `둘레 ${m(BLIGHT.king.lord.pull)}를 끌어당겨 ${sec(BLIGHT.king.lord.stun)} 묶음 · 반경 ${m(BLIGHT.king.lord.r)} ${wd(BLIGHT.king.lord.mult)}${cd(BLIGHT.king.lord.cd)}` },
+  plagueKing: { name: '역병의 왕', desc: '역병 게이지가 가득 차야 쓸 수 있다(국왕에게 게이지를 빼앗기는 동안에는 남은 만큼만 쓰고, 그만큼 짧게 변한다). 게이지를 모두 써서 2분 동안 검은 기사가 된다. 밀려나지 않고, 받는 피해가 줄고, 준 피해의 일부를 체력으로 빨아들인다. 기억한 검은 스킬이 Q W E R에 깨어난다', stat: () => `게이지를 모두(${PLAGUE_MAX}) 써서 ${sec(BLIGHT.king.time)} 동안 · 받는 피해 −${pct(BLIGHT.king.guard)} · 준 피해의 ${pct(BLIGHT.king.leech)} 흡수` },
+  kingEnd: { name: '역병의 군주', desc: '긴 검을 땅에 꽂는다. 둘레의 적을 모두 끌어당기고 검은 웅덩이가 크게 터진다. 변신은 풀리지 않는다', stat: () => `둘레 ${m(BLIGHT.king.lord.pull)}를 끌어당겨 ${sec(BLIGHT.king.lord.stun)} 묶음 · 반경 ${m(BLIGHT.king.lord.r)} ${wd(BLIGHT.king.lord.mult)}${cd(BLIGHT.king.lord.cd)}` },
 };
 export const skillName = (id: SkillId) => SKILL_TEXT[id].name;
 // 검은 판(역병 루트, 검은 기사인 동안 그 칸에서): 원래 스킬로 친다(단계·룬·전설이 그대로)
@@ -484,7 +484,7 @@ const DARK_TEXT: Partial<Record<SkillId, string>> = {
   dash: '두 배 길게 내달려 길 위의 적을 끌고 가다 끝에서 내동댕이친다',
   throw: '도끼가 검은 실을 끌고 날아가, 맞은 적들을 꿰어 내 앞으로 끌어온다',
   graze: '지나친 적마다 0.5초 뒤 검은 잔상이 한 번 더 벤다',
-  fireball: '터진 자리에 검은 불길이 3초 남는다',
+  fireball: '터진 자리에 검은 불길이 3초 동안 남는다',
   frost: '얼었던 적이 깨질 때 검은 가시 파편이 사방으로 튄다',
   lightning: '세 줄기가 연달아 떨어진다',
   chain: '튈 때마다 피해가 줄지 않고 늘어난다',
@@ -493,7 +493,7 @@ const DARK_TEXT: Partial<Record<SkillId, string>> = {
   rain: '떨어진 자리에 가시 장판이 남는다',
   swoop: '매 대신 까마귀 떼가 덮친다',
   bones: '해골 대신 작은 검은 기사들이 선다',
-  curse: '표식 붙은 적이 죽으면 둘레 적에게 옮는다',
+  curse: '표식이 붙은 적이 죽으면 표식이 둘레의 적에게 옮는다',
   spear: '바닥에서 검은 창이 줄지어 솟는다',
   corpseBlast: '터진 자리에 검은 가시가 솟아 둘레 적을 붙잡는다',
 };
@@ -598,7 +598,7 @@ export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: Skil
   if (treeTab === lightTab || treeTab === darkTab) {
     const light = treeTab === lightTab;
     const col = el('section', light ? 'light-tab' : 'plague-tab');
-    col.append(el('p', 'light-note', light ? '내 스킬·장비는 그대로, 그 위에 빛이 얹힌다. 2막 우두머리를 구할 때마다 하나씩 열린다.' : `역병 게이지 ${Math.round(w.plague ?? 0)}/${PLAGUE_MAX} — 무엇으로든 적을 쓰러뜨리면 찬다. 가득 차면 물약 칸(1)으로 「역병의 왕」. 검은 기사가 되면 기억한 검은 스킬이 Q W E R에 깨어난다.`));
+    col.append(el('p', 'light-note', light ? '내 스킬·장비는 그대로, 그 위에 빛이 얹힌다. 2막 우두머리를 구할 때마다 하나씩 열린다.' : `역병 게이지 ${Math.round(w.plague ?? 0)}/${PLAGUE_MAX} — 무엇으로든 적을 쓰러뜨리면 찬다. 가득 차면 물약 칸(1)에서 「역병의 왕」을 쓸 수 있다. 검은 기사가 되면 기억한 검은 스킬이 Q W E R에 깨어난다.`));
     const rows: [string, string, boolean, SkillId | null][] = light
       ? LIGHT_GIFTS.map((name, i) => [name, LIGHT_GIFT_TEXT[i], hasGift(w.gifts, i === 4 ? GIFT_END : i), null])
       : [...plagueTab(w.cls).skills.map((id, i): [string, string, boolean, SkillId | null] => [DARK_NAMES[id]!, DARK_TEXT[id] ?? '', i < giftCount(w.gifts), id]), ['역병의 군주', SKILL_TEXT.kingEnd.desc, hasGift(w.gifts, GIFT_END), 'kingEnd']];
@@ -613,7 +613,7 @@ export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: Skil
       head.append(el('b', '', name), el('span', 'lv', on ? (light ? '열림' : '기억함') : '잠김'));
       if (!light && id && id !== 'kingEnd') head.append(el('i', '', `${KEY_LABEL[KEYS[i]]} 칸 · ${SKILL_TEXT[id].name}`));
       body.append(head, el('small', '', text));
-      if (!on) body.append(el('small', 'why', `🔒 ${where[i]}${i < 4 ? '을(를) 쓰러뜨리면' : '에서'}`));
+      if (!on) body.append(el('small', 'why', `🔒 ${i < 4 ? `${josa(where[i], '을/를')} ${light ? '구하면' : '쓰러뜨리면'}` : '2막 엔딩에서'}`));
       card.append(icon, body);
       col.append(card);
     });

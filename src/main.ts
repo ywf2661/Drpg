@@ -19,7 +19,7 @@ import { setHeroDark, setHeroPose } from './render/sprites';
 import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, tickBack, vanishPatrol } from './render/patrol';
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
-import { kingKeys, kingOn, kingRising } from './sim/blight';
+import { fifthSkill, kingKeys, kingNeed, kingOn, kingRising, kingSlot } from './sim/blight';
 import { lit, potionMax } from './sim/light';
 import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
 import { SIZE } from './sim/dungeon';
@@ -802,18 +802,21 @@ const learn = (key: SkillName) => {
   if (id) commands.push({ type: 'learn', skill: id });
 };
 const CMD_SKILL: Record<Exclude<AimCmd, 'roll'>, SkillName> = { skill: 'cleave', dash: 'dash', shout: 'shout', throw: 'throw', fifth: 'fifth' };
-// 빈 칸을 누르면: 포인트가 있으면 스킬 창, 없으면 알림
-const emptyKey = (key: SkillName) => (world.points ? openTree() : sayLocked(key));
+// 칸에서 실제로 나가는 스킬: 검은 기사면 검은 판, 1(역병 루트의 물약 칸)은 역병의 왕/군주 — world.keys에는 없다
+const slotId = (cmd: Exclude<AimCmd, 'roll'>) => (CMD_SKILL[cmd] === 'fifth' ? (world.route === 'plague' ? fifthSkill(world) : null) : kingSlot(world, CMD_SKILL[cmd]));
+// 빈 칸을 누르면: 포인트가 있으면 스킬 창, 없으면 알림. 1 칸은 배우는 칸이 아니라 스킬 창을 열지 않는다(변신 중 2막 엔딩 전에만 빈다)
+const emptyKey = (key: SkillName) => (key === 'fifth' ? say('「역병의 군주」는 2막 엔딩을 지나면 깨어난다') : world.points ? openTree() : sayLocked(key));
 // 스킬 버튼: 끼운 스킬은 쓰고, 빈 칸이면 emptyKey
 // 칸의 스킬을 쓸 기력·마나가 모자라면 알리고 true(조준도 시작하지 않는다)
 const short = (cmd: Exclude<AimCmd, 'roll'>) => {
-  const id = world.keys[CMD_SKILL[cmd]];
+  const id = slotId(cmd);
+  if (id === 'plagueKing' && (world.plague ?? 0) < kingNeed(world)) return say(`역병 게이지가 아직 덜 찼다 — ${Math.floor(world.plague ?? 0)}/${kingNeed(world)}`), true;
   if (!id || canAfford(world, id)) return false;
   sayShort(world, id);
   return true;
 };
 const tap = (cmd: Exclude<AimCmd, 'roll'>, use: () => void) => () => {
-  if (!world.keys[CMD_SKILL[cmd]]) emptyKey(CMD_SKILL[cmd]);
+  if (!slotId(cmd)) emptyKey(CMD_SKILL[cmd]);
   else if (!short(cmd)) use();
 };
 // 스킬 조준(롤의 일반 시전): 날아가는 스킬은 직선, 지점에 떨어지는 스킬은 원. 표에 없는 스킬은 누르면 바로 쓴다
@@ -844,17 +847,17 @@ const AIM: Partial<Record<SkillId, (w: World) => AimShape>> = {
 };
 // 칸에 끼운 스킬의 조준 모양(표에 없으면 null = 누르면 바로 쓴다)
 function aimShape(cmd: AimCmd): AimShape | null {
-  const id = cmd !== 'roll' && world.keys[CMD_SKILL[cmd]];
+  const id = cmd !== 'roll' && slotId(cmd);
   return (id && AIM[id]?.(world)) || null;
 }
 // 터치로 버튼을 끌어 조준할 때의 궤적: 키보드 조준 스킬 + 방향이 있는 구르기·순간이동·기사 가르기(키보드로는 바로 쓴다)
 function dragShape(cmd: AimCmd): AimShape | null {
   if (cmd === 'roll') return !ROLL.on ? null : world.cls === 'wizard' ? { kind: 'circle', range: BLINK.dist, r: 0.5 } : { kind: 'line', len: ROLL.dist, width: 0.8 };
-  if (world.keys[CMD_SKILL[cmd]] === 'cleave' || world.keys[CMD_SKILL[cmd]] === 'mark') return { kind: 'line', len: SKILL.radius, width: SKILL.radius * 2 };
+  if (slotId(cmd) === 'cleave' || slotId(cmd) === 'mark') return { kind: 'line', len: SKILL.radius, width: SKILL.radius * 2 };
   return aimShape(cmd);
 }
 const COOLDOWN: Record<AimCmd, 'skillCd' | 'dashCd' | 'shoutCd' | 'throwCd' | 'fifthCd' | 'rollCd'> = { skill: KEY_CD.cleave, dash: KEY_CD.dash, shout: KEY_CD.shout, throw: KEY_CD.throw, fifth: KEY_CD.fifth, roll: 'rollCd' };
-const canDrag = (cmd: AimCmd) => !!dragShape(cmd) && world[COOLDOWN[cmd]] <= 0 && world.entities[0].state !== 'dead' && (cmd === 'roll' || (!!world.keys[CMD_SKILL[cmd]] && canAfford(world, world.keys[CMD_SKILL[cmd]]!)));
+const canDrag = (cmd: AimCmd) => !!dragShape(cmd) && world[COOLDOWN[cmd]] <= 0 && world.entities[0].state !== 'dead' && (cmd === 'roll' || (!!slotId(cmd) && canAfford(world, slotId(cmd)!)));
 // 스마트 키(설정): 켜면 조준 없이 누르는 순간 커서 쪽으로 쓴다
 const SMART_KEY = 'drpg-smart';
 let smartKey = (() => {
@@ -867,7 +870,7 @@ let smartKey = (() => {
 // 스킬 키(Q W E R): 조준할 스킬이면 조준 시작 → 좌클릭(또는 같은 키 한 번 더)에 쓴다. 재사용 대기 중이면 조준하지 않는다.
 // 조준 표(AIM)에 없는 스킬(가르기·함성·소환 등)은 바로 쓴다(가르기는 가까운 적 쪽 — 커서 쪽은 우클릭)
 function skillKey(cmd: Exclude<AimCmd, 'roll'>) {
-  if (!world.keys[CMD_SKILL[cmd]]) return emptyKey(CMD_SKILL[cmd]);
+  if (!slotId(cmd)) return emptyKey(CMD_SKILL[cmd]);
   if (short(cmd)) return void (aiming === cmd && cancelAim()); // 모자라면 조준하지 않고 알린다
   const shape = aimShape(cmd);
   if (!shape) return commands.push({ type: cmd });
