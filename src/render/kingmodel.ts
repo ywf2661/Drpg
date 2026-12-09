@@ -5,10 +5,11 @@
 // 불꽃놀이 마법(잔치의 불꽃 지팡이처럼): 손바닥에서 불꽃이 솟아 바닥의 예고 원 위에서 터진다.
 // 실전 sim이 생기기 전이라 previewPose(t)가 시안 동작(휘두르기 · 내려치기 · 엇갈려 치기 · 불꽃놀이 · 기어가기)을 시간표로 되풀이한다.
 import * as THREE from 'three';
-import { pause, rumble } from './feel';
+import { impact, pause, rumble } from './feel';
+import { burst, shockwave } from './fxkit';
 import { kingState, ROYAL, type Mark } from '../sim/kingraid';
 import { kingSpared } from '../sim/kinglight';
-import { kingGrown, KPLAGUE } from '../sim/kingplague';
+import { kingGrown, kingKneeling, kingShelled, KPLAGUE } from '../sim/kingplague';
 import type { World } from '../sim/world';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -428,7 +429,7 @@ const WIND_V: ArmPose = { lift: -3.05, out: 0.2, splay: 0.1, el: 1.4, elz: 0, wr
 const HIT_V: ArmPose = { lift: -1.05, out: 0.05, splay: 0.05, el: -0.15, elz: 0, wr: -0.35, wrz: 0, curl: 0.6 }; // 앞 땅으로 내리꽂는다
 const SKY: ArmPose = { lift: -2.85, out: 0.35, splay: 0.25, el: -0.15, elz: 0, wr: -0.9, wrz: 0, curl: -0.35 }; // 하늘로 손바닥을 편다
 const PULL: ArmPose = { lift: -1.45, out: 0.3, splay: 0.1, el: -0.12, elz: 0.08, wr: -0.3, wrz: 0, curl: 0.6 }; // 더 멀리 짚어 끌어당기기
-export const KING_POSES = { WIND_H, HIT_H, WIND_V, HIT_V, SKY, PULL }; // 2회차 그림(kingfx2.ts 왕의 역병)이 같은 자세를 쓴다
+export const KING_POSES = { WIND_H, HIT_H, WIND_V, HIT_V, SKY, PULL, get HUG() { return HUG; } }; // 2회차 그림(kingfx2.ts 왕의 역병)이 같은 자세를 쓴다
 export type PreviewHooks = { slam: (x: number, z: number) => void; targets: () => THREE.Vector3[] };
 export function previewPose(k: KingRig, t: number, time: number, hooks: PreviewHooks) {
   const idle = (i: number): ArmPose => ({ ...REST, lift: REST.lift + Math.sin(time * 1.3 + i * 2) * 0.05, curl: REST.curl + Math.sin(time * 3 + i) * 0.08 });
@@ -499,6 +500,39 @@ export const previewCrawl = (t: number) => (t < 14.5 ? 0 : 4 * span(t, 14.5, 16.
 const RAISE: ArmPose = { lift: -2.5, out: 0.2, splay: 0.15, el: 0.9, elz: 0, wr: 0.3, wrz: 0, curl: 1.2 }; // 주먹을 치켜든다
 const FIST: ArmPose = { lift: -1.1, out: 0.3, splay: 0.1, el: -0.25, elz: 0, wr: -0.2, wrz: 0, curl: 1.2 }; // 주먹으로 땅을 친다
 const ROAR: ArmPose = { lift: -2.0, out: 1.1, splay: 0.4, el: -0.3, elz: 0, wr: -0.4, wrz: 0, curl: -0.3 }; // 팔을 활짝 벌리고 울부짖는다
+const HUG: ArmPose = { lift: -1.5, out: -1.2, splay: 0.1, el: 2.0, elz: 0.6, wr: 0.5, wrz: 0.5, curl: 1.3 }; // 호수의 심장: 두 팔을 가슴 앞에서 엇갈려 제 몸을 끌어안는다
+// 검은 막(호수의 심장): 국왕 몸 마디마다 한 겹 더 씌운 검은 물. level(세계 y) 위는 버린다 — 발→머리로 차오르고, 가라앉을 땐 위에서부터 흘러내린다
+const shellU = { uLevel: { value: -1 }, uTime: { value: 0 }, uRipple: { value: new THREE.Vector4(0, -99, 0, 9) }, uAlpha: { value: 1 } };
+const shellMat = (() => {
+  const m = new THREE.MeshStandardMaterial({ color: 0x020304, roughness: 0.18, metalness: 0.2, transparent: true, opacity: 0.93, depthWrite: true });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, shellU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nuniform float uLevel, uTime, uAlpha;\nuniform vec4 uRipple;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vWP.y > uLevel) discard;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float fres = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5);
+        float band = pow(0.5 + 0.5 * sin(vWP.y * 2.6 + uTime * 2.2 + sin(vWP.x * 1.3 + vWP.z) * 1.2), 10.0); // 흘러내리는 반사광 띠
+        float edge = 1.0 - smoothstep(0.0, 0.35, uLevel - vWP.y); // 차오르는 물 끝
+        float rd = distance(vWP, uRipple.xyz), rr = uRipple.w * 7.0;
+        float rip = (1.0 - smoothstep(0.0, 0.25, abs(rd - rr))) * (1.0 - clamp(uRipple.w / 0.45, 0.0, 1.0)); // 막힘 물결
+        totalEmissiveRadiance += vec3(0.22, 0.32, 0.42) * (fres * 0.3 + band * 0.22 + edge * 0.7 + rip * 1.8);`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= uAlpha;');
+  };
+  return m;
+})();
+function addShell(k: KingRig) {
+  const skip = new Set<THREE.Object3D>([...k.halos, k.mouth, ...k.arms.map((a) => a.palm)]);
+  const list: THREE.Mesh[] = [];
+  k.body.traverse((o) => { if (o instanceof THREE.Mesh && !skip.has(o) && !(o.material as THREE.Material).transparent) list.push(o); });
+  for (const o of list) { const c = new THREE.Mesh(o.geometry, shellMat); c.scale.setScalar(1.06); c.name = 'shell'; c.visible = false; o.add(c); }
+  k.arms.forEach((a) => a.sh.traverse((o) => { if (o instanceof THREE.Mesh && o.name !== 'shell' && !skip.has(o) && !(o.material as THREE.Material).transparent && !o.children.some((c) => c.name === 'shell')) { const c = new THREE.Mesh(o.geometry, shellMat); c.scale.setScalar(1.06); c.name = 'shell'; c.visible = false; o.add(c); } }));
+}
+const setShell = (k: KingRig, on: boolean) => k.g.traverse((o) => { if (o.name === 'shell') o.visible = on; });
+const kneelGlow = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); // 무릎 꿇은 국왕의 열린 가슴
+const kneelRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); // 누구나 쳐도 된다(예고 표시)
+kneelRing.rotation.x = -Math.PI / 2;
 const warnMat = (o = 0.4) => new THREE.MeshBasicMaterial({ color: 0xff2810, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
 const fan = new THREE.Mesh(new THREE.RingGeometry(1, 2, 48), warnMat());
 fan.rotation.x = -Math.PI / 2;
@@ -515,7 +549,7 @@ const slowRing = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.6, 32), new THREE
 slowRing.rotation.x = -Math.PI / 2;
 kingFx.add(slowRing);
 const DOME = new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2);
-type Live = { id: number; rig: KingRig; age: number; yaw: number; px: number; pz: number; seen: number; pounds: Mark[]; gone: number; roared: number }; // roared = 울부짖은 뒤 지난 초
+type Live = { id: number; rig: KingRig; age: number; yaw: number; px: number; pz: number; seen: number; pounds: Mark[]; gone: number; roared: number; lvl: number }; // roared = 울부짖은 뒤 지난 초 // lvl = 검은 막이 덮은 몫(0~1)
 let live: Live | null = null;
 export const kingZoom = () => (live ? 0.72 : null);
 function ring(x: number, z: number, r: number, color: number, life = 0.5) {
@@ -531,7 +565,7 @@ function dust(x: number, z: number, n: number, color = 0x6a5a40) {
 export function kingLive(world: World, dt: number, time: number) {
   const e = world.entities.find((x) => x.skin === 'raid_king');
   const s = kingState(world);
-  fan.visible = strip.visible = roarRing.visible = slowRing.visible = false;
+  fan.visible = strip.visible = roarRing.visible = slowRing.visible = kneelGlow.visible = kneelRing.visible = false;
   for (const m of marks) m.visible = false;
   if (!e || !s || (e.state === 'dead' && live && live.gone > 6)) {
     if (live && (!e || live.id !== e.id || live.gone > 6)) kingFx.remove(live.rig.g), live.rig.trails.forEach((t) => kingFx.remove(t.mesh));
@@ -541,7 +575,10 @@ export function kingLive(world: World, dt: number, time: number) {
   if (!live || live.id !== e.id) {
     const rig = makeKingRig();
     kingFx.add(rig.g);
-    live = { id: e.id, rig, age: 0, yaw: e.facing, px: e.x, pz: e.z, seen: s.events.length, pounds: [], gone: 0, roared: 9 };
+    live = { id: e.id, rig, age: 0, yaw: e.facing, px: e.x, pz: e.z, seen: s.events.length, pounds: [], gone: 0, roared: 9, lvl: 0 };
+    addShell(rig);
+    if (!kneelGlow.parent) rig.chest.add(kneelGlow), kingFx.add(kneelRing);
+    else rig.chest.add(kneelGlow);
     dust(e.x, e.z, 40, 0x201018);
     rumble(0.3);
   }
@@ -564,14 +601,25 @@ export function kingLive(world: World, dt: number, time: number) {
   const palm: [number, number] = [0, 0];
   let [lean, twist, jaw, rage] = [0, 0, 0, 0];
   const t = s.t;
-  const spared = kingSpared(world);
-  if (spared) {
+  const spared = kingSpared(world), kneel = kingKneeling(world);
+  if (spared || kneel) {
     // 빛 2단계: 무릎 꿇고 몸부림친다 — 몸을 낮추고 앞으로 숙여, 두 손으로 땅을 짚고 떨며, 이따금 고개를 쳐든다
     const writhe = Math.sin(time * 7) * 0.08 + Math.sin(time * 2.3) * 0.12;
     k.g.position.y = -0.7;
     arms[0] = mix(FIST, idle(0), 0.3 + writhe);
     arms[1] = mix(FIST, idle(1), 0.3 - writhe);
     [lean, jaw, rage] = [0.55 + writhe, 0.5 + 0.5 * Math.max(0, Math.sin(time * 1.7)), 0.2];
+    if (kneel) {
+      // 역병 2단계: 심장이 깨져 무릎 꿇었다 — 열린 가슴이 금빛으로 맥박치고, 몸 둘레에 옅은 금빛 고리
+      const beat = 0.5 + 0.5 * Math.sin(time * 6);
+      kneelGlow.visible = kneelRing.visible = true;
+      kneelGlow.position.set(0, 1.78, 0.75);
+      kneelGlow.scale.setScalar(0.8 + 0.5 * beat);
+      kneelGlow.material.opacity = 0.35 + 0.4 * beat;
+      kneelRing.position.set(e.x, 0.07, e.z);
+      kneelRing.scale.setScalar(ROYAL.chest.r * 1.4 * k.g.scale.x);
+      kneelRing.material.opacity = 0.25 + 0.15 * beat;
+    }
   } else if (e.state === 'dead') {
     L.gone += dt;
     lean = 0.9 * ease(L.gone / 1.2);
@@ -640,12 +688,32 @@ export function kingLive(world: World, dt: number, time: number) {
     arms[0] = mix(idle(0), { ...ROAR, lift: -1.7, out: 1.3 }, h);
     arms[1] = mix(idle(1), { ...ROAR, lift: -1.7, out: 1.3 }, h);
     [lean, jaw, rage] = [0.35 * h, h, 1.4 * h];
+  } else if (s.phase === 'shell') {
+    // 호수의 심장: 어깨를 움츠리며 두 팔로 제 몸을 끌어안는다(고개를 숙인다)
+    const h = ease(t / KPLAGUE.heart.cast);
+    arms[0] = mix(idle(0), HUG, h);
+    arms[1] = mix(idle(1), HUG, h);
+    [lean, jaw, rage] = [0.3 * h, 0, 0.3];
   } else if (moving) {
     const c = time / 2.2;
     for (const i of [0, 1] as const) { const ph = (c * 2 + i * 0.5) % 1; arms[i] = mix(idle(i), PULL, ph < 0.5 ? ease(ph * 2) : 1 - ease((ph - 0.5) * 2)); }
     lean = 0.12;
   }
+  // 막을 두른 동안: 다른 기술을 쓰지 않을 땐 반쯤 끌어안은 채 웅크려 있다
+  const shelled = kingShelled(world);
+  const hugK = s.phase === 'shell' ? ease(t / KPLAGUE.heart.cast) : shelled && (s.phase === 'idle' || moving) ? 0.6 : 0;
+  if (shelled && s.phase === 'idle') (arms[0] = mix(arms[0], HUG, 0.6)), (arms[1] = mix(arms[1], HUG, 0.6)), (lean += 0.18);
   poseKing(k, { lean, twist, look: 0, jaw, arms, trail, palm, rage }, time);
+  k.head.rotation.x = -0.45 + 0.4 * hugK; // 고개를 숙인다
+  // 검은 막: 차오르고(cast) · 덮여 있고 · 깨지면 한순간 · 가라앉으면 위에서부터 흘러내린다
+  const target = shelled ? (s.phase === 'shell' ? ease(t / KPLAGUE.heart.cast) : 1) : 0;
+  L.lvl = target >= L.lvl ? target : Math.max(target, L.lvl - dt / KPLAGUE.heart.sink);
+  if (kneel) L.lvl = 0; // 깨졌다: 한순간에(조각은 사건에서)
+  const top = k.head.getWorldPosition(V()).y + 1.4 * k.g.scale.x;
+  shellU.uLevel.value = L.lvl > 0.001 ? lerp(k.g.position.y - 0.2, top, L.lvl) : -99;
+  shellU.uTime.value = time;
+  shellU.uRipple.value.w += dt;
+  setShell(k, L.lvl > 0.001);
   // 날려 가는 주인공 발밑 흙먼지, 느려진 동안 발밑에 검붉은 고리
   const hero = world.entities[0];
   if (s.push && rnd() < 0.8) spark(V(hero.x, 0.1, hero.z), V(-s.push.dx * 2 + (rnd() - 0.5), 1 + rnd(), -s.push.dz * 2 + (rnd() - 0.5)), 0x7a6448, 0.5, 4, 1, 1.2);
@@ -669,6 +737,26 @@ export function kingLive(world: World, dt: number, time: number) {
   for (; L.seen < s.events.length; L.seen++) {
     const ev = s.events[L.seen];
     if (ev === 'sweep') rumble(0.12);
+    if (ev === 'shell') rumble(0.2), burst(e.x, 0.2, e.z, 30, 3, [0x05070b, 0x1a2430, 0x3a5068], -1.5, 1.2, true, 1.6); // 발밑 호수에서 검은 물이 휘감아 오른다
+    if (ev === 'blocked') {
+      // 막힘: 주인공 쪽 막 표면에서 물결이 퍼지고 검은 물방울이 튄다
+      const hero = world.entities[0], c = k.chest.getWorldPosition(V());
+      const dd = Math.hypot(hero.x - e.x, hero.z - e.z) || 1;
+      const p = V(e.x + ((hero.x - e.x) / dd) * 1.3 * k.g.scale.x, c.y + 0.6, e.z + ((hero.z - e.z) / dd) * 1.3 * k.g.scale.x);
+      shellU.uRipple.value.set(p.x, p.y, p.z, 0);
+      burst(p.x, p.y, p.z, 8, 2.5, [0x05070b, 0x3a5068], 6, 0.6, true, 1.1);
+    }
+    if (ev === 'heartBreak') {
+      // 막이 유리처럼 깨져 검은 조각으로 쏟아진다 → 비명 → 무릎
+      const c = k.chest.getWorldPosition(V());
+      burst(c.x, c.y, c.z, 50, 8, [0x05070a, 0x8fb0d0, 0x0e141c, 0xc8e0ff], 9, 1.2, false, 2.6);
+      burst(c.x, c.y + 1.5, c.z, 26, 6, [0x05070a, 0x8fb0d0], 9, 1.5, false, 2);
+      shockwave(e.x, e.z, 6, 0x5a7896, 0.7);
+      impact(3);
+      rumble(0.5);
+      pause(0.1);
+    }
+    if (ev === 'heartSink') rumble(0.25);
     if (ev === 'slam') { const [x, z] = [e.x + s.dir[0] * 7, e.z + s.dir[1] * 7]; dust(x, z, 30); ring(x, z, 4, 0xff5030); rumble(0.25); }
     if (ev === 'launch') s.shells.forEach((m, i) => launch(k.arms[0].palm.getWorldPosition(V()), V(m.x, 0, m.z), FESTIVE[i % FESTIVE.length], m.t));
     if (ev === 'roar') {

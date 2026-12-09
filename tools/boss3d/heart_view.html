@@ -1,0 +1,89 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>국왕 역병 2단계 보기</title>
+<style>body { margin: 0; background: #101418; overflow: hidden; } #info { position: fixed; left: 8px; top: 6px; color: #d8d0c0; font: 13px sans-serif; }</style>
+<div id="info">국왕 역병 2단계(호수의 심장) — 실제 sim·그림 코드로 국왕만 그린다. 개발 서버에서 /tools/boss3d/heart_view.html. window.H로 조작(cam·run·stop)</div>
+<script type="module">
+// 게임을 띄우지 않고 국왕전 장면만: createWorld(성문 밖) → 국왕 → 체력 49%(검은 호수) → H.run(초)로 sim을 돌린다.
+// 확인 스크립트가 H.cam('iso'|'front'|'side'|'heart', 배율)로 카메라를 고정하고 찍는다
+import * as THREE from 'three';
+import { createWorld, step } from '/src/sim/world.ts';
+import { generateOutskirts } from '/src/sim/capitalmap.ts';
+import { spawnNear } from '/src/sim/gimmicks.ts';
+import { royal2 } from '/src/sim/kingraid2.ts';
+import { kingState } from '/src/sim/kingraid.ts';
+import * as KP from '/src/sim/kingplague.ts';
+import { hurt } from '/src/sim/core.ts';
+import { kingLive, kingFx, tickKingFx, KING_POSES } from '/src/render/kingmodel.ts';
+import { king2Fx, king2Group } from '/src/render/kingfx2.ts';
+import { kitGroup, kitLight, tickKit } from '/src/render/fxkit.ts';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x15140f);
+scene.add(new THREE.HemisphereLight(0xc8d0ff, 0x3a3020, 0.9));
+const sun = new THREE.DirectionalLight(0xffe8c8, 1.8);
+sun.position.set(8, 14, 10);
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ color: 0x3a4424 }));
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground, kingFx, king2Group, kitGroup, kitLight);
+const heroMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1.2, 4, 8), new THREE.MeshLambertMaterial({ color: 0x8090a0 }));
+scene.add(heroMesh);
+
+const w = createWorld(7, generateOutskirts());
+Object.assign(w, { land: 'outskirts', loop: 2, route: 'plague', plague: 100 });
+const hero = w.entities[0];
+Object.assign(hero, { x: 30, z: 26, maxHp: 1e9, hp: 1e9 });
+const king = spawnNear(w, 'boss', 30, 18.5, 0.01, -1, 'raid_king');
+king.facing = 0;
+step(w, []);
+royal2(w).cd.tide = 99;
+royal2(w).folk.length = 0; // 쓰러진 행렬 사람은 게임 스프라이트가 있어야 그린다
+king.hp = Math.floor(king.maxHp * 0.49);
+step(w, []);
+const K = KP.plagueKingdom(w);
+K.cd = 99;
+
+const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 300);
+let camMode = ['iso', 1];
+function aim() {
+  const [mode, zoom] = camMode;
+  const h = KP.heartOf(w), he = h && h.id !== null ? w.entities[h.id] : null;
+  const c = mode === 'heart' && he ? new THREE.Vector3(he.x, 0.6, he.z) : new THREE.Vector3(king.x, 3, king.z);
+  const off = { iso: [16, 18, 16], front: [Math.sin(king.facing) * 20, 6, Math.cos(king.facing) * 20], side: [Math.cos(king.facing) * 20, 6, -Math.sin(king.facing) * 20], heart: [4, 4, 4], top: [0.01, 6, 0.01] }[mode];
+  camera.fov = 30 / zoom;
+  camera.updateProjectionMatrix();
+  camera.position.set(c.x + off[0], c.y + off[1], c.z + off[2]);
+  camera.lookAt(c);
+}
+let time = 0, last = performance.now(), runFor = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  time += dt;
+  for (let n = 0; runFor > 0 && n < 4; n++) step(w, []), (runFor -= 1 / 60); // sim은 H.run 동안만(틱 4개/프레임까지)
+  heroMesh.position.set(hero.x, 0.9, hero.z);
+  kingLive(w, dt, time);
+  king2Fx(w, time, dt);
+  tickKingFx(dt);
+  tickKit(dt);
+  aim();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+// 확인 스크립트용
+window.H = {
+  w, king, hero, K, KP, kingState: () => kingState(w), KING_POSES, hurt, hideShell: (on) => kingFx.traverse((o) => { if (o.name === 'shell') o.material.visible = !on; }),
+  cam: (mode, zoom = 1) => (camMode = [mode, zoom]),
+  run: (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) step(w, []); }, // 즉시
+  play: (sec) => (runFor = sec), // 그림과 함께 천천히
+  shell: () => { K.cd = 0; Object.assign(kingState(w), { rest: 0, phase: 'idle', t: 0 }); for (let i = 0; i < 60 && kingState(w).phase !== 'shell'; i++) step(w, []); },
+  breakHeart: () => { const h = KP.heartOf(w); const e = w.entities[h.id]; hurt(w, e, e.hp, hero); step(w, []); },
+  ready: true,
+};
+</script>
