@@ -3,7 +3,6 @@
 // - 변신(약 1.5초 — main.ts가 시간을 0.3배로): 화면이 어두워지고 → 발밑에서 검은 안개가 솟고 땅이 둥글게 갈라져 붉은 빛이 샌다 →
 //   검은 갑주가 발끝에서 머리까지 칠해 올라간다(주인공 판자의 셰이더: 아래부터 검은 기사 시트로, 칠해지는 줄은 붉게) → 포효(충격파·불티·큰 흔들림, 화면 가장자리 붉은 테)
 // - 변신 중 몸: 검은 안개가 은은히 흐르고 발자국마다 검붉은 불씨
-// - 몸의 붉은 줄: 2막 보스(와 3막 둘)를 하나 삼킬 때마다 한 가닥(같은 셰이더, 몸 위에만)
 // - 역병의 군주: 검은 웅덩이·가시 고리·갈라짐. 검은 실은 world.threads(legends3fx)
 import * as THREE from 'three';
 import bkUrl from '../assets/sprites/black_knight.png';
@@ -11,7 +10,6 @@ import bwUrl from '../assets/sprites/black_wizard.png';
 import brUrl from '../assets/sprites/black_ranger.png';
 import bnUrl from '../assets/sprites/black_necromancer.png';
 import { BLIGHT, KING_FX_AGE, BLIGHT_FX_AGE, kingRise, kingRising } from '../sim/blight';
-import { hasGift } from '../sim/loop2';
 import type { HeroClass, World } from '../sim/rules';
 import { impact, rumble } from './feel';
 import { burst, crackTexture, glowAt, holdGlow, rnd, shockwave, spikeTexture } from './fxkit';
@@ -172,12 +170,12 @@ function kingScene(world: World, hero: { x: number; z: number; state: string }, 
   holdGlow(hero.x, hero.z, 0xa01020, 1.2, 4);
 }
 
-// ── 주인공 판자의 셰이더: 검은 갑주(아래부터 칠해 올라간다)·몸의 붉은 줄 ──
+// ── 주인공 판자의 셰이더: 검은 갑주(아래부터 칠해 올라간다) ──
 // 검은 기사 시트(기사 tools/guard_knight.py, 나머지 직업 tools/black_forms.py — 직업 옷에 휘두르기 동작)는 주인공 시트와 칸 배치가 같아 같은 UV로 읽는다
 const BK_URL: Record<HeroClass, string> = { knight: bkUrl, wizard: bwUrl, ranger: brUrl, necromancer: bnUrl };
 const bkTex = new Map<string, THREE.Texture>();
 const bkLoading = new Set<string>();
-const U = { bkMap: { value: null as THREE.Texture | null }, kCut: { value: 0 }, veinMap: { value: null as THREE.Texture | null }, kVein: { value: 0 } };
+const U = { bkMap: { value: null as THREE.Texture | null }, kCut: { value: 0 } };
 const patched = new WeakSet<THREE.Material>();
 function patch(m: THREE.MeshBasicMaterial) {
   if (patched.has(m)) return;
@@ -185,7 +183,7 @@ function patch(m: THREE.MeshBasicMaterial) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCard;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvCard = uv;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCard;\nuniform sampler2D bkMap;\nuniform sampler2D veinMap;\nuniform float kCut;\nuniform float kVein;').replace(
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCard;\nuniform sampler2D bkMap;\nuniform float kCut;').replace(
       '#include <map_fragment>',
       `#ifdef USE_MAP
         vec4 sampledDiffuseColor = texture2D( map, vMapUv );
@@ -194,50 +192,12 @@ function patch(m: THREE.MeshBasicMaterial) {
         float body = step( 0.5, sampledDiffuseColor.a );
         float edge = kCut > 0.0 && kCut < 1.0 ? smoothstep( 0.05, 0.0, abs( vCard.y - kCut ) ) : 0.0;
         diffuseColor.rgb += vec3( 1.0, 0.18, 0.12 ) * edge * body * 1.6;
-        float vein = texture2D( veinMap, vCard ).r * kVein * body;
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.95, 0.06, 0.12 ), vein );
       #endif`,
     );
   };
   m.customProgramCacheKey = () => 'blight-hero';
   m.needsUpdate = true;
 }
-
-// 몸의 붉은 줄: 가슴에서 팔다리로 뻗는 가는 핏줄 n가닥. 주인공 칸(116×100px, 발 기준 55·74)의 픽셀 좌표(위 0)로 한 픽셀 굵기 — 몸이 작아 굵으면 덩어리가 된다
-const CELL = [116, 100];
-const VEINS: [number, number][][] = [
-  [[56, 52], [54, 55], [52, 58], [51, 62]],
-  [[58, 51], [60, 48], [62, 46]],
-  [[57, 53], [58, 57], [60, 60], [60, 64]],
-  [[55, 50], [53, 47], [51, 45]],
-  [[57, 50], [56, 47], [57, 44]],
-  [[56, 54], [55, 59], [54, 63], [55, 67]],
-];
-const veinTex = new Map<number, THREE.Texture>();
-function veinsOf(n: number): THREE.Texture | null {
-  if (!n || typeof document === 'undefined') return null;
-  let t = veinTex.get(n);
-  if (t) return t;
-  const c = document.createElement('canvas');
-  [c.width, c.height] = CELL;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#fff';
-  // 선분을 한 픽셀씩 찍는다(안티에일리어싱 없이)
-  for (const line of VEINS.slice(0, n))
-    for (let i = 1; i < line.length; i++) {
-      const [[x0, y0], [x1, y1]] = [line[i - 1], line[i]];
-      const k = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-      for (let s = 0; s <= k; s++) g.fillRect(Math.round(x0 + ((x1 - x0) * s) / k), Math.round(y0 + ((y1 - y0) * s) / k), 1, 1);
-    }
-  t = new THREE.CanvasTexture(c);
-  t.magFilter = t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
-  veinTex.set(n, t);
-  return t;
-}
-// 삼킨 보스 수(2막 넷 + 3막 둘)
-const SWALLOWED = [0, 1, 2, 3, 5, 6];
-export const veinCount = (gifts: number | undefined) => SWALLOWED.filter((b) => hasGift(gifts, b)).length;
 
 // render.ts가 주인공 updateSprite 뒤에 부른다
 export function kingLook(world: World, s: Sprite) {
@@ -250,9 +210,6 @@ export function kingLook(world: World, s: Sprite) {
   const p = king ? (world.blight!.king!.on ? kingRise(world) : 0) : 0;
   U.bkMap.value = tex ?? s.mat.map;
   U.kCut.value = king && tex ? (p >= 1 ? 2 : 0.02 + 1.05 * p) : 0;
-  const n = plague ? veinCount(world.gifts) : 0;
-  U.veinMap.value = veinsOf(n) ?? s.mat.map;
-  U.kVein.value = n ? 0.6 + 0.25 * Math.sin(performance.now() / 380) : 0; // 숨 쉬듯 맥박
   if (king) s.mesh.scale.setScalar((lastLook = 1 + (BLIGHT.king.look - 1) * Math.min(1, p * 1.2)));
   else if (lastLook && s.mesh.scale.x === lastLook) (s.mesh.scale.setScalar(1), (lastLook = 0));
 }
