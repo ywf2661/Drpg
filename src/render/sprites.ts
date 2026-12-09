@@ -252,6 +252,7 @@ const LEGEND_LAYERS: Partial<Record<UniqueId, (elem: number, rack: RackWeapon) =
   stormBow: () => ({ main: 'ranger_main_storm' }),
   wallBow: () => ({ main: 'ranger_main_wall' }), // 강철 짧은 활 + 나무 개머리(FLARE엔 석궁이 없다)
   fireworks: () => ({ main: 'wizard_main_fireworks' }), // 리본 감긴 자루 + 폭죽 셋, 심지 불꽃
+  momentBlade: () => ({ main: 'hero_main_3' }), // 찰나의 검: 4단계여도 롱소드(3단계 그림)를 푸르게 물들여 든다
   hunterWeapon: () => ({ main: '%_main_hunter' }), // 정예 사냥꾼의 무기: 직업별 검붉은 무기 + 뼈 발톱(%는 heroSheet가 직업 접두어로)
 };
 // 벼림으로 칼을 강화한 동안은 무기 색이 강화 색(전설 원색보다 먼저)
