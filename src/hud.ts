@@ -55,6 +55,9 @@ const bossCount = $('#boss .bar b');
 // 레이드 보스 체력 줄 색(마지막 줄부터): 빨강 → 주황 → 노랑 → 초록 → 하늘 → 보라 → … 되풀이
 const BAR_COLORS = ['#c0281c', '#e0701c', '#d8b828', '#58a830', '#2c8cc8', '#8a4ad0'];
 let shownLine = 0;
+// 국왕이 나타날 때: 거인으로 커지는 동안(kingmodel.ts 1.4초) 체력바를 숨겼다가, 0에서 가득까지 줄을 하나씩 채워 올린다
+const BAR_INTRO = { wait: 1.4, fill: 2 };
+const barIntro = { id: -1, t0: 0 };
 const banner = $('#banner');
 const bannerText = $('#banner p');
 const summary = $('#summary');
@@ -1628,14 +1631,17 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
   // 성소 5층은 거리와 상관없이 성기사(빛 고리·깨진 창·바치는 진행이 여기 붙는다)
   const altar = world.land === 'sanctum' && world.chests.some((c) => c.kind === 'altar');
   const boss = world.entities.find((e) => (altar ? e.kind === 'boss' : e.kind === 'boss' || e.kind === 'king') && e.state !== 'dead' && (altar || Math.hypot(e.x - hero.x, e.z - hero.z) <= BOSS_BAR_RANGE));
-  bossBar.hidden = !boss;
-  if (boss) {
+  if (boss?.skin === 'raid_king' && barIntro.id !== boss.id) [barIntro.id, barIntro.t0] = [boss.id, performance.now()];
+  const introT = boss?.id === barIntro.id ? (performance.now() - barIntro.t0) / 1000 - BAR_INTRO.wait : 9;
+  const fillK = introT >= BAR_INTRO.fill ? 1 : Math.max(0, introT / BAR_INTRO.fill) ** 1.5; // 처음엔 천천히, 갈수록 쭉쭉
+  bossBar.hidden = !boss || introT < 0;
+  if (boss && introT >= 0) {
     const ward = !altar ? '' : world.bareT > 0 ? ' — 고리가 깨졌다' : ' — 빛 고리';
     const offer = world.offer ? ` · 성물을 바치는 중 ${Math.min(100, Math.round((world.offer.t / SANCTUM.offer) * 100))}%` : '';
     bossLabel.textContent = monsterName(boss) + ward + offer;
     // 레이드 보스(skin raid_*): 체력을 기존 보스 한 마리 몫씩 여러 줄로(사용자: 던파 보스처럼 ×n, 줄마다 색). 그 밖의 보스는 한 줄
     const n = boss.bars ?? (boss.skin?.startsWith('raid_') ? Math.max(1, Math.round(SKINS[boss.skin].hp)) : 1);
-    const left = (boss.hp / boss.maxHp) * n; // 남은 줄(소수)
+    const left = (boss.hp / boss.maxHp) * n * fillK; // 남은 줄(소수). 나타날 때는 0에서 차오른다
     const line = Math.max(1, Math.ceil(left - 1e-9));
     bossLines.classList.toggle('lines', n > 1);
     bossCount.textContent = n > 1 ? `×${line}` : '';
@@ -1643,9 +1649,9 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
       bossLines.style.setProperty('--c', BAR_COLORS[(line - 1) % BAR_COLORS.length]);
       bossLines.style.setProperty('--under', line > 1 ? BAR_COLORS[(line - 2) % BAR_COLORS.length] : '#1a0806');
     }
-    bossFill.style.transition = line !== shownLine ? 'none' : ''; // 줄이 넘어갈 때 0 → 가득으로 차오르는 듯 보이지 않게
+    bossFill.style.transition = line !== shownLine || fillK < 1 ? 'none' : ''; // 줄이 넘어갈 때 0 → 가득으로 차오르는 듯 보이지 않게
     shownLine = line;
-    bossFill.style.width = `${(n > 1 ? left - (line - 1) : boss.hp / boss.maxHp) * 100}%`;
+    bossFill.style.width = `${(n > 1 ? left - (line - 1) : left) * 100}%`;
   }
   target.classList.toggle('below', !bossBar.hidden);
   const id = hovered ?? hero.target; // 마우스 오버가 없으면(모바일) 공격 중인 대상

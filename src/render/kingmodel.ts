@@ -44,6 +44,20 @@ const crack = (x: CanvasRenderingContext2D, n: number, k: number, w: number, ste
   }
 };
 let mats: ReturnType<typeof makeMats> | null = null;
+// 맞은 순간 몸 전체가 달아오른다(국왕은 3D 모형이라 다른 적처럼 그림을 하얗게 칠할 수 없다): 몸 재질 모두에 uHit을 더한다
+const hitU = { uHit: { value: new THREE.Color(0, 0, 0) } };
+function withHit(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, hitU);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHit;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uHit;');
+  };
+  return m;
+}
+// 맞았을 때: 약점(가슴팍·무릎 꿇은 동안)은 붉게 달아올라 크게 젖히고 핏빛이 튄다, 팔·등은 잿빛으로 살짝 움찔하고 불똥만
+const HIT = {
+  weak: { glow: [1.0, 0.14, 0.07], life: 0.12, lean: 0.16, twist: 0.1, stop: 0.04, stopGap: 0.18, shake: 0.12 },
+  limb: { glow: [0.45, 0.43, 0.45], life: 0.07, lean: 0.04, twist: 0.08 },
+};
 function makeMats() {
   // 살갗: 검은 바탕에 잿빛 얼룩·주름
   const skin = tex(256, (x, n) => {
@@ -68,7 +82,7 @@ function makeMats() {
     for (let y = 8; y < n; y += 22) for (const cx of [5, n - 5]) { x.fillStyle = '#f0d070'; x.beginPath(); x.arc(cx, y, 3, 0, 7); x.fill(); }
     const g = x.createLinearGradient(0, n * 0.6, 0, n); g.addColorStop(0, 'rgba(10,0,0,0)'); g.addColorStop(1, 'rgba(10,0,0,0.75)'); x.fillStyle = g; x.fillRect(0, 0, n, n); // 끌려 그을린 밑단
   });
-  const S = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.6, ...o });
+  const S = (o: THREE.MeshStandardMaterialParameters) => withHit(new THREE.MeshStandardMaterial({ roughness: 0.6, ...o }));
   return {
     skin: S({ map: skin, emissiveMap: vein, emissive: 0xff2a14, emissiveIntensity: 0.55, roughness: 0.45, metalness: 0.15 }),
     joint: S({ color: 0x0e0b10, roughness: 0.3, metalness: 0.3 }), // 관절: 반들반들한 검은 마디
@@ -549,7 +563,7 @@ const slowRing = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.6, 32), new THREE
 slowRing.rotation.x = -Math.PI / 2;
 kingFx.add(slowRing);
 const DOME = new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2);
-type Live = { id: number; rig: KingRig; age: number; yaw: number; px: number; pz: number; seen: number; pounds: Mark[]; gone: number; roared: number; lvl: number }; // roared = 울부짖은 뒤 지난 초 // lvl = 검은 막이 덮은 몫(0~1)
+type Live = { id: number; rig: KingRig; age: number; yaw: number; px: number; pz: number; seen: number; pounds: Mark[]; gone: number; roared: number; lvl: number; hits: number; weak: number; glow: number; glowMax: number; rec: number; recLean: number; recTwist: number; stopT: number; glowWeak: boolean }; // roared = 울부짖은 뒤 지난 초 // lvl = 검은 막이 덮은 몫(0~1)
 let live: Live | null = null;
 export const kingZoom = () => (live ? 0.72 : null);
 // 국왕 가슴(세계 좌표) — 호수의 심장 핏줄이 여기로 이어진다(heartfx.ts)
@@ -577,7 +591,7 @@ export function kingLive(world: World, dt: number, time: number) {
   if (!live || live.id !== e.id) {
     const rig = makeKingRig();
     kingFx.add(rig.g);
-    live = { id: e.id, rig, age: 0, yaw: e.facing, px: e.x, pz: e.z, seen: s.events.length, pounds: [], gone: 0, roared: 9, lvl: 0 };
+    live = { id: e.id, rig, age: 0, yaw: e.facing, px: e.x, pz: e.z, seen: s.events.length, pounds: [], gone: 0, roared: 9, lvl: 0, hits: s.hits, weak: s.weak, glow: 0, glowMax: 1, rec: 0, recLean: 0, recTwist: 0, stopT: 9, glowWeak: false };
     addShell(rig);
     if (!kneelGlow.parent) rig.chest.add(kneelGlow), kingFx.add(kneelRing);
     else rig.chest.add(kneelGlow);
@@ -705,6 +719,29 @@ export function kingLive(world: World, dt: number, time: number) {
   const shelled = kingShelled(world);
   const hugK = s.phase === 'shell' ? ease(t / KPLAGUE.heart.cast) : shelled && (s.phase === 'idle' || moving) ? 0.6 : 0;
   if (shelled && s.phase === 'idle') (arms[0] = mix(arms[0], HUG, 0.6)), (arms[1] = mix(arms[1], HUG, 0.6)), (lean += 0.18);
+  // 맞았다: 번쩍임·움찔(맞은 쪽 반대로 젖힌다)·튀는 것
+  L.stopT += dt;
+  if (s.hits > L.hits) {
+    const weak = s.weak > L.weak, h = weak ? HIT.weak : HIT.limb;
+    [L.hits, L.weak] = [s.hits, s.weak];
+    const hero = world.entities[0], dd = Math.hypot(hero.x - e.x, hero.z - e.z) || 1;
+    const side = Math.sign((hero.x - e.x) * Math.cos(e.facing) - (hero.z - e.z) * Math.sin(e.facing)) || 1; // 주인공이 국왕 오른쪽(+)인지
+    [L.glow, L.glowMax, L.rec, L.recLean, L.recTwist] = [h.life, h.life, 1, -h.lean, -side * h.twist];
+    L.glowWeak = weak;
+    const c = k.chest.getWorldPosition(V()), r = 1.1 * k.g.scale.x;
+    const p = V(e.x + ((hero.x - e.x) / dd) * r, c.y + (weak ? 0.2 : 0.8), e.z + ((hero.z - e.z) / dd) * r);
+    if (weak) {
+      burst(p.x, p.y, p.z, 14, 4.5, [0x6a0610, 0xc81822, 0x1a0204], 9, 0.8, true, 1.2); // 검붉은 핏줄기
+      burst(p.x, p.y, p.z, 6, 6, [0xffd0a0, 0xff6030], 6, 0.5);
+      if (HIT.weak.stopGap <= L.stopT) (L.stopT = 0), pause(HIT.weak.stop), rumble(HIT.weak.shake);
+    } else burst(p.x, p.y, p.z, 5, 3.5, [0x8a8680, 0xc8c0b0], 9, 0.5); // 잿빛 불똥
+  }
+  L.glow = Math.max(0, L.glow - dt);
+  const g = (L.glowWeak ? HIT.weak : HIT.limb).glow, f = L.glow / L.glowMax; // 사그라든다
+  hitU.uHit.value.setRGB(g[0] * f, g[1] * f, g[2] * f);
+  L.rec = Math.max(0, L.rec - dt / 0.22);
+  const kick = L.rec * L.rec * (3 - 2 * L.rec); // 한순간 젖혔다가 돌아온다
+  [lean, twist] = [lean + L.recLean * kick, twist + L.recTwist * kick];
   poseKing(k, { lean, twist, look: 0, jaw, arms, trail, palm, rage }, time);
   k.head.rotation.x = -0.45 + 0.4 * hugK; // 고개를 숙인다
   // 검은 막: 차오르고(cast) · 덮여 있고 · 깨지면 한순간 · 가라앉으면 위에서부터 흘러내린다

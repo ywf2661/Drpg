@@ -45,6 +45,8 @@ export type KingState = {
   shells: Mark[]; // 날아가는 불꽃
   pounds: Mark[]; // 떨어질 주먹
   slowT: number; // 주인공 느려짐 남은 초
+  hits: number; // 맞은 횟수(그림: 번쩍임·움찔 — render/kingmodel.ts)
+  weak: number; // 그중 제 피해로 들어간 것(가슴팍·무릎 꿇은 동안)
   push: { dx: number; dz: number; v: number; v0: number } | null; // 울부짖음에 날려 가는 주인공(방향, 지금 빠르기 m/s — 줄어들다 멈춘다)
   events: ('sweep' | 'slam' | 'launch' | 'boom' | 'pound' | 'inhale' | 'roar' | 'frenzy' | 'tide' | 'split' | 'unbound' | 'cut' | 'seep' | 'seepWarn' | 'shadeSwipe' | 'lake' | 'shell' | 'heart' | 'blocked' | 'heartCue' | 'heartBreak' | 'kneel' | 'stand' | 'heartSink')[]; // lake~heartSink = 역병 2단계(kingplague.ts) // split~shadeSwipe = 빛 2단계(kinglight.ts) // inhale = 울부짖기 전 숨을 들이켠다
 };
@@ -52,7 +54,7 @@ const states = new WeakMap<World, KingState>();
 export const kingState = (w: World) => states.get(w) ?? null;
 function stateOf(w: World): KingState {
   let s = states.get(w);
-  if (!s) states.set(w, (s = { phase: 'idle', t: 0, rest: 1.2, dir: [0, 1], took: 0, frenzied: false, frenzyCd: 0, beat: 0, beats: 0, shells: [], pounds: [], slowT: 0, push: null, events: [] }));
+  if (!s) states.set(w, (s = { phase: 'idle', t: 0, rest: 1.2, dir: [0, 1], took: 0, frenzied: false, frenzyCd: 0, beat: 0, beats: 0, shells: [], pounds: [], slowT: 0, hits: 0, weak: 0, push: null, events: [] }));
   return s;
 }
 const to = (s: KingState, phase: KingPhase) => Object.assign(s, { phase, t: 0 });
@@ -205,6 +207,7 @@ export function kingTake(w: World, e: Entity, raw: number, from: Entity | undefi
   }
   if (kingKneeling(w)) {
     if (src.kind === 'hero' && !w.combos.some((c) => c.kind === 'stunned' && c.age < 0.5)) w.combos.push({ id: w.nextItem++, x: e.x, z: e.z, kind: 'stunned', age: 0 });
+    s.hits++, s.weak++;
     return Math.round(raw * KPLAGUE.heart.take); // 무릎 꿇은 거인은 앞뒤가 없다(울부짖음도 쌓이지 않는다)
   }
   const r = rel(e, src.x, src.z);
@@ -212,6 +215,7 @@ export function kingTake(w: World, e: Entity, raw: number, from: Entity | undefi
   const hero = src.kind === 'hero';
   if (hero && !w.combos.some((c) => c.kind === (chest ? 'stunned' : 'ward') && c.age < 0.5)) w.combos.push({ id: w.nextItem++, x: e.x, z: e.z, kind: chest ? 'stunned' : 'ward', age: 0 }); // "약점!" / 막힘
   const dmg = chest ? raw : Math.max(1, Math.round(raw * ROYAL.limb));
+  s.hits++, chest && s.weak++;
   if (r.d <= ROYAL.roar.near && s.phase !== 'roar') s.took += dmg;
   return dmg;
 }

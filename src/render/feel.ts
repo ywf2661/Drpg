@@ -36,7 +36,7 @@ export function updateFeel(dt: number, camera: THREE.Camera) {
 }
 
 // 떠오르는 숫자·글자. 월드 (x, z) 머리 위에서 시작해 위로 사라진다. combo = 연계 이름(숫자보다 위에서)
-export function popNumber(camera: THREE.Camera, canvas: HTMLCanvasElement, x: number, z: number, n: number | string, kind: 'skill' | 'hit' | 'hurt' | 'combo' | 'heal' | 'flame' | 'unleash' | 'light') {
+export function popNumber(camera: THREE.Camera, canvas: HTMLCanvasElement, x: number, z: number, n: number | string, kind: 'skill' | 'hit' | 'hurt' | 'combo' | 'heal' | 'flame' | 'unleash' | 'light' | 'weak' | 'dull') {
   const r = canvas.getBoundingClientRect();
   v.set(x, kind === 'combo' ? 2.1 : 1.4, z).project(camera);
   const div = Object.assign(document.createElement('div'), { className: `pop ${kind}`, textContent: String(n) });
@@ -46,10 +46,10 @@ export function popNumber(camera: THREE.Camera, canvas: HTMLCanvasElement, x: nu
   const side = (Math.random() - 0.5) * 40;
   div.animate(
     [
-      { transform: `translate(-50%, -50%) scale(${kind === 'skill' ? 1.8 : 1.2})`, opacity: 1 },
+      { transform: `translate(-50%, -50%) scale(${kind === 'skill' || kind === 'weak' ? 1.8 : 1.2})`, opacity: 1 },
       { transform: `translate(calc(-50% + ${side / 2}px), -110%) scale(1)`, opacity: 1, offset: 0.25 },
       { transform: `translate(calc(-50% + ${side}px), -220%) scale(0.9)`, opacity: 0 },
     ],
-    { duration: kind === 'skill' || kind === 'combo' || kind === 'flame' || kind === 'unleash' || kind === 'light' ? 800 : 550, easing: 'ease-out' },
+    { duration: kind === 'skill' || kind === 'weak' || kind === 'combo' || kind === 'flame' || kind === 'unleash' || kind === 'light' ? 800 : 550, easing: 'ease-out' },
   ).onfinish = () => div.remove();
 }

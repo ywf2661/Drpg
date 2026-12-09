@@ -52,6 +52,7 @@ import { ageLook, timeFx, timeGroup } from './timefx';
 import { legends3Fx, legends3Group, resetLegends3Fx } from './legends3fx';
 import { bridgeLive, guardLive, raidBits, raidFx, raidGroup, raidLive, raidView } from './raidfx';
 import { kingLive, kingZoom } from './kingmodel';
+import { kingState } from '../sim/kingraid';
 import { CANAL } from '../sim/capitalmap';
 import { buildParade, paradeGroup, updateParade } from './parade';
 import { EDGE_COLOR, splitLost } from './edge';
@@ -210,6 +211,9 @@ let castsSeen = 0;
 let comboSeen = -1;
 let restShown = 0; // 모닥불 회복 중 이미 +숫자로 띄운 양
 let restPopT = 0; // 다음 +숫자까지(초): 1초마다 모아서 // 글자를 띄운 마지막 연계 기록 id(id는 늘 커진다)
+const KING_WARDS = 3;
+const kingWard = { id: -1, n: 0 };
+let kingWeakSeen = 0;
 const COMBO_TEXT = { counter: '받아치기!', stunned: '약점!', back: '등 뒤!', reset: '가르기 준비!', dodge: '회피!', ward: '막힘', momentum: '기세' };
 const SLIDE_MIN = 0.3; // 한 프레임에 이보다 멀리 옮겨졌으면 걸은 것이 아니라 밀려난 것(가장 빠른 걸음도 0.15m)
 const tex = {} as Record<Theme, { floor: THREE.Texture; wall: THREE.Texture }>; // 테마별 바닥·벽 질감
@@ -353,7 +357,13 @@ export function draw(world: World, dt: number) {
   shoutsSeen = world.shouts;
   if (world.casts > castsSeen) sprites[0].castT = CAST_SHOW; // 마법사가 스킬을 썼다: 시전 동작
   castsSeen = world.casts;
-  for (const c of world.combos) if (c.id > comboSeen) popNumber(camera, renderer.domElement, c.x, c.z, COMBO_TEXT[c.kind], 'combo');
+  // 국왕: 팔·등을 칠 때마다 뜨던 「막힘」은 한 판에 처음 KING_WARDS번만(벽을 치는 느낌이 쌓인다 — 막힌 건 잿빛 불똥·작은 숫자로 보인다)
+  const king = world.entities.find((e) => e.skin === 'raid_king' && e.state !== 'dead');
+  if (king && king.id !== kingWard.id) [kingWard.id, kingWard.n] = [king.id, 0];
+  const ks = king ? kingState(world) : null;
+  const kingWeak = !!ks && ks.weak !== kingWeakSeen; // 이번 프레임에 가슴팍을 쳤다
+  kingWeakSeen = ks?.weak ?? 0;
+  for (const c of world.combos) if (c.id > comboSeen && !(king && c.kind === 'ward' && c.x === king.x && c.z === king.z && kingWard.n++ >= KING_WARDS)) popNumber(camera, renderer.domElement, c.x, c.z, COMBO_TEXT[c.kind], 'combo');
   comboSeen = Math.max(comboSeen, ...world.combos.map((c) => c.id));
   const fresh = freshEdgeHits(world); // 이번 프레임에 벼림 강화 효과를 받은 적: 적마다 추가 피해 합과 종류
   const edgeBy = new Map<number, { dmg: number; kind: EdgeHit['kind'] | 'light' }>();
@@ -371,7 +381,7 @@ export function draw(world: World, dt: number) {
     if (lost > 0) {
       const eh = e === hero ? undefined : edgeBy.get(e.id);
       const [main, extra] = splitLost(lost, eh?.dmg ?? 0); // 벼림 추가 피해는 색을 달리해 따로
-      if (main > 0) popNumber(camera, renderer.domElement, e.x, e.z, main, e === hero ? 'hurt' : hits > 0 ? 'skill' : 'hit');
+      if (main > 0) popNumber(camera, renderer.domElement, e.x, e.z, main, e === hero ? 'hurt' : e === king ? (kingWeak ? 'weak' : 'dull') : hits > 0 ? 'skill' : 'hit'); // 국왕: 가슴팍은 크게, 팔·등은 작게
       if (extra > 0) popNumber(camera, renderer.domElement, e.x, e.z, extra, eh!.kind === 'both' ? 'unleash' : eh!.kind === 'light' ? 'light' : 'flame');
       if (e !== hero) [f.flashT, f.flashHex] = [hits > 0 ? 0.09 : 0.05, eh ? EDGE_COLOR[eh.kind] : null];
     }
