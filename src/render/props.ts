@@ -80,6 +80,15 @@ import { cardGeometry, COS30, dirIndex, frameAt, loadSheet, ringTexture, type Cl
 import paladinInfo from '../assets/sprites/fallen_paladin.json';
 import paladinUrl from '../assets/sprites/fallen_paladin.png';
 import fallenInfo from '../assets/sprites/npc_fallen.json';
+// 역병 엔딩의 지친 걸음(tools/weary_walk.py — 직업별 역병의 왕 모습, 고개를 떨구고 두 팔을 늘어뜨린 채 걷는다. 무기 없음)
+import walkHeroInfo from '../assets/sprites/black_hero_walk.json';
+import walkHeroUrl from '../assets/sprites/black_hero_walk.png';
+import walkWizardInfo from '../assets/sprites/black_wizard_walk.json';
+import walkWizardUrl from '../assets/sprites/black_wizard_walk.png';
+import walkRangerInfo from '../assets/sprites/black_ranger_walk.json';
+import walkRangerUrl from '../assets/sprites/black_ranger_walk.png';
+import walkNecroInfo from '../assets/sprites/black_necromancer_walk.json';
+import walkNecroUrl from '../assets/sprites/black_necromancer_walk.png';
 import fallenUrl from '../assets/sprites/npc_fallen.png';
 import { BUILDINGS, BUILDING_SIZE, CX } from '../sim/capitalmap';
 import { bandSpots, bearerSpots, litterSpot } from './parade';
@@ -251,6 +260,7 @@ const guardSheet: Sheet = { info: guardInfo as SheetInfo, url: guardUrl };
 const prayerSheet: Sheet = { info: paladinInfo as SheetInfo, url: paladinUrl }; // 빛 루트: 천막에 머무는 기도하는 자(성기사 그림)
 const kingSheet: Sheet = { info: kingInfo as SheetInfo, url: kingUrl }; // 국왕(사람 크기): 붉은 망토·담비털·금관·홀
 const fallenSheet: Sheet = { info: fallenInfo as SheetInfo, url: fallenUrl }; // 쓰러진 사람(tools/sprites.py fallen): 누운 사람은 누구든 이 한 벌에 그 사람 색만 입힌다
+const walkers: Sheet[] = [[walkHeroInfo, walkHeroUrl], [walkWizardInfo, walkWizardUrl], [walkRangerInfo, walkRangerUrl], [walkNecroInfo, walkNecroUrl]].map(([info, url]) => ({ info: info as SheetInfo, url: url as string }));
 const WHITE = new THREE.Color(1, 1, 1);
 let refugeeWorld: World | null = null;
 const REFUGE_FROM: [number, number][] = [[26, 29], [28.5, 30.5], [31, 28], [37, 29.5], [39.5, 30.5], [41.5, 27], [20, 20.5], [22.5, 22.5], [24.5, 19.5], [44, 20.6], [46, 22], [36, 26], [29, 22.5], [41, 18], [27, 17.5], [17, 21.5]].map(([x, z]): [number, number] => [x + CX, z]);
@@ -648,7 +658,7 @@ export function wallVariant(x: number, z: number, n: number): number {
 }
 
 export async function loadProps() {
-  for (const s of [...Object.values(npcs), guardSheet, kingSheet, prayerSheet, fallenSheet, ruin, tents, raidSheet, lakeTrees, lakePlants, ...Object.values(capital), ...runners, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
+  for (const s of [...Object.values(npcs), guardSheet, kingSheet, prayerSheet, fallenSheet, ...walkers, ruin, tents, raidSheet, lakeTrees, lakePlants, ...Object.values(capital), ...runners, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
     s.tex = await loadSheet(s.url);
     s.geo = cardGeometry(s.info);
   }
@@ -675,7 +685,7 @@ function card(s: Sheet, name: string, x: number, z: number, flat: boolean, hero 
 
 // 2회차 보스가 쓰러진 뒤 사람으로 돌아온 모습(render/redeem.ts): 야영지 사람 그림 하나를 그 자리에 세운다.
 // lie: 1이면 쓰러지는 그림(fallenSheet)으로 바꿔 끼워 쓰러져 엎드린다(사람 그림엔 서 있는 동작뿐이라 판을 눕히거나 누르지 않는다). 숨: 미세하게 오르내린다
-export type PersonLook = 'ferryman' | 'chief' | 'foreman' | 'priest' | 'smith' | 'guard' | 'prayer' | 'king' | 'captain' | 'merchant'; // king·captain·merchant = 2회차 루트 엔딩(main routeEnding) // prayer = 기도의 응답으로 내려온 기도하는 자(후광)
+export type PersonLook = 'ferryman' | 'chief' | 'foreman' | 'priest' | 'smith' | 'guard' | 'prayer' | 'king' | 'captain' | 'merchant' | 'walk_knight' | 'walk_wizard' | 'walk_ranger' | 'walk_necromancer'; // walk_* = 역병 엔딩의 지친 걸음(역병의 왕 그림과 같은 1.5배 — sim/blight BLIGHT.king.look) // king·captain·merchant = 2회차 루트 엔딩(main routeEnding) // prayer = 기도의 응답으로 내려온 기도하는 자(후광)
 const PERSON: Record<PersonLook, [Sheet, THREE.Color | undefined, number]> = {
   ferryman: [npcs.villager2, new THREE.Color(0.85, 0.95, 1.1), 1],
   chief: [npcs.villager3, new THREE.Color(1.1, 0.88, 0.8), 1.08],
@@ -687,6 +697,10 @@ const PERSON: Record<PersonLook, [Sheet, THREE.Color | undefined, number]> = {
   king: [kingSheet, undefined, 1.05],
   captain: [npcs.captain, undefined, 1],
   merchant: [npcs.merchant, undefined, 1],
+  walk_knight: [walkers[0], undefined, 1.5],
+  walk_wizard: [walkers[1], undefined, 1.5],
+  walk_ranger: [walkers[2], undefined, 1.5],
+  walk_necromancer: [walkers[3], undefined, 1.5],
 };
 const posers = new Set<() => void>(); // 사람 그림의 숨(updateProps가 돌린다)
 export type Person = { set: (o: { kneel?: number; lie?: number; alpha?: number; glow?: number; dir?: number; x?: number; z?: number; anim?: string }) => void; remove: () => void };
@@ -719,7 +733,7 @@ export function scenePerson(look: PersonLook, x: number, z: number, scale = 1): 
   };
   const t0 = time;
   const pose = () => {
-    const breath = 1 + 0.025 * Math.sin((time - t0) * 2.2);
+    const breath = look.startsWith('walk_') ? 1 : 1 + 0.025 * Math.sin((time - t0) * 2.2);
     c.mesh.scale.set(size, size * (1 - 0.38 * kneel) * breath, size);
   };
   posers.add(pose);

@@ -1,0 +1,166 @@
+# Blender 안에서 돈다(tools/weary_walk.py가 부른다): blender -b <FLARE 부위>.blend --python tools/blender_weary.py -- OUT DIRS SHADOW
+# 역병 엔딩의 「지친 걸음」 8장(설계: docs/superpowers/specs/2026-12-09-plague-ending-walk-design.md):
+#   다리 = 원본 달리기(프레임 5~12)를 STRIDE만큼만 섞은 짧은 걸음, 상체 = 허리를 축으로 앞으로 숙이고 고개를 떨군다,
+#   두 팔 = 힘없이 늘어져 걸음에 맞춰 엇갈려 흔들린다. 무기는 들지 않는다(사용자 2026-12-09).
+# 원본 렌더 무대(FLARE art_src: 카메라·해 셋·RenderPlatform)를 그대로 쓰고 Cycles로 굽는다(이 PC의 Blender 5.3은 배경 모드 EEVEE가 죽는다).
+# 방향 d = FLARE 방향 번호(시트 줄): 받침대를 +45°×(d+1) 돌린다(원본 render8dirs.py와 반대로 돌아야 원본 그림과 맞는다 — 확인함).
+# 발이 땅에 닿게 할 때 뼈대를 옮기면 묶이지 않은 정점이 늘어나므로 카메라·그림자판을 내린다.
+import bpy, sys, os
+from math import radians
+from mathutils import Quaternion, Vector, Matrix
+
+out, dirs, shadow = sys.argv[-3], [int(x) for x in sys.argv[-2].split(',')], sys.argv[-1] == '1'
+E = lambda k, v: float(os.environ.get(k, v))
+s = bpy.context.scene
+s.render.engine = 'CYCLES'
+s.cycles.samples = int(E('SAMPLES', 24))
+s.cycles.device = 'CPU'
+s.cycles.use_denoising = True
+s.render.film_transparent = True
+s.render.resolution_percentage = 100
+s.render.resolution_x = s.render.resolution_y = 700  # 원본 그림 크기의 2배(합성 때 반으로)
+
+# 재질: 옛 재질은 색만 남아 있다 — 몸(Invis)은 가림막, 쇠는 반짝이게. 밝기 분포는 합성 때 원본 그림에 맞춘다
+for m in bpy.data.materials:
+    nt = m.node_tree
+    if nt is None:
+        continue
+    outs = [n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL']
+    if m.name == 'Invis':
+        h = nt.nodes.new('ShaderNodeHoldout')
+        for o in outs: nt.links.new(h.outputs[0], o.inputs[0])
+        continue
+    p = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if p is None:
+        continue
+    for o in outs: nt.links.new(p.outputs[0], o.inputs[0])
+    c = m.diffuse_color
+    steel = 'Steel' in m.name or 'Chain' in m.name or 'Plate' in m.name
+    k = 5.0 if steel else 0.8
+    p.inputs['Base Color'].default_value = (min(c[0] * k, 1), min(c[1] * k, 1), min(c[2] * k, 1), 1)
+    p.inputs['Metallic'].default_value = 0.0
+    p.inputs['Roughness'].default_value = 0.1 if steel else 0.6
+    p.inputs['Specular IOR Level'].default_value = 1.0 if steel else 0.3
+w = bpy.data.worlds[0] if bpy.data.worlds else bpy.data.worlds.new('W')
+s.world = w
+w.use_nodes = True
+w.node_tree.nodes['Background'].inputs[0].default_value = (0.2, 0.2, 0.22, 1)
+for o in bpy.data.objects:
+    if o.type == 'LIGHT':
+        o.data.energy *= 2.3
+    if o.name == 'ShadowPlane':
+        o.hide_render = not shadow
+        o.is_shadow_catcher = True
+    if o.parent_type == 'BONE':  # 손에 붙은 무기·방패
+        o.hide_render = True
+
+arm = bpy.data.objects['MaleArm']
+pb = arm.pose.bones
+names = [b.name for b in pb]
+LEG = ('Thigh', 'Shin', 'Foot', 'Toes')
+STRIDE = E('STRIDE', 0.42)
+run = []
+for f in range(5, 13):
+    s.frame_set(f)
+    run.append({n: pb[n].rotation_quaternion.copy() for n in names})
+s.frame_set(1)
+stance1 = {n: (pb[n].location.copy(), pb[n].rotation_quaternion.copy()) for n in names}
+arm.animation_data.action = None
+ID = Quaternion()
+AW = arm.matrix_world.to_3x3().normalized().copy()  # 받침대를 돌리기 전 아마추어 방향: 앞(-Y)·위(+Z)는 이 틀(캐릭터 기준)로 말한다
+
+
+def mix(a, b, t):  # 가까운 쪽으로 섞는다(q와 -q는 같은 회전)
+    return a.slerp(b if a.dot(b) >= 0 else -b, t)
+
+
+def wdir(v):  # 세계 방향 → 아마추어 공간
+    return (AW.inverted() @ Vector(v)).normalized()
+
+
+def upd():
+    bpy.context.view_layer.update()
+
+
+def turn(n, axis_world, deg, pivot=None):  # 뼈를 pivot(기본 머리) 둘레로 세계 축 기준 회전 — 아이들도 따라간다
+    p = pb[n]
+    M = p.matrix.copy()
+    h = M.translation.copy() if pivot is None else pivot.copy()
+    R = Matrix.Rotation(radians(deg), 4, wdir(axis_world))
+    p.matrix = Matrix.Translation(h) @ R @ Matrix.Translation(-h) @ M
+    upd()
+
+
+def aim(n, dir_world):  # 뼈(머리→꼬리 = 로컬 Y)가 세계 방향을 가리키게
+    p = pb[n]
+    M = p.matrix.copy()
+    h = M.translation.copy()
+    cur = (M.to_3x3() @ Vector((0, 1, 0))).normalized()
+    q = cur.rotation_difference(wdir(dir_world))
+    p.matrix = Matrix.Translation(h) @ q.to_matrix().to_4x4() @ Matrix.Translation(-h) @ M
+    upd()
+
+
+def foot_z():
+    mw = arm.matrix_world
+    return min((mw @ pb[n].tail).z for n in names if n.startswith(('Foot', 'Toes')))
+
+
+def nrm(*v):
+    return Vector(v).normalized()
+
+
+for n in names:  # 대기 자세 1장의 땅 높이 = 원본 그림과 같은 발 기준
+    pb[n].location, pb[n].rotation_quaternion = stance1[n]
+upd()
+GROUND = foot_z()
+
+
+def pose(k):
+    for n in names:
+        pb[n].location = (0, 0, 0)
+        pb[n].rotation_quaternion = ID
+    for n in names:
+        if n == 'Hip' or n.startswith(LEG):
+            pb[n].rotation_quaternion = mix(ID, run[k][n], STRIDE)
+    upd()
+    # 오른다리가 앞일수록 +(앞 = 세계 -Y)
+    tr = AW @ (pb['Thigh.Right'].matrix.to_3x3() @ Vector((0, 1, 0)))
+    tl = AW @ (pb['Thigh.Left'].matrix.to_3x3() @ Vector((0, 1, 0)))
+    sw = max(-1, min(1, (tl.y - tr.y) / 2 * 3))
+    # 상체: 허리(Back 꼬리)를 축으로 숙이고 걸음마다 살짝 기우뚱 — 골반은 되돌려 다리는 곧게
+    waist = pb['Back'].tail.copy()
+    for ax, deg in (((1, 0, 0), E('LEAN', 24)), ((0, 1, 0), 3 * sw)):
+        turn('Back', ax, deg, waist)
+        turn('Hip', ax, -deg, waist)
+    turn('Head', (1, 0, 0), E('HEAD', 30))
+    # 두 팔: 힘없이 늘어져, 반대쪽 다리와 함께 앞으로
+    aim('Upperarm.Left', nrm(0.12, -0.22 * sw, -1))
+    aim('Forearm.Left', nrm(0.06, -0.22 * sw - 0.15, -1))
+    aim('Hand.Left', nrm(0.03, -0.1, -1))
+    aim('Upperarm.Right', nrm(-0.12, 0.22 * sw, -1))
+    aim('Forearm.Right', nrm(-0.06, 0.22 * sw - 0.15, -1))
+    aim('Hand.Right', nrm(-0.03, -0.1, -1))
+
+
+cam = s.camera
+shadow_plane = bpy.data.objects.get('ShadowPlane') or bpy.data.objects.new('ShadowPlaneDummy', None)
+platform = bpy.data.objects['RenderPlatform']
+base = platform.rotation_euler[2]
+cam_basis = cam.matrix_basis.copy()
+for d in dirs:
+    platform.rotation_euler[2] = base + radians(45) * (d + 1)
+    cam.matrix_basis = cam_basis
+    upd()
+    cam_m, sp_m = cam.matrix_world.copy(), shadow_plane.matrix_world.copy()
+    for k in range(8):
+        cam.matrix_world, shadow_plane.matrix_world = cam_m, sp_m
+        pose(k)
+        dz = GROUND - foot_z()
+        for o in (cam, shadow_plane):
+            m = o.matrix_world.copy()
+            m.translation.z -= dz
+            o.matrix_world = m
+        upd()
+        s.render.filepath = f'{out}_{d}_{k}.png'
+        bpy.ops.render.render(write_still=True)

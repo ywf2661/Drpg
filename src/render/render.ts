@@ -106,7 +106,7 @@ const torch = new THREE.PointLight(0xff9a4d, TORCH, TORCH_RANGE, 1.5); // 주인
 const focus = new THREE.Vector3();
 // 연출 중 카메라가 바라볼 곳(null = 주인공)
 let gaze: { x: number; z: number } | null = null;
-export const setGaze = (g: typeof gaze) => (gaze = g);
+export const setGaze = (g: typeof gaze, snap = false) => ((gaze = g), snap && g && focus.set(g.x, 0, g.z)); // snap: 장면이 바뀔 때 카메라를 바로 그 자리에(검은 화면 속)
 // 연출이 대신 그리는 엔티티(쓰러진 보스 → 사람 그림, render/redeem.ts): 그 판자를 숨긴다
 export const veiled = new Set<number>();
 // 연출 전경: 카메라를 이만큼 멀리 뺀다(줌 < 1, 천천히). null = 평소

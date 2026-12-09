@@ -15,7 +15,7 @@ import { rumble } from './render/feel';
 import { setIntroGhost, setWardenHold } from './render/wardenfx';
 import { setWarpFrozen } from './render/warp';
 import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setOverview, setPatrol, setVoid, setWorld, veiled } from './render/render';
-import { setHeroDark, setHeroPose } from './render/sprites';
+import { dirIndex, setHeroDark, setHeroPose } from './render/sprites';
 import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, tickBack, vanishPatrol } from './render/patrol';
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
@@ -26,7 +26,7 @@ import { SIZE } from './sim/dungeon';
 import { startHoles, startStitch, stitchState, STITCH } from './sim/stitch';
 import { scenePerson, setHideBeams, setHideFolk, setHoldHalo, type Person } from './render/props';
 import { burst, glowAt } from './render/fxkit';
-import { ACT3_END, LIGHT_CAMP, LIGHT_FREED, LIGHT_SHRINE, LIGHT_SLEEP, LIGHT_TITLE, LIGHT_WITCH, PLAGUE_SWALLOW, PLAGUE_TENT, PLAGUE_TITLE, PLAGUE_VOICES, routed } from './sim/routeend';
+import { ACT3_END, LIGHT_CAMP, LIGHT_FREED, LIGHT_SHRINE, LIGHT_SLEEP, LIGHT_TITLE, LIGHT_WITCH, PLAGUE_PATROL, PLAGUE_PATROL_ASK, PLAGUE_PATROL_PICK, PLAGUE_PATROL_REPLY, PLAGUE_SWALLOW, PLAGUE_TITLE, routed } from './sim/routeend';
 import { royal2 } from './sim/kingraid2';
 import { walkable } from './sim/path';
 import { loadSlots, saveRun, useSlot, type Keys, type Mods, type Ranks, type Stats } from './save';
@@ -1251,7 +1251,7 @@ if (new URLSearchParams(location.search).has('test')) {
   }
 }
 // 헤드리스 확인용: 현재 world, 명령 큐, 층 바로 가기
-if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, get gifts() { return gifts; }, set slow(v: number) { devSlow = v; }, set gifts(v: number) { gifts = world.gifts = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, get kingdom() { return plagueKingdom(world); }, get shrine() { return shrine; }, get finale() { return finale; }, get land() { return land; }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, get gifts() { return gifts; }, set slow(v: number) { devSlow = v; }, set gifts(v: number) { gifts = world.gifts = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, get kingdom() { return plagueKingdom(world); }, get shrine() { return shrine; }, get finale() { return finale; }, end: () => routeEnding(), get land() { return land; }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
 
 // 뒤틀린 차원 결전장 첫 연출 한 프레임(wIntro 참고). 연출 중엔 sim이 서 있고 명령을 버린다. 클릭하면 이름 카드로 건너뛴다
 function wardenIntroStep(dt: number) {
@@ -1500,13 +1500,18 @@ async function routeEnding() {
   if (finale) return;
   finale = true;
   try {
-    await (route === 'light' ? lightEnding() : plagueEnding());
+    if (route !== 'light') return await plagueEnding(); // 역병: 패트롤·크레딧 뒤 스스로 저장하고 타이틀로
+    await lightEnding();
     act3 = ACT3_END;
     entry = carryOf(world);
     saveRun(progress());
     showFloor(floor, land, goalLine()); // 임무 줄: 이제 자유롭게
   } finally {
     finale = false;
+    veiled.delete(0);
+    setGaze(null);
+    setOverview(null);
+    sound.setWind(0);
     shrine = null;
     setOutro(null);
     setHeroPose(null);
@@ -1586,7 +1591,70 @@ async function lightEnding() {
   await actCard(LIGHT_TITLE);
   await epilogue(() => (clearScene(), setGaze(null)), [], true);
 }
-// 역병 — 끌어안는 자
+// 역병 — 기도하지 않는 자(설계: docs/superpowers/specs/2026-12-09-plague-ending-walk-design.md)
+// 국왕까지 삼킨다 → 살아난 사람들이 달아나고 홀로 남는다(카메라가 물러난다) → 지친 걸음으로 지나온 땅을 거꾸로(호숫가·설원) →
+// 초원의 무너진 성소 입구 어둠 속으로 → 「4막 / 기도하지 않는 자」 → 칠흑 속 패트롤 → 크레딧 → 타이틀. 장면 사이에 글은 없다(사용자)
+const WEARY = { speed: 0.95, len: 7, shot: 5.2, fade: 1.2 }; // 걸음 속도(칸/초)·한 장면에서 걷는 최대 칸·장면 길이(초)·어두워지기 시작(끝나기 몇 초 전)
+const MONTAGE: { land: Land; n: number; wind?: number }[] = [{ land: 'lake', n: 1 }, { land: 'snow', n: 1, wind: 0.7 }]; // 그다음 초원 1(무너진 성소 입구가 있는 곳)
+const walkLook = () => `walk_${world.cls}` as const;
+type Pt = { x: number; z: number };
+// 지친 걸음으로 from → to(시간 = 거리 / 속도). 주인공 판자는 숨기고(veiled) 자리만 따라가게 둔다 — 횃불 빛·시야가 걷는 사람을 따른다
+async function trudge(p: Person, from: Pt, to: Pt, onT?: (k: number) => void) {
+  const hero = world.entities[0];
+  const d = Math.hypot(to.x - from.x, to.z - from.z);
+  const dir = dirIndex(Math.atan2(to.x - from.x, to.z - from.z));
+  const T = d / WEARY.speed;
+  for (let t = 0; t <= T; t += 1 / 30) {
+    const k = Math.min(1, t / T);
+    const [x, z] = [from.x + (to.x - from.x) * k, from.z + (to.z - from.z) * k];
+    p.set({ x, z, dir, anim: 'move' });
+    const [cx, cz] = [Math.floor(x), Math.floor(z)];
+    if (!world.exits.some((e) => e.x === cx && e.z === cz) && !(world.stairs?.[0] === cx && world.stairs?.[1] === cz)) Object.assign(hero, { x, z, path: [], state: 'idle' }); // 출구·계단은 밟지 않는다(밟으면 땅을 옮기거나 상인 창이 뜬다)
+    onT?.(k);
+    await sleep(1 / 30);
+  }
+  p.set({ anim: 'stance' });
+}
+// 걸을 길: 서 있는 칸에서 8방향 중 가장 길게 트인 곧은 길(화면 가로 — 오른쪽 아래·왼쪽 위 — 를 먼저). 가운데가 서 있는 칸
+function crossing(w: World): [Pt, Pt] {
+  const h = w.entities[0];
+  const [cx, cz] = [Math.floor(h.x), Math.floor(h.z)];
+  const ways: [number, number][] = [[1, -1], [-1, 1], [1, 0], [0, -1], [-1, 0], [0, 1], [1, 1], [-1, -1]];
+  const reach = (dx: number, dz: number) => { let i = 0; while (i < WEARY.len && walkable(w.grid, cx + dx * (i + 1), cz + dz * (i + 1))) i++; return i; };
+  let best: [Pt, Pt] = [{ x: cx + 0.5, z: cz + 0.5 }, { x: cx + 1.5, z: cz + 0.5 }];
+  let score = -1;
+  ways.forEach(([dx, dz], i) => {
+    const [a, b] = [reach(dx, dz), reach(-dx, -dz)];
+    const back = Math.min(b, Math.floor(WEARY.len / 2)), on = Math.min(a, WEARY.len - back);
+    const sc = (back + on) * Math.hypot(dx, dz) * (i < 2 ? 1.6 : 1);
+    if (sc > score) [score, best] = [sc, [{ x: cx + 0.5 - dx * back, z: cz + 0.5 - dz * back }, { x: cx + 0.5 + dx * on, z: cz + 0.5 + dz * on }]];
+  });
+  return best;
+}
+// 한 장면: 검은 화면 속에서 땅을 바꾸고 → 밝아지며 이미 걷고 있다 → 끝나기 전에 어두워진다
+async function walkShot(l: Land, n: number, wind = 0) {
+  let p: Person | undefined;
+  let path: [Pt, Pt] = [{ x: 0, z: 0 }, { x: 0, z: 0 }];
+  await blackOut(() => {
+    clearScene();
+    land = l;
+    enterFloor(n, carryOf(world));
+    clearFoes();
+    sound.playMusic('');
+    sound.setWind(wind);
+    setHideFolk(true);
+    veiled.add(0);
+    path = crossing(world);
+    p = person(walkLook(), path[0].x, path[0].z);
+    setGaze({ x: (path[0].x + path[1].x) / 2, z: (path[0].z + path[1].z) / 2 }, true);
+  });
+  void blackIn();
+  const d = Math.hypot(path[1].x - path[0].x, path[1].z - path[0].z);
+  const to = d / WEARY.speed > WEARY.shot ? { x: path[0].x + ((path[1].x - path[0].x) * WEARY.shot * WEARY.speed) / d, z: path[0].z + ((path[1].z - path[0].z) * WEARY.shot * WEARY.speed) / d } : path[1];
+  const T = Math.hypot(to.x - path[0].x, to.z - path[0].z) / WEARY.speed;
+  await Promise.all([trudge(p!, path[0], to), (async () => (await sleep(Math.max(1, T - WEARY.fade)), (ending = true), $('#ending').classList.add('on')))()]);
+  await sleep(0.4);
+}
 async function plagueEnding() {
   const hero = world.entities[0];
   setHeroDark(1);
@@ -1602,41 +1670,102 @@ async function plagueEnding() {
   }
   rumble(0.8);
   await talkThrough(PLAGUE_SWALLOW);
-  await sleep(1.2);
-  // 천막: 사람들이 놀라 물러선다
-  const c = SIZE / 2;
-  await blackOut(() => {
-    land = 'tent';
-    enterFloor(0, carryOf(world));
-    clearFoes();
-    sound.playMusic('');
-    setHideFolk(true);
-    Object.assign(world.entities[0], { x: c + 2.5, z: c + 2, path: [], facing: -Math.PI / 2 });
-    const folk = [['captain', 0.6, 1.4], ['merchant', -0.6, 2.8], ['foreman', 1.6, 3.6], ['priest', -0.4, 0.4]] as const;
-    for (const [look, dx, dz] of folk) person(look, c + dx, c + dz);
-    setGaze({ x: c + 1.2, z: c + 2 });
-  });
-  await blackIn();
-  await talkThrough(PLAGUE_TENT.slice(0, 1));
-  const from = scene.map((_, i) => [[0.6, 1.4], [-0.6, 2.8], [1.6, 3.6], [-0.4, 0.4]][i]);
-  for (let k = 0; k <= 1; k += 1 / 45) {
-    scene.forEach((p, i) => {
-      const [dx, dz] = from[i];
-      const [ux, uz] = [dx - 2.5, dz - 2];
-      const d = Math.hypot(ux, uz) || 1;
-      p.set({ x: c + dx + (ux / d) * 1.8 * k, z: c + dz + (uz / d) * 1.8 * k, anim: k < 1 - 1 / 45 ? 'move' : 'stance' });
-    });
+  // 홀로 남는다: 살아난 사람들이 그를 피해 달아나고(국왕 쪽 sim이 멈췄어도 여기서 민다), 붉은 빛 속에 역병의 왕의 모습이 선다 — 카메라가 천천히 물러난다
+  glowAt(hero.x, hero.z, 0x801020, 5, 0.8);
+  burst(hero.x, 1, hero.z, 40, 3, [0x0a0204, 0x601018, 0xe02838], -1, 0.9, true, 1.4);
+  veiled.add(0);
+  const me = person(walkLook(), hero.x, hero.z);
+  me.set({ dir: dirIndex(Math.PI / 4) }); // 화면 쪽을 보고 선다
+  setGaze({ x: hero.x, z: hero.z });
+  setOverview(0.55);
+  sound.playMusic('');
+  for (let t = 0; t < 3.5; t += 1 / 30) {
+    for (const f of two?.folk ?? []) {
+      if (f.state !== 'free') continue;
+      const d = Math.hypot(f.x - hero.x, f.z - hero.z) || 1;
+      const [nx, nz] = [f.x + ((f.x - hero.x) / d) * 2.6 / 30, f.z + ((f.z - hero.z) / d) * 2.6 / 30];
+      if (walkable(world.grid, Math.floor(nx), Math.floor(nz))) [f.x, f.z] = [nx, nz];
+      if ((f.t += 1 / 30) >= 2.6) f.state = 'gone';
+    }
     await sleep(1 / 30);
   }
-  await talkThrough(PLAGUE_TENT.slice(1));
-  await sleep(1);
-  // 검은 기사 모습 그대로 동쪽으로 홀로 걷는다
-  setGaze(null);
-  await walkTo(SIZE - 4, c + 2, 14);
-  await sleep(0.5);
-  await epilogue(() => (clearScene(), setGaze(null)), PLAGUE_VOICES, false, true);
+  await sleep(2.5); // 텅 빈 들판에 혼자
+  // 돌아서서 천천히 걸어 나간다
+  const [from, to] = crossing(world);
+  const start = { x: hero.x, z: hero.z };
+  const away = { x: start.x + (to.x - from.x), z: start.z + (to.z - from.z) };
+  await Promise.all([trudge(me, start, walkable(world.grid, Math.floor(away.x), Math.floor(away.z)) ? away : to), (async () => (await sleep(3.6), (ending = true), $('#ending').classList.add('on')))()]);
+  await sleep(0.6);
+  setOverview(null);
+  // 지나온 땅을 거꾸로: 호숫가 → 설원
+  for (const m of MONTAGE) await walkShot(m.land, m.n, m.wind);
+  // 초원 1: 무너진 성소 입구로 걸어 들어가 어둠에 삼켜진다
+  let p: Person | undefined;
+  let gate: Pt = { x: 0, z: 0 }, from2: Pt = { x: 0, z: 0 };
+  await blackOut(() => {
+    clearScene();
+    land = 'field';
+    enterFloor(1, carryOf(world));
+    clearFoes();
+    sound.playMusic('');
+    sound.setWind(0.25);
+    setHideFolk(true);
+    veiled.add(0);
+    const ex = world.exits.filter((e) => e.to === 'sanctum'); // 2×2 입구의 가운데
+    const at = ex.length ? { x: ex.reduce((a, e) => a + e.x, 0) / ex.length, z: ex.reduce((a, e) => a + e.z, 0) / ex.length } : world.stairs && { x: world.stairs[0], z: world.stairs[1] }; // 성물이 없으면(개발용) 동굴 입구로
+    gate = at ? { x: at.x + 0.5, z: at.z + 0.5 } : { x: world.entities[0].x, z: world.entities[0].z };
+    from2 = approach(world, gate, 6);
+    p = person(walkLook(), from2.x, from2.z);
+    setGaze({ x: from2.x * 0.4 + gate.x * 0.6, z: from2.z * 0.4 + gate.z * 0.6 }, true);
+  });
+  void blackIn();
+  await trudge(p!, from2, gate, (k) => p!.set({ alpha: Math.min(1, Math.max(0, (1 - k) / 0.3)) })); // 입구 앞 마지막 걸음에서 어둠에 묻힌다
+  await sleep(2.2); // 빈 입구
+  await blackOut(() => (clearScene(), setGaze(null), sound.setWind(0)));
   await actCard(PLAGUE_TITLE);
-  await epilogue(() => {}, [], true);
+  await plaguePatrol();
+}
+// 성소 입구까지 걸어올 곳: 입구에서 dist칸 떨어지고 입구까지 곧게 트인 칸(화면 가로 쪽을 먼저)
+function approach(w: World, gate: Pt, dist: number): Pt {
+  const ways: [number, number][] = [[1, -1], [-1, 1], [1, 0], [0, -1], [-1, 0], [0, 1], [1, 1], [-1, -1]];
+  for (let r = dist; r >= 2; r--) {
+    for (const [dx, dz] of ways) {
+      let ok = true;
+      for (let i = 1; i <= r && ok; i++) ok = walkable(w.grid, Math.floor(gate.x) + dx * i, Math.floor(gate.z) + dz * i);
+      if (ok) return { x: gate.x + dx * r, z: gate.z + dz * r };
+    }
+  }
+  return { x: gate.x + 2, z: gate.z };
+}
+// 4막 뒤 칠흑 속 패트롤(역병 루트): 처음부터 화면 밖의 플레이어를 본다 → 만족했어? → 마녀를 쫓는 이야기 → 경례하고 스스로 사라진다(지직거리지 않는다) → 「끝」·크레딧 → 타이틀
+async function plaguePatrol() {
+  const hero = world.entities[0];
+  const at = { x: hero.x, z: hero.z };
+  setVoid(true);
+  setPatrolLook({ x: at.x + 6, z: at.z + 6 });
+  setPatrol(at);
+  sound.synth('static');
+  $('#ending').classList.remove('on');
+  await sleep(2.2);
+  const talk = async (lines: string[]) => (showTalks(lines.map((l): [string, string] => ['???', l])), await until(() => !talking(), 600));
+  const pick = await showChoice(['???', PLAGUE_PATROL_ASK], PLAGUE_PATROL_PICK);
+  await talk([PLAGUE_PATROL_REPLY[pick]]);
+  await talk(PLAGUE_PATROL);
+  dismissPatrol();
+  await until(patrolGone, 5);
+  setPatrol(null);
+  setPatrolLook(null);
+  await sleep(1.5);
+  // 끝: 2회차를 마친 저장(이어하기 = 천막에서 자유롭게) → 「끝」·크레딧 → 타이틀
+  act3 = ACT3_END;
+  land = 'tent';
+  floor = 0;
+  entry = carryOf(world);
+  saveRun(progress());
+  slots.splice(0, slots.length, ...loadSlots());
+  await epilogue(() => setVoid(false), ['끝'], true);
+  choosing = true; // 타이틀 뒤에서 옛 판이 돌거나 저장하지 않게(이어하기·새 게임이 푼다)
+  showTitle(true, slots);
 }
 // 패트롤(§5): 칠흑 속에 패트롤만. 화면 밖의 플레이어에게 말을 건다 → 흔들림 → 시간이 뒤틀려 2회차 저장 → 타이틀
 async function patrolScene() {
