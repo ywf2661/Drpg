@@ -16,21 +16,21 @@ function plagueWorld(map: string[], tough = true) {
 }
 const kill = (w: World, i: number) => hurt(w, w.entities[i], 1e9, w.entities[0]);
 
-test('게이지: 무엇에 쓰러지든 일반 +2·정예 +10·보스 +25, 상한 100. 역병 루트가 아니면 안 찬다', () => {
-  const w = plagueWorld(['H.m.N.M'], false);
-  kill(w, 1);
-  expect(w.plague).toBe(BLIGHT.gain.mob);
-  hurt(w, w.entities[2], 1e9); // 공격자 없음(화상 같은 지속 피해)
-  expect(w.plague).toBe(BLIGHT.gain.mob + BLIGHT.gain.elite);
-  kill(w, 3);
-  expect(w.plague).toBe(BLIGHT.gain.mob + BLIGHT.gain.elite + BLIGHT.gain.boss);
-  w.plague = 99;
-  const more = createWorld(1, ['H.m']);
-  kill(more, 1);
-  expect(more.plague ?? 0).toBe(0);
-  w.entities.push({ ...w.entities[1], id: w.entities.length, hp: 10, state: 'idle' });
-  kill(w, w.entities.length - 1);
+test('게이지: 주인공이 피해를 줄 때마다 +1(쓰러뜨려도 더 안 찬다), 상한 100. 공격자 없는 피해·변신 중·역병 루트 밖은 안 찬다', () => {
+  const w = plagueWorld(['H.m.m'], false);
+  hurt(w, w.entities[1], 1, w.entities[0]);
+  hurt(w, w.entities[1], 1, w.entities[0]);
+  expect(w.plague).toBe(2 * BLIGHT.gain.hit);
+  hurt(w, w.entities[2], 1); // 공격자 없음
+  expect(w.plague).toBe(2 * BLIGHT.gain.hit);
+  kill(w, 2);
+  expect(w.plague).toBe(3 * BLIGHT.gain.hit);
+  w.plague = 99.5;
+  hurt(w, w.entities[1], 1, w.entities[0]);
   expect(w.plague).toBe(PLAGUE_MAX);
+  const more = createWorld(1, ['H.m']);
+  hurt(more, more.entities[1], 1, more.entities[0]);
+  expect(more.plague ?? 0).toBe(0);
 });
 
 test('물약: 역병 루트는 마실 수도 주울 수도 없고 바닥에서도 사라진다', () => {
@@ -79,7 +79,7 @@ function kingWorld(map: string[]) {
   return w;
 }
 
-test('역병의 왕: 게이지가 가득일 때만. 2분 동안 검은 기사, 게이지가 줄고, 끝나면 게이지 0. 칸은 그대로', () => {
+test('역병의 왕: 게이지가 가득일 때만. 30초 동안 검은 기사, 게이지가 줄고, 끝나면 게이지 0. 칸은 그대로', () => {
   const w = kingWorld(['H......m']);
   w.plague = PLAGUE_MAX - 1;
   step(w, [{ type: 'fifth' }]);
@@ -91,7 +91,7 @@ test('역병의 왕: 게이지가 가득일 때만. 2분 동안 검은 기사, �
   expect(w.keys.cleave).toBe('cleave');
   run(w, BLIGHT.king.time / 2);
   expect(w.plague).toBeLessThan(PLAGUE_MAX * 0.6);
-  run(w, BLIGHT.king.time / 2 + 0.1);
+  run(w, BLIGHT.king.time / 2 + BLIGHT.king.rise + 0.1); // 변신 장면 동안은 시간이 줄지 않는다
   expect(w.blight!.king ?? null).toBeNull();
   expect(w.plague).toBe(0);
 });

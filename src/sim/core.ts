@@ -14,7 +14,7 @@ import { KEEPER, keeperShielded } from './keeper';
 import { wardenGuard, wardenSlow } from './warden';
 import { FOREMAN } from './foreman';
 import { flipGlass, glassDmg, glassHurt, sandHold, timePick } from './timelegends';
-import { BLIGHT, blightKill, bloodLeech, kingLift, kingOn, kingRising } from './blight';
+import { BLIGHT, blightHit, blightKill, bloodLeech, kingLift, kingOn, kingRising } from './blight';
 import { lightHit, lightSlow } from './light';
 import { chill, popCharge } from './wizard'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 
@@ -651,6 +651,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = fal
   t.hp = Math.max(0, t.hp - dmg);
   if (from?.kind === 'hero' && t.kind !== 'hero' && dealt > 0) {
     if (w.unbowed.t > 0) w.unbowed.dealt += dealt;
+    if (t.id >= 0) blightHit(w); // 역병 게이지: 때린 횟수만큼
     if (w.sandfall) w.sandfall.hit = true; // 거꾸로 흐르는 모래: 때리면 흐르던 피해가 되감긴다
     if (w.sky && !w.sky.fall && Math.hypot(from.x - w.sky.x, from.z - w.sky.z) <= RESOLVE.near && dist(from, t) <= PLATE.near) w.sky.hit = true; // 하늘의 대검 곁에서 벴다
     lightHit(w, t, dealt); // 빛 루트: 스킬이 맞았다(사슬·빛벼림·게이지 — light.ts)
@@ -673,7 +674,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = fal
   t.target = null;
   if (t.skin === 'king_arm' || t.skin === 'king_plague' || t.skin === 'lake_heart') return dealt; // 왕의 역병도: 보상은 국왕이 준다 // 2회차 국왕의 팔: 경험치·드롭·역병 게이지 없이
   if (t.kind === 'hero' || t.id < 0) return dealt; // 해골 병사는 경험치도 드롭도 없다(tickAllies가 치운다)
-  if (w.route === 'plague') blightKill(w, t); // 역병 게이지: 무엇에 쓰러졌든
+  if (w.route === 'plague') blightKill(w, t); // 검은 피: 무엇에 쓰러졌든
   if (w.glass) flipGlass(w); // 떨어지는 모래시계: 무엇에 쓰러졌든 다시 뒤집힌다
   if (w.land === 'wreck') return dealt; // 3막 엔딩의 무너진 천막: 천막 사람들이었다 — 장비·금화·물약을 떨구지 않는다(사용자 2026-12-03)
   if (from?.kind === 'hero' && w.focusT > 0 && mastered(w, 'focus')) cutCd(w, 'focus', FOCUS.kill); // 집중 5단계: 처치하면 재사용이 준다

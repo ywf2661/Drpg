@@ -474,7 +474,7 @@ const SKILL_TEXT: Record<SkillId, SkillText> = {
   graveKing: { name: '무덤 왕의 귀환', desc: '땅을 가르고 거대한 해골 왕의 상반신을 불러낸다. 곁을 따라다니며 다가오는 적을 양팔로 번갈아 내리친다', stat: (w) => { const s = graveKingStat(w); return `${sec(GRAVE_KING.life)} 동안 따라다님 · 체력 ${s.hp} · 둘레 ${m(GRAVE_KING.reach)} 안의 적 모두에게 ${wd(s.mult)}${cd(s.cd)}`; } },
   prison: { name: '뼈 감옥', desc: '지정한 곳 주변의 적을 뼈 감옥에 가둔다', stat: (w) => { const s = prisonStat(w); return `반경 ${m(s.radius)} 안의 적에게 ${wd(s.mult)} · ${sec(s.time)} 속박(보스 ${sec(PRISON.big)})${cd(s.cd)}`; } },
   // 역병 루트의 물약 칸(배우지 않는다)
-  plagueKing: { name: '역병의 왕', desc: '역병 게이지가 가득 차야 쓸 수 있다. 게이지를 모두 써서 2분 동안 검은 기사가 된다. 밀려나지 않고, 받는 피해가 줄고, 준 피해의 일부를 체력으로 빨아들인다. Q W E R에 끼운 스킬은 단계가 오르고, 그중 기억한 것은 검은 스킬로 깨어난다', stat: () => `게이지를 모두(${PLAGUE_MAX}) 써서 ${sec(BLIGHT.king.time)} 동안 · 받는 피해 −${pct(BLIGHT.king.guard)} · 준 피해의 ${pct(BLIGHT.king.leech)} 흡수 · 칸 스킬 +${BLIGHT.king.lift}단계` },
+  plagueKing: { name: '역병의 왕', desc: '역병 게이지가 가득 차야 쓸 수 있다. 게이지를 모두 써서 30초 동안 검은 기사가 된다. 밀려나지 않고, 받는 피해가 줄고, 준 피해의 일부를 체력으로 빨아들인다. Q W E R에 끼운 스킬은 단계가 오르고, 그중 기억한 것은 검은 스킬로 깨어난다', stat: () => `게이지를 모두(${PLAGUE_MAX}) 써서 ${sec(BLIGHT.king.time)} 동안 · 받는 피해 −${pct(BLIGHT.king.guard)} · 준 피해의 ${pct(BLIGHT.king.leech)} 흡수 · 칸 스킬 +${BLIGHT.king.lift}단계` },
   kingEnd: { name: '역병의 군주', desc: '긴 검을 땅에 꽂는다. 둘레의 적을 모두 끌어당기고 검은 웅덩이가 크게 터진다. 변신은 풀리지 않는다', stat: () => `둘레 ${m(BLIGHT.king.lord.pull)}를 끌어당겨 ${sec(BLIGHT.king.lord.stun)} 묶음 · 반경 ${m(BLIGHT.king.lord.r)} ${wd(BLIGHT.king.lord.mult)}${cd(BLIGHT.king.lord.cd)}` },
 };
 export const skillName = (id: SkillId) => SKILL_TEXT[id].name;
@@ -598,7 +598,7 @@ export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: Skil
   if (treeTab === lightTab || treeTab === darkTab) {
     const light = treeTab === lightTab;
     const col = el('section', light ? 'light-tab' : 'plague-tab');
-    col.append(el('p', 'light-note', light ? '내 스킬·장비는 그대로, 그 위에 빛이 얹힌다. 2막 우두머리를 구할 때마다 하나씩 열린다.' : `역병 게이지 ${Math.round(w.plague ?? 0)}/${PLAGUE_MAX} — 무엇으로든 적을 쓰러뜨리면 찬다. 가득 차면 물약 칸(1)에서 「역병의 왕」을 쓸 수 있다. 검은 기사가 되면 Q W E R에 끼운 스킬은 단계가 오르고, 그중 기억한 것은 검은 스킬로 깨어난다.`));
+    col.append(el('p', 'light-note', light ? '내 스킬·장비는 그대로, 그 위에 빛이 얹힌다. 2막 우두머리를 구할 때마다 하나씩 열린다.' : `역병 게이지 ${Math.round(w.plague ?? 0)}/${PLAGUE_MAX} — 적을 때릴 때마다 찬다. 가득 차면 물약 칸(1)에서 「역병의 왕」을 쓸 수 있다. 검은 기사가 되면 Q W E R에 끼운 스킬은 단계가 오르고, 그중 기억한 것은 검은 스킬로 깨어난다.`));
     const rows: [string, string, boolean, SkillId | null][] = light
       ? LIGHT_GIFTS.map((name, i) => [name, LIGHT_GIFT_TEXT[i], hasGift(w.gifts, i === 4 ? GIFT_END : i), null])
       : [...plagueTab(w.cls).skills.map((id, i): [string, string, boolean, SkillId | null] => [DARK_NAMES[id]!, DARK_TEXT[id] ?? '', i < giftCount(w.gifts), id]), ['역병의 군주', SKILL_TEXT.kingEnd.desc, hasGift(w.gifts, GIFT_END), 'kingEnd']];

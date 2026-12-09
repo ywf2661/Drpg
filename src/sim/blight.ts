@@ -1,6 +1,6 @@
 // 역병 루트(설계: docs/superpowers/specs/2026-12-07-loop2-final-routes-design.md §4). 2회차 성소 5층에서 기도하는 자의 손을 뿌리치고 그를 쓰러뜨리면:
 // - 물약 칸 하나로 둘: 평소엔 「역병의 왕」(게이지가 가득하면 변신), 변신 중엔 「역병의 군주」(2막 엔딩부터). 물약은 마실 수도, 주울 수도 없고 바닥에 생기지도 않는다
-// - 역병 게이지(w.plague, 0~PLAGUE_MAX): 무엇으로 쓰러뜨리든 적이 쓰러지면 찬다. 저장되고 죽어도 이어진다(줄어드는 건 변신뿐)
+// - 역병 게이지(w.plague, 0~PLAGUE_MAX): 주인공이 적에게 피해를 줄 때마다(평타·스킬·지속 피해 한 번마다) 찬다. 저장되고 죽어도 이어진다(줄어드는 건 변신뿐)
 // - 검은 피(루트 기본 규칙): 적을 쓰러뜨리면 체력을 조금, 때리면 준 피해의 일부를 빨아들인다(물약 없는 루트의 회복)
 // - 역병의 왕: KING.time초 동안 검은 기사. 밀려나지 않고 받는 피해 −guard, 평타는 긴 검 베기(앞쪽 넓게), 준 피해의 leech만큼 빨아들인다
 // three.js·Math.random 금지.
@@ -11,15 +11,15 @@ import { DARK, DT, KEYS, RADIUS, type Entity, type SkillId, type SkillName, type
 import { stun } from './wizard';
 import { temper } from './temper';
 
-// gain: 쓰러뜨린 적의 게이지(일반·정예·보스)
+// gain.hit: 주인공이 피해를 한 번 줄 때마다(적 하나에 한 번. 광역이면 맞은 적 수만큼)
 // blood: 처치할 때 체력 상한의 kill만큼 회복, 준 피해의 leech만큼 흡수(봇 측정: 원거리 직업은 흡수 없이 못 버틴다)
 export const BLIGHT = {
-  gain: { mob: 2, elite: 10, boss: 25 },
+  gain: { hit: 1 },
   blood: { kill: 0.03, leech: 0.06 },
   // 역병의 왕. per: 역병의 왕 단계마다(룬·장비 +N) 검은 기사의 피해 +
   // sweep: 평타(앞쪽 arc, 사거리 reach). lord(역병의 군주): 둘레 pull m 적을 끌어당겨 front m에 모으고 r m 검은 웅덩이 — 무기 피해 × mult, stun초 묶음(무거운 적은 끌려오지 않는다)
   king: {
-    time: 120, guard: 0.3, leech: 0.12, reach: 2.4, per: 0.1, look: 1.5, // look: 그림만 1.5배(충돌 반지름은 그대로)
+    time: 30, guard: 0.3, leech: 0.12, reach: 2.4, per: 0.1, look: 1.5, // look: 그림만 1.5배(충돌 반지름은 그대로)
     lift: 2, // 변신 중 Q W E R에 끼운 스킬(검은 판도): +lift단계(역병의 왕 단계마다 +1 더). 검은 판을 얻을수록 손해가 나지 않게 검은 판에도
     // rise: 변신 장면(sim 초, 무적·제자리). 화면은 그동안 0.3배로 흘러 약 1.5초(main.ts KING_SLOW). roar: 끝나는 순간 포효 — r m 안 적 stun초 넘어짐, 일반 적은 fear초 겁먹고 물러선다
     rise: 0.45, roar: { r: 5, stun: 1, fear: 1.2 },
@@ -62,12 +62,15 @@ const heal = (hero: Entity, n: number) => {
   hero.hp = Math.min(hero.maxHp, hero.hp + n);
 };
 
-// 적이 쓰러졌다(core.ts hurt, 무엇에 쓰러졌든): 게이지가 차고, 검은 피면 체력을 조금 빨아들인다
+// 주인공이 피해를 줬다(core.ts hurt): 게이지가 찬다. 변신 중엔 줄기만 한다
+export function blightHit(w: World) {
+  if (w.route !== 'plague' || w.blight?.king) return;
+  w.plague = Math.min(PLAGUE_MAX, (w.plague ?? 0) + BLIGHT.gain.hit);
+}
+
+// 적이 쓰러졌다(core.ts hurt, 무엇에 쓰러졌든): 검은 피면 체력을 조금 빨아들인다
 export function blightKill(w: World, t: Entity) {
   if (w.route !== 'plague') return;
-  const g = BLIGHT.gain;
-  if (w.blight?.king) return; // 변신 중엔 게이지가 줄기만 한다
-  w.plague = Math.min(PLAGUE_MAX, (w.plague ?? 0) + (t.kind === 'boss' || t.kind === 'king' ? g.boss : t.elite ? g.elite : g.mob));
   const hero = w.entities[0];
   if (hero.state !== 'dead') {
     heal(hero, Math.round(hero.maxHp * BLIGHT.blood.kill));
