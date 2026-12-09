@@ -37,10 +37,12 @@ export const tempestStat = (w: World) => ({ cd: TEMPEST.cd - 0.5 * cdExt(w, 'tem
 const ORB_GAP = 0.8; // 작은 화염구가 폭발 중심에서 떨어져 나오는 거리(m): 맞은 적에게서 바로 다시 터지지 않게
 // 주인공이 아닌 산 것. 종류로 거른다: 잔상 자리에 선 주인공 사본(afterimage.ts)을 넘겨도 주인공이 적으로 잡히지 않게
 export const foes = (w: World, _hero: Entity) => w.entities.filter((e) => e.kind !== 'hero' && e.state !== 'dead');
+// 가까운 적(r 안). 호수의 심장(국왕 역병 2단계)이 r 안이면 그것부터
+export const aimKey = (e: Entity, hero: Entity) => dist(e, hero) - (e.skin === 'lake_heart' ? 1e3 : 0);
 export const nearest = (w: World, hero: Entity, r: number) =>
   foes(w, hero)
     .filter((e) => dist(e, hero) <= r)
-    .sort((a, b) => dist(a, hero) - dist(b, hero))[0];
+    .sort((a, b) => aimKey(a, hero) - aimKey(b, hero))[0];
 export const blast = (w: World, kind: Blast['kind'], x: number, z: number, r?: number) => w.blasts.push({ id: w.nextItem++, x, z, r, age: 0, kind });
 // 스킬에 맞은 적: 하던 휘두르기·이동·예고를 끊고 t초 기절(얼음·벼락)
 export const stun = (e: Entity, t: number) => e.state !== 'dead' && !steady(e) && Object.assign(e, { state: 'idle', attackT: 0, path: [], phase: 'none', stunT: Math.max(e.stunT, t) });

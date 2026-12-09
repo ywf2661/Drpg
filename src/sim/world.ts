@@ -5,7 +5,7 @@ import type { Side } from './wilds';
 import { keyOf, mastered, gearKeys, keyCut, recordPast, rollUnique, baseRank, canAfford, pay, resMax, resRegen, attackInterval, bagSpot, byId, gearGain, canHit, clearLine, damage, dist, dress, dropGold, face, friends, isBetter, makeEntity, pathTo, rand, randSlot, rank, rollGear, walk, wear, worn, hasUnique, setCount } from './core';
 import { arrowStorm, breath, releaseBreath, fireRain, flip, focus, grapple, tickGrapple, pierce, rain, shaft, spreadShot, tickVolleys, tickGales, tickTwin } from './ranger';
 import { graveKing, boneArmor, bones, corpseBlast, curse, giant, lord, plague, prison, spear, tickAllies, bindLife, tickCurses, banner, march, casterHunter } from './necro';
-import { blink, blizzard, bolt, chainLightning, comet, fireball, firefield, frost, lightning, tempest, tickAura, tickStorm, tickWard, tickWizard, ward } from './wizard';
+import { aimKey, blink, blizzard, bolt, chainLightning, comet, fireball, firefield, frost, lightning, tempest, tickAura, tickStorm, tickWard, tickWizard, ward } from './wizard';
 import { hookStuck, thrust, thrustStep, resolve, tickSky, finale, bounceAxe, charge, cleave, cleaveStart, dashStart, dashStep, greatsword, bigSweep, bigFinale, flee, fly, unbowed, tickUnbowed, meteor, openGate, rollStart, rollStep, scare, shoot, shout, slam, summon, throwAxe, tickFires, tickZones } from './abilities';
 import { echoCast, flash, flashStep, graze, grazeStep, markSlash, markStart, tickCuts } from './iaido';
 import { clearEdge, flameEdge, frostEdge, temper, tickEdge, unleash } from './temper';
@@ -629,7 +629,7 @@ function advance(w: World, hero: Entity) {
   if (t && t.state !== 'dead') return;
   const near = w.entities
     .filter((e) => e !== hero && e.state !== 'dead' && dist(e, hero) <= AMOVE && clearLine(w, hero, e))
-    .sort((a, b) => dist(a, hero) - dist(b, hero))[0];
+    .sort((a, b) => aimKey(a, hero) - aimKey(b, hero))[0]; // 호수의 심장부터
   if (near) {
     hero.target = near.id;
     hero.repathT = 0;

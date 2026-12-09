@@ -176,3 +176,34 @@ test('무릎·막 동안 울부짖음이 쌓이지 않는다', () => {
   kingTake(w, king, 1000, hero);
   expect(s.took).toBe(0);
 });
+
+// ── 조준: 사거리 안의 심장이 먼저(국왕 탭은 그대로) ──
+const between = (w: World, king: { x: number; z: number }, fromKing: number) => {
+  const e = heartEnt(w);
+  const d = Math.hypot(e.x - king.x, e.z - king.z);
+  return { x: king.x + ((e.x - king.x) / d) * fromKing, z: king.z + ((e.z - king.z) / d) * fromKing, d };
+};
+test('조준: 사거리 안의 심장이 국왕보다 먼저, 멀면 가까운 국왕', async () => {
+  const { nearest } = await import('./wizard');
+  const { w, king, hero } = hearted();
+  upNow(w);
+  Object.assign(hero, between(w, king, 2));
+  expect(nearest(w, hero, 12)?.skin).toBe('lake_heart');
+  expect(nearest(w, hero, 5)?.skin).toBe('raid_king');
+});
+test('조준: 국왕을 탭(attack)하면 국왕을 친다 — 심장으로 바꾸지 않는다', () => {
+  const { w, king, hero } = hearted();
+  upNow(w);
+  Object.assign(hero, between(w, king, 2));
+  step(w, [{ type: 'attack', targetId: king.id }]);
+  expect(hero.target).toBe(king.id);
+});
+test('공격 이동: 대상이 없으면 AMOVE 안의 심장부터', () => {
+  const { w, king, hero } = hearted();
+  upNow(w);
+  const p = between(w, king, 0);
+  Object.assign(hero, between(w, king, p.d - 5)); // 심장 5m, 국왕 4~5m
+  step(w, [{ type: 'amove', x: king.x, z: king.z }]);
+  step(w, []);
+  expect(w.entities[hero.target!]?.skin).toBe('lake_heart');
+});
