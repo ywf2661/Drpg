@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { createWorld, step } from '/src/sim/world.ts';
 import { generateOutskirts } from '/src/sim/capitalmap.ts';
 import { spawnNear } from '/src/sim/gimmicks.ts';
-import { royal2 } from '/src/sim/kingraid2.ts';
+import { royal2, tideAt } from '/src/sim/kingraid2.ts';
 import { kingState } from '/src/sim/kingraid.ts';
 import * as KP from '/src/sim/kingplague.ts';
 import { hurt } from '/src/sim/core.ts';
@@ -56,8 +56,8 @@ const away = (r, y, turn = 0) => { const h = KP.heartOf(w); if (!h) return [r, y
 function aim() {
   const [mode, zoom] = camMode;
   const h = KP.heartOf(w), he = h && h.id !== null ? w.entities[h.id] : null;
-  const c = mode.startsWith('heart') && he ? new THREE.Vector3(he.x, 0.6, he.z) : new THREE.Vector3(king.x, 3, king.z);
-  const off = { iso: [16, 18, 16], front: [Math.sin(king.facing) * 20, 6, Math.cos(king.facing) * 20], side: [Math.cos(king.facing) * 20, 6, -Math.sin(king.facing) * 20], heart: [4, 4, 4], heartF: away(6, 1.2), heartS: away(6, 1.2, Math.PI / 2), heartT: [0.01, 7, 0.01], top: [0.01, 6, 0.01], wide: [22, 24, 22] }[mode];
+  const c = mode === 'game' ? new THREE.Vector3(hero.x, 0.5, hero.z) : mode.startsWith('heart') && he ? new THREE.Vector3(he.x, 0.6, he.z) : new THREE.Vector3(king.x, 3, king.z);
+  const off = { iso: [16, 18, 16], front: [Math.sin(king.facing) * 20, 6, Math.cos(king.facing) * 20], side: [Math.cos(king.facing) * 20, 6, -Math.sin(king.facing) * 20], heart: [4, 4, 4], heartF: away(6, 1.2), heartS: away(6, 1.2, Math.PI / 2), heartT: [0.01, 7, 0.01], top: [0.01, 6, 0.01], wide: [22, 24, 22], game: [55, 45, 55] }[mode]; // game: 게임 카메라 각도(30° 내려다봄·45° 돌림), 멀리서 좁게 = 거의 직교
   camera.fov = 30 / zoom;
   camera.updateProjectionMatrix();
   camera.position.set(c.x + off[0], c.y + off[1], c.z + off[2]);
@@ -88,6 +88,7 @@ window.H = {
   play: (sec) => (runFor = sec), // 그림과 함께 천천히
   shell: () => { K.cd = 0; Object.assign(kingState(w), { rest: 0, phase: 'idle', t: 0 }); for (let i = 0; i < 60 && kingState(w).phase !== 'shell'; i++) step(w, []); },
   breakHeart: () => { const h = KP.heartOf(w); const e = w.entities[h.id]; hurt(w, e, e.hp, hero); step(w, []); },
+  tide: (dx, dz) => { royal2(w).tides.length = 0; tideAt(w, royal2(w), hero.x - dx * 10, hero.z - dz * 10); }, // (dx, dz) 쪽으로 밀려가는 해일 하나(있던 것은 지운다)
   ready: true,
 };
 </script>

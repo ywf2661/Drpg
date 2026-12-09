@@ -1,5 +1,5 @@
 // 2회차 국왕의 새 패턴 그림(sim/kingraid2.ts, 설계 §5-1·§7-1):
-//   검은 해일 — 출발 줄에 붉은 예고선(틈 자리는 비운다) → 검은 물결 판자가 줄지어 밀려오며 물마루에서 검붉은 물보라
+//   검은 해일 — 출발 줄에 붉은 예고선(틈 자리는 비운다) → 틈 양쪽에서 부피 있는 검은 물결이 밀려오며 물마루에서 검붉은 물보라
 //   쓰러진 행렬 사람(야영지 사람 그림을 눕힌다) — 역병 엔딩에서 일어나 달아난다
 // 단색 도형은 예고에만 쓴다(규칙 1). 팔은 검은 관(TubeGeometry) + 붉은 핏줄 결.
 import * as THREE from 'three';
@@ -25,24 +25,20 @@ export const canvasTex = (w: number, h: number, paint: (x: CanvasRenderingContex
 let texs: { wave: THREE.Texture; vein: THREE.Texture } | null = null;
 export function textures() {
   if (texs) return texs;
-  // 검은 물결: 아래는 검고 짙게, 위는 말려 올라간 물마루(검붉은 거품)
+  // 검은 물결의 결: 물마루에서 등을 타고 흘러내리는 밝고 어두운 물줄기(세로 = 단면을 따라, 가로 = 물결 줄을 따라)
   const wave = canvasTex(128, 128, (x) => {
-    const g = x.createLinearGradient(0, 128, 0, 20);
-    g.addColorStop(0, 'rgba(4,1,3,0.95)');
-    g.addColorStop(0.7, 'rgba(12,3,8,0.9)');
-    g.addColorStop(1, 'rgba(40,6,14,0)');
-    x.fillStyle = g;
-    x.beginPath();
-    x.moveTo(0, 128);
-    for (let i = 0; i <= 16; i++) x.lineTo(i * 8, 34 + Math.sin(i * 1.7) * 10 + (i % 3) * 4);
-    x.lineTo(128, 128);
-    x.fill();
-    x.strokeStyle = 'rgba(200,30,50,0.85)';
-    x.lineWidth = 3;
-    x.beginPath();
-    for (let i = 0; i <= 16; i++) x[i ? 'lineTo' : 'moveTo'](i * 8, 34 + Math.sin(i * 1.7) * 10 + (i % 3) * 4);
-    x.stroke();
+    x.fillStyle = 'rgb(210,210,210)';
+    x.fillRect(0, 0, 128, 128);
+    for (let k = 0; k < 12; k++) {
+      const px = (k * 53) % 128, light = k % 3 === 0;
+      x.strokeStyle = light ? 'rgba(255,255,255,0.7)' : 'rgba(120,120,120,0.5)';
+      x.lineWidth = light ? 1.5 : 2 + (k % 4);
+      x.beginPath();
+      for (let py = 0; py <= 128; py += 8) x[py ? 'lineTo' : 'moveTo'](px + Math.sin(py * 0.08 + k) * 4, py);
+      x.stroke();
+    }
   });
+  wave.wrapS = wave.wrapT = THREE.RepeatWrapping;
   // 팔의 결: 검은 바탕에 팔을 따라 흐르는 붉은 핏줄(가로 = 팔 길이, 세로 = 둘레)
   const vein = canvasTex(256, 64, (x) => {
     x.fillStyle = '#0a0508';
@@ -63,7 +59,82 @@ export function textures() {
 
 const warnMat = () => new THREE.MeshBasicMaterial({ color: 0xff2030, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
 const warnLines: THREE.Mesh[] = [];
-const waves: THREE.Mesh[] = [];
+
+// ── 검은 해일의 몸통 ──
+// 판자 대신 부피 있는 물결 한 덩어리(틈 양쪽에 하나씩): 단면을 물결 줄을 따라 늘어뜨린 면.
+// 단면(u = 밀려가는 쪽 m, 앞머리 = 0 / y = 높이): 뒤로 길게 깔린 얕은 물 → 솟은 등 → 물마루의 검붉은 거품 줄 → 앞으로 말린 입술 → 시커먼 앞면 → 발치 물보라.
+// 어느 쪽에서 와도 위에서 내려다보는 카메라엔 등(면)이 보이고, 틈 쪽 끝은 단면으로 막아 물결 모양이 드러난다.
+// 맞는 자리(앞머리 ±band)는 그대로, 등은 지나간 자리에 깔리고 꼬리로 갈수록 옅어진다(플레이를 가리지 않게)
+const PROFILE: [u: number, y: number, rgb: number, a: number][] = [
+  [-4.6, 0.02, 0x06040a, 0],
+  [-3.7, 0.12, 0x0a0610, 0.25],
+  [-2.8, 0.3, 0x0e0814, 0.45],
+  [-1.9, 0.6, 0x140a1a, 0.65],
+  [-1.1, 0.98, 0x1a0c20, 0.82],
+  [-0.45, 1.35, 0x221024, 0.9],
+  [0.05, 1.6, 0x3a1020, 0.95], // 물마루
+  [0.38, 1.6, 0xc82c3c, 0.95], // 검붉은 거품 줄(가늘게)
+  [0.62, 1.48, 0x5a1020, 0.95],
+  [0.74, 1.3, 0x200810, 0.95], // 말린 입술 끝
+  [0.52, 1.08, 0x040204, 0.95],
+  [0.36, 0.72, 0x07030a, 0.95], // 앞면
+  [0.42, 0.32, 0x0c0610, 0.92],
+  [0.6, 0.02, 0x3a0c18, 0.85], // 발치
+];
+const K = PROFILE.length, COLS = 36;
+const PROF_COL = PROFILE.map(([, , c]) => new THREE.Color(c));
+const CAP = THREE.ShapeUtils.triangulateShape(PROFILE.map(([u, y]) => new THREE.Vector2(u, y)), []);
+const WAVE_MAT = new THREE.MeshBasicMaterial({ map: null, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+const bodies: THREE.Mesh[] = [];
+function waveBody(i: number) {
+  return (bodies[i] ??= (() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(COLS * K * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(COLS * K * 4), 4));
+    const uv = new Float32Array(COLS * K * 2);
+    const idx: number[] = [];
+    for (let c = 0; c < COLS; c++)
+      for (let k = 0; k < K; k++) {
+        uv[(c * K + k) * 2 + 1] = k / (K - 1);
+        if (c < COLS - 1 && k < K - 1) { const a = c * K + k; idx.push(a, a + K, a + 1, a + 1, a + K, a + K + 1); }
+      }
+    for (const [a, b, d] of CAP) idx.push(a, b, d, (COLS - 1) * K + a, (COLS - 1) * K + d, (COLS - 1) * K + b); // 양 끝 단면
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    WAVE_MAT.map = textures().wave;
+    const m = new THREE.Mesh(g, WAVE_MAT);
+    m.frustumCulled = false;
+    m.renderOrder = 3;
+    king2Group.add(m);
+    return m;
+  })());
+}
+// 물결 한 덩어리: 출발 줄 가운데 (t.x, t.z)에서 front만큼 밀려온 앞머리, 옆으로 s0~s1 m. outer0/outer1: 그 끝이 들판 바깥 끝(틈 쪽이 아님)이면 낮춘다
+function drawBody(m: THREE.Mesh, t: { x: number; z: number; dx: number; dz: number }, front: number, s0: number, s1: number, outer0: boolean, outer1: boolean, fade: number, time: number) {
+  const pos = m.geometry.getAttribute('position') as THREE.BufferAttribute, col = m.geometry.getAttribute('color') as THREE.BufferAttribute, uv = m.geometry.getAttribute('uv') as THREE.BufferAttribute;
+  const [px, pz] = [-t.dz, t.dx];
+  const grow = Math.min(1, (front + 0.4) / 2.5); // 출발 줄에서 솟아오른다
+  const tail = Math.min(1, (front + 0.6) / 4.6); // 꼬리는 출발 줄 뒤로 넘어가지 않게
+  for (let c = 0; c < COLS; c++) {
+    const s = s0 + ((s1 - s0) * c) / (COLS - 1);
+    const fromEnd = Math.min(outer0 ? s - s0 : 9, outer1 ? s1 - s : 9);
+    const h = grow * (0.4 + 0.6 * Math.min(1, fromEnd / 1.6)) * (1 + 0.1 * Math.sin(s * 0.7 + time * 3)); // 바깥 끝만 낮게, 물마루는 줄 따라 출렁
+    const lean = 0.12 * Math.sin(s * 0.45 - time * 2.2); // 물마루가 앞뒤로 조금씩 엇갈린다
+    for (let k = 0; k < K; k++) {
+      const [u0, y0, , a] = PROFILE[k];
+      const u = (u0 < 0 ? u0 * tail : u0) + lean * (y0 / 1.6);
+      const y = y0 * h + (u0 < -0.3 ? 0.05 * Math.sin(u0 * 2.4 + s * 1.1 - time * 5) * Math.min(1, -u0) : 0); // 등에 잔물결
+      const i = c * K + k;
+      pos.setXYZ(i, t.x + t.dx * (front + u) + px * s, Math.max(0.01, y), t.z + t.dz * (front + u) + pz * s);
+      const cl = PROF_COL[k], hl = u0 < 0 ? 0.05 * Math.max(0, Math.sin(s * 0.9 - time * 4 + u0 * 1.7)) ** 6 : 0; // 등을 스치는 젖은 윤기
+      col.setXYZW(i, cl.r + hl * 0.8, cl.g + hl * 0.7, cl.b + hl, a * fade);
+      uv.setX(i, s / 3);
+    }
+  }
+  pos.needsUpdate = col.needsUpdate = uv.needsUpdate = true;
+  WAVE_MAT.map!.offset.y = -time * 0.6; // 등을 타고 흘러내린다
+  m.visible = true;
+}
 const arms = new Map<string, THREE.Mesh>();
 const folk = new Map<number, { p: Person; f: Folk; last: Folk['state']; fade: number }>();
 let seen = 0;
@@ -209,35 +280,38 @@ export function king2Fx(world: World, time: number, dt: number) {
     lastWorld = world;
     seen = s?.events.length ?? 0;
   }
-  for (const m of [...warnLines, ...waves, ...arms.values()]) m.visible = false;
+  for (const m of [...warnLines, ...bodies, ...arms.values()]) m.visible = false;
   lightPhase(world, time, dt); // 숨긴 뒤에 그린다(스며드는 줄도 arm이다)
   plaguePhase(world, time); // 역병 2단계(kingfx3.ts)
   if (!two || !s || !e) return;
   syncFolk(two.folk, dt);
-  // 검은 해일: 예고선(틈은 비운다) → 밀려오는 물결 판자
+  // 검은 해일: 예고선(틈은 비운다) → 틈 양쪽에서 밀려오는 물결 두 덩어리
   const T = ROYAL2.tide;
   let wi = 0, li = 0;
   for (const t of two.tides) {
     const perp = [-t.dz, t.dx];
     const front = (t.t - T.warn) * T.speed;
-    for (let side = -T.half; side <= T.half; side += 1.2) {
-      if (Math.abs(side - t.gap) <= T.gap) continue;
-      if (front < 0) {
+    if (front < 0) {
+      for (let side = -T.half; side <= T.half; side += 1.2) {
+        if (Math.abs(side - t.gap) <= T.gap) continue;
         const m = (warnLines[li++] ??= (() => { const w = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.35).rotateX(-Math.PI / 2), warnMat()); king2Group.add(w); return w; })());
         m.visible = true;
         m.position.set(t.x + perp[0] * side, 0.07, t.z + perp[1] * side);
         m.rotation.y = Math.atan2(perp[0], perp[1]) - Math.PI / 2;
         (m.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.35 * Math.abs(Math.sin(time * 10));
-        continue;
       }
-      const m = (waves[wi++] ??= (() => { const w = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.6).translate(0, 0.8, 0), new THREE.MeshBasicMaterial({ map: textures().wave, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); w.renderOrder = 3; king2Group.add(w); return w; })());
-      m.visible = true;
-      const bob = Math.sin(time * 6 + side * 1.3) * 0.15;
-      m.position.set(t.x + t.dx * front + perp[0] * side, 0, t.z + t.dz * front + perp[1] * side);
-      m.rotation.y = Math.atan2(t.dx, t.dz);
-      m.scale.set(1, 1 + bob, 1);
-      if (rnd() < 0.08) burst(m.position.x, 1.4, m.position.z, 2, 1.6, [0x0a0204, 0xc01830], 6, 0.8, true, 1.5); // 물마루 물보라
+      continue;
     }
+    const fade = Math.min(1, (T.back * 2 + 1 - front) / 3); // 반대쪽 끝에서 스러진다
+    const [g0, g1] = [t.gap - T.gap, t.gap + T.gap];
+    if (g0 > -T.half) drawBody(waveBody(wi++), t, front, -T.half, g0, true, false, fade, time);
+    if (g1 < T.half) drawBody(waveBody(wi++), t, front, g1, T.half, false, true, fade, time);
+    for (let n = 0; n < 2; n++) { // 물마루 물보라
+      const side = -T.half + rnd() * T.half * 2;
+      if (Math.abs(side - t.gap) <= T.gap || rnd() > fade) continue;
+      burst(t.x + t.dx * (front + 0.4) + perp[0] * side, 1.5, t.z + t.dz * (front + 0.4) + perp[1] * side, 2, 1.6, [0x0a0204, 0xc01830], 6, 0.8, true, 1.5);
+    }
+    for (const g of [g0, g1]) if (rnd() < 0.3) burst(t.x + t.dx * (front + 0.3) + perp[0] * g, 0.3 + rnd() * 1.2, t.z + t.dz * (front + 0.3) + perp[1] * g, 1, 1.2, [0x0a0204, 0xc01830], 6, 0.5, true, 1.2); // 틈 가장자리에서 부서지는 물
   }
   // 사건
   for (; seen < s.events.length; seen++) {
