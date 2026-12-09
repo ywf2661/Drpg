@@ -14,7 +14,7 @@ import { KEEPER, keeperShielded } from './keeper';
 import { wardenGuard, wardenSlow } from './warden';
 import { FOREMAN } from './foreman';
 import { flipGlass, glassDmg, glassHurt, sandHold, timePick } from './timelegends';
-import { BLIGHT, blightHit, blightKill, bloodLeech, kingLift, kingOn, kingRising } from './blight';
+import { BLIGHT, blightGain, blightKill, bloodLeech, kingLift, kingOn, kingRising } from './blight';
 import { lightHit, lightSlow } from './light';
 import { chill, popCharge } from './wizard'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 
@@ -651,7 +651,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = fal
   t.hp = Math.max(0, t.hp - dmg);
   if (from?.kind === 'hero' && t.kind !== 'hero' && dealt > 0) {
     if (w.unbowed.t > 0) w.unbowed.dealt += dealt;
-    if (t.id >= 0) blightHit(w); // 역병 게이지: 때린 횟수만큼
+    if (t.id >= 0 && w.basic) blightGain(w, BLIGHT.gain.basic); // 역병 게이지: 평타가 맞을 때마다
     if (w.sandfall) w.sandfall.hit = true; // 거꾸로 흐르는 모래: 때리면 흐르던 피해가 되감긴다
     if (w.sky && !w.sky.fall && Math.hypot(from.x - w.sky.x, from.z - w.sky.z) <= RESOLVE.near && dist(from, t) <= PLATE.near) w.sky.hit = true; // 하늘의 대검 곁에서 벴다
     lightHit(w, t, dealt); // 빛 루트: 스킬이 맞았다(사슬·빛벼림·게이지 — light.ts)

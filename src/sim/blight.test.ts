@@ -16,20 +16,24 @@ function plagueWorld(map: string[], tough = true) {
 }
 const kill = (w: World, i: number) => hurt(w, w.entities[i], 1e9, w.entities[0]);
 
-test('게이지: 주인공이 피해를 줄 때마다 +1(쓰러뜨려도 더 안 찬다), 상한 100. 공격자 없는 피해·변신 중·역병 루트 밖은 안 찬다', () => {
+test('게이지: 평타가 맞을 때마다 +1, 스킬을 쓸 때마다 +3(스킬 피해·처치·공격자 없는 피해는 안 친다), 상한 100. 역병 루트 밖은 안 찬다', () => {
   const w = plagueWorld(['H.m.m'], false);
-  hurt(w, w.entities[1], 1, w.entities[0]);
-  hurt(w, w.entities[1], 1, w.entities[0]);
-  expect(w.plague).toBe(2 * BLIGHT.gain.hit);
+  const basic = (x: World, i: number) => ((x.basic = true), hurt(x, x.entities[i], 1, x.entities[0]), (x.basic = false));
+  basic(w, 1);
+  basic(w, 1);
+  expect(w.plague).toBe(2 * BLIGHT.gain.basic);
+  hurt(w, w.entities[1], 1, w.entities[0]); // 스킬 피해
   hurt(w, w.entities[2], 1); // 공격자 없음
-  expect(w.plague).toBe(2 * BLIGHT.gain.hit);
   kill(w, 2);
-  expect(w.plague).toBe(3 * BLIGHT.gain.hit);
+  expect(w.plague).toBe(2 * BLIGHT.gain.basic);
+  Object.assign(w, { keys: { cleave: 'cleave', dash: null, shout: null, throw: null }, res: 999 });
+  step(w, [{ type: 'skill' }]);
+  expect(w.plague).toBe(2 * BLIGHT.gain.basic + BLIGHT.gain.skill);
   w.plague = 99.5;
-  hurt(w, w.entities[1], 1, w.entities[0]);
+  basic(w, 1);
   expect(w.plague).toBe(PLAGUE_MAX);
   const more = createWorld(1, ['H.m']);
-  hurt(more, more.entities[1], 1, more.entities[0]);
+  basic(more, 1);
   expect(more.plague ?? 0).toBe(0);
 });
 

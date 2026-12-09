@@ -598,7 +598,7 @@ export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: Skil
   if (treeTab === lightTab || treeTab === darkTab) {
     const light = treeTab === lightTab;
     const col = el('section', light ? 'light-tab' : 'plague-tab');
-    col.append(el('p', 'light-note', light ? '내 스킬·장비는 그대로, 그 위에 빛이 얹힌다. 2막 우두머리를 구할 때마다 하나씩 열린다.' : `역병 게이지 ${Math.round(w.plague ?? 0)}/${PLAGUE_MAX} — 적을 때릴 때마다 찬다. 가득 차면 물약 칸(1)에서 「역병의 왕」을 쓸 수 있다. 검은 기사가 되면 Q W E R에 끼운 스킬은 단계가 오르고, 그중 기억한 것은 검은 스킬로 깨어난다.`));
+    col.append(el('p', 'light-note', light ? '내 스킬·장비는 그대로, 그 위에 빛이 얹힌다. 2막 우두머리를 구할 때마다 하나씩 열린다.' : `역병 게이지 ${Math.round(w.plague ?? 0)}/${PLAGUE_MAX} — 평타가 적을 맞힐 때마다 조금, 스킬을 쓸 때마다 더 찬다. 가득 차면 물약 칸(1)에서 「역병의 왕」을 쓸 수 있다. 검은 기사가 되면 Q W E R에 끼운 스킬은 단계가 오르고, 그중 기억한 것은 검은 스킬로 깨어난다.`));
     const rows: [string, string, boolean, SkillId | null][] = light
       ? LIGHT_GIFTS.map((name, i) => [name, LIGHT_GIFT_TEXT[i], hasGift(w.gifts, i === 4 ? GIFT_END : i), null])
       : [...plagueTab(w.cls).skills.map((id, i): [string, string, boolean, SkillId | null] => [DARK_NAMES[id]!, DARK_TEXT[id] ?? '', i < giftCount(w.gifts), id]), ['역병의 군주', SKILL_TEXT.kingEnd.desc, hasGift(w.gifts, GIFT_END), 'kingEnd']];

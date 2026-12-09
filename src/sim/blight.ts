@@ -1,6 +1,6 @@
 // 역병 루트(설계: docs/superpowers/specs/2026-12-07-loop2-final-routes-design.md §4). 2회차 성소 5층에서 기도하는 자의 손을 뿌리치고 그를 쓰러뜨리면:
 // - 물약 칸 하나로 둘: 평소엔 「역병의 왕」(게이지가 가득하면 변신), 변신 중엔 「역병의 군주」(2막 엔딩부터). 물약은 마실 수도, 주울 수도 없고 바닥에 생기지도 않는다
-// - 역병 게이지(w.plague, 0~PLAGUE_MAX): 주인공이 적에게 피해를 줄 때마다(평타·스킬·지속 피해 한 번마다) 찬다. 저장되고 죽어도 이어진다(줄어드는 건 변신뿐)
+// - 역병 게이지(w.plague, 0~PLAGUE_MAX): 평타가 적을 맞힐 때마다, 스킬을 쓸 때마다 찬다. 저장되고 죽어도 이어진다(줄어드는 건 변신뿐)
 // - 검은 피(루트 기본 규칙): 적을 쓰러뜨리면 체력을 조금, 때리면 준 피해의 일부를 빨아들인다(물약 없는 루트의 회복)
 // - 역병의 왕: KING.time초 동안 검은 기사. 밀려나지 않고 받는 피해 −guard, 평타는 긴 검 베기(앞쪽 넓게), 준 피해의 leech만큼 빨아들인다
 // three.js·Math.random 금지.
@@ -11,10 +11,10 @@ import { DARK, DT, KEYS, RADIUS, type Entity, type SkillId, type SkillName, type
 import { stun } from './wizard';
 import { temper } from './temper';
 
-// gain.hit: 주인공이 피해를 한 번 줄 때마다(적 하나에 한 번. 광역이면 맞은 적 수만큼)
+// gain: 평타(휘두름·평타 화살·마력탄, w.basic)가 적 하나를 맞힐 때마다 basic, 스킬은 맞힌 수와 상관없이 쓸 때마다 skill
 // blood: 처치할 때 체력 상한의 kill만큼 회복, 준 피해의 leech만큼 흡수(봇 측정: 원거리 직업은 흡수 없이 못 버틴다)
 export const BLIGHT = {
-  gain: { hit: 1 },
+  gain: { basic: 1, skill: 3 }, // 봇: 변신이 끝나고 다시 차기까지 싸움 기사 65초·마법사 48초·강령술사 33초·궁수 19초
   blood: { kill: 0.03, leech: 0.06 },
   // 역병의 왕. per: 역병의 왕 단계마다(룬·장비 +N) 검은 기사의 피해 +
   // sweep: 평타(앞쪽 arc, 사거리 reach). lord(역병의 군주): 둘레 pull m 적을 끌어당겨 front m에 모으고 r m 검은 웅덩이 — 무기 피해 × mult, stun초 묶음(무거운 적은 끌려오지 않는다)
@@ -62,10 +62,10 @@ const heal = (hero: Entity, n: number) => {
   hero.hp = Math.min(hero.maxHp, hero.hp + n);
 };
 
-// 주인공이 피해를 줬다(core.ts hurt): 게이지가 찬다. 변신 중엔 줄기만 한다
-export function blightHit(w: World) {
+// 게이지가 찬다(평타가 맞았다 core.ts hurt / 스킬을 썼다 world.ts). 변신 중엔 줄기만 한다
+export function blightGain(w: World, n: number) {
   if (w.route !== 'plague' || w.blight?.king) return;
-  w.plague = Math.min(PLAGUE_MAX, (w.plague ?? 0) + BLIGHT.gain.hit);
+  w.plague = Math.min(PLAGUE_MAX, (w.plague ?? 0) + n);
 }
 
 // 적이 쓰러졌다(core.ts hurt, 무엇에 쓰러졌든): 검은 피면 체력을 조금 빨아들인다

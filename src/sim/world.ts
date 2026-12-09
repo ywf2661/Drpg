@@ -38,7 +38,7 @@ import { rackSwing, tickRack, wearsRack } from './rack';
 import { tickLegends3 } from './legends3';
 import { answer, cdRate, holyDrink, potionMax, tickLight } from './light';
 import { tickDark } from './dark';
-import { fifthSkill, kingEnd, kingOn, kingRising, kingSlot, kingSweep, plagueKing, tickBlight } from './blight';
+import { BLIGHT, blightGain, fifthSkill, kingEnd, kingOn, kingRising, kingSlot, kingSweep, plagueKing, tickBlight } from './blight';
 export * from './rules';
 export { hookStuck } from './abilities';
 export { afterimageStat, lingerStat, retraceStat, swapStat } from './afterimage';
@@ -584,6 +584,7 @@ function cast(w: World, hero: Entity, c: Command) {
     if (id === 'grapple' && w.slowT > 0) w[KEY_CD[key]] = 0; // 숨 멈춤 중 갈고리는 대기 없이
     else if (id === 'grapple' && mastered(w, 'grapple') && w.grappleSpare) [w[KEY_CD[key]], w.grappleSpare, w.grappleRefill] = [0, false, w.cdFull[key]]; // 5단계: 여분을 쓴다
     if (!pulling && !rush) pay(w, id); // 나갔을 때만 비용
+    blightGain(w, BLIGHT.gain.skill); // 역병 게이지: 스킬을 쓸 때마다(역병의 왕은 이미 변신이 걸려 안 찬다)
     if (w.cls === 'wizard' && SKILLS[id].cls === 'wizard') w.elem = SKILLS[id].tab; // 엘리멘탈 스태프의 색·추가 피해 속성
     if (w.ghosts.length) copyCast(w, hero, id, x, z, recast); // 잔상이 따라 쓴다
     if (w.riftPrev && w.riftPrev !== id && setCount(w, 'rift') >= 4) riftEcho(w, hero, w.riftPrev, x, z, recast); // 틈에서 나온 자 4부위: 직전 스킬도 함께
