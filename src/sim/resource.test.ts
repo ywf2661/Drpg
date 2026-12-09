@@ -14,13 +14,13 @@ const tick = (w: ReturnType<typeof hero>, n: number) => {
   for (let i = 0; i < n; i++) step(w, []);
 };
 
-test('직업별 자원: 기사·궁수 기력 100 고정, 마법사·강령술사 마나는 레벨마다 +10', () => {
+test('직업별 자원: 기사·궁수 기력은 레벨마다 +2, 마법사·강령술사 마나는 레벨마다 +8', () => {
   expect([RESOURCE.knight, RESOURCE.ranger, RESOURCE.wizard, RESOURCE.necromancer]).toEqual(['energy', 'energy', 'mana', 'mana']);
-  expect(resMax(hero('knight', 5))).toBe(100);
-  expect(resMax(hero('ranger', 9))).toBe(100);
+  expect(resMax(hero('knight', 5))).toBe(108);
+  expect(resMax(hero('ranger', 9))).toBe(116);
   expect(resMax(hero('wizard', 1))).toBe(100);
-  expect(resMax(hero('wizard', 6))).toBe(150);
-  expect(resMax(hero('necromancer', 6))).toBe(150);
+  expect(resMax(hero('wizard', 6))).toBe(140);
+  expect(resMax(hero('necromancer', 6))).toBe(140);
 });
 
 test('회복: 기력 초당 10, 마나 레벨 1 초당 4, 최대치에서 멈춘다', () => {
@@ -100,7 +100,7 @@ test('레벨업하면 가득', () => {
   gainXp(w, xpToNext(1));
   expect(w.level).toBe(2);
   expect(w.res).toBe(resMax(w));
-  expect(w.res).toBe(110);
+  expect(w.res).toBe(108);
 });
 
 test('만렙: 50에서 멈추고 경험치는 더 쌓이지 않는다', () => {

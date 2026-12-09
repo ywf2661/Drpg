@@ -159,13 +159,13 @@ test('가르기: 단계가 오를수록 빨리 휘두른다(검은 가르기도 
   expect(r5.n).toBeLessThan(r1.n * 0.7);
 });
 
-test('마나 옵션: 최대 마나는 마나 직업에게 2배, 마나 회복 속도는 장비 옵션만큼 오른다', async () => {
+test('마나 옵션: 최대 마나·마나 회복 속도가 장비 옵션만큼 오른다', async () => {
   const { resMax, useClass } = await import('./world');
   const { resRegen } = await import('./core');
   const w = createWorld(1, ['H']);
   useClass(w, 'wizard');
   const [max0, regen0] = [resMax(w), resRegen(w)];
   w.mods.helm = [{ kind: 'mana', value: 20 }, { kind: 'manaRegen', value: 25 }];
-  expect(resMax(w)).toBe(max0 + 40);
+  expect(resMax(w)).toBe(max0 + 20);
   expect(resRegen(w)).toBeCloseTo(regen0 * 1.25);
 });

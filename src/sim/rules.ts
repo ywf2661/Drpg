@@ -975,10 +975,8 @@ export const GLIDE = { dist: 6, speed: 13 }; // 활강(흐르는 깃의 갑옷):
 // 기력·마나(롤식 자원): 스킬을 쓰면 비용만큼 줄고 저절로 찬다. 재사용 대기는 그대로, 비용이 더해진다. 평타·구르기는 무료
 export type ResourceKind = 'energy' | 'mana';
 export const RESOURCE: Record<HeroClass, ResourceKind> = { knight: 'energy', ranger: 'energy', wizard: 'mana', necromancer: 'mana' };
-export const ENERGY = { max: 100, regen: 10 }; // 기력: 고정, 빨리 찬다(10초면 가득)
-export const MANA = { max: 100, perLevel: 10, regen: 4, regenPerLevel: 0.3, affix: 2 }; // 마나: 레벨마다 늘고 천천히 찬다. 20레벨 290·초당 9.7 — 스킬을 다 돌리면(초당 ~14) 모자라, 샘솟는 옵션·샘 룬으로 메운다
-// 지혜의 옵션·지혜 룬(최대 마나·기력): 마나는 레벨마다 커지니 마나 직업에겐 affix배로 붙는다. 기력은 100 고정이라 그대로
-export const manaBonus = (cls: HeroClass, v: number) => (RESOURCE[cls] === 'mana' ? v * MANA.affix : v);
+export const ENERGY = { max: 100, perLevel: 2, regen: 10, regenPerLevel: 0.1 }; // 기력: 빨리 찬다(10초면 가득). 레벨마다 조금씩 — 50레벨 198·초당 14.9
+export const MANA = { max: 100, perLevel: 8, regen: 4, regenPerLevel: 0.2 }; // 마나: 레벨마다 늘고 천천히 찬다
 // 비용 기본값: 트리 등급(SKILLS[id].tier)으로. 패시브는 0. 특별한 스킬만 COST_OVERRIDE로
 export const TIER_COST: Record<ResourceKind, { tier1: number; tier2: number; ultimate: number }> = {
   energy: { tier1: 16, tier2: 24, ultimate: 36 }, // 봇 30판: 시작값(20·30·45 / 25·40·70)이면 마법사 클리어 21 → 2, ×0.8로 11
