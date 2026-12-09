@@ -552,6 +552,8 @@ const DOME = new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2)
 type Live = { id: number; rig: KingRig; age: number; yaw: number; px: number; pz: number; seen: number; pounds: Mark[]; gone: number; roared: number; lvl: number }; // roared = 울부짖은 뒤 지난 초 // lvl = 검은 막이 덮은 몫(0~1)
 let live: Live | null = null;
 export const kingZoom = () => (live ? 0.72 : null);
+// 국왕 가슴(세계 좌표) — 호수의 심장 핏줄이 여기로 이어진다(heartfx.ts)
+export const kingChestAt = () => (live ? live.rig.chest.localToWorld(V(0, 1.78, 0.55)) : null);
 function ring(x: number, z: number, r: number, color: number, life = 0.5) {
   const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), addMat(color));
   m.rotation.x = -Math.PI / 2;

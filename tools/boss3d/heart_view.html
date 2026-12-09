@@ -16,6 +16,7 @@ import * as KP from '/src/sim/kingplague.ts';
 import { hurt } from '/src/sim/core.ts';
 import { kingLive, kingFx, tickKingFx, KING_POSES } from '/src/render/kingmodel.ts';
 import { king2Fx, king2Group } from '/src/render/kingfx2.ts';
+import { heartFx, heartGroup } from '/src/render/heartfx.ts';
 import { kitGroup, kitLight, tickKit } from '/src/render/fxkit.ts';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -30,7 +31,7 @@ sun.position.set(8, 14, 10);
 scene.add(sun);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ color: 0x3a4424 }));
 ground.rotation.x = -Math.PI / 2;
-scene.add(ground, kingFx, king2Group, kitGroup, kitLight);
+scene.add(ground, kingFx, king2Group, heartGroup, kitGroup, kitLight);
 const heroMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1.2, 4, 8), new THREE.MeshLambertMaterial({ color: 0x8090a0 }));
 scene.add(heroMesh);
 
@@ -50,11 +51,13 @@ K.cd = 99;
 
 const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 300);
 let camMode = ['iso', 1];
+// 심장 쪽 카메라: 국왕 반대편에서 심장을 본다(국왕이 뒤에)
+const away = (r, y, turn = 0) => { const h = KP.heartOf(w); if (!h) return [r, y, r]; const a = Math.atan2(h.x - king.x, h.z - king.z) + turn; return [Math.sin(a) * r, y, Math.cos(a) * r]; };
 function aim() {
   const [mode, zoom] = camMode;
   const h = KP.heartOf(w), he = h && h.id !== null ? w.entities[h.id] : null;
-  const c = mode === 'heart' && he ? new THREE.Vector3(he.x, 0.6, he.z) : new THREE.Vector3(king.x, 3, king.z);
-  const off = { iso: [16, 18, 16], front: [Math.sin(king.facing) * 20, 6, Math.cos(king.facing) * 20], side: [Math.cos(king.facing) * 20, 6, -Math.sin(king.facing) * 20], heart: [4, 4, 4], top: [0.01, 6, 0.01] }[mode];
+  const c = mode.startsWith('heart') && he ? new THREE.Vector3(he.x, 0.6, he.z) : new THREE.Vector3(king.x, 3, king.z);
+  const off = { iso: [16, 18, 16], front: [Math.sin(king.facing) * 20, 6, Math.cos(king.facing) * 20], side: [Math.cos(king.facing) * 20, 6, -Math.sin(king.facing) * 20], heart: [4, 4, 4], heartF: away(6, 1.2), heartS: away(6, 1.2, Math.PI / 2), heartT: [0.01, 7, 0.01], top: [0.01, 6, 0.01], wide: [22, 24, 22] }[mode];
   camera.fov = 30 / zoom;
   camera.updateProjectionMatrix();
   camera.position.set(c.x + off[0], c.y + off[1], c.z + off[2]);
@@ -69,6 +72,7 @@ function frame(now) {
   heroMesh.position.set(hero.x, 0.9, hero.z);
   kingLive(w, dt, time);
   king2Fx(w, time, dt);
+  heartFx(w, time, dt, camera);
   tickKingFx(dt);
   tickKit(dt);
   aim();

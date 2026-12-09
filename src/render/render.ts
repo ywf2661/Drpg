@@ -40,6 +40,7 @@ import { ghostFx, ghostGroup, resetGhosts } from './ghost';
 import { cloudFx, cloudGroup } from './cloud';
 import { hawkFx, hawkGroup, resetHawk, rideLift } from './hawk';
 import { king2Fx, king2Group } from './kingfx2';
+import { heartFx, heartGroup } from './heartfx';
 import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
 import { lightFx, lightGroup, resetLightFx } from './lightfx';
@@ -237,7 +238,7 @@ export async function initRender(world: World, theme: Theme) {
   sun.shadow.bias = -0.002;
   Object.assign(sun.shadow.camera, { left: -SUN_BOX, right: SUN_BOX, top: SUN_BOX, bottom: -SUN_BOX, near: 1, far: 40 });
   scene.add(sun, sun.target);
-  scene.add(kitGroup, rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, cloudGroup, hawkGroup, acroGroup, legendGroup, lightGroup, blightGroup, darkGroup, king2Group, timeGroup, legends3Group, raidGroup, paradeGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
+  scene.add(kitGroup, rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, cloudGroup, hawkGroup, acroGroup, legendGroup, lightGroup, blightGroup, darkGroup, king2Group, heartGroup, timeGroup, legends3Group, raidGroup, paradeGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
   addEventListener('resize', resize);
   resize();
   const [f, w, cf, cw, ff, fw, sf, sw, rf, rw, pk, lg, kf] = await Promise.all([loadSheet(floorUrl), loadSheet(wallUrl), loadSheet(caveFloorUrl), loadSheet(caveWallUrl), loadSheet(fieldFloorUrl), loadSheet(fieldWallUrl), loadSheet(snowFloorUrl), loadSheet(snowWallUrl), loadSheet(ruinsFloorUrl), loadSheet(ruinsWallUrl), loadSheet(plankUrl), loadSheet(logUrl), loadSheet(capitalFloorUrl), loadSprites(), loadProps(), setHeroGear(world.gear, world.cls, looksOf(world))]);
@@ -465,6 +466,7 @@ export function draw(world: World, dt: number) {
   guardLive(world, frozen ? 0 : dt, guard ? sprites[guard.id] : null); // 근위대장
   kingLive(world, frozen ? 0 : dt, time); // 국왕(3D 모형)
   king2Fx(world, time, frozen ? 0 : dt); // 2회차 국왕: 검은 해일·2단계
+  heartFx(world, time, frozen ? 0 : dt, camera); // 역병 2단계 호수의 심장
   bridgeLive(world, frozen ? 0 : dt); // 운하 다리가 무너진다 · 길가의 검은 자국과 버려진 짐
   raidBits(frozen ? 0 : dt);
   tickKit(frozen ? 0 : dt); // 불티·충격파·옮겨 쓰는 빛(fxkit)
