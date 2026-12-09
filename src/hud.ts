@@ -1,7 +1,7 @@
 // 화면 위 HTML: 체력·경험치·레벨, 물약·스킬·장비 칸, 대상·보스 체력바, 층 제목, 알림, 배너. 게임 상태를 읽어 그리기만 한다.
 import { stitchState } from './sim/stitch';
 import { act2Land, SKINS } from './sim/rules';
-import { BLIGHT, darkOn, fifthSkill, kingNeed, kingOn, kingSlot } from './sim/blight';
+import { BLIGHT, darkOn, fifthSkill, kingOn, kingSlot } from './sim/blight';
 import { recoiling, running, sandLeft, TIME } from './sim/timelegends';
 import { GIFT, GIFT_END, giftCount, hasGift, LIGHT_GIFT_TEXT, LIGHT_GIFTS, PLAGUE_MAX } from './sim/loop2';
 import { answerReady, LIGHT, potionMax } from './sim/light';
@@ -474,7 +474,7 @@ const SKILL_TEXT: Record<SkillId, SkillText> = {
   graveKing: { name: '무덤 왕의 귀환', desc: '땅을 가르고 거대한 해골 왕의 상반신을 불러낸다. 곁을 따라다니며 다가오는 적을 양팔로 번갈아 내리친다', stat: (w) => { const s = graveKingStat(w); return `${sec(GRAVE_KING.life)} 동안 따라다님 · 체력 ${s.hp} · 둘레 ${m(GRAVE_KING.reach)} 안의 적 모두에게 ${wd(s.mult)}${cd(s.cd)}`; } },
   prison: { name: '뼈 감옥', desc: '지정한 곳 주변의 적을 뼈 감옥에 가둔다', stat: (w) => { const s = prisonStat(w); return `반경 ${m(s.radius)} 안의 적에게 ${wd(s.mult)} · ${sec(s.time)} 속박(보스 ${sec(PRISON.big)})${cd(s.cd)}`; } },
   // 역병 루트의 물약 칸(배우지 않는다)
-  plagueKing: { name: '역병의 왕', desc: '역병 게이지가 가득 차야 쓸 수 있다(국왕에게 게이지를 빼앗기는 동안에는 남은 만큼만 쓰고, 그만큼 짧게 변한다). 게이지를 모두 써서 2분 동안 검은 기사가 된다. 밀려나지 않고, 받는 피해가 줄고, 준 피해의 일부를 체력으로 빨아들인다. Q W E R에 끼운 스킬은 단계가 오르고, 그중 기억한 것은 검은 스킬로 깨어난다', stat: () => `게이지를 모두(${PLAGUE_MAX}) 써서 ${sec(BLIGHT.king.time)} 동안 · 받는 피해 −${pct(BLIGHT.king.guard)} · 준 피해의 ${pct(BLIGHT.king.leech)} 흡수 · 칸 스킬 +${BLIGHT.king.lift}단계` },
+  plagueKing: { name: '역병의 왕', desc: '역병 게이지가 가득 차야 쓸 수 있다. 게이지를 모두 써서 2분 동안 검은 기사가 된다. 밀려나지 않고, 받는 피해가 줄고, 준 피해의 일부를 체력으로 빨아들인다. Q W E R에 끼운 스킬은 단계가 오르고, 그중 기억한 것은 검은 스킬로 깨어난다', stat: () => `게이지를 모두(${PLAGUE_MAX}) 써서 ${sec(BLIGHT.king.time)} 동안 · 받는 피해 −${pct(BLIGHT.king.guard)} · 준 피해의 ${pct(BLIGHT.king.leech)} 흡수 · 칸 스킬 +${BLIGHT.king.lift}단계` },
   kingEnd: { name: '역병의 군주', desc: '긴 검을 땅에 꽂는다. 둘레의 적을 모두 끌어당기고 검은 웅덩이가 크게 터진다. 변신은 풀리지 않는다', stat: () => `둘레 ${m(BLIGHT.king.lord.pull)}를 끌어당겨 ${sec(BLIGHT.king.lord.stun)} 묶음 · 반경 ${m(BLIGHT.king.lord.r)} ${wd(BLIGHT.king.lord.mult)}${cd(BLIGHT.king.lord.cd)}` },
 };
 export const skillName = (id: SkillId) => SKILL_TEXT[id].name;
@@ -1560,7 +1560,7 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
   if (plagued) {
     const g = Math.round(world.plague ?? 0);
     fifthBtn.style.setProperty('--g', String(g));
-    fifthBtn.classList.toggle('full', g >= kingNeed(world));
+    fifthBtn.classList.toggle('full', g >= PLAGUE_MAX);
     fifthBtn.dataset.gauge = String(g);
   }
   // 빛 루트: 성수. 2막 엔딩부터 칸 테두리에 빛 게이지가 차고, 가득하면 칸이 「기도의 응답」(금빛으로 숨 쉰다)

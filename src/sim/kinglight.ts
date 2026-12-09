@@ -1,6 +1,6 @@
 // 2회차 국왕 빛 2단계(설계 §5-2): 체력 50%에서 하늘의 금빛 실이 국왕을 꿰뚫고, 등에서 검은 거인 그림자 「왕의 역병」(king_plague)이 뜯겨 나온다.
 // - 국왕은 무릎 꿇고 몸부림친다(움직이지도 치지도 않는다). 때려도 피해가 없다("그는 아직 사람이다").
-// - 왕의 역병: 빠르고 날아다닌다(벽을 무시). 손아귀·검은 해일을 맡고(kingraid2.ts — 그 자리에서), 가까우면 할퀸다.
+// - 왕의 역병: 빠르고 날아다닌다(벽을 무시). 검은 해일을 맡고(kingraid2.ts — 그 자리에서), 가까우면 할퀸다.
 // - seep.every초마다 국왕에게 다시 스며들려 한다: 둘 사이에 검은 줄(link, king_arm 숨은 적)이 warn초 걸린다.
 //   그 줄을 때려 끊으면 왕의 역병이 stun초 멈추고, 못 끊으면 스며들어 체력을 heal만큼 되찾는다.
 // - 근위대장(사람으로 돌아온 — 빛 루트)이 국왕 곁을 지킨다: 왕의 역병이 가까이 오면 벤다.
@@ -56,13 +56,6 @@ export function tickLight(w: World, e: Entity, s: KingState, two: Royal2) {
     const d = Math.hypot(hero.x - e.x, hero.z - e.z) || 1;
     T.light = { t: 0, shade: sh.id, seepCd: KLIGHT.seep.first, link: null, linkT: 0, swipeT: 0, swipeCd: KLIGHT.swipe.cd, rest: KLIGHT.split, guard: { x: e.x + ((hero.x - e.x) / d) * KLIGHT.guard.side + 1, z: e.z + ((hero.z - e.z) / d) * KLIGHT.guard.side, face: 0, cd: 0, swings: 0 }, free: false };
     s.events.push('split');
-    // 하던 것은 거둔다: 끌려가던 사람은 풀려난다
-    if (two.devour) {
-      const f = two.folk[two.devour.folk];
-      Object.assign(f, { state: 'free', t: 0 });
-      Object.assign(w.entities[two.devour.arm], { hp: 0, state: 'dead' });
-      two.devour = null;
-    }
     return;
   }
   const L = T.light;
@@ -74,7 +67,6 @@ export function tickLight(w: World, e: Entity, s: KingState, two: Royal2) {
     L.free = true;
     s.events.push('unbound');
     if (L.link !== null) Object.assign(w.entities[L.link], { hp: 0, state: 'dead' }), (L.link = null);
-    two.grab = null;
     e.hp = 1;
     hurt(w, e, 1, w.entities[0]);
     return;
@@ -120,7 +112,7 @@ export function shadeAct(w: World, sh: Entity): boolean {
     }
     return true;
   }
-  if ((L.seepCd -= DT) <= 0 && !L.swipeT && !two.grab) {
+  if ((L.seepCd -= DT) <= 0 && !L.swipeT) {
     const link = spawnNear(w, 'minion', (sh.x + king.x) / 2, (sh.z + king.z) / 2, 0.01, -1, 'king_arm') ?? spawnNear(w, 'minion', king.x, king.z, 2, -1, 'king_arm'); // 날아서 벽 너머에 있으면 국왕 곁에
     if (link) {
       const hp = Math.max(1, Math.round(sh.maxHp * S.link));
@@ -146,9 +138,9 @@ export function shadeAct(w: World, sh: Entity): boolean {
   // 맴돌며 다가간다(날아서 — 벽을 무시한다)
   const d = dist(sh, hero);
   if (d > KLIGHT.keep + 0.4) fly(sh, hero.x, hero.z, KLIGHT.speed, KLIGHT.keep);
-  if (two.grab || (L.rest -= DT) > 0) return true;
+  if ((L.rest -= DT) > 0) return true;
   if (!L.swipeCd && d <= KLIGHT.keep + 0.8) return Object.assign(L, { swipeT: KLIGHT.swipe.wind, swipeCd: KLIGHT.swipe.cd, rest: KLIGHT.rest }), true;
-  const p = pickRoyal2(w, sh, ['grab', 'tide']); // 손아귀·검은 해일은 왕의 역병이 맡는다(그 자리에서)
+  const p = pickRoyal2(w, sh); // 검은 해일은 왕의 역병이 맡는다(그 자리에서)
   if (p) (L.rest = KLIGHT.rest), kingEvents(w)?.push(p);
   return true;
 }

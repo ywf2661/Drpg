@@ -39,7 +39,7 @@ import { freshEdgeHits, resetTemper, temperFx, temperGroup } from './temper';
 import { ghostFx, ghostGroup, resetGhosts } from './ghost';
 import { cloudFx, cloudGroup } from './cloud';
 import { hawkFx, hawkGroup, resetHawk, rideLift } from './hawk';
-import { grabLift, king2Fx, king2Group } from './kingfx2';
+import { king2Fx, king2Group } from './kingfx2';
 import { acroFx, acroGroup, timeScale } from './acrobat';
 import { legendFx, legendGroup, resetLegendFx } from './legendfx';
 import { lightFx, lightGroup, resetLightFx } from './lightfx';
@@ -386,7 +386,6 @@ export function draw(world: World, dt: number) {
     else if (e === hero && hasUnique(world, 'flowWings')) (flashFx(s, e, dt), tickWings(time, frozen ? 0 : dt, e, s, true)); // 흐르는 깃의 갑옷: 구르기 대신 활강(날개·수퍼맨 자세)
     else if (e === hero) (rollFx(s, e, frozen ? 0 : dt), flashFx(s, e, dt), tickWings(time, dt, e, s, false)); // 발도: 일섬·스쳐 베기 질주(iaido.ts, 멈춤은 안에서 따진다)
     if (e === hero && e.phase === 'ride') s.mesh.position.y = rideLift(e.phaseT); // 매 타기: 매가 들어 올린다
-    if (e === hero && grabLift(world) > 0) s.mesh.position.y = grabLift(world); // 국왕 손아귀에 들렸다
     if (e === hero) kingLook(world, s); // 역병의 왕: 검은 기사 그림·1.3배
     if (e === hero) ghostTick(s, hasUnique(world, 'riftArmor'), frozen ? 0 : dt, world.slowT > 0); // 잔상 흐리기 + 틈에서 나온 자의 걷기 잔상(roll.ts)
     if (e.skin === 'mummy') s.mesh.scale.y = e.downT ? 0.35 : 1; // 그늘에서 쓰러진 붕대 망령: 엎어져 있다가 일어난다
@@ -465,7 +464,7 @@ export function draw(world: World, dt: number) {
   const guard = world.entities.find((e) => e.skin === 'raid_guard');
   guardLive(world, frozen ? 0 : dt, guard ? sprites[guard.id] : null); // 근위대장
   kingLive(world, frozen ? 0 : dt, time); // 국왕(3D 모형)
-  king2Fx(world, time, frozen ? 0 : dt); // 2회차 국왕: 손아귀·검은 해일·행렬 삼키기
+  king2Fx(world, time, frozen ? 0 : dt); // 2회차 국왕: 검은 해일·2단계
   bridgeLive(world, frozen ? 0 : dt); // 운하 다리가 무너진다 · 길가의 검은 자국과 버려진 짐
   raidBits(frozen ? 0 : dt);
   tickKit(frozen ? 0 : dt); // 불티·충격파·옮겨 쓰는 빛(fxkit)

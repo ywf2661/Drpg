@@ -1,11 +1,10 @@
-// 2회차 국왕(kingraid2.ts): 손아귀(쫓아와 움켜쥐고 내리친다, 구르면 빠진다), 검은 해일(틈으로 피한다), 행렬 삼키기(팔을 때리면 놓친다 / 역병은 곁에서 빨아들인다)
+// 2회차 국왕(kingraid2.ts): 검은 해일(틈으로 피한다), 빛 2단계(kinglight.ts)
 import { expect, test } from 'vitest';
 import { createWorld, hurt, step, type World } from './world';
 import { generateOutskirts } from './capitalmap';
 import { kingState } from './kingraid';
 import { royal2, ROYAL2 } from './kingraid2';
 import { spawnNear } from './gimmicks';
-import { rollStart } from './abilities';
 import { KLIGHT, lightKing } from './kinglight';
 
 const field = (route?: 'light' | 'plague') => {
@@ -17,7 +16,7 @@ const field = (route?: 'light' | 'plague') => {
   king.facing = 0;
   step(w, []);
   const two = royal2(w)!;
-  two.cd = { grab: 99, tide: 99, devour: 99 }; // 시험할 패턴만 연다
+  two.cd = { tide: 99 }; // 시험할 패턴만 연다
   return { w, hero, king, s: kingState(w)!, two };
 };
 const until = (w: World, ok: () => boolean, sec = 5) => { for (let i = 0; i < sec * 60 && !ok(); i++) step(w, []); };
@@ -27,33 +26,6 @@ test('2회차 국왕: 들판에 쓰러진 행렬 사람들', () => {
   const { two } = field();
   expect(two.folk.length).toBe(ROYAL2.folk.n);
   expect(two.folk.every((f) => f.state === 'down')).toBe(true);
-});
-
-test('손아귀: 쫓아와 움켜쥐면 들어 올려(명령을 못 받는다) 땅에 내리친다', () => {
-  const { w, hero, two, s } = field();
-  two.cd.grab = 0;
-  quiet(w);
-  until(w, () => s.phase === 'grab', 2);
-  expect(two.grab).toBeTruthy();
-  until(w, () => (two.grab?.held ?? 0) > 0, 3);
-  expect(two.grab!.held).toBeGreaterThan(0);
-  const [x, z] = [hero.x, hero.z];
-  step(w, [{ type: 'move', x: x + 5, z }]);
-  expect(hero.x).toBeCloseTo(x); // 들린 동안 움직이지 못한다
-  until(w, () => !two.grab, 2);
-  expect(hero.hp).toBeLessThan(hero.maxHp);
-  expect(s.events.length >= 0).toBe(true);
-});
-
-test('손아귀: 움켜쥐는 순간 구르고 있으면 빠진다', () => {
-  const { w, hero, two, s } = field();
-  two.cd.grab = 0;
-  quiet(w);
-  until(w, () => s.phase === 'grab', 2);
-  until(w, () => two.grab!.t >= ROYAL2.grab.chase - 0.1, 3);
-  rollStart(w, hero, hero.x + 3, hero.z);
-  until(w, () => !two.grab, 1);
-  expect(hero.hp).toBe(hero.maxHp);
 });
 
 test('검은 해일: 들판을 가로질러 밀려오고, 틈에 선 주인공은 맞지 않는다', () => {
@@ -72,54 +44,6 @@ test('검은 해일: 들판을 가로질러 밀려오고, 틈에 선 주인공�
     expect(hit).toBe(!inGap); // 국왕의 다른 기술(불꽃놀이 등)과 섞이지 않게 해일의 명중 기록으로 본다
     expect(two.tides.length).toBe(0); // 반대쪽 끝까지 밀려가 사라졌다
   }
-});
-
-test('행렬 삼키기: 끌려가는 사람은 3초 뒤 삼켜지고 국왕이 회복한다', () => {
-  const { w, king, two, s } = field();
-  king.hp = Math.round(king.maxHp * 0.5);
-  two.cd.devour = 0;
-  quiet(w);
-  until(w, () => s.phase === 'devour', 2);
-  const f = two.folk[two.devour!.folk];
-  expect(f.state).toBe('drag');
-  for (let i = 0; i < 30; i++) step(w, []), expect(Number.isFinite(f.x) && Number.isFinite(f.z)).toBe(true); // 팔을 뻗는 동안에도 자리가 망가지지 않는다
-  until(w, () => !two.devour, ROYAL2.devour.time + 1);
-  expect(f.state).toBe('gone');
-  expect(king.hp).toBeGreaterThan(Math.round(king.maxHp * 0.5));
-});
-
-test('행렬 삼키기(빛): 팔을 쓰러뜨리면 사람을 놓치고, 사람은 일어나 달아난다', () => {
-  const { w, king, two, s } = field('light');
-  two.cd.devour = 0;
-  quiet(w);
-  until(w, () => s.phase === 'devour', 2);
-  const f = two.folk[two.devour!.folk];
-  const arm = w.entities[two.devour!.arm];
-  expect(arm.skin).toBe('king_arm');
-  const hp0 = king.hp;
-  arm.hp = 1;
-  w.entities[0].x = arm.x + 0.8; w.entities[0].z = arm.z;
-  step(w, [{ type: 'attack', targetId: arm.id }]);
-  until(w, () => arm.state === 'dead', 3);
-  step(w, []);
-  expect(f.state).toBe('free');
-  expect(two.devour).toBeNull();
-  until(w, () => f.state === 'gone', ROYAL2.folk.flee + 0.5);
-  expect(king.hp).toBe(hp0);
-  expect(w.items.length).toBe(0); // 팔은 아무것도 떨구지 않는다
-});
-
-test('행렬 삼키기(역병): 곁에 가면 내가 먼저 역병을 빨아들인다(게이지 +10), 국왕은 빈손', () => {
-  const { w, hero, two, s } = field('plague');
-  two.cd.devour = 0;
-  quiet(w);
-  until(w, () => s.phase === 'devour', 2);
-  const f = two.folk[two.devour!.folk];
-  Object.assign(hero, { x: f.x + 0.5, z: f.z });
-  step(w, []);
-  expect(w.plague).toBe(ROYAL2.devour.gauge);
-  expect(f.state).toBe('free');
-  expect(two.devour).toBeNull();
 });
 
 // ── 빛 2단계 ──
@@ -196,19 +120,14 @@ test('빛 2단계: 왕의 역병이 쓰러지면 국왕도 끝난다(보상은 �
   expect(w.items.length).toBeGreaterThan(0); // 국왕의 보상
 });
 
-test('빛 2단계: 무릎 꿇은 국왕 대신 왕의 역병이 뻗은 손아귀도 끝까지 간다(멈춰 줄을 막지 않는다)', () => {
+test('빛 2단계: 왕의 역병도 검은 해일을 쓴다(손아귀는 없다)', () => {
   const { w, king } = field('light');
   king.hp = Math.floor(king.maxHp * 0.49);
   const two = royal2(w)!;
-  two.cd.grab = 0;
-  let grabbed = false, linked = false;
-  for (let i = 0; i < 60 * 30; i++) {
-    step(w, []);
-    if (two.grab) grabbed = true;
-    if (lightKing(w)?.link != null) linked = true;
-    kingState(w)!.events.length = 0;
-  }
-  expect(grabbed).toBe(true);
-  expect(linked).toBe(true);
-  expect(two.grab === null || two.grab.c < 5).toBe(true);
+  step(w, []);
+  two.cd.tide = 0;
+  let tide = false;
+  for (let i = 0; i < 60 * 30 && !tide; i++) step(w, []), (tide = two.tides.length > 0), (kingState(w)!.events.length = 0);
+  expect(tide).toBe(true);
+  expect('grab' in two).toBe(false);
 });

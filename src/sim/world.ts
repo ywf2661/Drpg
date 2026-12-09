@@ -23,7 +23,6 @@ import { reachHand } from './parade';
 import { blacksmith } from './blacksmith';
 import { guardCaptain } from './guardcap';
 import { royal } from './kingraid';
-import { royalHeld } from './kingraid2';
 import { shadeAct } from './kinglight';
 import { ferryman } from './ferryman';
 import { chief } from './chief';
@@ -280,7 +279,7 @@ export function step(w: World, cmds: Command[]): void {
     cmds = [w.queued, ...cmds]; // 구르기·돌진 중에 누른 이동·공격을 이제 따른다
     w.queued = null;
   }
-  if (kingRising(w) || royalHeld(w)) cmds = []; // 변신 장면·국왕 손아귀에 들린 동안: 명령을 받지 않는다
+  if (kingRising(w)) cmds = []; // 변신 장면: 명령을 받지 않는다
   for (const c of cmds) command(w, hero, c);
   advance(w, hero);
   tickGrapple(w, hero); // 숨 멈춤에도 제 속도

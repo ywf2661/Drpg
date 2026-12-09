@@ -11,7 +11,7 @@ import { aground, cfgOf, gap, isRiver, wheelHits } from './ferryman';
 import { kingState, ROYAL } from './kingraid';
 import { ROYAL2, royal2 } from './kingraid2';
 import { KLIGHT, kingSpared, lightKing } from './kinglight';
-import { kingDraining, KPLAGUE, plagueKingdom } from './kingplague';
+import { plagueKingdom } from './kingplague';
 import { startField, turnKing } from './flight';
 import { walkable } from './path';
 
@@ -100,13 +100,12 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
     const k = d(zone.x, zone.z) || 1;
     return [...cmds, { type: 'move', x: zone.x + ((hero.x - zone.x) / k) * (zone.r + 1.2), z: zone.z + ((hero.z - zone.z) / k) * (zone.r + 1.2) }];
   }
-  // 2회차 국왕: 손아귀·검은 해일·왕관 고리·검은 비·왕의 역병 할퀴기를 피한다
+  // 2회차 국왕: 검은 해일·왕의 역병 할퀴기를 피한다
   const royal = dodge ? kingDodge(w, hero) : null;
   if (royal) return [...cmds, royal];
   // 기도의 응답: 내려온 기도하는 자는 제자리에 선다 — 멀어졌으면 그 곁으로 돌아가 함께 싸운다
   const P = w.lit?.prayer;
   if (P?.landed && d(P.x, P.z) > 5) return [...cmds, { type: 'move', x: P.x, z: P.z }];
-  if (skills && kingDraining(w) && !king) cmds.push({ type: 'fifth' }); // 역병 2단계: 다 빨리기 전에 변신해 맞선다
   // 평타를 준비 중인 적이 닿을 거리거나 화살·화염구가 코앞이면 구른다(적 반대쪽, 구르는 동안 무적)
   const swings = foes.filter((e) => e.state === 'attack' && winding(e) && d(e.x, e.z) < RANGE + 0.3);
   if (dodge && swings.length && hero.phase === 'none') {
@@ -280,9 +279,8 @@ function kingDodge(w: World, hero: World['entities'][number]): Command | null {
       return { type: 'move', x: hero.x + s.dir[1] * sg * 3, z: hero.z - s.dir[0] * sg * 3 };
     }
   }
-  // 떨어질 자리(불꽃·주먹·검은 비): 안에 서 있으면 어느 자리에도 들지 않는 가까운 곳으로(곧 떨어지면 구른다)
-  const PK = plagueKingdom(w);
-  const marks = [...s.shells.map((m) => ({ x: m.x, z: m.z, t: m.t, r: R.fire.r })), ...s.pounds.map((m) => ({ x: m.x, z: m.z, t: m.t, r: R.frenzy.r })), ...(PK?.drops ?? []).map((p) => ({ x: p.x, z: p.z, t: p.t, r: KPLAGUE.rain.r }))];
+  // 떨어질 자리(불꽃·주먹): 안에 서 있으면 어느 자리에도 들지 않는 가까운 곳으로(곧 떨어지면 구른다)
+  const marks = [...s.shells.map((m) => ({ x: m.x, z: m.z, t: m.t, r: R.fire.r })), ...s.pounds.map((m) => ({ x: m.x, z: m.z, t: m.t, r: R.frenzy.r }))];
   const inside = (x: number, z: number, pad: number) => marks.filter((m) => Math.hypot(x - m.x, z - m.z) <= m.r + pad);
   const under = inside(hero.x, hero.z, 0.35).filter((m) => m.t < 1.3);
   if (under.length) {
@@ -312,12 +310,6 @@ function kingDodge(w: World, hero: World['entities'][number]): Command | null {
     return { type: 'move', x: kg.x + (kx / kd) * (R.sweep.r0 - 1), z: kg.z + (kz / kd) * (R.sweep.r0 - 1) };
   const two = royal2(w);
   if (!two) return null;
-  const g = two.grab;
-  if (g && g.held <= 0 && g.c >= ROYAL2.grab.cast) {
-    const gd = Math.hypot(hero.x - g.x, hero.z - g.z) || 1;
-    if (gd <= ROYAL2.grab.r + 0.8 && (g.t >= ROYAL2.grab.chase - 0.35 || gd <= ROYAL2.grab.r + 0.2) && roll) return rollTo((hero.x - g.x) / gd, (hero.z - g.z) / gd);
-    if (gd <= ROYAL2.grab.r + 2.5) return { type: 'move', x: hero.x + ((hero.x - g.x) / gd) * 3, z: hero.z + ((hero.z - g.z) / gd) * 3 }; // 쫓아오는 손에서 걸어 물러난다(손 3.4m/s, 주인공 4)
-  }
   const T = ROYAL2.tide;
   for (const t of two.tides) {
     const front = (t.t - T.warn) * T.speed;
@@ -327,22 +319,6 @@ function kingDodge(w: World, hero: World['entities'][number]): Command | null {
     if (Math.abs(side) > T.half || Math.abs(side - t.gap) <= T.gap - 0.3) continue;
     if (along - front >= -0.2 && along - front <= 2.2 && roll) return roll;
     if (along - front > -0.2) return { type: 'move', x: t.x + t.dx * along - t.dz * t.gap, z: t.z + t.dz * along + t.dx * t.gap }; // 아직 오는 중: 틈으로 걸어 든다
-  }
-  const K = PK;
-  if (K) {
-    const C = KPLAGUE.crown;
-    // 왕관 고리: 다음에 닿을 고리의 틈으로 걸어 들고, 틈 밖에서 닿기 직전이면 구른다
-    const next = K.rings.filter((r) => !r.hit.includes(hero.id) && Math.hypot(hero.x - r.x, hero.z - r.z) - Math.max(0, r.t) * C.speed >= 0).sort((a, b) => a.t < b.t ? 1 : -1)[0];
-    if (next) {
-      const rd = Math.hypot(hero.x - next.x, hero.z - next.z), dd = rd - Math.max(0, next.t) * C.speed;
-      let off = Math.atan2(hero.x - next.x, hero.z - next.z) - next.hole;
-      off = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
-      if (off > C.hole - 0.12) {
-        if (next.t >= 0 && dd <= 1.3 && roll) return roll;
-        const r = Math.max(rd, 2.5);
-        return { type: 'move', x: next.x + Math.sin(next.hole) * r, z: next.z + Math.cos(next.hole) * r };
-      }
-    }
   }
   const L = lightKing(w);
   const sh = L && !L.free ? w.entities[L.shade] : null;
@@ -584,5 +560,5 @@ export function probeKing(seed: number, cls: HeroClass, route: Route, time = 480
   }
   const ev = kingState(w)?.events ?? [];
   const count = (k: string) => ev.filter((e) => e === k).length;
-  return { won: king.state === 'dead', dead: hero.state === 'dead', time: t * DT, second, kingHp: king.hp / king.maxHp, taken, healed, kings, maxHp: hero.maxHp, grabbed: count('grabbed'), smash: count('smash'), webbed: count('webbed'), drained: count('drained'), cut: count('cut'), seep: count('seep') };
+  return { won: king.state === 'dead', dead: hero.state === 'dead', time: t * DT, second, kingHp: king.hp / king.maxHp, taken, healed, kings, maxHp: hero.maxHp, cut: count('cut'), seep: count('seep') };
 }

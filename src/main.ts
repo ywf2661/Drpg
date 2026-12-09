@@ -19,7 +19,7 @@ import { setHeroDark, setHeroPose } from './render/sprites';
 import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, tickBack, vanishPatrol } from './render/patrol';
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
-import { fifthSkill, kingKeys, kingNeed, kingOn, kingRising, kingSlot } from './sim/blight';
+import { fifthSkill, kingKeys, kingOn, kingRising, kingSlot } from './sim/blight';
 import { lit, potionMax } from './sim/light';
 import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
 import { SIZE } from './sim/dungeon';
@@ -38,7 +38,7 @@ import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, PATROL1_LATE, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, riftClosed, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
 import { plagueKingdom } from './sim/kingplague';
-import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, GUARD_MONO, SMITH_MONO, CUT_GO, CUT_WINGS, CUT_ROPE, CHASE, FIELD_ARRIVE, PREP_HINT, REJOIN, KING_TALK, KING_TURN, KING_GOAL, KING_WARD, KING_ROAR, KING_FRENZY, KING_FELL, KING_SPLIT, KING_LAKE, KING_DRAINED, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
+import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, GUARD_MONO, SMITH_MONO, CUT_GO, CUT_WINGS, CUT_ROPE, CHASE, FIELD_ARRIVE, PREP_HINT, REJOIN, KING_TALK, KING_TURN, KING_GOAL, KING_WARD, KING_ROAR, KING_FRENZY, KING_FELL, KING_SPLIT, KING_LAKE, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
 import { smithState } from './sim/blacksmith';
 import { guardState } from './sim/guardcap';
 import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, PALANQUIN, startInfection, startRide, talkedCount } from './sim/parade';
@@ -816,7 +816,7 @@ const emptyKey = (key: SkillName) => (key === 'fifth' ? say('「역병의 군주
 // 칸의 스킬을 쓸 기력·마나가 모자라면 알리고 true(조준도 시작하지 않는다)
 const short = (cmd: Exclude<AimCmd, 'roll'>) => {
   const id = slotId(cmd);
-  if (id === 'plagueKing' && (world.plague ?? 0) < kingNeed(world)) return say(`역병 게이지가 아직 덜 찼다 — ${Math.floor(world.plague ?? 0)}/${kingNeed(world)}`), true;
+  if (id === 'plagueKing' && (world.plague ?? 0) < PLAGUE_MAX) return say(`역병 게이지가 아직 덜 찼다 — ${Math.floor(world.plague ?? 0)}/${PLAGUE_MAX}`), true;
   if (!id || canAfford(world, id)) return false;
   sayShort(world, id);
   return true;
@@ -1961,7 +1961,7 @@ requestAnimationFrame(function frame(now) {
   if (ks) for (; kingHeard < ks.events.length; kingHeard++) if (ks.events[kingHeard] === 'inhale' || ks.events[kingHeard] === 'roar') sound.synth(ks.events[kingHeard] as 'inhale' | 'roar'); // 울부짖음 소리
   if (ks && !smithSaid.has('roar') && ks.events.includes('roar')) smithSaid.add('roar'), hint(KING_ROAR); // 처음 울부짖었을 때·처음 광폭화 때 한 줄
   if (ks && !smithSaid.has('frenzy') && ks.events.includes('frenzy')) smithSaid.add('frenzy'), hint(KING_FRENZY);
-  for (const [ev, line] of [['split', KING_SPLIT], ['lake', KING_LAKE], ['drained', KING_DRAINED]] as const) if (ks && !smithSaid.has(ev) && ks.events.includes(ev)) smithSaid.add(ev), hint(line); // 2회차 국왕 2단계
+  for (const [ev, line] of [['split', KING_SPLIT], ['lake', KING_LAKE]] as const) if (ks && !smithSaid.has(ev) && ks.events.includes(ev)) smithSaid.add(ev), hint(line); // 2회차 국왕 2단계
   if (fl && fl.ambushed > ambushSeen) (ambushSeen = fl.ambushed) === 1 && hint(FLIGHT_AMBUSH);
   // 레이드 보스 대장장이: 공략의 실마리만(처음 식었을 때 한 줄, 쓰러짐)
   const ss = smithState(world);
