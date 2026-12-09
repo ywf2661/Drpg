@@ -671,7 +671,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = fal
   t.state = 'dead';
   t.path = [];
   t.target = null;
-  if (t.skin === 'king_arm' || t.skin === 'king_plague') return dealt; // 왕의 역병도: 보상은 국왕이 준다 // 2회차 국왕의 팔: 경험치·드롭·역병 게이지 없이
+  if (t.skin === 'king_arm' || t.skin === 'king_plague' || t.skin === 'lake_heart') return dealt; // 왕의 역병도: 보상은 국왕이 준다 // 2회차 국왕의 팔: 경험치·드롭·역병 게이지 없이
   if (t.kind === 'hero' || t.id < 0) return dealt; // 해골 병사는 경험치도 드롭도 없다(tickAllies가 치운다)
   if (w.route === 'plague') blightKill(w, t); // 역병 게이지: 무엇에 쓰러졌든
   if (w.glass) flipGlass(w); // 떨어지는 모래시계: 무엇에 쓰러졌든 다시 뒤집힌다

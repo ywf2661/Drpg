@@ -392,7 +392,7 @@ export function draw(world: World, dt: number) {
     s.mat.color.copy(TORCH_TINT).multiply(s.tint).multiplyScalar(e === hero ? (view.day ? 1.05 : 1.15 * flicker) : light(e.x, e.z));
     // 낮: 시야 밖의 적은 서서히 사라진다(발밑 고리도 판자의 자식이라 같이)
     const seen = e === hero ? 1 : fadeOf(gaze ?? hero, e); // 연출로 카메라가 다른 곳(보스)을 비추는 동안은 그 자리에서 본다
-    s.mesh.visible = seen > 0 && !hidden(e) && e.skin !== 'raid_king' && e.skin !== 'king_arm' && e.skin !== 'king_plague' && !veiled.has(e.id); // 모래 속 개미귀신은 깨기 전엔 안 보인다, 국왕은 3D 모형(raidfx.ts kingLive)
+    s.mesh.visible = seen > 0 && !hidden(e) && e.skin !== 'raid_king' && e.skin !== 'king_arm' && e.skin !== 'lake_heart' && e.skin !== 'king_plague' && !veiled.has(e.id); // 모래 속 개미귀신은 깨기 전엔 안 보인다, 국왕은 3D 모형(raidfx.ts kingLive)
     s.mat.transparent = seen < 1;
     s.mat.opacity = seen;
     s.mat.alphaTest = Math.max(0.01, 0.5 * seen); // 투명도까지 곱한 알파로 자르므로 같이 낮춘다

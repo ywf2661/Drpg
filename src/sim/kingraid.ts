@@ -8,8 +8,9 @@
 import { face, friends, hitOf, hurt, rand } from './core';
 import { walkable } from './path';
 import { DT, type Entity, type World } from './rules';
-import { loop2King, pickRoyal2, royal2Done, tickRoyal2 } from './kingraid2';
+import { loop2King, pickRoyal2, royal2, royal2Done, tickRoyal2 } from './kingraid2';
 import { kingSpared } from './kinglight';
+import { heartOf, KPLAGUE, kingKneeling, kingShelled, pickPlague, plagueDone, plagueKingdom } from './kingplague';
 
 export const ROYAL = {
   hp: 7, // 기존 보스 체력의 배수(SKINS raid_king)
@@ -29,7 +30,7 @@ export const ROYAL = {
   roar: { take: 0.06, near: 4.5, wind: 0.75, r: 6, push: 7.5, slide: 0.4, slow: 3, speed: 0.55 },
 };
 
-export type KingPhase = 'idle' | 'sweepWind' | 'sweepRec' | 'slamWind' | 'slamRec' | 'fire' | 'fireRec' | 'frenzy' | 'roar' | 'tide'; // tide = 2회차 공통 패턴(kingraid2.ts)
+export type KingPhase = 'idle' | 'sweepWind' | 'sweepRec' | 'slamWind' | 'slamRec' | 'fire' | 'fireRec' | 'frenzy' | 'roar' | 'tide' | 'shell'; // tide = 2회차 공통 패턴(kingraid2.ts) // shell = 역병 2단계 호수의 심장: 제 몸을 끌어안으며 막을 두른다(kingplague.ts)
 export type Mark = { x: number; z: number; t: number; side?: 0 | 1 }; // 떨어지기까지 남은 초(주먹은 어느 손인지)
 export type KingState = {
   phase: KingPhase;
@@ -45,7 +46,7 @@ export type KingState = {
   pounds: Mark[]; // 떨어질 주먹
   slowT: number; // 주인공 느려짐 남은 초
   push: { dx: number; dz: number; v: number; v0: number } | null; // 울부짖음에 날려 가는 주인공(방향, 지금 빠르기 m/s — 줄어들다 멈춘다)
-  events: ('sweep' | 'slam' | 'launch' | 'boom' | 'pound' | 'inhale' | 'roar' | 'frenzy' | 'tide' | 'split' | 'unbound' | 'cut' | 'seep' | 'seepWarn' | 'shadeSwipe' | 'lake')[]; // lake = 역병 2단계(kingplague.ts) // split~shadeSwipe = 빛 2단계(kinglight.ts) // inhale = 울부짖기 전 숨을 들이켠다
+  events: ('sweep' | 'slam' | 'launch' | 'boom' | 'pound' | 'inhale' | 'roar' | 'frenzy' | 'tide' | 'split' | 'unbound' | 'cut' | 'seep' | 'seepWarn' | 'shadeSwipe' | 'lake' | 'shell' | 'heart' | 'blocked' | 'heartCue' | 'heartBreak' | 'kneel' | 'stand' | 'heartSink')[]; // lake~heartSink = 역병 2단계(kingplague.ts) // split~shadeSwipe = 빛 2단계(kinglight.ts) // inhale = 울부짖기 전 숨을 들이켠다
 };
 const states = new WeakMap<World, KingState>();
 export const kingState = (w: World) => states.get(w) ?? null;
@@ -94,7 +95,7 @@ export function royal(w: World, e: Entity): boolean {
   s.pounds = s.pounds.filter((m) => m.t > 0);
   if (loop2King(w)) tickRoyal2(w, e, s); // 2회차: 검은 해일·2단계
   if (e.state === 'dead') return true; // 빛 2단계: 왕의 역병이 쓰러져 방금 무너졌다
-  if (kingSpared(w)) return to(s, 'idle'), (e.state = 'idle'), true; // 빛 2단계: 무릎 꿇고 몸부림친다(움직이지도 치지도 않는다)
+  if (kingSpared(w) || kingKneeling(w)) return to(s, 'idle'), (e.state = 'idle'), true; // 빛 2단계: 무릎 꿇고 몸부림친다 / 역병 2단계: 심장이 깨져 무릎 꿇었다(움직이지도 치지도 않는다)
   const alive = hero.state !== 'dead';
   const R = ROYAL;
   switch (s.phase) {
@@ -154,6 +155,10 @@ export function royal(w: World, e: Entity): boolean {
       if (alive) turnTo(e, hero.x, hero.z);
       if (royal2Done(s.t)) to(s, 'idle'), (s.rest = R.rest);
       return true;
+    case 'shell':
+      if (alive) turnTo(e, hero.x, hero.z);
+      if (plagueDone(s.t)) to(s, 'idle'), (s.rest = R.rest);
+      return true;
     case 'sweepRec':
     case 'slamRec':
     case 'fireRec':
@@ -168,7 +173,9 @@ export function royal(w: World, e: Entity): boolean {
   if (r.d > R.keep) step(w, e, hero);
   if ((s.rest -= DT) > 0) return true;
   if (s.frenzied && !s.frenzyCd) return Object.assign(s, { beat: 0, beats: 0 }), to(s, 'frenzy'), s.events.push('frenzy'), true;
-  const two = loop2King(w) ? pickRoyal2(w, e) : null;
+  const shell = loop2King(w) ? pickPlague(w, e, royal2(w)!) : null; // 역병 2단계: 호수의 심장
+  if (shell) return to(s, shell), (s.took = 0), s.events.push(shell), true;
+  const two = loop2King(w) && !heartOf(w) ? pickRoyal2(w, e) : null; // 심장이 있는 동안엔 새 해일도 없다
   if (two) return to(s, two), s.events.push(two), true;
   const k = rand(w);
   if (r.d > R.fire.far ? k < 0.55 : k < 0.2) return to(s, 'fire'), true;
@@ -188,9 +195,17 @@ function step(w: World, e: Entity, t: Entity) {
 export function kingTake(w: World, e: Entity, raw: number, from: Entity | undefined): number {
   const s = stateOf(w);
   const src = from ?? w.entities[0];
-  if (kingSpared(w)) {
-    if (src.kind === 'hero' && !w.combos.some((c) => c.kind === 'ward' && c.age < 0.5)) w.combos.push({ id: w.nextItem++, x: e.x, z: e.z, kind: 'ward', age: 0 }); // 그는 아직 사람이다
+  if (src.skin === 'lake_heart') return raw; // 호수의 심장이 깨진 몫: 그대로
+  const shelled = kingShelled(w);
+  if (kingSpared(w) || shelled) {
+    if (src.kind === 'hero' && !w.combos.some((c) => c.kind === 'ward' && c.age < 0.5)) w.combos.push({ id: w.nextItem++, x: e.x, z: e.z, kind: 'ward', age: 0 }); // 그는 아직 사람이다 / 검은 막
+    const K = shelled && src.kind === 'hero' ? plagueKingdom(w) : null;
+    if (K) s.events.push('blocked'), ++K.blocked === 3 && s.events.push('heartCue'); // 세 번째 막힘: 심장 쪽 표식이 크게 고동친다
     return 0;
+  }
+  if (kingKneeling(w)) {
+    if (src.kind === 'hero' && !w.combos.some((c) => c.kind === 'stunned' && c.age < 0.5)) w.combos.push({ id: w.nextItem++, x: e.x, z: e.z, kind: 'stunned', age: 0 });
+    return Math.round(raw * KPLAGUE.heart.take); // 무릎 꿇은 거인은 앞뒤가 없다(울부짖음도 쌓이지 않는다)
   }
   const r = rel(e, src.x, src.z);
   const chest = r.d <= ROYAL.chest.r && r.off <= ROYAL.chest.half;

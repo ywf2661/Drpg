@@ -75,14 +75,17 @@ export function tickRoyal2(w: World, e: Entity, s: KingState) {
 export function pickRoyal2(w: World, e: Entity): 'tide' | null {
   const two = twoOf(w, e);
   if (two.cd.tide) return null;
-  const hero = w.entities[0];
-  const d = Math.hypot(hero.x - e.x, hero.z - e.z);
-  // 주인공을 지나 가는 물결: 국왕 쪽에서 주인공 쪽으로(국왕 등 뒤에서 몰아친다)
-  const [dx, dz] = d > 1e-6 ? [(hero.x - e.x) / d, (hero.z - e.z) / d] : [0, 1];
-  const swing = (((w.nextItem * 37) % 100) / 100 - 0.5) * 2 * ROYAL2.tide.swing; // 틈: 주인공 옆으로 조금 비킨 자리(난수 대신 번호로 흩뜨린다)
-  two.tides.push({ id: w.nextItem++, x: hero.x - dx * ROYAL2.tide.back, z: hero.z - dz * ROYAL2.tide.back, dx, dz, gap: swing, t: -ROYAL2.tide.cast, hit: [] });
+  tideAt(w, two, e.x, e.z);
   two.cd.tide = ROYAL2.every.tide;
   return 'tide';
+}
+// (ox, oz) 쪽에서 주인공을 지나 가는 물결 하나(국왕 등 뒤에서 / 가라앉은 호수의 심장 자리에서 몰아친다)
+export function tideAt(w: World, two: Royal2, ox: number, oz: number) {
+  const hero = w.entities[0];
+  const d = Math.hypot(hero.x - ox, hero.z - oz);
+  const [dx, dz] = d > 1e-6 ? [(hero.x - ox) / d, (hero.z - oz) / d] : [0, 1];
+  const swing = (((w.nextItem * 37) % 100) / 100 - 0.5) * 2 * ROYAL2.tide.swing; // 틈: 주인공 옆으로 조금 비킨 자리(난수 대신 번호로 흩뜨린다)
+  two.tides.push({ id: w.nextItem++, x: hero.x - dx * ROYAL2.tide.back, z: hero.z - dz * ROYAL2.tide.back, dx, dz, gap: swing, t: -ROYAL2.tide.cast, hit: [] });
 }
 
 // 국왕이 그 패턴을 하는 동안 다른 기술을 쓰지 않는다: 끝났으면 true
