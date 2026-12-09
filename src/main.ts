@@ -45,7 +45,7 @@ import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, 
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CANAL, CX } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
-import { PRAYER_FIRST, PRAYER_IDLE, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, LOOP2_QUESTS, BOSS_OF, BOSS_LIGHT, BOSS_PLAGUE, BOSS_NAME, GIFT, GIFT_END, giftNotice, hasGift, type BossKey } from './sim/loop2';
+import { PRAYER_FIRST, PRAYER_IDLE, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, LOOP2_QUESTS, BOSS_OF, BOSS_LIGHT, BOSS_PLAGUE, BOSS_MEMORY, BOSS_NAME, GIFT, GIFT_END, giftNotice, hasGift, type BossKey } from './sim/loop2';
 import { clearRedeemed, endRedeem, redeemOrb, startRedeem, tickRedeem } from './render/redeem';
 import { BEAR, BEAR_TITLE, CHOOSE, finResume, GIVE, GIVE_EPILOGUE, GIVE_TITLE, LOOP_WAKE, nextLoop, PATROL_A, PATROL_B, PATROL_END, PATROL_PICK, PATROL_REPLY, PATROL_SHAKE, REALIZE, startWreck, stepWreck, WRECK, WRECK_ARRIVE, wreckCine } from './sim/act3end';
 import { flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight, turnKing, type FlightPhase } from './sim/flight';
@@ -1401,7 +1401,8 @@ function redeemStep(dt: number) {
   }
   if (r.say) (r.say = false), redeemOrb(), setGaze({ x: (boss.x + world.entities[0].x) / 2, z: (boss.z + world.entities[0].z) / 2 });
   const ev = tickRedeem(dt);
-  if (ev === 'say') (r.say = true), showTalks([[BOSS_NAME[r.key], (route === 'light' ? BOSS_LIGHT : BOSS_PLAGUE)[r.key]]]);
+  const memory = route === 'plague' ? BOSS_MEMORY[r.key] : undefined; // 역병 2막 보스: 빨아들인 기억을 주인공이 곱씹는다
+  if (ev === 'say') (r.say = true), showTalks(memory ? monoLines(memory) : [[BOSS_NAME[r.key], (route === 'light' ? BOSS_LIGHT : BOSS_PLAGUE)[r.key]!]]);
   if (ev === 'orbHit' || ev === 'flash') {
     gifts = world.gifts = gifts | (1 << GIFT[r.key]);
     entry = carryOf(world);
