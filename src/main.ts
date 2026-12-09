@@ -37,8 +37,8 @@ import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear,
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, PATROL1_LATE, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, riftClosed, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
-import { plagueKingdom } from './sim/kingplague';
-import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, GUARD_MONO, SMITH_MONO, CUT_GO, CUT_WINGS, CUT_ROPE, CHASE, FIELD_ARRIVE, PREP_HINT, REJOIN, KING_TALK, KING_TURN, KING_GOAL, KING_WARD, KING_ROAR, KING_FRENZY, KING_FELL, KING_SPLIT, KING_LAKE, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
+import { heartOf, KPLAGUE, kingShelled, plagueKingdom } from './sim/kingplague';
+import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, GUARD_MONO, SMITH_MONO, CUT_GO, CUT_WINGS, CUT_ROPE, CHASE, FIELD_ARRIVE, PREP_HINT, REJOIN, KING_TALK, KING_TURN, KING_GOAL, KING_WARD, KING_ROAR, KING_FRENZY, KING_FELL, KING_SPLIT, KING_LAKE, KING_HEART, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
 import { smithState } from './sim/blacksmith';
 import { guardState } from './sim/guardcap';
 import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, PALANQUIN, startInfection, startRide, talkedCount } from './sim/parade';
@@ -1761,6 +1761,7 @@ let acc = 0;
 let last = performance.now();
 // 역병의 왕(설계 §7-3): 변신 장면 동안 시간이 0.3배로 흐르고(약 1.5초), 포효와 함께 곡이 검은 기사 곡(결전 곡)으로. 끝나면 원래 곡
 const KING_SLOW = 0.3;
+let clangAt = 0, beatAt = 0; // 호수의 심장 소리(막힘이 겹치면 한 번, 고동 간격)
 let devSlow = 1; // 개발용(window.__game.slow): 스크린샷이 순간을 잡도록 시간을 느리게
 let kingCue = { world: null as World | null, on: false, rising: false, track: '' };
 function kingSound() {
@@ -1847,7 +1848,7 @@ requestAnimationFrame(function frame(now) {
   // 약탈자 우두머리·광산 감독관·문지기 사제: 막히면 힌트(통·다리·빛을 쓰라는 것까지만). 계속 막히면 HINT_AGAIN초마다 다시
   if ((land === 'raid' || land === 'mine' || land === 'temple' || land === 'warp' || land === 'capital' || land === 'outskirts') && now / 1000 - chiefHint > HINT_AGAIN && world.combos.some((c) => c.kind === 'ward')) {
     chiefHint = now / 1000;
-    hint(land === 'outskirts' ? KING_WARD : land === 'capital' ? (world.entities.some((e) => e.skin === 'raid_guard' && e.state !== 'dead') ? GUARD_WARD : SMITH_WARD) : land === 'warp' ? WARDEN_HINT : land === 'temple' ? KEEPER_HINT : land === 'mine' ? FOREMAN_HINT : CHIEF_HINT);
+    hint(land === 'outskirts' ? (kingShelled(world) ? KING_HEART : KING_WARD) : land === 'capital' ? (world.entities.some((e) => e.skin === 'raid_guard' && e.state !== 'dead') ? GUARD_WARD : SMITH_WARD) : land === 'warp' ? WARDEN_HINT : land === 'temple' ? KEEPER_HINT : land === 'mine' ? FOREMAN_HINT : CHIEF_HINT);
   }
   if (world.cleansed) {
     world.cleansed = false;
@@ -1959,10 +1960,24 @@ requestAnimationFrame(function frame(now) {
   if (fl?.phase === 'fallen' && fl.t > 4 && !mono && !talking() && !smithSaid.has('cutgo')) smithSaid.add('cutgo'), hint(CUT_GO);
   if (fl?.phase === 'cut' && fl.snap !== undefined && !smithSaid.has('snap')) smithSaid.add('snap'), (signs = signsOf(world)), hint(fl.wings ? CUT_WINGS : CUT_ROPE); // 성문 끝 출구가 들판으로 바뀌었다
   const ks = kingState(world);
-  if (ks) for (; kingHeard < ks.events.length; kingHeard++) if (ks.events[kingHeard] === 'inhale' || ks.events[kingHeard] === 'roar') sound.synth(ks.events[kingHeard] as 'inhale' | 'roar'); // 울부짖음 소리
+  if (ks) for (; kingHeard < ks.events.length; kingHeard++) {
+    const ev = ks.events[kingHeard];
+    if (ev === 'inhale' || ev === 'roar') sound.synth(ev); // 울부짖음 소리
+    // 호수의 심장: 막 두름 · 막힘(겹치면 한 번) · 솟음 · 깨짐 → 막 깨짐 → 비명 · 가라앉음
+    if (ev === 'shell') sound.synth('shell');
+    if (ev === 'blocked' && now - clangAt > 150) (clangAt = now), sound.synth('clang');
+    if (ev === 'heart') sound.synth('heartRise');
+    if (ev === 'heartBreak') sound.synth('heartBreak'), setTimeout(() => sound.synth('shellBreak'), 100), setTimeout(() => sound.synth('roar'), 250);
+    if (ev === 'heartSink') sound.synth('sink');
+  }
+  const ht = heartOf(world); // 심장 고동: 끝이 다가오면 빨라지고, 가라앉는 동안 느려진다(heartfx.ts와 같은 박자)
+  if (ht && (ht.stage === 'rise' || ht.stage === 'up' || ht.stage === 'sink')) {
+    const gap = ht.stage === 'sink' ? 1.6 : ht.stage === 'up' && KPLAGUE.heart.up - ht.t < 1.5 ? 0.45 : 0.9;
+    if (now - beatAt > gap * 1000) (beatAt = now), sound.synth('beat');
+  }
   if (ks && !smithSaid.has('roar') && ks.events.includes('roar')) smithSaid.add('roar'), hint(KING_ROAR); // 처음 울부짖었을 때·처음 광폭화 때 한 줄
   if (ks && !smithSaid.has('frenzy') && ks.events.includes('frenzy')) smithSaid.add('frenzy'), hint(KING_FRENZY);
-  for (const [ev, line] of [['split', KING_SPLIT], ['lake', KING_LAKE]] as const) if (ks && !smithSaid.has(ev) && ks.events.includes(ev)) smithSaid.add(ev), hint(line); // 2회차 국왕 2단계
+  for (const [ev, line] of [['split', KING_SPLIT], ['lake', KING_LAKE], ['shell', KING_HEART]] as const) if (ks && !smithSaid.has(ev) && ks.events.includes(ev)) smithSaid.add(ev), hint(line); // 2회차 국왕 2단계
   if (fl && fl.ambushed > ambushSeen) (ambushSeen = fl.ambushed) === 1 && hint(FLIGHT_AMBUSH);
   // 레이드 보스 대장장이: 공략의 실마리만(처음 식었을 때 한 줄, 쓰러짐)
   const ss = smithState(world);

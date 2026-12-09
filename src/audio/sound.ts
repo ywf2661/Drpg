@@ -230,7 +230,7 @@ export function setWind(k: number) {
 // 3막 퍼레이드 군악대: drum = 큰북 '둥', snare = 작은북 '착', fanfare = 나팔 네 음(도·미·솔·도)
 // bell = 종탑 종 '데엥'(잔치 자정)
 // inhale = 국왕이 울부짖기 전 숨을 들이켜는 소리, roar = 울부짖음(낮게 갈라지는 울음 + 터지는 바람)
-export function synth(kind: 'thread' | 'tick' | 'swell' | 'sealed' | 'drum' | 'snare' | 'fanfare' | 'bell' | 'inhale' | 'roar' | 'wail' | 'static' | 'untick') {
+export function synth(kind: 'thread' | 'tick' | 'swell' | 'sealed' | 'drum' | 'snare' | 'fanfare' | 'bell' | 'inhale' | 'roar' | 'wail' | 'static' | 'untick' | 'shell' | 'clang' | 'heartRise' | 'beat' | 'heartBreak' | 'shellBreak' | 'sink') {
   if (!ctx || settings.muted || settings.sfx === 0) return;
   const t = ctx.currentTime;
   const out = ctx.createGain();
@@ -270,6 +270,14 @@ export function synth(kind: 'thread' | 'tick' | 'swell' | 'sealed' | 'drum' | 's
   else if (kind === 'static') (noise(1.4, 3200, 1.1), noise(0.5, 900, 0.6), tone('square', 120, 60, 0.6, 0.06)); // 지직: 패트롤 신호가 흔들린다
   else if (kind === 'untick') (tone('square', 1900, 2700, 0.045, 0.22), noise(0.03, 4200, 0.7), tone('sine', 240, 80, 0.35, 0.35, 0.004, 0.02)); // 띡: 초침이 거꾸로 한 칸(째깍보다 높게 치켜 올리고 낮게 울린다)
   else if (kind === 'bell') (tone('sine', 392, 390, 3.2, 0.45, 0.004), tone('sine', 784, 780, 2.2, 0.18, 0.004), tone('sine', 1176, 1170, 1.4, 0.1, 0.004), tone('triangle', 196, 195, 3.6, 0.12, 0.01));
+  // 호수의 심장(국왕 역병 2단계)
+  else if (kind === 'shell') (noise(0.85, 480, 0.8), tone('sine', 48, 95, 0.85, 0.32, 0.35)); // 검은 물이 휘감아 오른다
+  else if (kind === 'clang') (tone('square', 900, 700, 0.07, 0.1), tone('triangle', 430, 380, 0.25, 0.22), noise(0.12, 1400, 0.45)); // 막힘: 둔탁한 쇠 + 물
+  else if (kind === 'heartRise') (noise(0.55, 650, 1.1), tone('sine', 95, 38, 0.55, 0.45)); // 물이 터지며 솟는다
+  else if (kind === 'beat') (tone('sine', 62, 44, 0.16, 0.6, 0.004), tone('sine', 58, 40, 0.14, 0.45, 0.004, 0.18)); // 쿵-쿵
+  else if (kind === 'heartBreak') (tone('sawtooth', 120, 38, 0.5, 0.4, 0.004), tone('sine', 70, 28, 0.6, 0.6), noise(0.4, 900, 1.3)); // 심장이 터진다
+  else if (kind === 'shellBreak') (noise(0.35, 4200, 0.9), tone('triangle', 2400, 1500, 0.25, 0.14), tone('triangle', 3100, 1900, 0.2, 0.1, 0.005, 0.06)); // 막이 유리처럼 깨진다
+  else if (kind === 'sink') (noise(1.0, 340, 0.65), tone('sine', 120, 38, 1.0, 0.25, 0.2)); // 거품을 내며 가라앉는다
   else if (kind === 'drum') (tone('sine', 110, 48, 0.28, 0.7, 0.004), noise(0.05, 400, 0.4));
   else if (kind === 'snare') (noise(0.14, 1900, 0.9), tone('triangle', 240, 180, 0.08, 0.15));
   else if (kind === 'fanfare') [262, 330, 392, 523].forEach((f, i) => (tone('sawtooth', f, f, i === 3 ? 0.7 : 0.2, 0.07, 0.02, i * 0.2), tone('square', f * 2, f * 2, i === 3 ? 0.7 : 0.2, 0.025, 0.02, i * 0.2)));

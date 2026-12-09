@@ -11,7 +11,7 @@ import { aground, cfgOf, gap, isRiver, wheelHits } from './ferryman';
 import { kingState, ROYAL } from './kingraid';
 import { ROYAL2, royal2 } from './kingraid2';
 import { KLIGHT, kingSpared, lightKing } from './kinglight';
-import { plagueKingdom } from './kingplague';
+import { kingShelled, plagueKingdom } from './kingplague';
 import { startField, turnKing } from './flight';
 import { walkable } from './path';
 
@@ -73,8 +73,9 @@ export function think(w: World, skills: boolean, dodge: boolean, land: Land = 'd
   const seen = closed.length || act2Land(w.land) ? reachable(w, hero.x, hero.z) : null; // 2막 땅: 물·허공·퍼즐 너머의 적은 빼고
   const ok = (x: number, z: number) => !seen || seen[Math.floor(z) * w.grid.w + Math.floor(x)] === 1;
   const spared = kingSpared(w); // 빛 2단계: 무릎 꿇은 국왕은 때려도 소용없다
-  const prio = (e: { skin?: string; x: number; z: number }) => d(e.x, e.z) - (e.skin === 'king_arm' && d(e.x, e.z) < 8 ? 20 : 0); // 2회차 국왕: 팔·줄·거미줄의 끊을 자리부터
-  const foes = w.entities.filter((e) => e.kind !== 'hero' && e.state !== 'dead' && ok(e.x, e.z) && !(spared && e.skin === 'raid_king')).sort((a, b) => prio(a) - prio(b));
+  const shell = kingShelled(w); // 역병 2단계: 검은 막을 두른 국왕도 때려도 소용없다 — 호수의 심장부터
+  const prio = (e: { skin?: string; x: number; z: number }) => d(e.x, e.z) - (e.skin === 'king_arm' && d(e.x, e.z) < 8 ? 20 : 0) - (e.skin === 'lake_heart' ? 30 : 0); // 2회차 국왕: 스며드는 줄의 끊을 자리·호수의 심장부터
+  const foes = w.entities.filter((e) => e.kind !== 'hero' && e.state !== 'dead' && ok(e.x, e.z) && !((spared || shell) && e.skin === 'raid_king')).sort((a, b) => prio(a) - prio(b));
   const near = (r: number) => foes.filter((e) => d(e.x, e.z) < r).length;
   const ready = (k: SkillName) => { const id = kingSlot(w, k); return !!id && id !== 'plagueKing' && w[KEY_CD[k]] <= 0 && canAfford(w, id); }; // 칸에 스킬이 있고(검은 기사면 검은 판) 재사용 대기가 끝났고 기력·마나가 된다(역병의 왕은 따로)
   const plague = w.route === 'plague';
@@ -306,7 +307,7 @@ function kingDodge(w: World, hero: World['entities'][number]): Command | null {
     if (spot) return { type: 'move', x: spot[0], z: spot[1] };
   }
   // 기사(근접): 공격 거리 끝(≈ 가로 채찍 r0 밖)에 서지 말고 몸에 바짝 붙어 친다
-  if (w.cls === 'knight' && !kingSpared(w) && (s.phase === 'idle' || s.phase.endsWith('Rec')) && kd > R.sweep.r0 - 0.3 && kd < R.sweep.r0 + 1.5)
+  if (w.cls === 'knight' && !kingSpared(w) && !kingShelled(w) && (s.phase === 'idle' || s.phase.endsWith('Rec')) && kd > R.sweep.r0 - 0.3 && kd < R.sweep.r0 + 1.5)
     return { type: 'move', x: kg.x + (kx / kd) * (R.sweep.r0 - 1), z: kg.z + (kz / kd) * (R.sweep.r0 - 1) };
   const two = royal2(w);
   if (!two) return null;
@@ -560,5 +561,5 @@ export function probeKing(seed: number, cls: HeroClass, route: Route, time = 480
   }
   const ev = kingState(w)?.events ?? [];
   const count = (k: string) => ev.filter((e) => e === k).length;
-  return { won: king.state === 'dead', dead: hero.state === 'dead', time: t * DT, second, kingHp: king.hp / king.maxHp, taken, healed, kings, maxHp: hero.maxHp, cut: count('cut'), seep: count('seep') };
+  return { won: king.state === 'dead', dead: hero.state === 'dead', time: t * DT, second, kingHp: king.hp / king.maxHp, taken, healed, kings, maxHp: hero.maxHp, cut: count('cut'), seep: count('seep'), hearts: count('heartBreak'), sunk: count('heartSink') };
 }
