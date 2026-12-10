@@ -258,6 +258,7 @@ let runaways: Card[] = []; // 도망 행렬(sim/flight.ts flightSpots): 0 국왕
 let guardSwings = 0;
 const guardSheet: Sheet = { info: guardInfo as SheetInfo, url: guardUrl };
 const prayerSheet: Sheet = { info: paladinInfo as SheetInfo, url: paladinUrl }; // 빛 루트: 천막에 머무는 기도하는 자(성기사 그림)
+const PRAYER_STILL = { ...(paladinInfo as SheetInfo).anims.stance, ms: 1e9 }; // 대기 그림은 칼을 치켜든 전투 자세라 몸을 크게 튼다 — 첫 장에 멈춰 선다(조용한 대기 그림을 구우면 바꾼다)
 const kingSheet: Sheet = { info: kingInfo as SheetInfo, url: kingUrl }; // 국왕(사람 크기): 붉은 망토·담비털·금관·홀
 const fallenSheet: Sheet = { info: fallenInfo as SheetInfo, url: fallenUrl }; // 쓰러진 사람(tools/sprites.py fallen): 누운 사람은 누구든 이 한 벌에 그 사람 색만 입힌다
 const walkers: Sheet[] = [[walkHeroInfo, walkHeroUrl], [walkWizardInfo, walkWizardUrl], [walkRangerInfo, walkRangerUrl], [walkNecroInfo, walkNecroUrl]].map(([info, url]) => ({ info: info as SheetInfo, url: url as string }));
@@ -684,7 +685,7 @@ function card(s: Sheet, name: string, x: number, z: number, flat: boolean, hero 
 }
 
 // 2회차 보스가 쓰러진 뒤 사람으로 돌아온 모습(render/redeem.ts): 야영지 사람 그림 하나를 그 자리에 세운다.
-// lie: 1이면 쓰러지는 그림(fallenSheet)으로 바꿔 끼워 쓰러져 엎드린다(사람 그림엔 서 있는 동작뿐이라 판을 눕히거나 누르지 않는다). 숨: 미세하게 오르내린다
+// lie: 1이면 쓰러지는 그림(fallenSheet)으로 바꿔 끼워 쓰러져 엎드린다(사람 그림엔 서 있는 동작뿐이라 판을 눕히거나 누르지 않는다)
 export type PersonLook = 'ferryman' | 'chief' | 'foreman' | 'priest' | 'smith' | 'guard' | 'prayer' | 'king' | 'captain' | 'merchant' | 'walk_knight' | 'walk_wizard' | 'walk_ranger' | 'walk_necromancer'; // walk_* = 역병 엔딩의 지친 걸음(역병의 왕 그림과 같은 1.5배 — sim/blight BLIGHT.king.look) // king·captain·merchant = 2회차 루트 엔딩(main routeEnding) // prayer = 기도의 응답으로 내려온 기도하는 자(후광)
 const PERSON: Record<PersonLook, [Sheet, THREE.Color | undefined, number]> = {
   ferryman: [npcs.villager2, new THREE.Color(0.85, 0.95, 1.1), 1],
@@ -702,7 +703,7 @@ const PERSON: Record<PersonLook, [Sheet, THREE.Color | undefined, number]> = {
   walk_ranger: [walkers[2], undefined, 1.5],
   walk_necromancer: [walkers[3], undefined, 1.5],
 };
-const posers = new Set<() => void>(); // 사람 그림의 숨(updateProps가 돌린다)
+const posers = new Set<() => void>(); // 사람 그림의 크기·무릎(updateProps가 돌린다)
 export type Person = { set: (o: { kneel?: number; lie?: number; alpha?: number; glow?: number; dir?: number; x?: number; z?: number; anim?: string }) => void; remove: () => void };
 export function scenePerson(look: PersonLook, x: number, z: number, scale = 1): Person {
   const [sheet, tint, base] = PERSON[look];
@@ -720,7 +721,7 @@ export function scenePerson(look: PersonLook, x: number, z: number, scale = 1): 
     k.mat.transparent = true;
     k.mat.opacity = alpha;
     k.mat.alphaTest = Math.max(0.01, 0.5 * alpha);
-    if (look === 'prayer' && !lie) ringed(k);
+    if (look === 'prayer' && !lie) ringed(k), (k.clip = PRAYER_STILL);
     group.add(k.mesh);
     cards.push(k);
     return k;
@@ -731,11 +732,7 @@ export function scenePerson(look: PersonLook, x: number, z: number, scale = 1): 
     cards = cards.filter((k) => k !== c);
     free(c);
   };
-  const t0 = time;
-  const pose = () => {
-    const breath = look.startsWith('walk_') ? 1 : 1 + 0.025 * Math.sin((time - t0) * 2.2);
-    c.mesh.scale.set(size, size * (1 - 0.38 * kneel) * breath, size);
-  };
+  const pose = () => c.mesh.scale.set(size, size * (1 - 0.38 * kneel), size);
   posers.add(pose);
   pose();
   return {
@@ -750,7 +747,8 @@ export function scenePerson(look: PersonLook, x: number, z: number, scale = 1): 
       c.mat.alphaTest = Math.max(0.01, 0.5 * alpha);
       [c.glow, c.dir] = [glow, dir];
       c.mesh.position.set(x, c.mesh.position.y, z);
-      if (!lie && o.anim && c.info.anims[o.anim] && c.clip !== c.info.anims[o.anim]) [c.clip, c.t] = [c.info.anims[o.anim], 0];
+      const want = look === 'prayer' && o.anim === 'stance' ? PRAYER_STILL : o.anim && c.info.anims[o.anim];
+      if (!lie && want && c.clip !== want) [c.clip, c.t] = [want, 0];
       pose();
     },
     remove: () => {
@@ -1315,6 +1313,7 @@ export function buildProps(world: World): THREE.Group {
       const c = Object.assign(card(npc, 'stance', ch.x + 0.5, ch.z + 0.5, false), { dir: NPC_DIR });
       if (ch.kind === 'priest') c.tint = PRIEST_ROBE;
       if (ch.kind === 'prayer') {
+        c.clip = PRAYER_STILL;
         // 머리 뒤 후광(엔딩 고리 그림): 판자에 붙여 함께 선다
         const ring = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.36 / COS30), new THREE.MeshBasicMaterial({ map: ringTexture(), transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
         ring.position.set(0, 1.62 / COS30, -0.05);

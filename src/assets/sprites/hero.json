@@ -40,6 +40,13 @@
       "frames": 6,
       "ms": 800,
       "loop": "play_once"
+    },
+    "pray": {
+      "row": 24,
+      "col": 2,
+      "frames": 5,
+      "ms": 2000,
+      "loop": "play_once"
     }
   }
 }

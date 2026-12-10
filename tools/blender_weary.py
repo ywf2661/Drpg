@@ -143,6 +143,66 @@ def pose(k):
     aim('Hand.Right', nrm(-0.03, -0.1, -1))
 
 
+# 무릎 꿇고 기도(POSE=pray, 빛 루트 엔딩): 0 = 대기 첫 장 → 두 무릎을 꿇으며 손을 모은다 → PRAY_N-1 = 꿇은 채 멈춤(흔들리지 않는다)
+PRAY_N = 5
+
+
+def two_bone(up, lo, target, pole):  # 어깨→팔꿈치→손목이 target(아마추어 공간)에 닿게, 팔꿈치는 pole 쪽으로
+    S0 = pb[up].head.copy()
+    a, b = pb[up].length, pb[lo].length
+    d = min((target - S0).length, (a + b) * 0.999)
+    u = (target - S0).normalized()
+    v = (pole - pole.dot(u) * u).normalized()
+    ca = max(-1, min(1, (a * a + d * d - b * b) / (2 * a * d)))
+    sa = (1 - ca * ca) ** 0.5
+    E1 = S0 + a * (ca * u + sa * v)
+    aim(up, AW @ (E1 - S0))
+    aim(lo, AW @ (S0 + d * u - pb[lo].head))
+
+
+def kneel_pose():
+    for n in names:
+        pb[n].location = (0, 0, 0)
+        pb[n].rotation_quaternion = ID
+    upd()
+    waist = pb['Back'].tail.copy()
+    turn('Back', (1, 0, 0), E('BOW', 8), waist)
+    turn('Hip', (1, 0, 0), -E('BOW', 8), waist)
+    for sd, x in (('Left', 1), ('Right', -1)):  # 두 무릎: 허벅지는 거의 수직(살짝 앞), 정강이는 뒤로 눕고, 발끝은 세운다
+        aim(f'Thigh.{sd}', nrm(0.06 * x, -0.1, -1))
+        aim(f'Shin.{sd}', nrm(0.02 * x, 1, -0.12))
+        aim(f'Foot.{sd}', nrm(0, 0.35, -1))
+        aim(f'Toes.{sd}', nrm(0, -0.6, -1))
+    turn('Head', (1, 0, 0), E('HEAD', 26))
+    fwd, up = wdir((0, -1, 0)), wdir((0, 0, 1))
+    chest = (pb['Upperarm.Left'].head + pb['Upperarm.Right'].head) / 2
+    clasp = chest + fwd * E('CLASP_F', 0.24) - up * E('CLASP_D', 0.16)  # 모은 손(가슴 앞)
+    for sd in ('Left', 'Right'):
+        side = (pb[f'Upperarm.{sd}'].head - chest).normalized()  # 그 팔 어깨 쪽
+        two_bone(f'Upperarm.{sd}', f'Forearm.{sd}', clasp + side * 0.03 - up * 0.05, -up + side * 0.6 + fwd * -0.3)
+        aim(f'Hand.{sd}', AW @ (up * 1.0 + fwd * 0.35 - side * 0.25))
+    return {n: pb[n].rotation_quaternion.copy() for n in names}
+
+
+if os.environ.get('POSE') == 'pray':
+    KNEEL = kneel_pose()
+
+    def pose(k):
+        t = k / (PRAY_N - 1)
+        t = t * t * (3 - 2 * t)
+        for n in names:
+            loc, rot = stance1[n]
+            pb[n].location = loc * (1 - t)
+            pb[n].rotation_quaternion = mix(rot, KNEEL[n], t)
+        upd()
+
+    def foot_z():  # 꿇으면 무릎·발끝이 땅에 닿는다
+        mw = arm.matrix_world
+        pts = [pb[n].tail for n in names if n.startswith(('Foot', 'Toes'))] + [pb[n].head for n in names if n.startswith('Shin')]
+        return min((mw @ p).z for p in pts)
+
+N = PRAY_N if os.environ.get('POSE') == 'pray' else 8
+
 cam = s.camera
 shadow_plane = bpy.data.objects.get('ShadowPlane') or bpy.data.objects.new('ShadowPlaneDummy', None)
 platform = bpy.data.objects['RenderPlatform']
@@ -153,7 +213,7 @@ for d in dirs:
     cam.matrix_basis = cam_basis
     upd()
     cam_m, sp_m = cam.matrix_world.copy(), shadow_plane.matrix_world.copy()
-    for k in range(8):
+    for k in range(N):
         cam.matrix_world, shadow_plane.matrix_world = cam_m, sp_m
         pose(k)
         dz = GROUND - foot_z()

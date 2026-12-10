@@ -2,7 +2,7 @@
 // 성역: 발밑에 금빛 문양이 천천히 돌며 따라오고, 원 안에서 금빛 불티가 피어오르고, 든 적 몸에서 금빛 불씨
 // 빛의 사슬: 사슬 고리 띠가 이어진 적 사이 공중 1m에 살짝 늘어져 흔들린다. 나눌 때 빛 알갱이가 사슬을 타고 달려 금빛으로 튄다
 // 빛벼림: 맞은 적 위에 금빛 칼빛 X + 불티(숫자는 render.ts가 금빛으로)
-// 기도의 응답(강림): 하늘에서 빛기둥 → 1막 보스 크기의 기도하는 자가 내려꽂힌다(멈칫·흔들림) → 그 자리에서 빛의 사슬(곁 적들에게 빛줄)·
+// 기도의 응답(강림): 하늘에서 빛기둥 → 기도하는 자가 내려꽂힌다(멈칫·흔들림) → 그 자리에서 빛의 사슬(곁 적들에게 빛줄)·
 //   성검의 비(표식 → 하늘에서 성검이 꽂힘) → 끝에 기도하면 바닥이 금빛으로 차오르고 심판(넓은 금빛 폭발) → 빛 알갱이로 흩어진다
 import * as THREE from 'three';
 import type { Entity, World } from '../sim/rules';
@@ -126,7 +126,6 @@ function fallingSword(x: number, z: number) {
 }
 
 // ── 기도하는 자(강림) ──
-const PRAYER_SIZE = 1.5; // 1막 성소 5층의 위엄: 주인공보다 한참 크다
 let prayer: Person | null = null;
 const rays: Ribbon[] = []; // 빛의 사슬(기도하는 자 → 잇고 있는 적)
 // 심판 기도: 바닥이 금빛으로 차오른다(넓은 원) + 곁의 밝은 테
@@ -274,11 +273,11 @@ export function lightFx(world: World, time: number, dt = 1 / 60) {
   const P = L.prayer;
   const A = LIGHT.answer;
   if (P && P.landed) {
-    prayer ??= scenePerson('prayer', P.x, P.z, PRAYER_SIZE);
+    prayer ??= scenePerson('prayer', P.x, P.z);
     const k = P.pray ? 1 - P.t / A.judge.windup : 0; // 심판 기도가 얼마나 찼나
     prayer.set({ x: P.x, z: P.z, dir: dirIndex(P.facing), anim: P.raise > 0 ? 'attack' : 'stance', glow: 1.3 + 1.2 * k, alpha: Math.min(1, (A.t - P.t - A.land.at) / 0.15) });
     holdGlow(P.x, P.z, 0xffe7a0, 4 + 10 * k, 6 + 8 * k);
-    if (P.raise > 0 && Math.floor((time - dt) * 20) !== Math.floor(time * 20)) burst(P.x, 3.2, P.z, 2, 0.8, [0xfff6dc, 0xffd98a], -1, 0.5); // 치켜든 성검 끝에 빛
+    if (P.raise > 0 && Math.floor((time - dt) * 20) !== Math.floor(time * 20)) burst(P.x, 2.1, P.z, 2, 0.8, [0xfff6dc, 0xffd98a], -1, 0.5); // 치켜든 성검 끝에 빛(보통 크기)
     // 심판 기도: 바닥이 금빛으로 차오르고 위로 불티가 피어오른다
     judgeFill.visible = judgeEdge.visible = P.pray;
     if (P.pray) {
@@ -309,7 +308,7 @@ export function lightFx(world: World, time: number, dt = 1 / 60) {
     const e = tied[i];
     r.mesh.visible = !!e;
     if (!e || !P) return;
-    layRibbon(r, P.x, P.z, e.x, e.z, 1.6, -0.2, 0.15 * Math.sin(time * 7 + i * 2), 0.22 + 0.06 * Math.sin(time * 23 + i), 1);
+    layRibbon(r, P.x, P.z, e.x, e.z, 1.1, -0.2, 0.15 * Math.sin(time * 7 + i * 2), 0.22 + 0.06 * Math.sin(time * 23 + i), 1);
     (r.mesh.material as THREE.MeshBasicMaterial).opacity = 0.75 + 0.25 * Math.sin(time * 17 + i);
     if (Math.floor((time - dt) * 8) !== Math.floor(time * 8)) burst(e.x, 1, e.z, 2, 1.2, [0xffd98a, 0xfff6dc], 2, 0.6); // 빛줄이 닿은 적이 탄다
   });

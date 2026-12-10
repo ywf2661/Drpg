@@ -82,8 +82,8 @@ import shardArcherUrl from '../assets/sprites/crystal_archer.png';
 import ferrymanUrl from '../assets/sprites/plague_ferryman.png';
 import timeWardenUrl from '../assets/sprites/time_warden.png';
 
-export type Anim = 'stance' | 'move' | 'attack' | 'hit' | 'die';
-export type Clip = { row: number; frames: number; ms: number; loop: 'back_forth' | 'looped' | 'play_once' };
+export type Anim = 'stance' | 'move' | 'attack' | 'hit' | 'die' | 'pray'; // pray: 주인공만(무릎 꿇고 기도)
+export type Clip = { row: number; col?: number; frames: number; ms: number; loop: 'back_forth' | 'looped' | 'play_once' }; // col: 첫 칸(주인공 pray는 hit 줄의 빈 칸에 들어 있다)
 // 주인공을 바닥에서 들어 올리는 높이(m): 3막 퍼레이드에서 가마에 탔을 때(render/parade.ts)
 let heroLift = 0;
 export const setHeroLift = (y: number) => (heroLift = y);
@@ -95,6 +95,7 @@ export type Sprite = { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; info: She
 export const HALO = { period: 2.6, min: 0.45, max: 0.75, fade: 1.2, ring: 0.75 };
 // 주인공 머리 위 고리: y = 발에서 높이(m), broken = 되감기를 막 쓴 밝기 → 다시 쓸 수 있으면 1(그 사이는 차오름)
 export const HERO_RING = { y: 1.65, w: 0.7, h: 0.3, broken: 0.15, refill: 0.55 };
+const PRAY_LOW = 0.9; // 무릎 꿇은 키 / 대기 키(pray 마지막 칸, 구운 그림에서 잰 값 0.88~0.93 — 대기 자세가 이미 웅크려 있다)
 export const heroRingLevel = (cd: number, total: number) => (cd <= 0 ? 1 : HERO_RING.broken + HERO_RING.refill * (1 - cd / total));
 export const haloLevel = (t: number) => HALO.min + (HALO.max - HALO.min) * (0.5 - 0.5 * Math.cos((2 * Math.PI * t) / HALO.period));
 export const CAST_SHOW = 0.35; // 스킬 시전 동작(공격 그림 = 마법사는 cast)을 보여 주는 시간(초)
@@ -609,7 +610,7 @@ let heroRing = 0;
 export const setHeroRing = (k: number) => (heroRing = k);
 function updateHalo(h: NonNullable<Sprite['halo']>, dead: boolean, dt: number, anim: Anim, dir: number, f: number) {
   h.t += dt;
-  const [hx, hy] = h.hero ? [0, HERO_RING.y] : (HEADS[anim]?.[dir]?.[f] ?? [0, 1.62]);
+  const [hx, hy] = h.hero ? [0, HERO_RING.y * (anim === 'pray' ? 1 - (1 - PRAY_LOW) * Math.min(1, f / 4) : 1)] : (HEADS[anim]?.[dir]?.[f] ?? [0, 1.62]); // 꿇으면 고리도 내려온다
   h.ring.position.set(hx, hy / COS30, -0.05); // 고리는 머리를 따라간다(쓰러지면 꺼진다)
   const goal = dead ? 0 : h.hero ? heroRing : haloGoal;
   if (h.hero && goal < h.k - 0.5) h.k = goal; // 되감기를 쓴 순간: 고리가 단번에 깨진다
@@ -623,7 +624,7 @@ function updateHalo(h: NonNullable<Sprite['halo']>, dead: boolean, dt: number, a
 
 // interval: 이 캐릭터의 휘두르기 시간(주인공은 무기마다 다름)
 // 3막 엔딩 연출: 주인공 그림만 바꾼다(sim은 그대로). kneel = 쓰러짐(die) 앞 칸에 멈춰 무릎 꿇은 모습, fall = 쓰러짐을 처음부터
-// ponytail: 무릎 꿇기 전용 그림이 없어 쓰러짐 칸(KNEEL_FRAME)을 쓴다 — 어색하면 tools/sprites.py로 직업마다 한 장 굽는다
+// 무릎 꿇고 기도: 주인공 시트의 pray(tools/weary_walk.py pray-render·pray-bake). 시트에 없으면 쓰러짐 앞 칸(KNEEL_FRAME)으로 대신한다
 export const KNEEL_FRAME = 2;
 const KNEEL_STEP = 0.6; // 무릎 꿇기: 쓰러짐 앞 칸을 한 칸에 이만큼(초)씩 천천히 — 급하게 꿇지 않게
 let heroPose: 'kneel' | 'fall' | null = null;
@@ -639,7 +640,8 @@ export function updateSprite(s: Sprite, e: Entity, dt: number, interval: number)
   s.castT -= dt;
   const casting = s.castT > 0 && e.state !== 'dead';
   const pose = e.kind === 'hero' && e.id === 0 ? heroPose : null;
-  const anim = pose ? 'die' : casting ? 'attack' : animFor(e, s.hitT);
+  const pray = pose === 'kneel' && !!s.info.anims.pray;
+  const anim = pray ? 'pray' : pose ? 'die' : casting ? 'attack' : animFor(e, s.hitT);
   if (anim !== s.anim) {
     s.anim = anim;
     s.t = 0;
@@ -647,9 +649,9 @@ export function updateSprite(s: Sprite, e: Entity, dt: number, interval: number)
   s.t += anim === 'move' ? (dt * STATS[e.kind].speed) / STATS.hero.speed : dt; // 느린 몬스터는 걸음도 느리게
   const c = s.info.anims[anim];
   // 공격 프레임은 sim의 휘두르기 진행도에 맞춘다(스킬 시전은 시전 시간에 맞춘다)
-  const f = pose === 'kneel' ? Math.min(KNEEL_FRAME, c.frames - 1, Math.floor(s.t / KNEEL_STEP)) : casting ? Math.min(c.frames - 1, Math.floor((1 - s.castT / CAST_SHOW) * c.frames)) : anim === 'attack' ? Math.min(c.frames - 1, Math.floor((e.attackT / interval) * c.frames)) : frameAt(c, s.t);
+  const f = pray ? frameAt(c, s.t) : pose === 'kneel' ? Math.min(KNEEL_FRAME, c.frames - 1, Math.floor(s.t / KNEEL_STEP)) : casting ? Math.min(c.frames - 1, Math.floor((1 - s.castT / CAST_SHOW) * c.frames)) : anim === 'attack' ? Math.min(c.frames - 1, Math.floor((e.attackT / interval) * c.frames)) : frameAt(c, s.t);
   const row = c.row + dirIndex(e.facing);
-  s.mat.map!.offset.set(f / s.info.cols, 1 - (row + 1) / s.info.rows);
+  s.mat.map!.offset.set((f + (c.col ?? 0)) / s.info.cols, 1 - (row + 1) / s.info.rows);
   // 광산: 허공에 떨어진 몬스터는 아래로 떨어지며 사라지고, 매달린 정예·보스는 hangPose
   if (e.fell) s.fall = (s.fall ?? 0) + dt;
   s.mesh.position.set(e.x, e.fell ? -Math.min(30, 4.9 * s.fall! ** 2) : e.id === 0 ? heroLift : 0, e.z);
