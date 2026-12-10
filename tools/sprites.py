@@ -183,6 +183,7 @@ NECRO_SKILL_ICONS = [12, 25, 27, 4, 9]  # 해골 소환·시체 거인·죽음�
 SKILL_ICON = 22  # 가르기(Cleave)
 DASH_ICON = 9  # 돌진 베기(달리는 사람)
 SHOUT_ICON, THROW_ICON = 10, 33  # 전투의 함성(파동), 도끼 던지기
+ROCK_SCALE = 0.42  # 바위 가시(rupture) 높이 약 2m
 QUAKE_SCALE = 0.16  # 함성 땅 울림 효과(지름 약 4m ≈ 기절 범위)
 BLAST_SCALE = 0.115  # 폭발 그림 가로 약 80px(2.7m) ≈ 폭발 판정 지름 2.4m
 CURSORS = ['cursor_normal', 'cursor_attack']
@@ -1101,7 +1102,51 @@ def flame():
     pack('flame', frames, {'flame': (len(ims), ms, 'looped')}, FLAME_SCALE, 1)
 
 
-def effect(name, src, dirs=8, scale=SCALE, ms=None, first=0, grow=1):
+def stone(im):
+    # 붉게 달아오른 면만 잿빛 돌로(명암은 그대로), 갈색 바위는 그대로 — 대지의 바위 가시(rupture)
+    hsv = im.convert('RGB').convert('HSV')
+    px = hsv.load()
+    for y in range(hsv.height):
+        for x in range(hsv.width):
+            h, s, v = px[x, y]
+            if (h < 25 or h > 235) and s > 90:
+                px[x, y] = (20, int(s * 0.18), int(v * 0.72))
+    out = hsv.convert('RGB').convert('RGBA')
+    out.putalpha(im.getchannel('A'))
+    return out
+
+
+def solid(im):
+    # 가장 큰 덩어리만 남긴다(바위 가시가 다 솟은 마지막 프레임: 허공에 뜬 돌 조각을 지운다 — 솟아 있는 동안 이 프레임에 멈춰 있다)
+    a = im.getchannel('A').load()
+    w, h = im.size
+    seen, best = set(), []
+    for y0 in range(h):
+        for x0 in range(w):
+            if a[x0, y0] == 0 or (x0, y0) in seen:
+                continue
+            blob, todo = [], [(x0, y0)]
+            seen.add((x0, y0))
+            while todo:
+                x, y = todo.pop()
+                blob.append((x, y))
+                for nx in (x - 1, x, x + 1):
+                    for ny in (y - 1, y, y + 1):
+                        if 0 <= nx < w and 0 <= ny < h and a[nx, ny] and (nx, ny) not in seen:
+                            seen.add((nx, ny))
+                            todo.append((nx, ny))
+            best = max(best, blob, key=len)
+    keep = set(best)
+    out = im.copy()
+    px = out.load()
+    for y in range(h):
+        for x in range(w):
+            if (x, y) not in keep:
+                px[x, y] = (0, 0, 0, 0)
+    return out
+
+
+def effect(name, src, dirs=8, scale=SCALE, ms=None, first=0, grow=1, tint=None):
     # FLARE 기술 효과('power' 동작, 8방향. first = 쓸 첫 방향). 기준점(바닥)이 칸 안에 들어오도록 경계 상자에 FOOT 포함
     # — 판자의 바닥선이 칸 밖이면 지오메트리가 뒤집힌다
     # grow: 그림만 제자리(중심)에서 키운다. scale은 바닥에서의 높이까지 키우므로 날아가는 것은 grow로 키운다
@@ -1113,6 +1158,10 @@ def effect(name, src, dirs=8, scale=SCALE, ms=None, first=0, grow=1):
         for i in range(n):
             x, y, w, h, ox, oy = a['rects'][(i, d + first)]
             im = sh.img.crop((x, y, x + w, y + h))
+            if tint:
+                im = tint(im)
+            if name == 'rock' and i == n - 1:
+                im = solid(im)
             if grow != 1:
                 im = im.resize((round(w * grow), round(h * grow)), Image.LANCZOS)
                 ox, oy = ox + (im.width - w) // 2, oy + (im.height - h) // 2
@@ -1227,6 +1276,9 @@ def fallen():
 
 if __name__ == '__main__':
     import sys
+    if sys.argv[1:] == ['rock']:  # 바위 가시만 다시 굽는다
+        effect('rock', 'rupture', dirs=3, scale=ROCK_SCALE, tint=stone)
+        sys.exit()
     if sys.argv[1:] == ['fallen']:
         fallen()
         sys.exit()
@@ -1261,6 +1313,7 @@ if __name__ == '__main__':
     effect('blink', 'sparkle', dirs=1, scale=0.28)  # 순간이동
     effect('heal', 'heal', dirs=1, scale=0.33)  # 치유
     # 궁수
+    effect('rock', 'rupture', dirs=3, scale=ROCK_SCALE, tint=stone)  # 대지의 바위 가시: 모양 3가지 = 줄 3개, 마지막 프레임 = 다 솟은 가시
     effect('trap', 'bear_trap', dirs=1, scale=0.35, first=2)  # 덫(정면 방향): 프레임 0 = 벌린 덫(놓인 동안), 0→3 = 닫힘
     effect('stuck', 'arrow_stuck')  # 화살비: 땅에 꽂힌 화살(8방향, 3초)
     hero()

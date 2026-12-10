@@ -15,6 +15,7 @@ export type SkillId =
   | 'mark' | 'graze' | 'echo' | 'flash'
   | 'flameEdge' | 'frostEdge' | 'reforge' | 'unleash'
   | 'afterimage' | 'swap' | 'lingering' | 'retrace'
+  | 'rockSpike' | 'spikeLine' | 'softGround' | 'worm' // 대지(sim/earth.ts)
   | 'swoop' | 'ride' | 'assist' | 'flock'
   | 'finale' | 'graveKing' | 'march' | 'banner' // 전설 무기가 주는 스킬(GEAR_SKILLS, 트리 밖)
   | 'runaway' // 「태엽이 풀린 지팡이」가 주는 스킬(GEAR_SKILLS, 시간 전설 — sim/timelegends.ts)
@@ -33,6 +34,7 @@ export const TREES: Record<HeroClass, Tab[]> = {
     { name: '냉기', skills: ['frost', 'ward', 'frostArmor', 'blizzard'] },
     { name: '번개', skills: ['lightning', 'chain', 'static', 'tempest'] },
     { name: '잔상', skills: ['afterimage', 'swap', 'lingering', 'retrace'] },
+    { name: '대지', skills: ['rockSpike', 'spikeLine', 'softGround', 'worm'] }, // 끝에 붙인다: 장비 옵션 「+N 그 탭」이 탭 번호로 저장된다
   ],
   ranger: [
     { name: '사격', skills: ['pierce', 'spread', 'crit', 'focus'] },
@@ -151,6 +153,7 @@ export type Entity = {
   summoner: number; // 소환한 해골 왕의 id(-1 = 처음부터 있던 몬스터)
   stunT: number; // 기절 남은 시간(초). 기절 중엔 아무것도 하지 않는다
   openT?: number; // 약탈자 우두머리: 화약통을 들이받고 맞을 수 있는 남은 시간(초). 다른 기절(낙뢰 등)로는 열리지 않는다
+  fallT?: number; // 넘어짐(대지): 넘어진 동안 전체 초(stunT가 남은 초). 렌더가 쓰러지는 그림으로, 기절이 풀리면 지운다
   downT?: number; // 사암 신전: 쓰러진 붕대 망령이 일어나기까지 남은 시간(초, 그늘에서 쓰러졌다 — temple.ts)
   hangT?: number; // 광산: 허공 가장자리에 매달린 남은 시간(초, 정예·보스 — 받는 피해 MINE.hangMult배)
   fell?: boolean; // 광산: 허공에 떨어져 죽었다(렌더가 떨어지는 모습으로)
@@ -378,13 +381,33 @@ export type Combo = { id: number; x: number; z: number; kind: 'counter' | 'stunn
 
 // 돌진 '불길'이 남긴 불타는 길(선분). t초 동안, acc가 TRAIL.tick을 넘을 때마다 길 위의 적에게 피해
 // r: 폭(반경), mult: 한 번 피해 배율(× 주인공 굴림). 불바다·잔불·운석은 점(x0 = x1)에 넓은 r
+// 대지(마법사 다섯째 탭): 땅속을 기어다니는 땅굴벌레가 지나간 자리에 바위 가시가 솟는다. sim/earth.ts
+// Rock: 바위 가시(t 남은 초, full 처음 초, small = 벌레가 지나며 흘린 작은 가시, hot = 불에 달아올라 둘레를 태운다)
+export type Rock = { id: number; x: number; z: number; t: number; full: number; small?: true; hot?: true };
+export type Trail = { id: number; x0: number; z0: number; x1: number; z1: number; t: number; full: number; soft: boolean };
+// target: 쫓는 적 id, t 남은 초, acc 다음 물기까지, walked 마지막 작은 가시 뒤로 기어간 거리
+export type Worm = { id: number; x: number; z: number; target: number; t: number; acc: number; mult: number; walked: number; bite: number };
+export const EARTH = {
+  rockR: 0.5, // 가시 하나가 적을 막는 반지름(m). 적 화살·불덩이도 막는다
+  hitR: 1.1, // 솟을 때 맞는 반지름(작은 가시는 smallR)
+  smallR: 0.6,
+  stagger: 0.3, // 무거운 적(보스·정예 일부)은 넘어지지 않고 이만큼 휘청인다
+  spike: { cd: 5, range: 9, mult: 1.6, down: 1.4, life: 8 }, // 바위 가시: 재사용, 사거리, 배율, 넘어짐(초), 남는 시간
+  line: { cd: 8, len: 8, gap: 1, step: 0.07, mult: 1, down: 1, life: 6 }, // 가시 길: 길이·가시 사이·차례로 솟는 간격(초)
+  soft: { t: 3, w: 0.8, slow: 0.6 }, // 무른 땅: 자국이 남는 초, 폭(반지름), 걸음 배율(초원 개미지옥과 같은 0.6)
+  trail: 0.8, // 무른 땅을 안 배웠을 때 자국이 보이는 초(그림만)
+  worm: { cd: 30, time: 8, speed: 7, range: 12, bite: 2.5, mult: 1.4, last: 2.5, down: 1.2, every: 1.3, small: 0.5, smallDown: 0.6, step: 0.5 }, // 땅굴벌레: bite 물기 간격, last 끝 물기 배율, every m마다 작은 가시(small 배율), step m마다 자국
+  rod: { r: 3, spread: 3 }, // 피뢰침: 가시 r m 안에 떨어진 번개가 가시로 끌려가 둘레 spread m에 퍼진다
+  hot: { r: 1.2, mult: 0.35 }, // 달군 가시: 불에 닿으면 남은 시간 동안 둘레 r m가 탄다(0.5초마다 배율)
+  shard: { r: 2.5, mult: 1.5 }, // 얼어 터짐: 냉기에 닿은 가시가 부서지며 둘레 r m에 큰 피해
+};
 export type Fire = { id: number; x0: number; z0: number; x1: number; z1: number; t: number; acc: number; r: number; mult: number; spot?: true }; // spot: 번지는 불길이 잇는 불타는 자리(화염구·불벽·운석)
 
 // 화염구 폭발 기록(렌더·소리용). age초 뒤 지운다
 // slam = 전사 내려찍기가 떨어진 자리, 나머지는 마법사: thunder 낙뢰, spark 연쇄 번개, frost 서리 고리(시전자), ice 얼어붙은 적, blink 순간이동, heal 치유, nova 방패 폭발
 // 벼림 강화 효과를 받은 적 하나(연출용, 저장하지 않는다). dmg = 불로 실제 줄어든 체력, freeze = 이번에 얼었는지
 export type EdgeHit = { id: number; ent: number; x: number; z: number; kind: 'flame' | 'frost' | 'both'; dmg: number; freeze: boolean; age: number };
-export type Blast = { id: number; x: number; z: number; r?: number; age: number; n?: number; fx?: number; fz?: number; kind: 'slash' | 'fire' | 'slam' | 'thunder' | 'spark' | 'frost' | 'ice' | 'blink' | 'heal' | 'nova' | 'rain' | 'curse' | 'feather' }; // feather = 매가 덮친 자리(깃털 조각). fx·fz: 번개가 튀어 온 자리(천둥새의 장궁, 렌더가 줄기를 그린다)
+export type Blast = { id: number; x: number; z: number; r?: number; age: number; n?: number; fx?: number; fz?: number; kind: 'slash' | 'fire' | 'slam' | 'thunder' | 'spark' | 'frost' | 'ice' | 'blink' | 'heal' | 'nova' | 'rain' | 'curse' | 'feather' | 'shard' }; // shard = 얼어 터진 바위 가시(대지) // feather = 매가 덮친 자리(깃털 조각). fx·fz: 번개가 튀어 온 자리(천둥새의 장궁, 렌더가 줄기를 그린다)
 
 // 바닥의 위험 구역(예고 공격). t초 뒤 반경 r 안의 주인공에게 dmg. total = 처음의 t(렌더 진행도).
 // owner: 예고 자세를 유지해야 하는 몬스터 id(끊기면 구역도 사라진다), -1 = 이미 떨어지는 중(못 끊음)
@@ -559,6 +582,10 @@ export type World = {
   storm: { id: number; x: number; z: number; t: number; acc: number; mult: number; follow: boolean; n: number; tx: number; tz: number }[]; // 뇌운: t초 남음, acc 다음 벼락까지 쌓인 시간, follow = 주인공을 따라다닌다(잔상 몫은 제자리). n·tx·tz: 내린 벼락 수와 마지막 벼락 자리(렌더가 구름에서 줄기를 긋는다)
   charge: Record<number, number>; // 전하: 적 id → 남은 초
   zapped: number[]; // 이번 틱에 전하가 옮겨 붙은 적(같은 순간에 다시 터지지 않게)
+  rocks: Rock[]; // 대지: 솟아 있는 바위 가시
+  trails: Trail[]; // 대지: 땅속 벌레가 지나간 자국(무른 땅을 배웠으면 soft — 그 위의 적이 느려진다)
+  rises: { x: number; z: number; at: number; mult: number; down: number; life: number; small?: true }[]; // 대지: 곧 솟을 가시(가시 길이 차례로 솟는다, at 남은 초)
+  worm: Worm | null; // 대지 궁극: 적 하나를 쫓는 땅굴벌레
   chilled: Record<number, number>; // 서리 갑옷: 적 id → 다시 얼리기까지 남은 초
   focusT: number; // 궁수 집중 남은 시간(초)
   grapple: { x: number; z: number; dx: number; dz: number; left: number; drag?: number; back?: boolean } | null; // 날고 있는 갈고리 화살(drag: 끌어오는 작은 적 id, back: 되감는 중). w.shots가 아니라 여기서 돈다(숨 멈춤에도 제 속도)

@@ -5,6 +5,7 @@ import type { Side } from './wilds';
 import { keyOf, mastered, gearKeys, keyCut, recordPast, rollUnique, baseRank, canAfford, pay, resMax, resRegen, attackInterval, bagSpot, byId, gearGain, canHit, clearLine, damage, dist, dress, dropGold, face, friends, isBetter, makeEntity, pathTo, rand, randSlot, rank, rollGear, walk, wear, worn, hasUnique, setCount } from './core';
 import { arrowStorm, breath, releaseBreath, fireRain, flip, focus, grapple, tickGrapple, pierce, rain, shaft, spreadShot, tickVolleys, tickGales, tickTwin } from './ranger';
 import { graveKing, boneArmor, bones, corpseBlast, curse, giant, lord, plague, prison, spear, tickAllies, bindLife, tickCurses, banner, march, casterHunter } from './necro';
+import { rockSpike, spikeLine, tickEarth, wallRocks, worm } from './earth';
 import { aimKey, blink, blizzard, bolt, chainLightning, comet, fireball, firefield, frost, lightning, tempest, tickAura, tickStorm, tickWard, tickWizard, ward } from './wizard';
 import { hookStuck, thrust, thrustStep, resolve, tickSky, finale, bounceAxe, charge, cleave, cleaveStart, dashStart, dashStep, greatsword, bigSweep, bigFinale, flee, fly, unbowed, tickUnbowed, meteor, openGate, rollStart, rollStep, scare, shoot, shout, slam, summon, throwAxe, tickFires, tickZones } from './abilities';
 import { echoCast, flash, flashStep, graze, grazeStep, markSlash, markStart, tickCuts } from './iaido';
@@ -42,6 +43,7 @@ import { BLIGHT, blightGain, fifthSkill, kingEnd, kingOn, kingRising, kingSlot, 
 export * from './rules';
 export { hookStuck } from './abilities';
 export { afterimageStat, lingerStat, retraceStat, swapStat } from './afterimage';
+export { rockSpikeStat, softStat, spikeLineStat, wormStat } from './earth';
 export { assistStat, flockStat, rideStat, swoopStat } from './hawk';
 export { blizzardStat, boltStat, chainStat, cometStat, embersStat, fireStat, firefieldStat, frostArmorStat, frostStat, staticStat, tempestStat, wardStat } from './wizard';
 export { arrowStormStat, critStat, downpourStat, fireRainStat, focusStat, pierceStat, rainStat, spreadStat, grappleStat, flipStat, momentumStat, breathStat } from './ranger';
@@ -156,7 +158,7 @@ export function createWorld(seed: number, map: string[], power = 1, bossPower = 
   for (const e of entities) if (e.elite) e.eliteKind = pick(e, pool);
   for (const e of entities) if (deep && e.kind === 'boss') e.eliteKind = pick(e, FIERCE);
   // 기본 장비(롱소드·천옷) = 장비 도입 전 주인공 수치. 게임은 main이 시작 장비를 넣는다
-  return { cls: 'knight', res: 100, pity: 0, trophies: {}, wardHp: 0, wardT: 0, wardBroke: false, storm: [], charge: {}, zapped: [], chilled: {}, volleys: [], focusT: 0, grapple: null, grappleSpare: false, grappleRefill: 0, kick: null, slowT: 0, slowAcc: 0, breathFlash: 0, momentumT: 0, flipFrom: null, rollSpeed: 0, flashQ: [], flashHit: -1, flashPath: [], flashHits: [], cuts: [], snapped: [], echo: 0, echoOn: null, echoHit: [], echoFrom: [0, 0], grazeFrom: [0, 0], grazeHit: [], allies: [], curses: [], raised: [], grid, entities, skins, rng: seed, stairs, toStairs: false, exits, locked, talk: null, roads, fords, planks, logs, ferries, ride: null, ferryLock: -1, sluice, puddles: [], cleansed: false, kegs, powder, sparks: [], stakes, broken: new Set(), amove: null, queued: null, castT: 0, props, chests, gates, opening: null, taking: null, picked: null, items: [], shots: [], blasts: [], zones: [], combos: [], fires: [], healing: null, nextItem: 0, potions: 0, gold: 0, power, xpCap: XP_CAP * bossPower, gear: { weapon: 3, armor: 1, helm: 1, boots: 1 }, mods: { weapon: [], armor: [], helm: [], boots: [] }, bag: [], runes: {}, runeRng: seed ^ 0x5bd1e995, autoEquip: true, regenAcc: 0, rest: false, land: 'dungeon', buff: null, sand, pits, spikes, spikeT: 0, portals, portalLock: false, icicleT: ICICLE.every, bossRaised: false, marked: false, sureLegend: false, relics: 0, relicDrop: -1, relicGot: -1, offer: null, bareT: 0, knightsUp: false, haloDrop: 0, horseDrop: false, past: [], haloCd: 0, pal: { rain: PALADIN.rainFirst, judge: -1, quiet: 0, burn: {}, link: {} }, swords: [], calmT: 0, lastHp: 0, rested: 0, maxTier: 2, level: 1, xp: 0, skillCd: 0, cleaves: 0, markSlashes: 0, dashCd: 0, dashHit: [], dashes: 0, shoutCd: 0, shoutT: 0, shouts: 0, casts: 0, ghosts: [], memos: [], riftPrev: null, ghostScale: 1, swaps: [], hawk: null, elem: -1, finales: [], flock: [], rideHit: [], throwCd: 0, fifthCd: 0, rollCd: 0, ranks: { cleave: 1, dash: 1, shout: 1, throw: 1 }, points: 0, keys: { cleave: 'cleave', dash: 'dash', shout: 'shout', throw: 'throw' }, cdFull: { cleave: 1, dash: 1, shout: 1, throw: 1, fifth: 1 }, trail: -1, unbowed: { t: 0, dealt: 0 }, auraT: 0, auraAcc: 0, form: { last: null, t: 0, n: 0 }, sky: null, bigT: 0, cutFx: { n: 0, seg: [0, 0, 0, 0], full: false }, reeled: {}, slash: 'cleave', edge: { kind: null, left: 0, t: 0 }, edgeSwings: 0, edgeSlashes: 0, edgeHits: [], impacts: 0, hitScale: 0, stashLegends: [], ore: 0, hearts: 0, sack: 0, twinT: 0, gales: [], pools: [], mine, temple, warp, siege: makeSiege(map), rack: { weapon: 'greatsword', t: 0, spin: 0, next: null, queued: [] }, molten: { heat: 0, fuse: 0 }, robe: { t: 0, cd: 0 }, plant: { x: 0, z: 0, t: 0 }, flagKills: 0, lantern: null, fireworks: [], threaded: [], threads: [], sheath: { t: 0, boost: 0, used: false }, palanquin: null, infection: null };
+  return { cls: 'knight', res: 100, pity: 0, trophies: {}, wardHp: 0, wardT: 0, wardBroke: false, storm: [], rocks: [], trails: [], rises: [], worm: null, charge: {}, zapped: [], chilled: {}, volleys: [], focusT: 0, grapple: null, grappleSpare: false, grappleRefill: 0, kick: null, slowT: 0, slowAcc: 0, breathFlash: 0, momentumT: 0, flipFrom: null, rollSpeed: 0, flashQ: [], flashHit: -1, flashPath: [], flashHits: [], cuts: [], snapped: [], echo: 0, echoOn: null, echoHit: [], echoFrom: [0, 0], grazeFrom: [0, 0], grazeHit: [], allies: [], curses: [], raised: [], grid, entities, skins, rng: seed, stairs, toStairs: false, exits, locked, talk: null, roads, fords, planks, logs, ferries, ride: null, ferryLock: -1, sluice, puddles: [], cleansed: false, kegs, powder, sparks: [], stakes, broken: new Set(), amove: null, queued: null, castT: 0, props, chests, gates, opening: null, taking: null, picked: null, items: [], shots: [], blasts: [], zones: [], combos: [], fires: [], healing: null, nextItem: 0, potions: 0, gold: 0, power, xpCap: XP_CAP * bossPower, gear: { weapon: 3, armor: 1, helm: 1, boots: 1 }, mods: { weapon: [], armor: [], helm: [], boots: [] }, bag: [], runes: {}, runeRng: seed ^ 0x5bd1e995, autoEquip: true, regenAcc: 0, rest: false, land: 'dungeon', buff: null, sand, pits, spikes, spikeT: 0, portals, portalLock: false, icicleT: ICICLE.every, bossRaised: false, marked: false, sureLegend: false, relics: 0, relicDrop: -1, relicGot: -1, offer: null, bareT: 0, knightsUp: false, haloDrop: 0, horseDrop: false, past: [], haloCd: 0, pal: { rain: PALADIN.rainFirst, judge: -1, quiet: 0, burn: {}, link: {} }, swords: [], calmT: 0, lastHp: 0, rested: 0, maxTier: 2, level: 1, xp: 0, skillCd: 0, cleaves: 0, markSlashes: 0, dashCd: 0, dashHit: [], dashes: 0, shoutCd: 0, shoutT: 0, shouts: 0, casts: 0, ghosts: [], memos: [], riftPrev: null, ghostScale: 1, swaps: [], hawk: null, elem: -1, finales: [], flock: [], rideHit: [], throwCd: 0, fifthCd: 0, rollCd: 0, ranks: { cleave: 1, dash: 1, shout: 1, throw: 1 }, points: 0, keys: { cleave: 'cleave', dash: 'dash', shout: 'shout', throw: 'throw' }, cdFull: { cleave: 1, dash: 1, shout: 1, throw: 1, fifth: 1 }, trail: -1, unbowed: { t: 0, dealt: 0 }, auraT: 0, auraAcc: 0, form: { last: null, t: 0, n: 0 }, sky: null, bigT: 0, cutFx: { n: 0, seg: [0, 0, 0, 0], full: false }, reeled: {}, slash: 'cleave', edge: { kind: null, left: 0, t: 0 }, edgeSwings: 0, edgeSlashes: 0, edgeHits: [], impacts: 0, hitScale: 0, stashLegends: [], ore: 0, hearts: 0, sack: 0, twinT: 0, gales: [], pools: [], mine, temple, warp, siege: makeSiege(map), rack: { weapon: 'greatsword', t: 0, spin: 0, next: null, queued: [] }, molten: { heat: 0, fuse: 0 }, robe: { t: 0, cd: 0 }, plant: { x: 0, z: 0, t: 0 }, flagKills: 0, lantern: null, fireworks: [], threaded: [], threads: [], sheath: { t: 0, boost: 0, used: false }, palanquin: null, infection: null };
 }
 
 // 보스를 k배로(체력·피해 배율). 경험치 상한(xpCap)은 그대로 둔다 — createWorld의 bossPower를 키우면 상한도 같이 커진다
@@ -261,6 +263,7 @@ export function step(w: World, cmds: Command[]): void {
   if (turn) {
     if (w.wardT > 0 || w.wardBroke) tickWard(w, hero);
     if (w.storm.length) tickStorm(w, hero);
+    if (w.rocks.length || w.trails.length || w.rises.length || w.worm) tickEarth(w, hero);
     if (w.auraT > 0) tickAura(w, hero);
     if (w.cls === 'wizard') tickWizard(w);
     if (w.ghosts.length || w.memos.length || w.swaps.length) tickGhosts(w, hero, recast);
@@ -299,6 +302,7 @@ export function step(w: World, cmds: Command[]): void {
     if (e !== hero && special(w, e, hero)) continue; // 잠든 몬스터·무덤·보물 고블린
     if (e.stunT > 0) {
       e.stunT = Math.max(0, e.stunT - DT); // 기절: 생각도 행동도 하지 않는다
+      if (!e.stunT && e.fallT) e.fallT = undefined; // 넘어졌던 적이 일어났다
       if (e.openT) e.openT = Math.max(0, e.openT - DT); // 늘 stunT 이하라 기절 중에만 흐른다
       continue;
     }
@@ -320,6 +324,7 @@ export function step(w: World, cmds: Command[]): void {
     tickZones(w);
     if (w.fires.length) tickFires(w, hero);
     separate(w);
+    if (w.rocks.length) wallRocks(w); // 바위 가시가 적을 막는다
   }
   reachChest(w, hero);
   pickup(w, hero);
@@ -540,7 +545,7 @@ type Cast = (w: World, hero: Entity, x?: number, z?: number) => number;
 const CASTS: Partial<Record<SkillId, Cast>> = {
   cleave: cleaveStart, mark: markStart, graze, flash, flameEdge, frostEdge, unleash, thrust, resolve, greatsword, dash: dashStart, shout, unbowed, throw: throwAxe, bounce: bounceAxe,
   finale, graveKing, march, banner,
-  fireball, firefield, comet, frost, ward, blizzard, lightning, chain: chainLightning, tempest, afterimage, swap, retrace, swoop, ride, flock,
+  fireball, firefield, comet, frost, ward, blizzard, lightning, chain: chainLightning, tempest, rockSpike, spikeLine, worm, afterimage, swap, retrace, swoop, ride, flock,
   pierce, spread: spreadShot, focus, grapple, flip, breath, rain, fireRain, arrowStorm,
   bones, giant, lord, curse, plague, corpseBlast, spear, boneArmor, prison,
   plagueKing, kingEnd,

@@ -14,8 +14,8 @@ const runFor = (w: World, sec: number, cmds: Command[] = []) => { w.res = 1000; 
 // 주인공 자리에 잔상을 남기고 주인공을 (x, z)로 옮긴다
 const leaveAndGo = (w: World, x: number, z: number) => { runFor(w, DT, [{ type: 'skill' }]); Object.assign(w.entities[0], { x, z }); w.skillCd = 0; };
 
-test('마법사는 탭 넷(넷째 = 잔상)', () => {
-  expect(TREES.wizard.map((t) => t.name)).toEqual(['화염', '냉기', '번개', '잔상']);
+test('마법사는 탭 다섯(넷째 = 잔상, 다섯째 = 대지)', () => {
+  expect(TREES.wizard.map((t) => t.name)).toEqual(['화염', '냉기', '번개', '잔상', '대지']);
   expect(TREES.wizard[3].skills).toEqual(['afterimage', 'swap', 'lingering', 'retrace']);
   expect(SKILLS.lingering).toEqual({ cls: 'wizard', tab: 3, tier: 2 });
   expect(isPassive('lingering')).toBe(true);

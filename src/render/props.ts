@@ -922,6 +922,7 @@ export function syncEffects(world: World) {
       rumble(0.08); // 화살비의 그림(예고 원·빛줄기·꽂힌 화살)은 rain.ts
       continue;
     }
+    if (b.kind === 'shard') continue; // 얼어 터진 바위 가시: earth.ts
     if (b.kind === 'feather') {
       rumble(0.06); // 매가 덮친 자리: 깃털 조각은 hawk.ts
       continue;

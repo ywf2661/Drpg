@@ -2,8 +2,10 @@
 // 설계: docs/superpowers/specs/2026-12-04-wizard-skill-rework-design.md (id는 옛 이름 그대로: ward = 얼음 껍질, firefield = 불벽, embers = 번지는 불길, static = 전하, tempest = 뇌운)
 // 스킬은 쓰이면 재사용 대기(초)를, 쓰지 못했으면 0을 돌려준다(칸에 적는 것은 world의 cast). 조준·지점 도구(aimDir·spot·stun)는 다른 직업도 쓴다
 import { walkable } from './path';
-import { steady, LEGEND_FX, BLINK, BLIZZARD, BOLT, CHAIN, COMET, DT, EMBERS, FIREBALL, FIREFIELD, FROST, FROST_ARMOR, KEY_CD, KNOCK, ROLL, STATIC, TEMPEST, WARD, WIZ, type Blast, type Entity, type Fire, type Shot, type World } from './rules';
+import { steady, LEGEND_FX, BLINK, BLIZZARD, BOLT, CHAIN, COMET, EARTH, DT, EMBERS, FIREBALL, FIREFIELD, FROST, FROST_ARMOR, KEY_CD, KNOCK, ROLL, STATIC, TEMPEST, WARD, WIZ, type Blast, type Entity, type Fire, type Shot, type World } from './rules';
 import { darkOn } from './blight';
+import { heatRocks, rod, shatterRocks } from './earth';
+import { segDist } from './iaido';
 import { darkBolt, darkFire, darkFrost, DARKV } from './dark';
 import { emberLine, hasUnique, clearLine, dist, cdExt, ext, heroMax, hurt, keyOf, knock, mastered, rank, roll, skillHit, syn } from './core';
 
@@ -100,6 +102,7 @@ export function fireBurst(w: World, hero: Entity, x: number, z: number, dmg: num
     }
   blast(w, 'fire', x, z);
   const r = fireStat(w).radius;
+  heatRocks(w, (o) => Math.hypot(o.x - x, o.z - z) <= r + EARTH.rockR); // 달군 가시
   for (const e of foes(w, hero)) {
     const d = Math.hypot(e.x - x, e.z - z);
     if (d > r) continue;
@@ -124,6 +127,7 @@ export function light(w: World, f: Fire) {
     }
   }
   w.fires.push(f);
+  heatRocks(w, (o) => segDist(o.x, o.z, [f.x0, f.z0, f.x1, f.z1]) <= f.r + EARTH.rockR); // 달군 가시
 }
 
 // 불벽: 찍은 곳에, 주인공 쪽에서 볼 때 가로로 길게 FIREFIELD.time초 동안 불탄다
@@ -208,6 +212,7 @@ export function frost(w: World, hero: Entity): number {
     }
   }
   if (mastered(w, 'frost')) melt(w, hero, st.radius);
+  shatterRocks(w, hero, hero.x, hero.z, st.radius); // 얼어 터짐
   w.casts++;
   return st.cd;
 }
@@ -238,10 +243,13 @@ export function auraHit(w: World, at: Entity) {
     skillHit(w, e, Math.round(roll(w, at) * st.mult));
     stun(e, BLIZZARD.freeze);
   }
+  shatterRocks(w, at, at.x, at.z, st.radius);
 }
 
-// 벼락 한 번: (x, z) 반경 r 안 적에게 피해 + 기절 + 전하. 맞은 적들
+// 벼락 한 번: (x, z) 반경 r 안 적에게 피해 + 기절 + 전하. 맞은 적들. 바위 가시가 가까우면 가시로 끌려가 퍼진다(피뢰침)
 function strike(w: World, hero: Entity, x: number, z: number, r: number, mult: number, stunT: number): Entity[] {
+  [x, z, r] = rod(w, x, z, r);
+  blast(w, 'thunder', x, z, r);
   const struck = foes(w, hero).filter((e) => Math.hypot(e.x - x, e.z - z) <= r);
   for (const e of struck) {
     skillHit(w, e, Math.round(roll(w, hero) * mult));
@@ -256,7 +264,6 @@ export function lightning(w: World, hero: Entity, x?: number, z?: number): numbe
   const at = spot(w, hero, BOLT.range, x, z);
   if (!at) return 0;
   const st = boltStat(w);
-  blast(w, 'thunder', at[0], at[1], st.radius);
   strike(w, hero, at[0], at[1], st.radius, st.mult, st.stun);
   if (darkOn(w, 'lightning')) darkBolt(w, hero, at[0], at[1], st.radius, st.mult, st.stun); // 검붉은 낙뢰: 세 줄기
   w.casts++;
@@ -269,7 +276,6 @@ export function chainLightning(w: World, hero: Entity, x?: number, z?: number): 
   if (!at) return 0;
   const st = chainStat(w);
   const before = new Set(foes(w, hero).filter((e) => charged(w, e)).map((e) => e.id));
-  blast(w, 'thunder', at[0], at[1], st.radius);
   const struck = strike(w, hero, at[0], at[1], st.radius, st.mult, st.stun);
   let heads = struck.slice(0, 1);
   const black = darkOn(w, 'chain'); // 역병 번개: 튈 때마다 피해가 늘어난다
@@ -313,7 +319,6 @@ export function tickStorm(w: World, hero: Entity) {
       .sort((a, b) => +charged(w, b) - +charged(w, a) || d(a) - d(b))[0];
     if (!t) continue; // 적이 들어오면 바로 친다
     Object.assign(s, { acc: 0, n: s.n + 1, tx: t.x, tz: t.z });
-    blast(w, 'thunder', t.x, t.z, TEMPEST.hit);
     strike(w, hero, t.x, t.z, TEMPEST.hit, s.mult, TEMPEST.stun);
   }
   w.storm = w.storm.filter((s) => s.t > 0);
@@ -348,6 +353,7 @@ function shatter(w: World, hero: Entity) {
   const r = wardStat(w).r;
   blast(w, 'frost', hero.x, hero.z, r);
   for (const e of foes(w, hero)) if (dist(e, hero) <= r && stun(e, WARD.freeze)) blast(w, 'ice', e.x, e.z);
+  shatterRocks(w, hero, hero.x, hero.z, r);
 }
 
 // 순간이동: 조준점 쪽으로 BLINK.dist까지(조준점이 더 가까우면 거기까지), 벽 앞에서 멈춘다. 조준이 없으면 가까운 적의 반대쪽.

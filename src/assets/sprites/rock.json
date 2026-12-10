@@ -1,0 +1,21 @@
+{
+  "cell": [
+    75,
+    68
+  ],
+  "anchor": [
+    38,
+    48
+  ],
+  "ppm": 30,
+  "cols": 6,
+  "rows": 3,
+  "anims": {
+    "rock": {
+      "row": 0,
+      "frames": 6,
+      "ms": 600,
+      "loop": "play_once"
+    }
+  }
+}

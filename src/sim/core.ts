@@ -17,6 +17,7 @@ import { flipGlass, glassDmg, glassHurt, sandHold, timePick } from './timelegend
 import { BLIGHT, blightGain, blightKill, bloodLeech, kingLift, kingOn, kingRising } from './blight';
 import { lightHit, lightSlow } from './light';
 import { chill, popCharge } from './wizard'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
+import { softSlow } from './earth'; // 함수만 쓰니 서로 부르는 import라도 괜찮다
 
 // 레벨·경험치를 정하고 주인공 체력을 그 레벨의 최대치로(main이 층을 만들 때)
 export function setLevel(w: World, level: number, xp: number) {
@@ -844,6 +845,7 @@ export function walk(w: World, e: Entity) {
   let budget = moveSpeed(w, e) * DT * (w.grid.slow?.[Math.floor(e.z) * w.grid.w + Math.floor(e.x)] ? FORD_SLOW : 1); // 여울에서는 느리다
   if (e.id === 0 && w.puddles.some((p) => Math.hypot(p.x - e.x, p.z - e.z) <= PUDDLE.r)) budget *= PUDDLE.slow; // 검은 웅덩이
   if (e.id === 0) budget *= wardenSlow(w, e); // 파수꾼의 멈춘 시간
+  else if (w.trails.length) budget *= softSlow(w, e); // 무른 땅(대지)
   while (budget > 0 && e.path.length) {
     const [px, pz] = e.path[0];
     const dx = px - e.x;

@@ -38,6 +38,7 @@ import { setBladeDark, cutsFx, flashFx, iaidoGroup, resetIaido } from './iaido';
 import { freshEdgeHits, resetTemper, temperFx, temperGroup } from './temper';
 import { ghostFx, ghostGroup, resetGhosts } from './ghost';
 import { cloudFx, cloudGroup } from './cloud';
+import { earthFx, earthGroup, loadEarth } from './earth';
 import { hawkFx, hawkGroup, resetHawk, rideLift } from './hawk';
 import { king2Fx, king2Group } from './kingfx2';
 import { heartFx, heartGroup } from './heartfx';
@@ -242,10 +243,10 @@ export async function initRender(world: World, theme: Theme) {
   sun.shadow.bias = -0.002;
   Object.assign(sun.shadow.camera, { left: -SUN_BOX, right: SUN_BOX, top: SUN_BOX, bottom: -SUN_BOX, near: 1, far: 40 });
   scene.add(sun, sun.target);
-  scene.add(kitGroup, rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, cloudGroup, hawkGroup, acroGroup, legendGroup, lightGroup, blightGroup, darkGroup, king2Group, heartGroup, timeGroup, legends3Group, raidGroup, paradeGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
+  scene.add(kitGroup, rainGroup, rollGroup, iaidoGroup, temperGroup, ghostGroup, cloudGroup, earthGroup, hawkGroup, acroGroup, legendGroup, lightGroup, blightGroup, darkGroup, king2Group, heartGroup, timeGroup, legends3Group, raidGroup, paradeGroup, zoneGroup, outroGroup, patrolGroup, wardenGroup, stitchGroup, wingsGroup, marker, aimLine, aimCircle, aimRange);
   addEventListener('resize', resize);
   resize();
-  const [f, w, cf, cw, ff, fw, sf, sw, rf, rw, pk, lg, kf] = await Promise.all([loadSheet(floorUrl), loadSheet(wallUrl), loadSheet(caveFloorUrl), loadSheet(caveWallUrl), loadSheet(fieldFloorUrl), loadSheet(fieldWallUrl), loadSheet(snowFloorUrl), loadSheet(snowWallUrl), loadSheet(ruinsFloorUrl), loadSheet(ruinsWallUrl), loadSheet(plankUrl), loadSheet(logUrl), loadSheet(capitalFloorUrl), loadSprites(), loadProps(), setHeroGear(world.gear, world.cls, looksOf(world))]);
+  const [f, w, cf, cw, ff, fw, sf, sw, rf, rw, pk, lg, kf] = await Promise.all([loadSheet(floorUrl), loadSheet(wallUrl), loadSheet(caveFloorUrl), loadSheet(caveWallUrl), loadSheet(fieldFloorUrl), loadSheet(fieldWallUrl), loadSheet(snowFloorUrl), loadSheet(snowWallUrl), loadSheet(ruinsFloorUrl), loadSheet(ruinsWallUrl), loadSheet(plankUrl), loadSheet(logUrl), loadSheet(capitalFloorUrl), loadSprites(), loadProps(), loadEarth(), setHeroGear(world.gear, world.cls, looksOf(world))]);
   tex.dungeon = { floor: f, wall: w };
   tex.cave = { floor: cf, wall: cw };
   tex.field = { floor: ff, wall: fw };
@@ -409,7 +410,7 @@ export function draw(world: World, dt: number) {
     s.mat.alphaTest = Math.max(0.01, 0.5 * seen); // 투명도까지 곱한 알파로 자르므로 같이 낮춘다
     if (f.flashT > 0) f.flashHex ? s.mat.color.set(f.flashHex).multiplyScalar(4) : s.mat.color.setScalar(10); // 맞은 순간 하얗게(벼림이면 강화 색으로)
     if (e !== hero && winding(e)) s.mat.color.lerp(WINDUP, 0.75 + 0.25 * Math.sin(time * 25)); // 공격 준비: 붉게 맥동
-    if (e.stunT > 0 || e.asleep) s.mat.color.lerp(STUNNED, 0.5); // 잠든(얼어붙은) 몬스터도 푸르게
+    if ((e.stunT > 0 && !e.fallT) || e.asleep) s.mat.color.lerp(STUNNED, 0.5); // 넘어진 적(대지)은 푸르게 칠하지 않는다 // 잠든(얼어붙은) 몬스터도 푸르게
     if (e.fearT > 0 && e.skin !== 'treasure') s.mat.color.lerp(SCARED, 0.5); // 보물 고블린은 도망쳐도 금빛
     if (e.skin === 'mummy' && e.state !== 'dead' && inLight(world, e)) s.mat.color.lerp(BURN, 0.55 + 0.25 * Math.sin(time * 30)); // 햇빛에 타는 망령
     if (e === hero && world.finales.some((f) => f.age < 0.15)) s.mat.color.lerp(BLOOD, 0.6);
@@ -460,6 +461,7 @@ export function draw(world: World, dt: number) {
   temperFx(world, sprites[0].mesh.position, time, frozen ? 0 : dt, fresh);
   ghostFx(world, time, frozen ? 0 : dt); // 잔상(마법사)
   cloudFx(world, time, frozen ? 0 : dt); // 뇌운(마법사)
+  earthFx(world, time, frozen ? 0 : dt, light); // 대지(마법사): 바위 가시·땅 자국·벌레
   hawkFx(world, sprites[0].mesh.position, time, frozen ? 0 : dt * timeScale(world)); // 궁수의 매
   acroFx(world, sprites[0].mesh.position); // 곡예: 갈고리 줄·기세 고리·숨 멈춤 막
   lightFx(world, time, frozen ? 0 : dt); // 빛 루트: 사슬·빛기둥·후광·낙인·성수 파동

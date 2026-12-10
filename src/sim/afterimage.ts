@@ -16,7 +16,7 @@ export const lingerStat = (w: World) => ({ time: AFTERIMAGE.linger + 0.3 * ext(w
 export const retraceStat = (w: World) => ({ cd: AFTERIMAGE.retraceCd - 0.5 * cdExt(w, 'retrace'), memory: AFTERIMAGE.memory + 0.3 * ext(w, 'retrace'), mult: (AFTERIMAGE.retrace + 0.1 * ext(w, 'retrace')) * syn(w, 'retrace') });
 
 const OWN: SkillId[] = ['afterimage', 'swap', 'retrace'];
-const NO_COPY: SkillId[] = [...OWN, 'ward']; // 잔상이 따라 하지 않는 것(순간이동·물약은 cast를 거치지 않는다)
+const NO_COPY: SkillId[] = [...OWN, 'ward', 'worm']; // 땅굴벌레는 하나뿐 // 잔상이 따라 하지 않는 것(순간이동·물약은 cast를 거치지 않는다)
 const NO_MEMO: SkillId[] = [...NO_COPY, 'blizzard']; // 지나온 길이 기억하지 않는 것
 
 // 주인공 주문을 따라 쓰는 잔상: 남기기·떠난 자리(지나온 길 잔상은 아니다)

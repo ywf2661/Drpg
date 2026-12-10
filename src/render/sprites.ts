@@ -641,7 +641,8 @@ export function updateSprite(s: Sprite, e: Entity, dt: number, interval: number)
   const casting = s.castT > 0 && e.state !== 'dead';
   const pose = e.kind === 'hero' && e.id === 0 ? heroPose : null;
   const pray = pose === 'kneel' && !!s.info.anims.pray;
-  const anim = pray ? 'pray' : pose ? 'die' : casting ? 'attack' : animFor(e, s.hitT);
+  const down = !pose && e.fallT && e.stunT > 0 && e.state !== 'dead' ? e.fallT : 0; // 넘어짐(대지): 쓰러지는 그림을 넘어지는 데 빌려 쓴다
+  const anim = pray ? 'pray' : pose || down ? 'die' : casting ? 'attack' : animFor(e, s.hitT);
   if (anim !== s.anim) {
     s.anim = anim;
     s.t = 0;
@@ -649,12 +650,12 @@ export function updateSprite(s: Sprite, e: Entity, dt: number, interval: number)
   s.t += anim === 'move' ? (dt * STATS[e.kind].speed) / STATS.hero.speed : dt; // 느린 몬스터는 걸음도 느리게
   const c = s.info.anims[anim];
   // 공격 프레임은 sim의 휘두르기 진행도에 맞춘다(스킬 시전은 시전 시간에 맞춘다)
-  const f = pray ? frameAt(c, s.t) : pose === 'kneel' ? Math.min(KNEEL_FRAME, c.frames - 1, Math.floor(s.t / KNEEL_STEP)) : casting ? Math.min(c.frames - 1, Math.floor((1 - s.castT / CAST_SHOW) * c.frames)) : anim === 'attack' ? Math.min(c.frames - 1, Math.floor((e.attackT / interval) * c.frames)) : frameAt(c, s.t);
+  const f = down ? downFrame(c.frames, down - e.stunT, e.stunT) : pray ? frameAt(c, s.t) : pose === 'kneel' ? Math.min(KNEEL_FRAME, c.frames - 1, Math.floor(s.t / KNEEL_STEP)) : casting ? Math.min(c.frames - 1, Math.floor((1 - s.castT / CAST_SHOW) * c.frames)) : anim === 'attack' ? Math.min(c.frames - 1, Math.floor((e.attackT / interval) * c.frames)) : frameAt(c, s.t);
   const row = c.row + dirIndex(e.facing);
   s.mat.map!.offset.set((f + (c.col ?? 0)) / s.info.cols, 1 - (row + 1) / s.info.rows);
   // 광산: 허공에 떨어진 몬스터는 아래로 떨어지며 사라지고, 매달린 정예·보스는 hangPose
   if (e.fell) s.fall = (s.fall ?? 0) + dt;
-  s.mesh.position.set(e.x, e.fell ? -Math.min(30, 4.9 * s.fall! ** 2) : e.id === 0 ? heroLift : 0, e.z);
+  s.mesh.position.set(e.x, e.fell ? -Math.min(30, 4.9 * s.fall! ** 2) : e.id === 0 ? heroLift : down ? downLift(down - e.stunT) : 0, e.z);
   hangPose(s, e, dt);
   // 시체는 벽보다 뒤, 산 캐릭터보다 먼저 그리고 깊이를 남기지 않는다 → 그 뒤를 지나가는 캐릭터를 가리지 않는다
   const dead = e.state === 'dead';
@@ -692,6 +693,16 @@ function hangPose(s: Sprite, e: Entity, dt: number) {
   s.mesh.userData.lastX = p.x;
   s.mesh.userData.lastZ = p.z;
 }
+
+// 넘어짐: DOWN.fly초 동안 튕겨 오르며 쓰러지고(die 0 → 마지막 앞 칸), 그 칸에 누워 있다가, 남은 DOWN.rise초에 거꾸로 일어난다
+export const DOWN = { fly: 0.4, rise: 0.4, lift: 0.55 };
+export function downFrame(frames: number, past: number, left: number): number {
+  const lie = Math.max(0, frames - 2); // 마지막 칸(완전히 쓰러져 사라지는 칸)은 쓰지 않는다
+  if (past < DOWN.fly) return Math.min(lie, Math.floor((past / DOWN.fly) * (lie + 1)));
+  if (left < DOWN.rise) return Math.min(lie, Math.floor((left / DOWN.rise) * (lie + 1)));
+  return lie;
+}
+const downLift = (past: number) => (past < DOWN.fly ? DOWN.lift * 4 * (past / DOWN.fly) * (1 - past / DOWN.fly) : 0);
 
 function animFor(e: Entity, hitT: number): Anim {
   if (e.state === 'dead') return 'die';

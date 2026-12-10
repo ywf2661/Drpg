@@ -28,7 +28,7 @@ import { offers, sellPrice, type ShopItem, type Wallet } from './shop';
 import { gearName, setRuneNamer } from './render/labels';
 import { FLOORS } from './sim/dungeon';
 import { RELIC_FROM, RELIC_TEXT, RELICS, SANCTUM, type Line } from './sim/sanctum';
-import { greatswordStat, GREATSWORD, thrustStat, resolveStat, formStat, RESOLVE, FORM, isHub, FINALE, GRAVE_KING, finaleStat, graveKingStat, GEAR_SKILLS, GEAR_SKILL_LIST, runeIcon, STAT_RUNES, GEAR_SIZE, RUNE_COLOR, runeAffix, runeGrade, plainAffixes, socketsOf, runesIn, type Rune, type RuneTarget, BUFFS, TREASURE, TRIAL, quality, setCount, SET_HUNTER, UNIQUES, uniqueOf, gearBonus, rank, canAfford, RESOURCE, resMax, skillCost, swoopStat, rideStat, assistStat, flockStat, HAWK, afterimageStat, swapStat, lingerStat, retraceStat, AFTERIMAGE, arrowStormStat, markStat, grazeStat, echoStat, flashStat, flameEdgeStat, frostEdgeStat, reforgeStat, unleashStat, TEMPER, CUT, GRAZE, FLASH, axeStat, AXES, CHAIN_AXE, BAG, STASH, bagBlocked, bagFits, BLINK, BLIZZARD, blizzardStat, BOLT, BONE_ARMOR, BONE_MASTERY, boneArmorStat, bonesStat, boltStat, bossName, bounceStat, chainStat, CLASSES, cleaveStat, COMBO, COMET, cometStat, CORPSE, corpseStat, CRIT, critStat, CURSE_MASTERY, curseStat, dashStat, DOWNPOUR, downpourStat, DRAIN, ELITE_KINDS, EMBERS, embersStat, FIREFIELD, firefieldStat, fireRainStat, fireStat, FOCUS, focusStat, FROST_ARMOR, frostArmorStat, frostStat, gearDiff, gearSize, giantStat, isPassive, KEY_CD, KEY_LABEL, KEYS, LANDS, PLATE, plateStat, unbowedStat, learnBlock, slotsOf, plagueTab, DARK_NAMES, LORD, lordStat, mastered, monsterName, outcome, pierceStat, PLAGUE, plagueStat, POTION, PRISON, prisonStat, RANGER, RAIN, rainStat, RANK_MAX, RESPEC, ROLL, shoutStat, SKILLS, SLOTS, spearStat, spreadStat, STATIC, staticStat, TEMPEST, tempestStat, TREES, WARD, wardStat, xpToNext, MAX_LEVEL, type Affix, type BagItem, type GearItem, type HeroClass, type Land, type SkillId, type SkillName, type Slot, type World, LEGEND2, RIFT, type SetId, FORGE, type Awake, heroMax, hookStuck, grappleStat, flipStat, momentumStat, breathStat, GRAPPLE, FLIP, MOMENTUM } from './sim/world';
+import { greatswordStat, GREATSWORD, thrustStat, resolveStat, formStat, RESOLVE, FORM, isHub, FINALE, GRAVE_KING, finaleStat, graveKingStat, GEAR_SKILLS, GEAR_SKILL_LIST, runeIcon, STAT_RUNES, GEAR_SIZE, RUNE_COLOR, runeAffix, runeGrade, plainAffixes, socketsOf, runesIn, type Rune, type RuneTarget, BUFFS, TREASURE, TRIAL, quality, setCount, SET_HUNTER, UNIQUES, uniqueOf, gearBonus, rank, canAfford, RESOURCE, resMax, skillCost, swoopStat, rideStat, assistStat, flockStat, HAWK, afterimageStat, swapStat, lingerStat, retraceStat, AFTERIMAGE, arrowStormStat, markStat, grazeStat, echoStat, flashStat, flameEdgeStat, frostEdgeStat, reforgeStat, unleashStat, TEMPER, CUT, GRAZE, FLASH, axeStat, AXES, CHAIN_AXE, BAG, STASH, bagBlocked, bagFits, BLINK, BLIZZARD, blizzardStat, BOLT, BONE_ARMOR, BONE_MASTERY, boneArmorStat, bonesStat, boltStat, bossName, bounceStat, chainStat, CLASSES, cleaveStat, COMBO, COMET, cometStat, CORPSE, corpseStat, CRIT, critStat, CURSE_MASTERY, curseStat, dashStat, DOWNPOUR, downpourStat, DRAIN, ELITE_KINDS, EMBERS, embersStat, FIREFIELD, firefieldStat, fireRainStat, fireStat, FOCUS, focusStat, FROST_ARMOR, frostArmorStat, frostStat, gearDiff, gearSize, giantStat, isPassive, KEY_CD, KEY_LABEL, KEYS, LANDS, PLATE, plateStat, unbowedStat, learnBlock, slotsOf, plagueTab, DARK_NAMES, LORD, lordStat, mastered, monsterName, outcome, pierceStat, PLAGUE, plagueStat, POTION, PRISON, prisonStat, RANGER, RAIN, rainStat, RANK_MAX, RESPEC, ROLL, shoutStat, SKILLS, SLOTS, spearStat, spreadStat, STATIC, staticStat, TEMPEST, tempestStat, EARTH, rockSpikeStat, spikeLineStat, softStat, wormStat, TREES, WARD, wardStat, xpToNext, MAX_LEVEL, type Affix, type BagItem, type GearItem, type HeroClass, type Land, type SkillId, type SkillName, type Slot, type World, LEGEND2, RIFT, type SetId, FORGE, type Awake, heroMax, hookStuck, grappleStat, flipStat, momentumStat, breathStat, GRAPPLE, FLIP, MOMENTUM } from './sim/world';
 import { fillName, josa, NAME_FALLBACK } from './name';
 import { awakeChoices, forgeCost, starOf } from './sim/forge';
 import { crownPct } from './sim/core';
@@ -440,6 +440,10 @@ const SKILL_TEXT: Record<SkillId, SkillText> = {
   lingering: { name: '떠난 자리', desc: '패시브 — 순간이동하면 떠난 자리에 잔상이 남는다', stat: (w) => `${sec(lingerStat(w).time)} 동안 남는다` },
   retrace: { name: '지나온 길', desc: '최근에 쓴 주문을, 쓴 자리마다 잔상이 서서 잇달아 다시 쓴다(마력탄은 빼고)', stat: (w) => { const s = retraceStat(w); return `지난 ${sec(s.memory)} 동안 쓴 주문 · 원래 피해의 ${pct(s.mult)}${cd(s.cd)}`; } },
   tempest: { name: '뇌운', desc: `먹구름이 머리 위를 따라다니며 ${TEMPEST.range}m 안의 적에게 저절로 벼락을 내린다. 전하가 걸린 적을 먼저 노린다`, stat: (w) => { const s = tempestStat(w); return `${sec(s.time)} 동안 ${sec(TEMPEST.every)}마다 ${wd(s.mult)}${cd(s.cd)}`; } },
+  rockSpike: { name: '바위 가시', desc: '땅속의 벌레가 지정한 곳에서 땅을 뚫고 나온다. 그 자리의 적은 튕겨 올라 넘어지고, 뚫고 나온 자리에 바위 가시가 남아 적의 길과 화살을 막는다. 번개는 가까운 가시로 끌려가 둘레에 퍼지고, 불에 닿은 가시는 달아올라 둘레를 태우며, 냉기에 닿은 가시는 얼어 터진다', cap: '더 넓게 솟고, 더 오래 넘어뜨린다', stat: (w) => { const s = rockSpikeStat(w); return `사거리 ${EARTH.spike.range}m · 반경 ${m(s.r)} 안의 적에게 ${wd(s.mult)}, ${sec(s.down)} 넘어짐 · 가시는 ${sec(EARTH.spike.life)} 남음${cd(s.cd)}`; } },
+  spikeLine: { name: '가시 길', desc: '벌레가 내 앞으로 땅속을 내달린다. 지나간 자리 위로 바위 가시가 줄지어 솟아 위에 있던 적을 넘어뜨리고, 한동안 벽처럼 남는다', cap: '길이가 1.5배로 늘어난다', stat: (w) => { const s = spikeLineStat(w); return `길이 ${m(s.len)} · 가시마다 ${wd(s.mult)}, ${sec(EARTH.line.down)} 넘어짐 · 가시는 ${sec(EARTH.line.life)} 남음${cd(s.cd)}`; } },
+  softGround: { name: '무른 땅', desc: '패시브 — 벌레가 지나간 땅속 자국이 무른 흙으로 남는다. 그 위를 걷는 적은 발이 빠져 느려진다', cap: '더 깊이 빠져 더 느려진다', stat: (w) => { const s = softStat(w); return `${sec(s.t)} 동안 남음 · 걸음 ${pct(1 - s.slow)} 느려짐`; } },
+  worm: { name: '땅굴벌레', desc: '벌레가 적 하나를 정해 땅속으로 쫓아다닌다. 따라잡으면 발밑을 뚫고 나와 넘어뜨리고, 지나간 길에는 작은 가시를 남긴다. 끝날 때 그 적의 발밑에서 크게 솟구친다. 쫓던 적이 쓰러지면 가까운 적으로 옮겨 간다', cap: '더 자주 문다', stat: (w) => { const s = wormStat(w); return `${sec(s.time)} 동안 · ${sec(s.bite)}마다 ${wd(s.mult)} · 끝에 ${wd(s.mult * EARTH.worm.last)}${cd(s.cd)}`; } },
   // 궁수
   pierce: { name: '관통 사격', desc: '지나는 길의 적을 모두 꿰뚫는 화살을 쏜다. 우클릭은 커서 쪽으로 쏜다', cap: '한 발이 더 뒤따라 날아간다', stat: (w) => { const s = pierceStat(w); return `일직선 위의 적 모두에게 ${wd(s.mult)}${cd(s.cd)}`; } },
   spread: { name: '세 갈래', desc: '적을 꿰뚫는 화살을 부채꼴로 여러 발 쏜다', cap: '다섯 발을 쏜다', stat: (w) => { const s = spreadStat(w); return `${s.count}발, 각각 ${wd(s.mult)}${cd(s.cd)}`; } },
@@ -501,7 +505,7 @@ const DARK_TEXT: Partial<Record<SkillId, string>> = {
   corpseBlast: '터진 자리에 검은 가시가 솟아 둘레 적을 붙잡는다',
 };
 
-// 스킬 아이콘: skill_icons.png(64px 8×10, tools/skill_sheet.py)의 몇 번째 칸인가. 줄 순서는 TABS(한 줄에 탭 둘) + 전설 스킬. 23·71번은 빈 칸
+// 스킬 아이콘: skill_icons.png(64px 8×11, tools/skill_sheet.py)의 몇 번째 칸인가. 줄 순서는 TABS(한 줄에 탭 둘) + 전설 스킬. 23·71번은 빈 칸. 80~83 대지(tools/earth_icons.py)
 const ICON: Record<SkillId, number> = {
   cleave: 0, thrust: 1, form: 2, resolve: 3, dash: 4, shout: 5, plate: 6, unbowed: 7,
   throw: 8, bounce: 9, axes: 10, chainAxe: 11, mark: 12, graze: 13, echo: 14, flash: 15,
@@ -513,11 +517,12 @@ const ICON: Record<SkillId, number> = {
   bones: 56, giant: 57, boneMastery: 58, lord: 59, curse: 60, plague: 61, curseMastery: 62, corpseBlast: 63,
   spear: 64, boneArmor: 65, drain: 66, prison: 67, graveKing: 68, march: 69, runaway: 70,
   plagueKing: 75, kingEnd: 79,
+  rockSpike: 80, spikeLine: 81, softGround: 82, worm: 83,
 };
 function paintIcon(el: HTMLElement, id: SkillId | null, size: number) {
   const i = id && ICON[id === 'cleave' && learned.chainAxe ? 'chainAxe' : id]; // 사슬 도끼를 배우면 가르기 자리에 사슬 그림
   el.style.backgroundImage = id ? `url(${skillIcons})` : 'none';
-  el.style.backgroundSize = `${size * 8}px ${size * 10}px`;
+  el.style.backgroundSize = `${size * 8}px ${size * 11}px`;
   el.style.backgroundPosition = id ? `${-(i! % 8) * size}px ${-((i! / 8) | 0) * size}px` : '';
   el.classList.toggle('plague-ic', !!id && SKILLS[id].cls === 'plague');
 }
