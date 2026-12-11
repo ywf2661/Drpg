@@ -1,7 +1,9 @@
 # Blender 안에서 돈다(tools/weary_walk.py가 부른다): blender -b <FLARE 부위>.blend --python tools/blender_weary.py -- OUT DIRS SHADOW
-# 역병 엔딩의 「지친 걸음」 8장(설계: docs/superpowers/specs/2026-12-09-plague-ending-walk-design.md):
-#   다리 = 원본 달리기(프레임 5~12)를 STRIDE만큼만 섞은 짧은 걸음, 상체 = 허리를 축으로 앞으로 숙이고 고개를 떨군다,
-#   두 팔 = 힘없이 늘어져 걸음에 맞춰 엇갈려 흔들린다. 무기는 들지 않는다(사용자 2026-12-09).
+# 역병 엔딩의 「짐을 진 걸음」 8장(설계: docs/superpowers/specs/2026-12-11-plague-ending-void-design.md, 처음: 2026-12-09-plague-ending-walk-design.md):
+#   다리 = 원본 달리기(프레임 5~12)를 STRIDE만큼 섞은 걸음, 상체 = 허리를 축으로 짐에 눌린 듯 크게 숙이고 고개는 들어 앞을 본다,
+#   두 팔 = 조금 앞으로 무겁게 늘어져 거의 흔들리지 않는다. 무기는 들지 않는다(사용자 2026-12-09).
+#   예전 「지친 걸음」(고개를 떨군 종종걸음)은 LEAN=24 HEAD=30 STRIDE=0.42 ARMSW=0.22 ARMF=0 — 혼나고 집 가는 아이 같다는 의견(사용자 2026-12-11)으로 바꿨다.
+# DENOISE=0: OpenImageDenoise가 없는 Blender(우분투 패키지 등)에서 — 그만큼 SAMPLES를 올린다.
 # 원본 렌더 무대(FLARE art_src: 카메라·해 셋·RenderPlatform)를 그대로 쓰고 Cycles로 굽는다(이 PC의 Blender 5.3은 배경 모드 EEVEE가 죽는다).
 # 방향 d = FLARE 방향 번호(시트 줄): 받침대를 +45°×(d+1) 돌린다(원본 render8dirs.py와 반대로 돌아야 원본 그림과 맞는다 — 확인함).
 # 발이 땅에 닿게 할 때 뼈대를 옮기면 묶이지 않은 정점이 늘어나므로 카메라·그림자판을 내린다.
@@ -15,7 +17,7 @@ s = bpy.context.scene
 s.render.engine = 'CYCLES'
 s.cycles.samples = int(E('SAMPLES', 24))
 s.cycles.device = 'CPU'
-s.cycles.use_denoising = True
+s.cycles.use_denoising = os.environ.get('DENOISE', '1') != '0'
 s.render.film_transparent = True
 s.render.resolution_percentage = 100
 s.render.resolution_x = s.render.resolution_y = 700  # 원본 그림 크기의 2배(합성 때 반으로)
@@ -58,7 +60,7 @@ arm = bpy.data.objects['MaleArm']
 pb = arm.pose.bones
 names = [b.name for b in pb]
 LEG = ('Thigh', 'Shin', 'Foot', 'Toes')
-STRIDE = E('STRIDE', 0.42)
+STRIDE = E('STRIDE', 0.62)
 run = []
 for f in range(5, 13):
     s.frame_set(f)
@@ -130,16 +132,17 @@ def pose(k):
     sw = max(-1, min(1, (tl.y - tr.y) / 2 * 3))
     # 상체: 허리(Back 꼬리)를 축으로 숙이고 걸음마다 살짝 기우뚱 — 골반은 되돌려 다리는 곧게
     waist = pb['Back'].tail.copy()
-    for ax, deg in (((1, 0, 0), E('LEAN', 24)), ((0, 1, 0), 3 * sw)):
+    for ax, deg in (((1, 0, 0), E('LEAN', 30)), ((0, 1, 0), 3 * sw)):
         turn('Back', ax, deg, waist)
         turn('Hip', ax, -deg, waist)
-    turn('Head', (1, 0, 0), E('HEAD', 30))
-    # 두 팔: 힘없이 늘어져, 반대쪽 다리와 함께 앞으로
-    aim('Upperarm.Left', nrm(0.12, -0.22 * sw, -1))
-    aim('Forearm.Left', nrm(0.06, -0.22 * sw - 0.15, -1))
+    turn('Head', (1, 0, 0), E('HEAD', -26))  # 숙인 상체를 되받아 얼굴이 앞을 본다
+    # 두 팔: 조금 앞으로 무겁게 늘어져, 반대쪽 다리와 함께 아주 조금만 흔들린다
+    A, F = E('ARMSW', 0.06), E('ARMF', 0.12)
+    aim('Upperarm.Left', nrm(0.12, -A * sw - F, -1))
+    aim('Forearm.Left', nrm(0.06, -A * sw - 0.15 - F, -1))
     aim('Hand.Left', nrm(0.03, -0.1, -1))
-    aim('Upperarm.Right', nrm(-0.12, 0.22 * sw, -1))
-    aim('Forearm.Right', nrm(-0.06, 0.22 * sw - 0.15, -1))
+    aim('Upperarm.Right', nrm(-0.12, A * sw - F, -1))
+    aim('Forearm.Right', nrm(-0.06, A * sw - 0.15 - F, -1))
     aim('Hand.Right', nrm(-0.03, -0.1, -1))
 
 
