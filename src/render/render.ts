@@ -59,12 +59,11 @@ import { buildParade, paradeGroup, updateParade } from './parade';
 import { EDGE_COLOR, splitLost } from './edge';
 import type { EdgeHit } from '../sim/rules';
 import { edgeColor, mixColor } from './edge';
-import { heroDarkness, ALLY_TINT, blackKnightSprite, soldierSprite, CAST_SHOW, loadSheet, loadSprites, looksOf, makeSprite, heroRingLevel, setHaloGoal, setHeroRing, setHeroGear, updateSprite, viewHalf, type Sprite } from './sprites';
+import { heroDarkness, ALLY_TINT, blackKnightSprite, soldierSprite, CAST_SHOW, loadSheet, loadSprites, looksOf, makeSprite, heroRingLevel, setHaloGoal, setHeroRing, setHeroGear, updateSprite, pixelScale, viewHalf, type Sprite } from './sprites';
 import { warded } from '../sim/sanctum';
 import { outroFx, outroGroup, outroLight, shrineGlow } from './ending';
 import { patrolFx, patrolGroup, setPatrol } from './patrol';
 
-const SHORT_PX = 360; // 화면 짧은 변을 이만큼의 렌더 픽셀로 그린다(도트 느낌, 기기와 무관하게 같은 굵기)
 const TORCH = 80; // 횃불 밝기(칸델라)
 let TORCH_RANGE = 9; // 시야 반경(m). 이 밖은 거의 칠흑(테마가 정한다)
 const TORCH_TINT = new THREE.Color(1, 0.82, 0.62); // 스프라이트에 입히는 횃불 색(테마가 정한다)
@@ -205,6 +204,7 @@ const FLAG_TINT = new THREE.Color(0.8, 0.88, 1.15); // 근위병 유령
 const allySprites = new Map<number, Sprite>(); // 강령술사의 해골 병사(ally id → 판자)
 let mapGroup = new THREE.Group(); // 현재 층의 바닥·벽·계단
 let bufH = 1; // 렌더 버퍼 세로 픽셀 수
+let wide = 1; // PC가 휴대폰 기준보다 몇 배 넓게 보는지(sprites pixelScale)
 let time = 0;
 // 타격감용 캐릭터별 상태: 번쩍임 남은 시간, 밀려난 뒤 판자가 따라가는 중인 차이(kx, kz), 직전 프레임 sim 위치
 let fx: { flashT: number; flashHex: string | null; kx: number; kz: number; lx: number; lz: number }[] = []; // flashHex: 벼림 강화 타격이면 번쩍임 색
@@ -507,7 +507,7 @@ export function draw(world: World, dt: number) {
   focus.lerp(tmp.set(gaze?.x ?? hero.x, 0, gaze?.z ?? hero.z), 1 - Math.exp((gaze ? -2 : -8) * dt));
   camera.position.copy(focus).add(CAM_OFFSET);
   camera.lookAt(focus);
-  const zoom = raid?.zoom ?? kingZoom() ?? overview ?? 1; // 국왕 거인: 멀리 뺀다
+  const zoom = Math.min(1, (raid?.zoom ?? kingZoom() ?? overview ?? 1) * wide); // 국왕 거인: 멀리 뺀다. PC는 이미 넓게 보므로 그만큼 덜 뺀다
   const nz = overview !== null ? camera.zoom + (zoom - camera.zoom) * (1 - Math.exp(-0.28 * dt)) : zoom; // 전경은 천천히 멀어진다(7초쯤에 거의 다)
   if (camera.zoom !== nz) (camera.zoom = Math.abs(nz - zoom) < 1e-3 ? zoom : nz), camera.updateProjectionMatrix();
   updateFeel(dt, camera);
@@ -541,13 +541,14 @@ function snapToPixel() {
 // 낮은 해상도로 그리고 CSS(image-rendering: pixelated)로 정수배 확대한다.
 function resize() {
   const dpr = devicePixelRatio;
-  const pixel = Math.max(1, Math.round((Math.min(innerWidth, innerHeight) * dpr) / SHORT_PX)); // 렌더 픽셀 1개 = 화면 pixel×pixel
+  const { pixel, wide: k } = pixelScale(Math.min(innerWidth, innerHeight), dpr); // 렌더 픽셀 1개 = 화면 pixel×pixel
+  wide = k;
   const w = Math.ceil((innerWidth * dpr) / pixel);
   bufH = Math.ceil((innerHeight * dpr) / pixel);
   renderer.setPixelRatio(1);
   renderer.setSize(w, bufH, false);
   Object.assign(renderer.domElement.style, { width: `${(w * pixel) / dpr}px`, height: `${(bufH * pixel) / dpr}px` });
-  const [hx, hy] = viewHalf(w, bufH); // 30px/m 고정. 보이는 범위는 기기마다 조금씩 다르다(짧은 변 약 10~14m)
+  const [hx, hy] = viewHalf(w, bufH); // 30px/m 고정. 보이는 범위는 기기마다 조금씩 다르다(휴대폰 짧은 변 약 10~14m, PC 세로 약 11~18m)
   Object.assign(camera, { left: -hx, right: hx, top: hy, bottom: -hy, near: 1, far: 100 });
   camera.updateProjectionMatrix();
 }

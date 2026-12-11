@@ -202,6 +202,15 @@ export function viewHalf(w: number, h: number): [number, number] {
   return [w / 2 / PPM, h / 2 / PPM];
 }
 
+// 렌더 픽셀 1개를 화면 픽셀 몇 개로 확대할지(정수배라야 도트가 고르다). short = 화면 짧은 변(CSS px)
+// 휴대폰: 짧은 변이 360 렌더 픽셀(약 12m)쯤. PC·태블릿: 세로가 짧은 변이라 같은 기준이면 너무 가까워 보인다 → 560을 넘지 않는 선에서 가장 멀리
+// wide = 휴대폰 기준보다 몇 배 넓게 보이는지(국왕·전경처럼 따로 물러나는 카메라가 두 번 물러나지 않게 render가 나눈다)
+export function pixelScale(short: number, dpr: number): { pixel: number; wide: number } {
+  const near = Math.max(1, Math.round((short * dpr) / 360));
+  const pixel = short < 600 ? near : Math.min(near, Math.ceil((short * dpr) / 560));
+  return { pixel, wide: near / pixel };
+}
+
 // 발 기준선 위는 세로로 세우고, 아래(발끝·그림자·누운 시체)는 카메라 쪽 바닥에 눕힌 판자.
 // 정사영에서 세운 부분은 cos30°, 눕힌 부분은 sin30°만큼 줄어 보이므로 그만큼 늘려 텍셀 크기를 맞춘다.
 export function cardGeometry(info: SheetInfo): THREE.BufferGeometry {

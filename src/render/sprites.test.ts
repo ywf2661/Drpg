@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import hero from '../assets/sprites/hero.json';
 import heads from '../assets/sprites/fallen_paladin_heads.json';
 import { createWorld } from '../sim/world';
-import { gripOf, heroKey, looksOf, headEdge, CAST_SHOW, cardGeometry, dirIndex, frameAt, HERO_LAYERS, HERO_ORDER, layerUrl, updateSprite, viewHalf, attachHalo, HALO, haloLevel, HERO_RING, heroRingLevel, setHeroRing, type Sprite } from './sprites';
+import { gripOf, heroKey, looksOf, headEdge, CAST_SHOW, cardGeometry, dirIndex, frameAt, HERO_LAYERS, HERO_ORDER, layerUrl, updateSprite, pixelScale, viewHalf, attachHalo, HALO, haloLevel, HERO_RING, heroRingLevel, setHeroRing, type Sprite } from './sprites';
 
 test('후광 맥동: min~max 사이를 period 주기로 오르내린다', () => {
   const xs = Array.from({ length: 200 }, (_, i) => haloLevel((i / 200) * HALO.period));
@@ -94,6 +94,18 @@ test('시체는 아래 층(깊이 기록 없음)에, 산 캐릭터는 그 위에
   m.state = 'dead';
   updateSprite(s, m, 0.016, 1.2);
   expect([s.mesh.renderOrder, s.mat.depthWrite]).toEqual([1, false]);
+});
+
+test('화면 배율: 휴대폰은 짧은 변 360픽셀 그대로, PC는 한 단계 멀리', () => {
+  expect(pixelScale(390, 3)).toEqual({ pixel: 3, wide: 1 }); // 휴대폰
+  expect(pixelScale(390, 2)).toEqual({ pixel: 2, wide: 1 });
+  expect(pixelScale(950, 1)).toEqual({ pixel: 2, wide: 1.5 }); // 1080p 창
+  expect(pixelScale(1300, 1)).toEqual({ pixel: 3, wide: 4 / 3 }); // 1440p 창
+  for (let s = 600; s <= 2200; s += 10) for (const d of [1, 1.25, 1.5, 2]) {
+    const k = pixelScale(s, d);
+    expect(k.wide).toBeGreaterThanOrEqual(1); // 전보다 가까워지지 않는다
+    expect((s * d) / k.pixel).toBeLessThanOrEqual(Math.max(560, 360 * 1.5)); // 너무 멀지도 않다
+  }
 });
 
 test('화면 범위는 항상 렌더 픽셀 30개 = 1m', () => {
