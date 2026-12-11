@@ -20,7 +20,7 @@
     "move": {
       "row": 8,
       "frames": 8,
-      "ms": 1100,
+      "ms": 1500,
       "loop": "looped"
     }
   }

@@ -63,12 +63,13 @@
 
 - **색 빠짐**: 게임 캔버스의 CSS `filter: saturate() brightness()`로 한다. 엔딩이 끝나면 지운다.
 - **어둠**: 새 화면 덮개 `#iris`를 쓴다. 그를 가운데 둔 `radial-gradient`이고, 자리는 시체 둘레 회색 덮개(`#still`)처럼 카메라 투영으로 잡는다. 연출 화면(`body.cine`)에서도 보이게 한다.
-- **연기**: `burst(…, dark)`로 위로 떠오르는 검은 불티를 0.12초마다 뿌린다. 붉은 기운은 `holdGlow`다.
+- **연기**: 0.08초마다 검은 연기 덩어리(`smokePuff`, 전설 효과의 연기와 같은 것)를 등에서 피워 뒤로 처지게 하고, 가끔 붉은 불티를 섞는다. 붉은 기운은 `holdGlow`다.
+- **어둠의 반지름**: 60m(화면 밖)에서 2.4m까지 비율로 줄인다. 그래야 가장자리부터 고르게 좁혀 온다.
 
 ## 코드
 
 - 대사: `src/sim/routeend.ts`(그대로, 주석만)
-- 장면: `src/main.ts` plagueEnding. walkShot·MONTAGE·approach·crossing은 쓰는 곳이 없어지면 지운다.
+- 장면: `src/main.ts` plagueEnding(VOID·awayDir). walkShot·MONTAGE·crossing·trudge는 지웠다(approach는 빛 엔딩이 쓴다).
 - 덮개: `index.html` #iris
 - 그림: `tools/blender_weary.py`·`tools/weary_walk.py` → `src/assets/sprites/black_<직업>_walk`
 

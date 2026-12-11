@@ -36,8 +36,8 @@
 - Modify: `tools/blender_weary.py`(기본값·DENOISE), `tools/weary_walk.py`(WALK_MS, 설명)
 - Output: `src/assets/sprites/black_{hero,wizard,ranger,necromancer}_walk.{png,json}`
 
-- [ ] `BLENDER=/usr/bin/blender DENOISE=0 SAMPLES=40 python3 weary_walk.py all`(tools에서). 기대: FAIL 없음, 시트 넷이 갱신되고 json의 move ms가 1500.
-- [ ] 직업마다 한 장씩 눈으로 확인한다: 등이 굽고, 고개는 들고, 무기가 없다.
+- [x] `BLENDER=/usr/bin/blender DENOISE=0 SAMPLES=40 python3 weary_walk.py all`(tools에서). 기대: FAIL 없음, 시트 넷이 갱신되고 json의 move ms가 1500.
+- [x] 직업마다 한 장씩 눈으로 확인한다: 등이 굽고, 고개는 들고, 무기가 없다.
 
 ### Task 2: 한 장면 롱테이크
 
@@ -45,22 +45,22 @@
 - Modify: `src/main.ts`(plagueEnding, WEARY, 몽타주 함수 삭제, routeEnding finally), `index.html`(#iris 요소·CSS·cine 예외), `src/sim/routeend.ts`(주석)
 
 **Interfaces:**
-- `awayPath(w: World, len: number): [Pt, Pt]`: 카메라에서 멀어지는 방향([-1,-1], [-1,0], [0,-1]) 가운데 트인 칸이 가장 긴 곧은 길. 반환은 [출발점, 그 방향으로 len칸 간 점]이다.
-- `setIris(at: Pt | null, r0: number, r1: number, k: number)`: `#iris`를 걷는 사람 자리 둘레로 잡는다. 반지름은 화면 높이에 대한 비율이고, k는 덮개 진하기다. null이면 숨긴다.
+- `awayDir(w: World): Pt`: 카메라에서 멀어지는 방향([-1,-1], [-1,0], [0,-1]) 가운데 곧게 가장 멀리 트인 쪽의 단위 벡터.
+- `setIris(camera, canvas, at: Pt | null, r0 = 0, r1 = 0)`(`src/render/iris.ts`): `#iris`를 걷는 사람 자리 둘레로 잡는다. r0는 맑은 둘레, r1은 칠흑이 되는 반지름(m)이다. null이면 숨긴다.
 - `VOID = { walk, drain: [a,b], close: [a,b], gone: [a,b], zoom: [0.55, 0.45] }`: 걷기 시작부터 잰 초 단위 시간표.
 
-- [ ] plagueEnding: 삼킴·달아남은 그대로 둔다. 그다음 방향 0.6초(옆 → 등) → VOID.walk초 동안 tween으로 걷는다.
+- [x] plagueEnding: 삼킴·달아남은 그대로 둔다. 그다음 방향 0.6초(옆 → 등) → VOID.walk초 동안 tween으로 걷는다.
   - 매 프레임 `me.set({x,z,dir,anim:'move'})`.
   - setGaze를 출발점과 걷는 사람 사이(0.55)로.
   - setOverview를 0.55→0.45로.
   - canvas.style.filter를 saturate·brightness로.
   - setIris.
-  - 0.12초마다 `burst(..., dark=true)`.
+  - 0.08초마다 검은 연기 덩어리(`smokePuff`, render/legendfx.ts)와 가끔 붉은 불티.
   - holdGlow 붉은 빛.
   - 끝 무렵 me alpha 0.
   - sim 주인공은 걸을 수 있는 칸일 때만 따라간다.
-- [ ] 끝: `#ending` on → 1초 → actCard(PLAGUE_TITLE) → voidPatrol(PLAGUE_PATROL).
-- [ ] walkShot·MONTAGE·crossing·approach·trudge 가운데 쓰는 곳이 없어진 것은 지운다.
-- [ ] `npx tsc --noEmit`, `npm test`가 통과해야 한다.
-- [ ] 브라우저에서 ?test → 엔딩 보기 → 역병 엔딩을 1초 간격으로 찍는다. 확인할 것: 걸음이 끊기지 않는지, 색이 빠지는지, 어둠이 닫히는지, 검은 화면이 1초인지, 제목·패트롤이 나오는지. 기사 말고 다른 직업도 한 번.
-- [ ] 커밋
+- [x] 끝: `#ending` on → 1초 → actCard(PLAGUE_TITLE) → voidPatrol(PLAGUE_PATROL).
+- [x] walkShot·MONTAGE·crossing·trudge를 지운다(approach는 빛 엔딩이 쓴다).
+- [x] `npx tsc --noEmit`, `npm test`가 통과해야 한다.
+- [x] 브라우저에서 ?test → 엔딩 보기 → 역병 엔딩을 1초 간격으로 찍는다. 확인할 것: 걸음이 끊기지 않는지, 색이 빠지는지, 어둠이 닫히는지, 검은 화면이 1초인지, 제목·패트롤이 나오는지. 기사 말고 다른 직업도 한 번.
+- [x] 커밋
