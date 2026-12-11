@@ -1159,9 +1159,9 @@ export const BOLT = { cd: 6, range: 8, radius: 1.4, mult: 1.6, stun: 0.6 };
 export const CHAIN = { cd: 7, count: 3, range: 4, mult: 1.4, hop: 1 };
 // 전하(번개 패시브, id static): 번개에 맞은 적에게 time초. 다른 주문에 맞으면 터져 range 안 적을 굴림 × (mult + 단계마다 0.1)로 감전시키고 전하를 옮긴다
 export const STATIC = { time: 3, range: 3, mult: 0.5 };
-// 뇌운(번개 궁극, id tempest): 재사용, 따라다니는 시간, 벼락 간격, 노리는 거리, 벼락 반경·배율. 전하가 걸린 적만 치고 전하를 써 버린다.
+// 뇌운(번개 궁극, id tempest): 재사용, 따라다니는 시간, 벼락 간격, 노리는 거리, 벼락 반경·배율. 전하가 걸린 적을 먼저, 없으면 가장 가까운 적.
 // 기절은 없다: 0.6초마다 기절시키면 적의 공격 준비(TELL 0.5~0.9초)가 번번이 처음으로 돌아가 보스도 한 대를 못 때렸다(2026-12-11)
-export const TEMPEST = { cd: 14, time: 8, every: 0.6, range: 8, hit: 1.2, mult: 1.2 };
+export const TEMPEST = { cd: 14, time: 8, every: 0.6, range: 8, hit: 1.2, mult: 0.8 };
 // 얼음 껍질(냉기 2, id ward): 재사용(깨진 뒤부터), 흡수(최대 체력 비율, 단계마다 +5%), 깨질 때 둘레 r m(5단계 rBig) 적을 freeze초 얼린다
 export const WARD = { cd: 10, absorb: 0.35, r: 3, rBig: 4.5, freeze: 1 };
 // 불벽(화염 2, id firefield): 재사용, 사거리, 벽 길이·두께(반경), 시간, 한 번 피해 배율

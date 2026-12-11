@@ -298,8 +298,8 @@ export function chainLightning(w: World, hero: Entity, x?: number, z?: number): 
   return st.cd;
 }
 
-// 뇌운: 먹구름이 주인공을 따라다니며(잔상 몫은 잔상 자리에) TEMPEST.range m 안의 전하가 걸린 적 중 가장 가까운 적에게 벼락(TEMPEST.every초에 한 번). 전하가 없으면 기다린다.
-// 전하는 낙뢰·연쇄 번개로 건다: 뇌운의 벼락은 맞은 적의 전하를 써 버리고, 새로 걸거나 옮기지 않는다. 둘레에 적이 없으면 쓰지 않는다
+// 뇌운: 먹구름이 주인공을 따라다니며(잔상 몫은 잔상 자리에) TEMPEST.every초마다 TEMPEST.range m 안의 적 하나에게 벼락. 전하가 걸린 적을 먼저, 없으면 가장 가까운 적.
+// 벼락은 기절시키지도, 적의 공격을 끊지도 않는다. 둘레에 적이 없으면 쓰지 않는다
 export function tempest(w: World, hero: Entity): number {
   if (!nearest(w, hero, TEMPEST.range)) return 0;
   const st = tempestStat(w);
@@ -315,14 +315,11 @@ export function tickStorm(w: World, hero: Entity) {
     if ((s.acc += DT) < TEMPEST.every - 1e-9 || hero.state === 'dead') continue;
     const d = (e: Entity) => Math.hypot(e.x - s.x, e.z - s.z);
     const t = foes(w, hero)
-      .filter((e) => charged(w, e) && d(e) <= TEMPEST.range)
-      .sort((a, b) => d(a) - d(b))[0];
-    if (!t) continue; // 전하가 걸리면 바로 친다
+      .filter((e) => d(e) <= TEMPEST.range)
+      .sort((a, b) => +charged(w, b) - +charged(w, a) || d(a) - d(b))[0];
+    if (!t) continue; // 적이 들어오면 바로 친다
     Object.assign(s, { acc: 0, n: s.n + 1, tx: t.x, tz: t.z });
-    const kept = { ...w.charge };
-    const struck = strike(w, hero, t.x, t.z, TEMPEST.hit, s.mult, 0);
-    for (const e of [t, ...struck]) delete kept[e.id]; // t도: 피뢰침에 끌려가 빗나가도 전하는 쓴다
-    w.charge = kept;
+    strike(w, hero, t.x, t.z, TEMPEST.hit, s.mult, 0);
   }
   w.storm = w.storm.filter((s) => s.t > 0);
 }
