@@ -1229,11 +1229,11 @@ if (new URLSearchParams(location.search).has('test')) {
     [act2, act3, land, hands, came] = [7, ACT3_WAVE0 + 6, 'outskirts', [], 'capital'];
     enterFloor(1, carryOf(world));
   });
-  // 빛 엔딩: 2회차 빛 루트로 치고, 국왕이 선 들판에서 잠시 뒤 쓰러뜨린다(그다음은 실제 길 그대로 — frame이 routeEnding을 부른다)
-  $('#test-ending-light').addEventListener('click', () => {
+  // 빛·역병 엔딩: 2회차 그 루트로 치고, 국왕이 선 들판에서 잠시 뒤 쓰러뜨린다(그다음은 실제 길 그대로 — frame이 routeEnding을 부른다)
+  for (const r of ['light', 'plague'] as const) $(`#test-ending-${r}`).addEventListener('click', () => {
     endings.hidden = true;
     if (!playing()) return;
-    [loop, route, relics] = [Math.max(2, loop), 'light', ALL_RELICS];
+    [loop, route, relics] = [Math.max(2, loop), r, ALL_RELICS];
     for (let i = 0; i < 50 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
     [act2, act3, land, hands, came] = [7, ACT3_WAVE0 + 5, 'outskirts', [], 'capital'];
     enterFloor(1, carryOf(world));
