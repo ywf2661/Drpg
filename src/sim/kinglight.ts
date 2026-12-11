@@ -34,7 +34,7 @@ export type LightKing = {
   swipeT: number; // 할퀴기 겨누는 중(남은 초, 0 = 아님)
   swipeCd: number;
   rest: number;
-  guard: { x: number; z: number; face: number; cd: number; swings: number };
+  guard: { x: number; z: number; face: number; cd: number; swings: number; walk?: boolean }; // walk = 엔딩에서 비켜서는 중
   free: boolean; // 왕의 역병이 쓰러졌다
 };
 const lightOf = (two: Royal2 | null) => (two as (Royal2 & { light?: LightKing }) | null)?.light ?? null;

@@ -21,7 +21,7 @@ import { startWave } from './siege';
 import { DT, GLIDE, type World } from './rules';
 import { rollStart } from './abilities';
 import { resetGuard } from './guardcap';
-import { ROYAL } from './kingraid';
+import { calmKing, ROYAL } from './kingraid';
 import { loop2King, ROYAL2 } from './kingraid2';
 
 const HEAD = CANAL.x + CANAL.w + 1.5; // 다리 머리(동쪽 끝) x
@@ -174,7 +174,7 @@ export function tickFlight(w: World) {
       if (e && loop2King(w)) Object.assign(e, { hp: Math.round((e.maxHp * ROYAL2.hp) / ROYAL.hp), maxHp: Math.round((e.maxHp * ROYAL2.hp) / ROYAL.hp), bars: ROYAL2.hp }); // 2회차: 9배
       Object.assign(f, { phase: 'king', t: 0 });
     }
-    if (f.phase === 'king' && w.entities.some((e) => e.skin === 'raid_king' && e.state === 'dead')) Object.assign(f, { phase: 'end', t: 0 }); // 아무도 남지 않았다
+    if (f.phase === 'king' && w.entities.some((e) => e.skin === 'raid_king' && e.state === 'dead')) calmKing(w), Object.assign(f, { phase: 'end', t: 0 }); // 아무도 남지 않았다
     return;
   }
   if (f.phase === 'out' || f.phase === 'run') {

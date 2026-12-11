@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { ACT1_LANDS, corners, loopFloor, LOOP2_PICK, meetLines, prayerAsks, prayerGone, prayerInTent, putAt } from './loop2';
-import { ACT3_END, LIGHT_PATROL, PLAGUE_PATROL } from './routeend';
+import { ACT3_END, LIGHT_FREED, LIGHT_PATROL, PLAGUE_PATROL } from './routeend';
 import { FLOORS } from './dungeon';
 import { makeMap } from './wilds';
 import { ALL_RELICS, HEART, HORSE } from './sanctum';
@@ -104,6 +104,10 @@ test('천막의 기도하는 자: 빛 루트에서만 있고, 엔딩을 보면 �
   expect(prayerInTent('light', ACT3_END)).toBe(false);
   expect(prayerInTent('plague', 0)).toBe(false);
   expect(prayerInTent(null, 0)).toBe(false);
+});
+
+test('빛 엔딩: 국왕은 해설 없이 두 마디만 한다', () => {
+  expect(LIGHT_FREED.map(([who]) => who)).toEqual(['국왕', '국왕']);
 });
 
 test('빛 엔딩 패트롤: 역병 엔딩과 같은 이야기에서 두 줄만 다르다', () => {

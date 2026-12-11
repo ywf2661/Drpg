@@ -12,6 +12,7 @@ import { scenePerson, type Person, type PersonLook } from './props';
 import { KLIGHT, lightKing } from '../sim/kinglight';
 import { KING_POSES, makeKingRig, mix, poseKing, REST, type KingRig } from './kingmodel';
 import { streakTexture } from './fxkit';
+import { dirIndex } from './sprites';
 import { plaguePhase } from './kingfx3';
 
 export const king2Group = new THREE.Group();
@@ -265,6 +266,7 @@ function lightPhase(world: World, time: number, dt: number) {
   }
   // 근위대장: 국왕 곁에 서서 다가온 왕의 역병을 벤다
   if (!guardP) guardP = scenePerson('guard', L.guard.x, L.guard.z), (guardSwings = L.guard.swings);
+  if (L.free) return void guardP.set({ x: L.guard.x, z: L.guard.z, dir: dirIndex(L.guard.face), anim: L.guard.walk ? 'move' : 'stance' }); // 풀려난 뒤: 국왕 곁으로 비켜선다(main freeKing)
   guardP.set({ x: L.guard.x, z: L.guard.z, anim: L.guard.swings > guardSwings || (L.guard.cd > KLIGHT.guard.every - 0.4) ? 'attack' : 'stance' });
   if (L.guard.swings > guardSwings && sh) burst(sh.x, 1.2, sh.z, 8, 2, [0xfff0d0, 0xa0b0c0], 6, 0.4);
   guardSwings = L.guard.swings;

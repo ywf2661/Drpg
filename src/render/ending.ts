@@ -25,7 +25,8 @@ const bodyOf = (o: Outro) => {
 let outro: Outro | null = null;
 export const setOutro = (o: Outro | null) => (outro = o);
 // 마녀 없이 빛기둥만(빛 루트: 빈 성소·빛 엔딩). k = 0 가는 빛 한 줄기 → 1 굵어지고 성소가 환하다. outro보다 먼저다
-let shrine: { x: number; z: number; k: number } | null = null;
+// on = 빛기둥이 켜진 몫(0~1, 없으면 1) — 초원의 성소 입구에 서서히 선다
+let shrine: { x: number; z: number; k: number; on?: number } | null = null;
 export const setShrineLight = (s: typeof shrine) => (shrine = s);
 export const shrineGlow = () => shrine?.k ?? 0; // render.ts가 성소 전체를 이만큼 밝힌다
 const SHRINE = { base: 0.5, wide: 2.2, reach: 14 }; // 처음 밝기(OUTRO 빛을 1로)·k 1에서 더 굵어지는 배율·빛이 닿는 거리(m)
@@ -115,7 +116,7 @@ export function outroFx(camera: THREE.Camera, canvas: HTMLCanvasElement) {
   if (shrine) {
     still.style.opacity = '0';
     witch.visible = falling.visible = false;
-    shaft(shrine.x, shrine.z, 1, SHRINE.base + (1 - SHRINE.base) * shrine.k, performance.now() / 1000, SHRINE.wide * shrine.k);
+    shaft(shrine.x, shrine.z, 1, (shrine.on ?? 1) * (SHRINE.base + (1 - SHRINE.base) * shrine.k), performance.now() / 1000, SHRINE.wide * shrine.k);
     return;
   }
   if (!outro) return void (still.style.opacity = '0');

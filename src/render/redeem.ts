@@ -15,7 +15,7 @@ export const REDEEM = {
 export type RedeemKind = 'light' | 'plague';
 type Pos = { x: number; z: number };
 
-let scene: { kind: RedeemKind; look: PersonLook; at: Pos; hero: () => Pos; id: number; t: number; person?: Person; pillar: THREE.Mesh; threads: THREE.Points[]; orb?: THREE.Sprite; flash: HTMLDivElement; orbT: number } | null = null;
+let scene: { kind: RedeemKind; look: PersonLook; at: Pos; hero: () => Pos; id: number; t: number; person?: Person; pillar: THREE.Mesh; threads: THREE.Points[]; orb?: THREE.Sprite; flash: HTMLDivElement; orbT: number; wide: number } | null = null;
 
 export const flashDiv = () => {
   const d = document.createElement('div');
@@ -27,8 +27,8 @@ export const flashDiv = () => {
 
 const ramp = (t: number, a: number, b: number) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 
-// 보스 id·자리, 사람 그림으로 시작
-export function startRedeem(kind: RedeemKind, boss: { id: number; x: number; z: number }, look: PersonLook, hero: () => Pos) {
+// 보스 id·자리, 사람 그림으로 시작. wide = 처음 빛기둥 굵기 배율(사람으로 돌아올 때까지 1로 — 국왕 거인)
+export function startRedeem(kind: RedeemKind, boss: { id: number; x: number; z: number }, look: PersonLook, hero: () => Pos, wide = 1) {
   endRedeem();
   const pillar = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 14 / COS30), new THREE.MeshBasicMaterial({ map: pillarTexture(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
   pillar.rotation.y = Math.PI / 4;
@@ -39,7 +39,7 @@ export function startRedeem(kind: RedeemKind, boss: { id: number; x: number; z: 
   kitGroup.add(pillar);
   // 역병의 실: 보스에서 주인공 가슴까지 휘어 흐르는 검붉은 점 줄 일곱
   const threads = kind === 'plague' ? plagueThreads() : [];
-  scene = { kind, look, at: { x: boss.x, z: boss.z }, hero, id: boss.id, t: 0, pillar, threads, flash: flashDiv(), orbT: -1 };
+  scene = { kind, look, at: { x: boss.x, z: boss.z }, hero, id: boss.id, t: 0, pillar, threads, flash: flashDiv(), orbT: -1, wide };
 }
 export function plagueThreads(count = 7): THREE.Points[] {
   return Array.from({ length: count }, (_, i) => {
@@ -75,14 +75,28 @@ export function flowThreads(threads: THREE.Points[], from: Pos3, to: Pos3, t: nu
 export const redeemOn = () => scene !== null;
 export const redeemT = () => scene?.t ?? 0;
 
-// 빛: 대사가 닫힌 뒤 빛 구슬이 날아간다
-export function redeemOrb() {
-  if (!scene || scene.kind !== 'light' || scene.orbT >= 0) return;
-  scene.orbT = 0;
+// 빛 구슬 하나(빛 엔딩에서는 main이 직접 움직인다)
+export function lightOrb() {
   const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTexture(), color: 0xffe7a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   orb.scale.setScalar(0.7);
   kitGroup.add(orb);
-  scene.orb = orb;
+  return orb;
+}
+// 구슬을 (x, y, z)로 옮긴다. spark = 이번 프레임에 꼬리 불티를 흘린다
+export function moveOrb(orb: THREE.Sprite, x: number, y: number, z: number, spark: boolean) {
+  orb.position.set(x, y, z);
+  if (spark) burst(x, y, z, 1, 0.3, [0xffe7a0], -0.5, 0.2);
+  holdGlow(x, z, 0xffd98a, 5, 5);
+}
+export function dropOrb(orb: THREE.Sprite) {
+  kitGroup.remove(orb);
+  orb.material.dispose();
+}
+// 빛: 대사가 닫힌 뒤 빛 구슬이 주인공 가슴으로 날아가고 빛기둥이 걷힌다. fly = false면 빛기둥만 걷는다(빛 엔딩: 구슬은 성소로)
+export function redeemOrb(fly = true) {
+  if (!scene || scene.kind !== 'light' || scene.orbT >= 0) return;
+  scene.orbT = 0;
+  if (fly) scene.orb = lightOrb();
   burst(scene.at.x, 1.0, scene.at.z, 14, 1.4, [0xfff6dc, 0xffd98a], -1, 1);
 }
 
@@ -93,7 +107,7 @@ export function endRedeem() {
   kitGroup.remove(s.pillar); // 보스 판자는 층을 떠날 때까지 숨긴 채(사람 그림이 그 자리에)
   for (const m of [s.pillar, s.pillar.children[0] as THREE.Mesh]) m.geometry.dispose(), (m.material as THREE.Material).dispose();
   for (const p of s.threads) kitGroup.remove(p), p.geometry.dispose(), (p.material as THREE.Material).dispose();
-  if (s.orb) kitGroup.remove(s.orb), s.orb.material.dispose();
+  if (s.orb) dropOrb(s.orb);
   s.flash.remove();
   // 사람 그림은 층을 떠날 때까지 남는다(빛은 선 채로, 역병은 쓰러진 채 숨 쉰다)
   if (s.person) kept.push(s.person);
@@ -123,6 +137,7 @@ export function tickRedeem(dt: number): 'say' | 'orbHit' | 'flash' | 'end' | nul
     m.opacity = Math.min(1, 1.3 * ramp(t, 0, L.pillar) * fade * (0.85 + 0.15 * Math.sin(t * 7)));
     ((s.pillar.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.45 * m.opacity;
     s.pillar.scale.y = 0.3 + 0.7 * ramp(t, 0, L.pillar);
+    s.pillar.scale.x = s.wide + (1 - s.wide) * ramp(t, L.pillar, L.human);
     s.pillar.position.y = (14 / COS30) * (1 - s.pillar.scale.y / 2);
     if (m.opacity > 0.05) holdGlow(s.at.x, s.at.z, 0xffd98a, 6 * m.opacity, 7);
     if (cross(L.pillar)) shockwave(s.at.x, s.at.z, 2.4, 0xffe0a0, 0.8), glowAt(s.at.x, s.at.z, 0xfff0c0, 16, 0.8);
@@ -139,14 +154,12 @@ export function tickRedeem(dt: number): 'say' | 'orbHit' | 'flash' | 'end' | nul
     }
     if (s.person && s.orbT < 0) s.person.set({ alpha: ramp(t, L.human, L.human + 0.6), glow: 1.4 - 0.4 * ramp(t, L.human, L.say) }); // 선 채로(무릎 그림이 없어 세로로 누르면 키가 줄어 보인다)
     if (cross(L.say)) return 'say';
+    if (s.orbT >= 0) s.orbT += dt;
     if (s.orb && s.orbT >= 0) {
-      s.orbT += dt;
       const k = ramp(s.orbT, 0, L.orb);
       const e = k * k * (3 - 2 * k);
-      s.orb.position.set(s.at.x + (hero.x - s.at.x) * e, 1.0 + Math.sin(Math.PI * k) * 1.6 + 0.2 * (1 - k), s.at.z + (hero.z - s.at.z) * e);
+      moveOrb(s.orb, s.at.x + (hero.x - s.at.x) * e, 1.0 + Math.sin(Math.PI * k) * 1.6 + 0.2 * (1 - k), s.at.z + (hero.z - s.at.z) * e, k < 1 && Math.floor((s.orbT - dt) * 30) !== Math.floor(s.orbT * 30));
       s.orb.visible = k < 1;
-      if (k < 1 && Math.floor((s.orbT - dt) * 30) !== Math.floor(s.orbT * 30)) burst(s.orb.position.x, s.orb.position.y, s.orb.position.z, 1, 0.3, [0xffe7a0], -0.5, 0.2);
-      holdGlow(s.orb.position.x, s.orb.position.z, 0xffd98a, 5, 5);
       const hit = s.orbT - dt < L.orb && s.orbT >= L.orb;
       if (hit) {
         burst(hero.x, 1.0, hero.z, 30, 2.6, [0xfff6dc, 0xffd98a, 0xffc860], -1.5, 1.2);
@@ -154,8 +167,8 @@ export function tickRedeem(dt: number): 'say' | 'orbHit' | 'flash' | 'end' | nul
         glowAt(hero.x, hero.z, 0xffe7a0, 18, 0.9);
         return 'orbHit';
       }
-      if (s.orbT >= L.end) return 'end';
     }
+    if (s.orbT >= L.end) return 'end';
     return null;
   }
   // 역병

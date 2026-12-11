@@ -3,6 +3,7 @@
 - 날짜: 2026-12-11(같은 날 사용자와 두 번 고쳐 씀 — 이 판이 기준)
 - 고치는 것: `2026-12-07-loop2-final-routes-design.md` 6절의 빛 엔딩(마녀·모닥불가의 구한 일곱)을 대신한다
 - 짝: `2026-12-09-plague-ending-walk-design.md`(역병 엔딩 — 기도하지 않는 자)
+- 흐름 1·2(국왕 → 성소로 걷기)는 `2026-12-11-light-ending-bridge-design.md`가 대신한다
 - 시험 그림: `2026-12-11-light-ending/` (`prayer_scene.gif` 장면, `prayer_walk_big.gif` 걷기, `prayer_sword.png` 8방향. 만드는 스크립트는 `tools/prayer_calm.py`)
 - 상태: 사용자 승인(2026-12-11). **[판단]**은 사용자가 정하지 않아 내가 정한 것
 

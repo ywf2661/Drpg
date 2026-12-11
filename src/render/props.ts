@@ -788,6 +788,10 @@ export function stickArrow(x: number, z: number, dir: number) {
 
 // 2회차 루트 엔딩(main routeEnding): 거점 사람 그림을 잠시 숨기고 연출용 사람(scenePerson)만 세운다
 let hideFolk = false;
+// 빛 엔딩: 초원 성소 입구의 핏빛이 금빛으로(0~1). 땅을 새로 만들면 0
+let dreadGold = 0;
+const GOLD_MIST = new THREE.Color(0xffa828);
+export const setDreadGold = (k: number) => (dreadGold = k);
 export const setHideFolk = (on: boolean) => (hideFolk = on);
 const HUB_FOLK = ['elder', 'merchant', 'smith', 'asker', 'villager', 'priest', 'prayer'];
 export function syncChests(world: World) {
@@ -1424,6 +1428,7 @@ export function buildProps(world: World): THREE.Group {
   const gate = [...world.exits, ...world.locked].filter((e) => e.to === 'sanctum');
   const extra: THREE.Object3D[] = [];
   dread = null;
+  dreadGold = 0;
   const stage = relicCount(world.relics);
   if (gate.length && stage > 0) {
     const [gx, gz] = [Math.min(...gate.map((e) => e.x)) + 1, Math.min(...gate.map((e) => e.z)) + 1];
@@ -1507,6 +1512,12 @@ export function updateProps(dt: number, light: (x: number, z: number) => number)
     dread.glow.opacity = [0, 0, 0.55, 0.8, 1][dread.stage] * (0.4 + 0.6 * p); // 틈 속 붉은 빛: 단계가 오를수록 짙게
     if (dread.light) dread.light.intensity = BRAZIER_LIGHT * (dread.mist ? 0.6 + 0.9 * p : 0.25 + 0.35 * p);
     if (dread.mist) dread.mist.opacity = 0.45 + 0.45 * p;
+    if (dreadGold > 0) {
+      dread.glow.opacity *= 1 - dreadGold; // 붉은 금은 꺼지고 안개·불씨·빛은 금빛으로
+      dread.mist?.color.setHex(0xc01828).lerp(GOLD_MIST, dreadGold);
+      dread.light?.color.setHex(0xff2418).lerp(GOLD_MIST, dreadGold);
+      (dread.embers?.material as THREE.PointsMaterial | undefined)?.color.setHex(0xff4a2a).lerp(GOLD_MIST, dreadGold);
+    }
     const a = dread.embers?.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
     for (let i = 0; a && i < a.count; i++) {
       let y = a.getY(i) + dt * (0.6 + hash01(i * 5) * 0.8);

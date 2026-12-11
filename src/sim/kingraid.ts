@@ -57,6 +57,12 @@ function stateOf(w: World): KingState {
   if (!s) states.set(w, (s = { phase: 'idle', t: 0, rest: 1.2, dir: [0, 1], took: 0, frenzied: false, frenzyCd: 0, beat: 0, beats: 0, shells: [], pounds: [], slowT: 0, hits: 0, weak: 0, push: null, events: [] }));
   return s;
 }
+// 국왕이 쓰러졌다: 틱이 멈추니 쓰던 기술(날아가던 불꽃·주먹·해일)과 주인공에게 건 것(느려짐·날림)을 모두 거둔다 — 안 그러면 엔딩 내내 얼어붙은 채 남는다
+export function calmKing(w: World) {
+  const [s, two] = [states.get(w), royal2(w)];
+  if (s) Object.assign(s, { shells: [], pounds: [], slowT: 0, push: null });
+  if (two) two.tides = [];
+}
 const to = (s: KingState, phase: KingPhase) => Object.assign(s, { phase, t: 0 });
 // 주인공이 울부짖음에 맞아 느려진 배율(core moveSpeed)
 export const royalSlow = (w: World) => ((states.get(w)?.slowT ?? 0) > 0 ? ROYAL.roar.speed : 1);

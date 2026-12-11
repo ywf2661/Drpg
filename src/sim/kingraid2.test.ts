@@ -6,6 +6,7 @@ import { kingState } from './kingraid';
 import { royal2, ROYAL2 } from './kingraid2';
 import { spawnNear } from './gimmicks';
 import { KLIGHT, lightKing } from './kinglight';
+import { startField } from './flight';
 
 const field = (route?: 'light' | 'plague') => {
   const w = createWorld(7, generateOutskirts());
@@ -26,6 +27,29 @@ test('2회차 국왕: 들판에 쓰러진 행렬 사람들', () => {
   const { two } = field();
   expect(two.folk.length).toBe(ROYAL2.folk.n);
   expect(two.folk.every((f) => f.state === 'down')).toBe(true);
+});
+test('쓰러진 행렬 사람: 막힌 자리가 있어도 둘이 같은 자리에 겹치지 않는다', () => {
+  const w = createWorld(7, generateOutskirts());
+  Object.assign(w, { land: 'outskirts', loop: 2, plague: 0 });
+  Object.assign(w.entities[0], { x: 22, z: 20.3, maxHp: 1e9, hp: 1e9 });
+  spawnNear(w, 'boss', 18, 20.3, 0.01, -1, 'raid_king');
+  step(w, []);
+  const { folk } = royal2(w)!;
+  for (const f of folk) expect(folk.filter((g) => Math.hypot(g.x - f.x, g.z - f.z) < 1).length).toBe(1);
+});
+test('국왕이 쓰러지면 밀려오던 해일과 걸린 느려짐도 거둬진다', () => {
+  const { w, king, s, two } = field('light');
+  two.cd.tide = 0;
+  quiet(w);
+  until(w, () => two.tides.length > 0);
+  expect(two.tides.length).toBeGreaterThan(0);
+  s.slowT = 3;
+  startField(w, true);
+  Object.assign(w.flight!, { phase: 'king', t: 0 });
+  Object.assign(king, { hp: 0, state: 'dead' });
+  step(w, []);
+  expect(w.flight!.phase).toBe('end');
+  expect([two.tides.length, s.slowT]).toEqual([0, 0]);
 });
 
 test('검은 해일: 들판을 가로질러 밀려오고, 틈에 선 주인공은 맞지 않는다', () => {

@@ -565,7 +565,10 @@ kingFx.add(slowRing);
 const DOME = new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2);
 type Live = { id: number; rig: KingRig; age: number; yaw: number; px: number; pz: number; seen: number; pounds: Mark[]; gone: number; roared: number; lvl: number; hits: number; weak: number; glow: number; glowMax: number; rec: number; recLean: number; recTwist: number; stopT: number; glowWeak: boolean }; // roared = 울부짖은 뒤 지난 초 // lvl = 검은 막이 덮은 몫(0~1)
 let live: Live | null = null;
-export const kingZoom = () => (live ? 0.72 : null);
+export const kingZoom = () => (live ? lerp(0.72, 1, shrink ?? 0) : null);
+// 빛 엔딩: 빛기둥 속에서 변할 때(0.35배에서 자람)를 거꾸로 — 0 = 거인 그대로, 1 = 사람 크기로 줄어 사라졌다. null = 없음(main freeKing)
+let shrink: number | null = null;
+export const setKingShrink = (k: typeof shrink) => (shrink = k);
 // 국왕 가슴(세계 좌표) — 호수의 심장 핏줄이 여기로 이어진다(heartfx.ts)
 export const kingChestAt = () => (live ? live.rig.chest.localToWorld(V(0, 1.78, 0.55)) : null);
 function ring(x: number, z: number, r: number, color: number, life = 0.5) {
@@ -618,7 +621,18 @@ export function kingLive(world: World, dt: number, time: number) {
   let [lean, twist, jaw, rage] = [0, 0, 0, 0];
   const t = s.t;
   const spared = kingSpared(world), kneel = kingKneeling(world);
-  if (spared || kneel) {
+  if (shrink !== null && e.state === 'dead') {
+    // 무릎 꿇은 자세 그대로 금빛으로 타오르며 줄어든다
+    L.gone += dt;
+    const f = ease(shrink);
+    k.g.scale.multiplyScalar(lerp(1, 0.35, f));
+    k.g.position.y = lerp(-0.7, 0, f);
+    k.g.visible = shrink < 1;
+    arms[0] = mix(FIST, idle(0), 0.3);
+    arms[1] = mix(FIST, idle(1), 0.3);
+    [lean, jaw] = [lerp(0.55, 0.2, f), 0.5 * (1 - f)];
+    k.halos.forEach((h) => (h.visible = false));
+  } else if (spared || kneel) {
     // 빛 2단계: 무릎 꿇고 몸부림친다 — 몸을 낮추고 앞으로 숙여, 두 손으로 땅을 짚고 떨며, 이따금 고개를 쳐든다
     const writhe = Math.sin(time * 7) * 0.08 + Math.sin(time * 2.3) * 0.12;
     k.g.position.y = -0.7;
@@ -739,6 +753,7 @@ export function kingLive(world: World, dt: number, time: number) {
   L.glow = Math.max(0, L.glow - dt);
   const g = (L.glowWeak ? HIT.weak : HIT.limb).glow, f = L.glow / L.glowMax; // 사그라든다
   hitU.uHit.value.setRGB(g[0] * f, g[1] * f, g[2] * f);
+  if (shrink !== null) hitU.uHit.value.setRGB(1.3 * shrink, shrink, 0.55 * shrink); // 빛에 하얗게 잠긴다
   L.rec = Math.max(0, L.rec - dt / 0.22);
   const kick = L.rec * L.rec * (3 - 2 * L.rec); // 한순간 젖혔다가 돌아온다
   [lean, twist] = [lean + L.recLean * kick, twist + L.recTwist * kick];

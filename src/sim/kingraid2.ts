@@ -31,7 +31,8 @@ function twoOf(w: World, e: Entity): Royal2 {
   const F = ROYAL2.folk;
   const folk: Folk[] = [];
   for (let i = 0; i < F.n * 3 && folk.length < F.n; i++) {
-    const a = (i / F.n) * Math.PI * 2 + 0.4, r = F.r0 + ((i * 7) % 5) / 4 * (F.r1 - F.r0);
+    const a = ((i + Math.floor(i / F.n) / 3) / F.n) * Math.PI * 2 + 0.4, // 막힌 자리 대신 다시 돌 때는 조금 비켜서(같은 자리에 둘이 겹치지 않게)
+      r = F.r0 + ((i * 7) % 5) / 4 * (F.r1 - F.r0);
     const [x, z] = [e.x + Math.sin(a) * r, e.z + Math.cos(a) * r];
     if (walkable(w.grid, Math.floor(x), Math.floor(z))) folk.push({ x, z, state: 'down', t: 0 });
   }

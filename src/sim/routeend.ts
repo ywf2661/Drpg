@@ -1,6 +1,6 @@
 // 2회차 루트 엔딩(설계: docs/superpowers/specs/2026-12-07-loop2-final-routes-design.md §6). 연출은 main.ts routeEnding.
 //   빛 — 놓아주는 자(설계: docs/superpowers/specs/2026-12-11-light-ending-design.md): 왕의 역병이 빛 속에 흩어지고 국왕이 사람으로 숨 쉰다 →
-//        성소로 걸어간다 → 먼저 와 있던 기도하는 자가 검을 짚고 짧게 속죄의 기도를 올리고, 검을 차고 걸어 나간다 → 주인공이 그 자리에 남아 기도한다 →
+//        마지막 빛이 성소로 날아가고 주인공이 따라 걷는다(설계: 2026-12-11-light-ending-bridge-design.md) → 먼저 와 있던 기도하는 자가 검을 짚고 짧게 속죄의 기도를 올리고, 검을 차고 걸어 나간다 → 주인공이 그 자리에 남아 기도한다 →
 //        하얀 화면 「4막」 → 패트롤 → 크레딧 → 타이틀
 //   역병 — 기도하지 않는 자(설계: docs/superpowers/specs/2026-12-09-plague-ending-walk-design.md): 국왕까지 삼키자 왕도의 검은 것이 모두 빨려 들고
 //        사람들이 살아서 달아난다 → 홀로 남은 역병의 왕이 지친 걸음으로 지나온 땅(호숫가·설원·초원)을 거꾸로 걸어 야영지의 성소 입구 어둠으로 → 「4막」 → 패트롤 → 크레딧 → 타이틀
@@ -11,7 +11,6 @@ export const ACT3_END = 10; // 2회차 루트 엔딩을 봤다(천막에서 자�
 export const routed = (loop: number, route: string | null) => loop >= 2 && (route === 'light' || route === 'plague');
 
 export const LIGHT_FREED: Line[] = [
-  ['', '왕의 역병이 금빛 실 속에 흩어진다. 무릎 꿇은 국왕이 가쁜 숨을 몰아쉰다 — 사람의 숨이다.'],
   ['국왕', '…따뜻하구려. 이렇게 숨이 쉬어지는 건… 얼마 만인지.'],
   ['국왕', '{name} 경. 짐을… 놓아주었구려.'],
 ];

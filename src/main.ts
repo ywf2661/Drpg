@@ -25,8 +25,10 @@ import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
 import { closeRift, mergeEcho, startHoles, startStitch, stitchState, STITCH } from './sim/stitch';
 import { RIFT_AUTO, riftRadius, riftSpots, type RiftKind } from './sim/riftclose';
 import { clearRiftFx, fadeRiftFx, startRiftFx, tickRiftFx } from './render/riftfx';
-import { scenePerson, setHideBeams, setHideFolk, setHoldHalo, type Person } from './render/props';
-import { burst, glowAt } from './render/fxkit';
+import { scenePerson, setDreadGold, setHideBeams, setHideFolk, setHoldHalo, type Person } from './render/props';
+import { burst, glowAt, shockwave } from './render/fxkit';
+import { setKingShrink } from './render/kingmodel';
+import { lightKing } from './sim/kinglight';
 import { ACT3_END, LIGHT_FREED, LIGHT_LEAVE, LIGHT_PATROL, LIGHT_PRAYER, LIGHT_SHRINE, LIGHT_TITLE, PLAGUE_PATROL, PLAGUE_PATROL_ASK, PLAGUE_PATROL_PICK, PLAGUE_PATROL_REPLY, PLAGUE_SWALLOW, PLAGUE_TITLE, routed } from './sim/routeend';
 import { royal2 } from './sim/kingraid2';
 import { walkable } from './sim/path';
@@ -35,7 +37,7 @@ import { buy, deathGold, sell } from './shop';
 import { bossScale, FLOORS, floorPower, hitScale, loopBossBars, loopCycle, loopPower } from './sim/dungeon';
 import { arriveAt, makeMap, opposite, themeOf, type Side } from './sim/wilds';
 import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear, makeUnique, hurt, bagSpot, type Slot, FREE_AGAIN, FREE_GOAL, runeRow, socketRune, unsocketRune, afterClear, bossHpScale, bossName, MARK_LETTER, markBit, markCount, markGold, captainNews, PROLOGUE, questOn, depthOf, tierOf, openLands, STORY, canAfford, LANDS, LAND_LIST, type Land, BLINK, ROLL, SKILL, CURSE, curseStat, AXE, BOLT, boltStat, PIERCE, RAIN, rainStat, bind, chainStat, COMET, cometStat, copyMods, CORPSE, createWorld, exitAt, sideOf, DASH, GRAZE, dashStat, discardFromBag, DT, equipFromBag, moveGear, BAG, STASH, FIREBALL, FIREFIELD, firefieldStat, fireRainStat, gainXp, KEY_CD, RESOLVE, resolveStat, learn as learnNow, newSkills, PLAGUE, plagueStat, PRISON, prisonStat, respec, xpToNext, moveInBag, outcome, setLevel, step, type BagItem, type Gear, type GearItem, type HeroClass, type SkillId, type SkillName, type World } from './sim/world';
-import { canSummonKnight, summonKnight } from './sim/gimmicks';
+import { canSummonKnight, spawnNear, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, PATROL1_LATE, MINE_DONE, HANDLE_HINT, KEEPER_HINT, templeDone, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_STARTLE, riftOpen, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, riftClosed, EPILOGUE2, WARP_DONE, wardenMeet } from './sim/act2';
 import { heartOf, KPLAGUE, kingShelled, plagueKingdom } from './sim/kingplague';
@@ -47,7 +49,7 @@ import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CANAL, CX } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
 import { PRAYER_FIRST, PRAYER_IDLE, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, prayerInTent, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, LOOP2_QUESTS, BOSS_OF, BOSS_LIGHT, BOSS_PLAGUE, BOSS_MEMORY, BOSS_NAME, GIFT, GIFT_END, giftNotice, hasGift, type BossKey } from './sim/loop2';
-import { clearRedeemed, endRedeem, redeemOrb, startRedeem, tickRedeem } from './render/redeem';
+import { clearRedeemed, dropOrb, endRedeem, lightOrb, moveOrb, REDEEM, redeemOrb, redeemT, startRedeem, tickRedeem } from './render/redeem';
 import { BEAR, BEAR_TITLE, CHOOSE, finResume, GIVE, GIVE_EPILOGUE, GIVE_TITLE, LOOP_WAKE, nextLoop, PATROL_A, PATROL_B, PATROL_END, PATROL_PICK, PATROL_REPLY, PATROL_SHAKE, REALIZE, startWreck, stepWreck, WRECK, WRECK_ARRIVE, wreckCine } from './sim/act3end';
 import { flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight, turnKing, type FlightPhase } from './sim/flight';
 import { ALL_RELICS, ARENA, HEART, HORSE, hasAllRelics, hasHorse, missAfter, nameSalt, prayerDone, PRAYER_FALL, PRAYER_MEET, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
@@ -1227,15 +1229,20 @@ if (new URLSearchParams(location.search).has('test')) {
     [act2, act3, land, hands, came] = [7, ACT3_WAVE0 + 6, 'outskirts', [], 'capital'];
     enterFloor(1, carryOf(world));
   });
-  // 빛 엔딩: 2회차 빛 루트로 치고, 국왕을 쓰러뜨린 직후부터
+  // 빛 엔딩: 2회차 빛 루트로 치고, 국왕이 선 들판에서 잠시 뒤 쓰러뜨린다(그다음은 실제 길 그대로 — frame이 routeEnding을 부른다)
   $('#test-ending-light').addEventListener('click', () => {
     endings.hidden = true;
     if (!playing()) return;
     [loop, route, relics] = [Math.max(2, loop), 'light', ALL_RELICS];
     for (let i = 0; i < 50 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
-    [act2, act3, land, hands, came] = [7, ACT3_WAVE0 + 6, 'outskirts', [], 'capital'];
+    [act2, act3, land, hands, came] = [7, ACT3_WAVE0 + 5, 'outskirts', [], 'capital'];
     enterFloor(1, carryOf(world));
-    void routeEnding();
+    const w = world;
+    const k = flightSpots(w)[0];
+    Object.assign(w.entities[0], { x: k.x + 4, z: k.z });
+    const king = spawnNear(w, 'boss', k.x, k.z, 0.01, -1, 'raid_king');
+    Object.assign(w.flight!, { phase: 'king', t: 0 });
+    setTimeout(() => king && Object.assign(king, { hp: 0, state: 'dead' }), 1800); // 거인으로 다 자란 뒤
   });
   // 엔딩 보기: 결전 준비 → 첫 만남 연출을 건너뛰고 성소를 끈 채 기도하는 자를 한 번에 쓰러뜨린다. 목마가 있어도 "처음 쓰러뜨리는 판"으로
   // 엔딩 보기: 1막·2막 엔딩 목록
@@ -1537,20 +1544,24 @@ async function finaleRun() {
     finale = false; // 도중에 오류가 나도 조작이 막힌 채 남지 않게(새로고침하면 깨달음부터)
   }
 }
-// 성소로 걸어간다(짊어진다·빛 엔딩): 초원 1구역 성소 입구 → 어둠 → 성소 5층 남쪽 복도 끝. need = 켜 둘 귀중품 비트, ready = 5층에 들어선 직후(아직 어두울 때)
-async function toSanctum(need: number, ready?: () => void) {
+// 몬스터 없이 고요한 초원 1구역(무너진 성소 입구가 있는 곳). need = 켜 둘 귀중품 비트
+function emptyField(need: number) {
+  relics |= need;
+  [land, came] = ['field', 'wreck'];
+  enterFloor(1, carryOf(world));
+  clearFoes();
+  sound.playMusic('');
+}
+// 성소로 걸어간다(짊어진다 — 빛 엔딩은 followLight): 초원 1구역 성소 입구 → 어둠 → 성소 5층 남쪽 복도 끝. need = 켜 둘 귀중품 비트
+async function toSanctum(need: number) {
   await blackOut(() => {
-    relics |= need;
-    [land, came] = ['field', 'wreck'];
-    enterFloor(1, carryOf(world));
-    clearFoes(); // 몬스터 없이
+    emptyField(need);
     const ex = world.exits.find((e) => e.to === 'sanctum');
     const hero = world.entities[0];
     if (ex) {
       const spot = [[0, 10], [10, 0], [7, 7], [-7, 7], [0, -10], [-10, 0], [0, 6], [6, 0], [0, -6], [-6, 0], [4, 4], [-4, 4]].find(([dx, dz]) => walkable(world.grid, ex.x + dx, ex.z + dz)) ?? [0, 0];
       Object.assign(hero, { x: ex.x + spot[0] + 0.5, z: ex.z + spot[1] + 0.5, path: [] });
     }
-    sound.playMusic(''); // 고요하게
   });
   await blackIn();
   const ex = world.exits.find((e) => e.to === 'sanctum');
@@ -1562,7 +1573,6 @@ async function toSanctum(need: number, ready?: () => void) {
   await blackOut(() => {
     land = 'sanctum';
     enterFloor(FLOORS, carryOf(world));
-    ready?.();
     sound.playMusic('');
     Object.assign(world.entities[0], { x: ARENA.hero[0] + 0.5, z: ARENA.hero[1] + 0.5, path: [] }); // 남쪽 복도 끝에서 빛기둥까지 천천히 걸어 들어간다
   });
@@ -1618,6 +1628,8 @@ async function routeEnding() {
     setOverview(null);
     sound.setWind(0);
     setShrineLight(null);
+    setKingShrink(null);
+    finWalk = null;
     $('#ending').classList.remove('white', 'slow', 'flash');
     setHeroPose(null);
     setHeroDark(0);
@@ -1634,27 +1646,139 @@ async function shine(from: number, to: number, sec: number) {
   }, sec + 5);
 }
 // 빛 — 놓아주는 자(설계: docs/superpowers/specs/2026-12-11-light-ending-design.md)
-// 국왕이 사람으로 돌아온다 → 성소로 걷는다 → 먼저 와 있던 기도하는 자의 짧은 속죄의 기도 → 그는 검을 차고 걸어 나간다 → 주인공이 그 자리에 꿇어 기도한다 → 하얀 화면 「4막」 → 패트롤
+// 국왕이 사람으로 돌아온다(freeKing) → 빛을 따라 성소로 걷는다(followLight) → 먼저 와 있던 기도하는 자의 짧은 속죄의 기도 → 그는 검을 차고 걸어 나간다 → 주인공이 그 자리에 꿇어 기도한다 → 하얀 화면 「4막」 → 패트롤
 const MONK = { x: PILLAR.x + 0.7, z: PILLAR.z + 1.6, walk: 6, speed: 0.8 }; // 선 자리, 걸어 나가는 칸 수·속도(칸/초 — 걷기 한 바퀴 2.3초에 발이 미끄러지지 않는 빠르기)
-async function lightEnding() {
-  const king = world.entities.find((e) => e.skin === 'raid_king');
-  await sleep(2.8); // 거구가 사람의 크기로 오그라든다
-  if (king) person('king', king.x, king.z).set({ kneel: 1 });
-  await sleep(1);
-  await talkThrough(LIGHT_FREED);
-  await sleep(1);
-  let monk: Person | undefined;
-  await toSanctum(ALL_RELICS, () => {
-    clearScene();
-    emptySanctum();
-    monk = person('prayer_calm', MONK.x, MONK.z);
-    monk.set({ dir: dirIndex(Math.PI) }); // 빛기둥을 본다
-  });
+// sec초 동안 매 프레임 f(0→1, 지난 초, 프레임 초). 대화창이 떠 있어도 흐른다
+async function tween(sec: number, f: (k: number, t: number, dt: number) => void) {
+  const t0 = performance.now();
+  let was = t0;
+  await until(() => {
+    const now = performance.now();
+    const t = (now - t0) / 1000;
+    f(Math.min(1, t / sec), t, Math.min(0.1, (now - was) / 1000));
+    was = now;
+    return t >= sec;
+  }, sec + 5);
+}
+const smooth = (k: number) => k * k * (3 - 2 * k);
+// 빛기둥 속에서 거인이 사람 크기로 줄어 국왕이 선다. 주인공과 근위대장은 화면 가로로 국왕 양옆에. 반환: 국왕 자리
+async function freeKing(): Promise<Pt> {
   const hero = world.entities[0];
+  const king = world.entities.find((e) => e.skin === 'raid_king'); // 없다 = 엔딩 도중 새로고침(빛기둥에서 국왕만 나타난다)
+  const open = (p: Pt) => walkable(world.grid, Math.floor(p.x), Math.floor(p.z));
+  const beside = (p: Pt, s: number): Pt => ({ x: p.x - s, z: p.z + s });
+  const at = king ? { x: king.x, z: king.z } : [beside(hero, 1.8), beside(hero, -1.8)].find(open) ?? { x: hero.x, z: hero.z };
+  const far = (p: Pt) => Math.hypot(p.x - hero.x, p.z - hero.z);
+  const stand = [beside(at, 1.8), beside(at, -1.8)].filter(open).sort((a, b) => far(a) - far(b))[0] ?? { x: hero.x, z: hero.z };
+  const folk = royal2(world)?.folk ?? [];
+  const guard = lightKing(world)?.guard;
+  const from = guard && { x: guard.x, z: guard.z };
+  const side = { x: at.x - (stand.x - at.x) * 0.65, z: at.z - (stand.z - at.z) * 0.65 };
+  const L = REDEEM.light;
+  sound.playMusic(''); // 싸움이 끝났다
+  sound.synth('bell');
+  setKingShrink(0);
+  startRedeem('light', { id: king?.id ?? -1, ...at }, 'king', () => hero, 1.9);
+  setGaze({ x: (at.x + stand.x) / 2, z: (at.z + stand.z) / 2 });
+  finWalk = stand;
+  let human = false;
+  await tween(L.say + 0.8, (_, t, dt) => {
+    tickRedeem(dt);
+    setKingShrink(Math.min(1, Math.max(0, (redeemT() - L.pillar) / (L.human - L.pillar))));
+    if (!human && redeemT() >= L.human) (human = true), sound.synth('swell');
+    folk.forEach((f, i) => f.state === 'down' && t >= L.human + 0.3 + i * 0.22 && Object.assign(f, { state: 'free', t: 0 })); // 쓰러진 사람들이 차례로 일어선다
+    if (guard && from) {
+      const k = Math.min(1, t / L.human);
+      Object.assign(guard, { x: from.x + (side.x - from.x) * smooth(k), z: from.z + (side.z - from.z) * smooth(k), walk: k < 1, face: k < 1 ? Math.atan2(side.x - from.x, side.z - from.z) : Math.atan2(at.x - side.x, at.z - side.z) });
+    }
+    if (finWalk && near(stand.x, stand.z, 0.4)) finWalk = null;
+    if (!finWalk) Object.assign(hero, { path: [], state: 'idle', facing: Math.atan2(at.x - hero.x, at.z - hero.z) });
+  });
+  finWalk = null;
+  Object.assign(hero, { path: [], state: 'idle', facing: Math.atan2(at.x - hero.x, at.z - hero.z) });
+  await talkThrough(LIGHT_FREED);
+  return at;
+}
+// 마지막 빛은 가슴에 들지 않고 성소로 날아간다. 따라 걷는 도중에 어두워지고, 밝아질 때 이미 걷고 있다(ending을 켜지 않아 sim이 흐른다). 검은 화면 속 5층에서 끝난다
+const FOLLOW = { orbit: 0.8, away: 2, fly: 3.6, gate: 6, pit: 2, dusk: 3.4, inside: 9 }; // 빛이 주인공에게 닿는 초·떠나는 초·다 날아간 초 / 입구에서 떨어져 걷기 시작하는 칸·멈추는 m·어두워지기 시작하는 m / 5층 빛기둥에서 떨어져 시작하는 m
+async function followLight(king: Pt) {
+  const dark = $('#ending').classList;
+  const fade = () => (dark.add('on'), sleep(1.2));
+  let hero = world.entities[0];
+  // 들판: 국왕 → 주인공을 한 바퀴 → 서쪽(성소 쪽)
+  redeemOrb(false);
+  let orb = lightOrb();
+  const start = { x: hero.x, z: hero.z };
+  const a0 = Math.atan2(king.x - start.x, king.z - start.z);
+  const ring = (a: number): Pt => ({ x: start.x + Math.sin(a) * 0.9, z: start.z + Math.cos(a) * 0.9 });
+  const leaveA = a0 + Math.PI * 2;
+  let faded: Promise<void> | null = null;
+  burst(king.x, 1, king.z, 14, 1.4, [0xfff6dc, 0xffd98a], -1, 1);
+  sound.synth('thread');
+  await tween(FOLLOW.fly, (_, t, dt) => {
+    if (tickRedeem(dt) === 'end') endRedeem();
+    let [p, y] = [ring(a0), 1.2];
+    if (t < FOLLOW.orbit) {
+      const k = smooth(t / FOLLOW.orbit);
+      [p, y] = [{ x: king.x + (p.x - king.x) * k, z: king.z + (p.z - king.z) * k }, 1.2 + Math.sin(Math.PI * k) * 0.8];
+    } else if (t < FOLLOW.away) p = ring(a0 + (Math.PI * 2 * (t - FOLLOW.orbit)) / (FOLLOW.away - FOLLOW.orbit));
+    else {
+      const k = t - FOLLOW.away;
+      [p, y] = [ring(leaveA), 1.2 + k * 0.7];
+      p.x -= 2 * k + 4 * k * k; // 서쪽으로 점점 빠르게
+      if (!finWalk) {
+        const d = [8, 7, 6, 5, 4, 3, 2].find((n) => hero.x - n > 3 && walkable(world.grid, Math.floor(hero.x - n), Math.floor(hero.z)));
+        const z = hero.x > king.x && walkable(world.grid, Math.floor(hero.x - (d ?? 0)), Math.floor(hero.z - 4)) ? hero.z - 4 : hero.z; // 국왕 동쪽에 섰으면 뒤로 돌아간다(그림이 겹치지 않게)
+        finWalk = { x: hero.x - (d ?? 0), z };
+        setGaze(null);
+      }
+    }
+    moveOrb(orb, p.x, y, p.z, Math.floor((t - dt) * 30) !== Math.floor(t * 30));
+    if (t < FOLLOW.away) hero.facing = Math.atan2(p.x - hero.x, p.z - hero.z); // 빛을 눈으로 좇는다
+    if (!faded && t >= FOLLOW.fly - 0.7) faded = fade();
+  });
+  await faded;
+  dropOrb(orb);
+  // 초원: 무너진 성소 입구. 핏빛 구덩이에 빛이 내려앉는다
+  endRedeem();
+  finWalk = null;
+  emptyField(ALL_RELICS);
+  hero = world.entities[0];
+  const ex = world.exits.filter((e) => e.to === 'sanctum');
+  const gate: Pt = ex.length ? { x: Math.min(...ex.map((e) => e.x)) + 1, z: Math.min(...ex.map((e) => e.z)) + 1 } : { x: hero.x, z: hero.z };
+  const at = approach(world, gate, FOLLOW.gate);
+  const d = Math.hypot(at.x - gate.x, at.z - gate.z) || 1;
+  Object.assign(hero, { ...at, path: [] });
+  setGaze({ x: at.x * 0.35 + gate.x * 0.65, z: at.z * 0.35 + gate.z * 0.65 }, true);
+  finWalk = { x: gate.x + ((at.x - gate.x) / d) * FOLLOW.pit, z: gate.z + ((at.z - gate.z) / d) * FOLLOW.pit };
+  dark.remove('on');
+  orb = lightOrb();
+  await tween(1.5, (k, t, dt) => moveOrb(orb, at.x + (gate.x - at.x) * smooth(k), 2.4 + Math.sin(Math.PI * k) * 0.8 - 2.2 * k * k, at.z + (gate.z - at.z) * smooth(k), Math.floor((t - dt) * 30) !== Math.floor(t * 30)));
+  dropOrb(orb);
+  burst(gate.x, 0.4, gate.z, 30, 2.6, [0xfff6dc, 0xffd98a, 0xffc860], -1.5, 1.2);
+  shockwave(gate.x, gate.z, 3.2, 0xffe0a0, 0.9);
+  sound.synth('bell');
+  await tween(1.2, (k) => (setShrineLight({ ...gate, k: 0.2 * smooth(k), on: smooth(k) }), setDreadGold(smooth(k))));
+  await until(() => near(gate.x, gate.z, FOLLOW.dusk), 4);
+  await fade();
+  // 성소 5층: 빛기둥이 보이는 곳에서
+  finWalk = null;
+  land = 'sanctum';
+  enterFloor(FLOORS, carryOf(world));
+  emptySanctum();
+  sound.playMusic('');
+  Object.assign(world.entities[0], { x: PILLAR.x, z: PILLAR.z + FOLLOW.inside, path: [] });
+  setGaze({ x: PILLAR.x, z: PILLAR.z + 1.6 }, true);
+}
+async function lightEnding() {
+  await followLight(await freeKing());
+  const monk = person('prayer_calm', MONK.x, MONK.z);
+  monk.set({ dir: dirIndex(Math.PI) }); // 빛기둥을 본다
+  const hero = world.entities[0];
+  $('#ending').classList.remove('on'); // 밝아질 때 이미 걷고 있다
   await walkTo(PILLAR.x - 2, PILLAR.z + 2.4); // 조금 떨어져 선다(그가 걸어 나갈 때 화면에서 겹치지 않는 자리)
   hero.facing = Math.PI;
-  setGaze({ x: PILLAR.x, z: PILLAR.z + 1.6 });
-  await sleep(1.6);
+  await sleep(1.2);
   await talkThrough(LIGHT_SHRINE);
   // 속죄의 기도: 성소가 천천히 밝아진다
   sound.playMusic('town1');
@@ -1665,7 +1789,7 @@ async function lightEnding() {
   const veil = $('#ending').classList;
   veil.add('white', 'flash', 'on');
   await sleep(1);
-  monk!.set({ anim: 'belt', dir: dirIndex(0) }); // 돌아서 있다
+  monk.set({ anim: 'belt', dir: dirIndex(0) }); // 돌아서 있다
   await sleep(0.3);
   veil.remove('on');
   await sleep(1.2);
@@ -1674,7 +1798,7 @@ async function lightEnding() {
   await sleep(0.5);
   for (const t0 = performance.now(), T = MONK.walk / MONK.speed; ; await sleep(1 / 60)) {
     const k = Math.min(1, (performance.now() - t0) / 1000 / T);
-    monk!.set({ x: MONK.x, z: MONK.z + MONK.walk * k, anim: 'move', alpha: Math.min(1, (1 - k) / 0.3) });
+    monk.set({ x: MONK.x, z: MONK.z + MONK.walk * k, anim: 'move', alpha: Math.min(1, (1 - k) / 0.3) });
     hero.facing = Math.atan2(MONK.x - hero.x, MONK.z + MONK.walk * k - hero.z); // 나가는 그를 눈으로 좇는다
     if (k >= 1) break;
   }
