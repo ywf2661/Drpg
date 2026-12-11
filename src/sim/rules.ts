@@ -195,20 +195,20 @@ export type SetId = 'hunter' | 'rift';
 export type RaidOwner = 'smith' | 'guard' | 'king';
 export type RackWeapon = 'greatsword' | 'spear' | 'axe' | 'hammer'; // 「대장간 진열대」의 무기 // 대장장이·근위대장·국왕
 export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroClass; set?: SetId; only?: true; act2?: true; act3?: true; boss?: RaidOwner; fixed: (Affix | 'tab' | 'tier1')[]; look?: string; desc: string; time?: true; lore?: string }> = {
-  crackedHalo: { name: '금 간 빛 고리', slot: 'helm', only: true, fixed: [{ kind: 'life', value: 20 }], desc: '쓰러질 만큼 맞으면 3초 전의 자리와 체력으로 되감긴다(120초에 한 번)' }, // 기도하는 자만
-  boomerang: { name: '돌아오는 도끼날', slot: 'weapon', cls: 'knight', fixed: [{ kind: 'skill', value: 2, skill: 'throw' }], desc: '도끼 던지기의 도끼가 끝에서 돌아오며 한 번 더 맞힌다' },
+  crackedHalo: { name: '금 간 빛 고리', slot: 'helm', only: true, fixed: [{ kind: 'life', value: 20 }], desc: '쓰러질 만큼 피해를 입으면 3초 전의 위치와 체력으로 되감긴다(120초에 한 번)' }, // 기도하는 자만
+  boomerang: { name: '돌아오는 도끼날', slot: 'weapon', cls: 'knight', fixed: [{ kind: 'skill', value: 2, skill: 'throw' }], desc: '던진 도끼가 끝까지 날아간 뒤 되돌아오며 한 번 더 맞힌다' },
   splitOrb: { name: '쪼개지는 구슬', slot: 'weapon', cls: 'wizard', fixed: [{ kind: 'skill', value: 2, skill: 'fireball' }], look: '#e8261c', desc: '화염구가 터지면 작은 화염구 3개가 사방으로 퍼진다' },
-  hawkHood: { name: '매의 눈 두건', slot: 'helm', cls: 'ranger', fixed: [{ kind: 'skill', value: 2, skill: 'pierce' }], look: '#1fb83c', desc: '관통 사격이 벽에 닿으면 한 번 튕긴다' },
-  boneShroud: { name: '뼈 왕의 수의', slot: 'armor', cls: 'necromancer', fixed: [{ kind: 'skill', value: 2, skill: 'bones' }], look: '#d8ccb0', desc: '해골 병사가 2마리 더 서고, 쓰러지면 그 자리가 터진다' },
+  hawkHood: { name: '매의 눈 두건', slot: 'helm', cls: 'ranger', fixed: [{ kind: 'skill', value: 2, skill: 'pierce' }], look: '#1fb83c', desc: '관통 사격의 화살이 벽에 닿으면 한 번 튕겨 나간다' },
+  boneShroud: { name: '뼈 왕의 수의', slot: 'armor', cls: 'necromancer', fixed: [{ kind: 'skill', value: 2, skill: 'bones' }], look: '#d8ccb0', desc: '해골 병사를 2마리 더 부르고, 해골 병사가 쓰러지면 그 자리에서 폭발한다' },
   duelist: { name: '결투자의 투구', slot: 'helm', fixed: ['tab'], look: '#1f5fe8', desc: '받아치기에 성공하면 모든 스킬 재사용 대기 −1초, 기력·마나 +15' },
-  emberStep: { name: '불꽃 걸음', slot: 'boots', fixed: ['tab'], look: '#ff5a1a', desc: '구른 길에 2초 동안 불길이 남는다' },
-  berserker: { name: '광전사의 손잡이', slot: 'weapon', fixed: ['tier1'], look: '#c81e1e', desc: '잃은 체력만큼 공격 속도·스킬 피해 증가(최대 +40%)' },
+  emberStep: { name: '불꽃 걸음', slot: 'boots', fixed: ['tab'], look: '#ff5a1a', desc: '구르기로 지나간 자리에 2초 동안 불길이 남는다' },
+  berserker: { name: '광전사의 손잡이', slot: 'weapon', fixed: ['tier1'], look: '#c81e1e', desc: '잃은 체력에 비례해 공격 속도와 스킬 피해가 오른다(최대 +40%)' },
   crownless: { name: '왕관 없는 왕의 망토', slot: 'armor', fixed: [{ kind: 'allSkills', value: 1 }], look: '#f5c400', desc: '모든 스킬 +1, 대신 최대 체력 −15%' },
   // 전설 무기(2026-11-20): 그림이 바뀌는 무기, 기도하는 자만 떨군다(PRAYER_WEAPON, LEGEND_DROP.prayer). 효과는 GEAR_SKILLS·각 직업 파일
   caliburx: { name: '칼리버X', slot: 'weapon', cls: 'knight', only: true, fixed: [{ kind: 'tab', value: 1, tab: 0 }], desc: '무너진 왕국에서 기도하는 자가 구해 낸 마검. 검술 탭에 「종언」이 생긴다' }, // 기도하는 자만
-  elemStaff: { name: '엘리멘탈 스태프', slot: 'weapon', cls: 'wizard', only: true, fixed: [{ kind: 'allSkills', value: 1 }], desc: '마지막에 쓴 스킬의 속성으로 빛나고, 스킬이 맞히면 그 속성으로 한 번 더 피해를 준다' },
+  elemStaff: { name: '엘리멘탈 스태프', slot: 'weapon', cls: 'wizard', only: true, fixed: [{ kind: 'allSkills', value: 1 }], desc: '마지막으로 쓴 스킬의 속성으로 빛나며, 스킬이 적중하면 그 속성으로 한 번 더 피해를 준다' },
   graveSkull: { name: '갇힌 왕의 두개골', slot: 'weapon', cls: 'necromancer', only: true, fixed: [{ kind: 'tab', value: 1, tab: 0 }], desc: '소환 탭에 「무덤 왕의 귀환」이 생긴다' },
-  stormBow: { name: '천둥새의 장궁', slot: 'weapon', cls: 'ranger', only: true, fixed: [{ kind: 'skill', value: 2, skill: 'pierce' }], desc: '화살이 맞힌 적 근처의 모든 적에게 번개가 튄다' },
+  stormBow: { name: '천둥새의 장궁', slot: 'weapon', cls: 'ranger', only: true, fixed: [{ kind: 'skill', value: 2, skill: 'pierce' }], desc: '화살에 맞은 적 주변의 모든 적에게 번개가 튄다' },
   giantBlade: { name: '거인의 대검', slot: 'weapon', cls: 'knight', fixed: [{ kind: 'tab', value: 1, tab: 0 }], desc: '검술 탭에 「거인의 칼」이 생긴다' }, // 검술 궁극기였던 거인의 칼(2026-11-30 결단의 일격으로 바뀜)
   hunterWeapon: { name: '정예 사냥꾼의 %', slot: 'weapon', set: 'hunter', fixed: [{ kind: 'dmg', value: 20 }], look: '#b8322a', desc: '' },
   hunterArmor: { name: '정예 사냥꾼의 흉갑', slot: 'armor', set: 'hunter', fixed: [{ kind: 'life', value: 25 }], look: '#b8322a', desc: '' },
@@ -216,39 +216,39 @@ export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroCla
   hunterBoots: { name: '정예 사냥꾼의 장화', slot: 'boots', set: 'hunter', fixed: [{ kind: 'move', value: 8 }], look: '#b8322a', desc: '' },
   // 2막 전설(설계: docs/superpowers/specs/2026-11-25-act2-loot-growth-design.md 2절). 수치는 LEGEND2
   powderHammer: { name: '우두머리의 화약 망치', slot: 'weapon', cls: 'knight', only: true, act2: true, fixed: [{ kind: 'skill', value: 2, skill: 'cleave' }], desc: '가르기를 쓰면 불붙은 화약통이 앞으로 굴러가 터진다' }, // 약탈자 우두머리만(기사일 때)
-  bannerSpear: { name: '원정대 깃발창', slot: 'weapon', cls: 'knight', act2: true, fixed: ['tab'], desc: '「깃발 꽂기」가 생긴다. 꽂으면 원정대 병사 둘이 달려와 함께 싸운다' },
-  wellScepter: { name: '우물 사제의 홀', slot: 'weapon', cls: 'wizard', act2: true, fixed: [{ kind: 'skill', value: 2, skill: 'frost' }], look: '#3aa0e0', desc: '냉기 스킬이 물웅덩이를 남긴다. 물 위의 적이 번개에 맞으면 웅덩이 위의 적이 모두 감전된다' },
-  plagueStaff: { name: '역병 의사의 지팡이', slot: 'weapon', cls: 'necromancer', act2: true, fixed: [{ kind: 'skill', value: 2, skill: 'curse' }], look: '#5dbb3a', desc: '죽음의 표식 안에 놓인 시체가 생전 모습 그대로 일어나 10초 동안 함께 싸운다' },
-  boneFlute: { name: '뼈 피리', slot: 'weapon', cls: 'necromancer', act2: true, fixed: [{ kind: 'skill', value: 2, skill: 'bones' }], look: '#e8dcc0', desc: '「행진」이 생긴다. 해골 병사들이 가리킨 쪽으로 줄지어 돌격한다' },
-  galeBow: { name: '회오리 깃 활', slot: 'weapon', cls: 'ranger', act2: true, fixed: [{ kind: 'skill', value: 2, skill: 'rain' }], look: '#7fe0a0', desc: '화살비가 떨어진 자리에 회오리가 일어 둘레의 적을 끌어모은다' },
-  twinBows: { name: '사냥꾼의 쌍궁', slot: 'weapon', cls: 'ranger', act2: true, fixed: [{ kind: 'speed', value: 15 }], desc: '걷는 동안 가장 가까운 적에게 저절로 화살을 쏜다' },
-  collectorCrown: { name: '수집가의 왕관', slot: 'helm', act2: true, fixed: [{ kind: 'life', value: 20 }], look: '#ffcf33', desc: '창고·가방·몸에 지닌 서로 다른 전설 하나마다 피해 +4%(최대 +60%)' },
-  runnerBoots: { name: '도망자의 장화', slot: 'boots', act2: true, fixed: [{ kind: 'move', value: 10 }], look: '#9a6a3a', desc: '구르면 그 자리에 허수아비가 남아 둘레 적들이 2초 동안 허수아비를 친다' },
-  lootSack: { name: '약탈자의 전리품 자루', slot: 'armor', act2: true, fixed: [{ kind: 'life', value: 30 }], look: '#a07840', desc: '적을 잡을수록 자루가 차고 받는 피해가 준다(최대 −25%). 맞으면 금화가 흩어진다' },
+  bannerSpear: { name: '원정대 깃발창', slot: 'weapon', cls: 'knight', act2: true, fixed: ['tab'], desc: '「깃발 꽂기」 스킬이 생긴다. 깃발을 꽂으면 원정대 병사 둘이 달려와 함께 싸운다' },
+  wellScepter: { name: '우물 사제의 홀', slot: 'weapon', cls: 'wizard', act2: true, fixed: [{ kind: 'skill', value: 2, skill: 'frost' }], look: '#3aa0e0', desc: '냉기 스킬이 물웅덩이를 남긴다. 웅덩이 위의 적이 번개에 맞으면 그 웅덩이 위의 적이 모두 감전된다' },
+  plagueStaff: { name: '역병 의사의 지팡이', slot: 'weapon', cls: 'necromancer', act2: true, fixed: [{ kind: 'skill', value: 2, skill: 'curse' }], look: '#5dbb3a', desc: '죽음의 표식 안에 있는 시체가 생전 모습 그대로 일어나 10초 동안 함께 싸운다' },
+  boneFlute: { name: '뼈 피리', slot: 'weapon', cls: 'necromancer', act2: true, fixed: [{ kind: 'skill', value: 2, skill: 'bones' }], look: '#e8dcc0', desc: '「행진」 스킬이 생긴다. 해골 병사들이 가리킨 방향으로 줄지어 돌격한다' },
+  galeBow: { name: '회오리 깃 활', slot: 'weapon', cls: 'ranger', act2: true, fixed: [{ kind: 'skill', value: 2, skill: 'rain' }], look: '#7fe0a0', desc: '화살비가 떨어진 자리에 회오리가 일어 주변의 적을 끌어모은다' },
+  twinBows: { name: '사냥꾼의 쌍궁', slot: 'weapon', cls: 'ranger', act2: true, fixed: [{ kind: 'speed', value: 15 }], desc: '이동하는 동안 가장 가까운 적에게 자동으로 화살을 쏜다' },
+  collectorCrown: { name: '수집가의 왕관', slot: 'helm', act2: true, fixed: [{ kind: 'life', value: 20 }], look: '#ffcf33', desc: '창고·가방에 있거나 착용한 서로 다른 전설 장비 하나당 피해 +4%(최대 +60%)' },
+  runnerBoots: { name: '도망자의 장화', slot: 'boots', act2: true, fixed: [{ kind: 'move', value: 10 }], look: '#9a6a3a', desc: '구르면 그 자리에 허수아비가 남아, 주변 적들이 2초 동안 허수아비를 공격한다' },
+  lootSack: { name: '약탈자의 전리품 자루', slot: 'armor', act2: true, fixed: [{ kind: 'life', value: 30 }], look: '#a07840', desc: '적을 처치할수록 자루가 차오르며 받는 피해가 줄어든다(최대 −25%). 공격받으면 자루에서 금화가 흩어진다' },
   riftWeapon: { name: '틈에서 나온 자의 %', slot: 'weapon', set: 'rift', act2: true, fixed: [{ kind: 'dmg', value: 20 }], look: '#9fdcff', desc: '' },
-  flowWings: { name: '흐르는 깃의 갑옷', slot: 'armor', only: true, act2: true, fixed: [{ kind: 'life', value: 30 }, { kind: 'move', value: 10 }], look: '#cfe8ff', desc: '구르기가 활강이 된다 — 물·허공·소품·적 위를 6m 날아간다(벽·닫힌 문은 못 넘는다). 막힌 곳에 내리면 가장 가까운 평지로' }, // 2막 엔딩: 틈을 꿰매면 받는다
+  flowWings: { name: '흐르는 깃의 갑옷', slot: 'armor', only: true, act2: true, fixed: [{ kind: 'life', value: 30 }, { kind: 'move', value: 10 }], look: '#cfe8ff', desc: '구르기가 활강으로 바뀐다 — 물·허공·장애물·적 위로 6m를 날아간다(벽과 닫힌 문은 넘지 못한다). 막힌 곳에 내려앉으면 가장 가까운 평지로 옮겨진다' }, // 2막 엔딩: 틈을 꿰매면 받는다
   riftArmor: { name: '틈에서 나온 자의 갑주', slot: 'armor', set: 'rift', act2: true, fixed: [{ kind: 'life', value: 25 }], look: '#9fdcff', desc: '' },
   riftHelm: { name: '틈에서 나온 자의 투구', slot: 'helm', set: 'rift', act2: true, fixed: ['tab'], look: '#9fdcff', desc: '' },
   riftBoots: { name: '틈에서 나온 자의 장화', slot: 'boots', set: 'rift', act2: true, fixed: [{ kind: 'move', value: 8 }], look: '#9fdcff', desc: '' },
   // 3막 전설. 수치는 LEGEND3
-  rack: { name: '대장간 진열대', slot: 'weapon', cls: 'knight', act3: true, boss: 'smith', fixed: [{ kind: 'speed', value: 10 }], desc: '평타와 가르기가 5초마다 대검·창·도끼·쇠망치 중 하나로 바뀐다. 바뀌기 전 머리 위에 무기 룰렛이 돈다' },
-  moltenMail: { name: '달아오르는 쇳물 갑옷', slot: 'armor', act3: true, boss: 'smith', fixed: [{ kind: 'life', value: 25 }], look: '#e0561c', desc: '맞을수록 몸이 달아오른다. 가득 차면 터져 둘레 적을 날려 버린다(주인공은 다치지 않는다)' },
-  wallBow: { name: '성벽 사수의 석궁', slot: 'weapon', cls: 'ranger', act3: true, boss: 'guard', fixed: [{ kind: 'tab', value: 1, tab: 0 }], desc: '2초 동안 서 있으면 자리를 잡는다. 자리 잡은 동안 화살이 관통하고 피해 +30%' },
-  lantern: { name: '피난민의 등불', slot: 'helm', act3: true, boss: 'guard', fixed: [{ kind: 'life', value: 20 }], look: '#ffcf6a', desc: '등불을 든 시민 하나가 따라다니며 물약·금화·룬을 주워다 준다. 시민은 맞지 않는다' },
-  loyalFlag: { name: '충성의 깃발', slot: 'helm', act3: true, boss: 'guard', fixed: ['tab'], look: '#8fa4c0', desc: '적을 셋 잡을 때마다 근위병 유령 하나가 일어나 함께 싸운다(최대 셋, 20초)' },
-  sheath: { name: '베지 못한 칼집', slot: 'armor', act3: true, boss: 'guard', fixed: [{ kind: 'life', value: 25 }], look: '#6c7890', desc: '공격하지 않은 시간이 쌓인다(최대 5초). 다음 공격·스킬 한 번의 피해가 1초마다 +40%' },
-  fireworks: { name: '잔치의 불꽃 지팡이', slot: 'weapon', cls: 'wizard', act3: true, boss: 'king', fixed: [{ kind: 'skill', value: 2, skill: 'fireball' }], desc: '스킬로 잡은 적이 하늘로 솟아 불꽃놀이처럼 터지며 둘레에 피해를 준다' },
-  blackThread: { name: '검은 실타래', slot: 'weapon', cls: 'necromancer', act3: true, boss: 'king', fixed: [{ kind: 'skill', value: 2, skill: 'curse' }], desc: '저주 구역 안에서 적이 죽으면 가까운 적 둘의 발밑으로 저주가 옮는다. 옮은 저주도 또 번진다' },
+  rack: { name: '대장간 진열대', slot: 'weapon', cls: 'knight', act3: true, boss: 'smith', fixed: [{ kind: 'speed', value: 10 }], desc: '5초마다 평타와 가르기의 무기가 대검·창·도끼·쇠망치 중 하나로 바뀐다. 바뀌기 전에 머리 위에서 무기 룰렛이 돈다' },
+  moltenMail: { name: '달아오르는 쇳물 갑옷', slot: 'armor', act3: true, boss: 'smith', fixed: [{ kind: 'life', value: 25 }], look: '#e0561c', desc: '공격받을수록 갑옷이 달아오른다. 열기가 가득 차면 폭발해 주변 적을 날려 버린다(자신은 피해를 입지 않는다)' },
+  wallBow: { name: '성벽 사수의 석궁', slot: 'weapon', cls: 'ranger', act3: true, boss: 'guard', fixed: [{ kind: 'tab', value: 1, tab: 0 }], desc: '2초 동안 멈춰 서 있으면 자리를 잡는다. 자리를 잡은 동안 화살이 적을 관통하고 피해 +30%' },
+  lantern: { name: '피난민의 등불', slot: 'helm', act3: true, boss: 'guard', fixed: [{ kind: 'life', value: 20 }], look: '#ffcf6a', desc: '등불을 든 시민 하나가 따라다니며 물약·금화·룬을 주워 준다. 시민은 공격받지 않는다' },
+  loyalFlag: { name: '충성의 깃발', slot: 'helm', act3: true, boss: 'guard', fixed: ['tab'], look: '#8fa4c0', desc: '적을 셋 처치할 때마다 근위병 유령이 하나 일어나 20초 동안 함께 싸운다(최대 셋)' },
+  sheath: { name: '베지 못한 칼집', slot: 'armor', act3: true, boss: 'guard', fixed: [{ kind: 'life', value: 25 }], look: '#6c7890', desc: '공격하지 않은 시간이 쌓인다(최대 5초). 다음 공격이나 스킬 한 번의 피해가 쌓인 1초마다 +40%' },
+  fireworks: { name: '잔치의 불꽃 지팡이', slot: 'weapon', cls: 'wizard', act3: true, boss: 'king', fixed: [{ kind: 'skill', value: 2, skill: 'fireball' }], desc: '스킬로 처치한 적이 하늘로 솟구쳐 불꽃놀이처럼 터지며 주변에 피해를 준다' },
+  blackThread: { name: '검은 실타래', slot: 'weapon', cls: 'necromancer', act3: true, boss: 'king', fixed: [{ kind: 'skill', value: 2, skill: 'curse' }], desc: '저주 구역 안에서 적이 죽으면 가까운 적 둘의 발밑으로 저주가 옮겨 간다. 옮겨 간 저주도 다시 번진다' },
   // 시간 전설(time): 틈에서 흘러나온 물건. lore = 설명 아래 한 줄(답을 먼저 말하지 않는다). 설계: docs/superpowers/specs/2026-12-03-loop2-routes-design.md §5
-  momentBlade: { name: '찰나의 검', slot: 'weapon', cls: 'knight', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '스킬을 쓰면 1초 뒤 그 자리에 푸른 잔상이 나타나 같은 스킬을 한 번 더 쓴다(위력 50%). 그사이 자리를 옮겨도 잔상은 옛 자리에서 휘두른다', lore: '칼날에 비친 내가 한 박자 늦게 따라온다.' },
-  windStaff: { name: '태엽이 풀린 지팡이', slot: 'weapon', cls: 'wizard', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '끼고 있으면 잔상 탭에 「폭주하는 시간」이 생긴다(포인트 없이)', lore: '손잡이 속 태엽이 쉬지 않고 풀린다. 누가 감아 두었는지는 모른다.' },
+  momentBlade: { name: '찰나의 검', slot: 'weapon', cls: 'knight', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '스킬을 쓰면 1초 뒤 그 자리에 푸른 잔상이 나타나 같은 스킬을 한 번 더 쓴다(위력 50%). 그사이 자리를 옮겨도 잔상은 원래 자리에서 휘두른다', lore: '칼날에 비친 내가 한 박자 늦게 따라온다.' },
+  windStaff: { name: '태엽이 풀린 지팡이', slot: 'weapon', cls: 'wizard', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '장착하면 잔상 탭에 「폭주하는 시간」이 생긴다(스킬 포인트 없이)', lore: '손잡이 속 태엽이 쉬지 않고 풀린다. 누가 감아 두었는지는 모른다.' },
   stillBow: { name: '멈춘 순간', slot: 'weapon', cls: 'ranger', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '쏜 화살이 조금 날아가다 공중에 멈춰 선다. 세 번째로 쏘거나 구르는 순간 멈춰 있던 화살이 한꺼번에 날아간다', lore: '시위를 놓은 뒤에도 한동안 손끝에 떨림이 남는다.' },
-  timeScythe: { name: '시간을 먹는 낫', slot: 'weapon', cls: 'necromancer', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '소환수가 살아 있는 동안 나이를 먹는다. 10초마다 한 단계씩 커지고 세진다(뼈 → 큰 뼈 → 고대 해골). 고대 해골은 20초 뒤 먼지로 무너지며 둘레에 큰 피해를 준다', lore: '날을 오래 들여다보면 거기 비친 얼굴이 조금씩 늙어 간다.' },
-  hitchClock: { name: '멈칫하는 시계', slot: 'boots', time: true, fixed: [{ kind: 'move', value: 8 }], look: '#8fd3ff', desc: '공격을 맞기 직전(0.3초 안)에 구르면 둘레의 시간이 2초 동안 느려진다(적·화살 ×0.4, 나는 그대로)', lore: '태엽이 가끔 한 칸씩 헛돈다. 그때마다 세상이 숨을 멈춘다.' },
-  sandHelm: { name: '거꾸로 흐르는 모래', slot: 'helm', time: true, fixed: [{ kind: 'life', value: 20 }], look: '#8fd3ff', desc: '받은 피해가 바로 깎이지 않고 2초에 걸쳐 모래처럼 흘러내린다. 흘러내리는 동안 적을 때리면 흐르던 피해가 조금씩 되감긴다', lore: '모래가 아래에서 위로 떨어진다. 언제부터 그랬는지는 아무도 모른다.' },
-  fallingGlass: { name: '떨어지는 모래시계', slot: 'armor', time: true, fixed: [{ kind: 'guard', value: 8 }], look: '#8fd3ff', desc: '머리 위에 모래시계가 뜬다. 모래가 떨어지는 8초 동안 주는 피해 +40%, 다 떨어지면 받는 피해 +20%. 적을 쓰러뜨릴 때마다 다시 뒤집힌다', lore: '다 떨어지기 전에 뒤집어야 한다고 새겨져 있다. 왜인지는 적혀 있지 않다.' },
-  otherEcho: { name: '다른 시간의 메아리', slot: 'helm', time: true, fixed: [{ kind: 'life', value: 20 }], look: '#8fd3ff', desc: '스킬을 쓸 때 15% 확률로 다른 직업의 스킬 하나가 잔상으로 함께 나간다(위력 70%)', lore: '가끔 투구 안에서 낯선 목소리가 기합을 넣는다.' },
-  kingRobe: { name: '무너진 왕의 예복', slot: 'armor', act3: true, boss: 'king', fixed: [{ kind: 'life', value: 20 }], look: '#d8b040', desc: '쓰러질 만큼 맞으면 검은 실이 몸을 붙잡아 5초 동안 쓰러지지 않고 흡혈 +20%(90초에 한 번)' },
+  timeScythe: { name: '시간을 먹는 낫', slot: 'weapon', cls: 'necromancer', time: true, fixed: ['tab'], look: '#8fd3ff', desc: '소환수가 살아 있는 동안 나이를 먹어 10초마다 한 단계씩 커지고 강해진다(해골 → 큰 해골 → 고대 해골). 고대 해골은 20초 뒤 먼지가 되어 무너지며 주변에 큰 피해를 준다', lore: '날을 오래 들여다보면 거기 비친 얼굴이 조금씩 늙어 간다.' },
+  hitchClock: { name: '멈칫하는 시계', slot: 'boots', time: true, fixed: [{ kind: 'move', value: 8 }], look: '#8fd3ff', desc: '공격에 맞기 직전(0.3초 이내)에 구르면 주변의 시간이 2초 동안 느려진다(적·화살 속도 ×0.4, 자신은 그대로)', lore: '태엽이 가끔 한 칸씩 헛돈다. 그때마다 세상이 숨을 멈춘다.' },
+  sandHelm: { name: '거꾸로 흐르는 모래', slot: 'helm', time: true, fixed: [{ kind: 'life', value: 20 }], look: '#8fd3ff', desc: '받은 피해가 체력에서 바로 깎이지 않고 2초에 걸쳐 모래처럼 흘러내린다. 그동안 적을 공격하면 흘러내리던 피해가 조금씩 되감긴다', lore: '모래가 아래에서 위로 떨어진다. 언제부터 그랬는지는 아무도 모른다.' },
+  fallingGlass: { name: '떨어지는 모래시계', slot: 'armor', time: true, fixed: [{ kind: 'guard', value: 8 }], look: '#8fd3ff', desc: '머리 위에 모래시계가 뜬다. 모래가 떨어지는 8초 동안 주는 피해 +40%, 다 떨어지면 받는 피해 +20%. 적을 쓰러뜨릴 때마다 모래시계가 다시 뒤집힌다', lore: '다 떨어지기 전에 뒤집어야 한다고 새겨져 있다. 왜인지는 적혀 있지 않다.' },
+  otherEcho: { name: '다른 시간의 메아리', slot: 'helm', time: true, fixed: [{ kind: 'life', value: 20 }], look: '#8fd3ff', desc: '스킬을 쓸 때 15% 확률로 다른 직업의 스킬 하나가 잔상으로 함께 발동한다(위력 70%)', lore: '가끔 투구 안에서 낯선 목소리가 기합을 넣는다.' },
+  kingRobe: { name: '무너진 왕의 예복', slot: 'armor', act3: true, boss: 'king', fixed: [{ kind: 'life', value: 20 }], look: '#d8b040', desc: '쓰러질 만큼 피해를 입으면 검은 실이 몸을 붙잡아 5초 동안 쓰러지지 않으며, 그동안 흡혈 +20%(90초에 한 번)' },
 };
 export const UNIQUE_LIST = Object.keys(UNIQUES) as UniqueId[];
 // 등급 색(index.html의 --legend·--set과 같다): 빛기둥·지도 점

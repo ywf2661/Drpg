@@ -684,26 +684,26 @@ export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: Skil
 // 스킬 옵션: 대상 스킬·탭 이름, 안 배운 스킬이면 표시(learned는 장비 칸·보관함을 그릴 때 맞춘다)
 let learned: World['ranks'] = {};
 let setNow: Record<SetId, number> = { hunter: 0, rift: 0 }; // 입은 세트 조각 수(세트 줄을 밝힐 때)
-const skillAffix = (a: Affix) => `${SKILL_TEXT[a.skill!].name} +${a.value}${learned[a.skill!] ? '' : ' (배우지 않음)'}`;
+const skillAffix = (a: Affix) => `${SKILL_TEXT[a.skill!].name} +${a.value}${learned[a.skill!] ? '' : ' (아직 배우지 않음)'}`;
 const AFFIX_TEXT: Record<Affix['kind'], (v: number, a: Affix) => string> = {
-  dmg: (v) => `데미지 +${v}%`,
+  dmg: (v) => `피해 +${v}%`,
   speed: (v) => `공격 속도 +${v}%`,
-  leech: (v) => `준 피해의 ${v}% 회복`,
-  crit: (v) => `${v}% 확률로 2배`,
+  leech: (v) => `준 피해의 ${v}%만큼 체력 회복`,
+  crit: (v) => `${v}% 확률로 치명타(피해 2배)`,
   life: (v) => `최대 체력 +${v}`,
   guard: (v) => `받는 피해 −${v}%`,
   regen: (v) => `초당 체력 ${v / 10} 회복`,
-  thorns: (v) => `근접 피해 ${v}% 반사`,
+  thorns: (v) => `받은 근접 피해의 ${v}% 반사`,
   move: (v) => `이동 속도 +${v}%`,
   mana: (v) => `최대 ${resName(cls)} +${v}`,
   manaRegen: (v) => `${resName(cls)} 회복 속도 +${v}%`,
   skill: (_, a) => skillAffix(a),
-  tab: (v, a) => `${TREES[cls][a.tab!].name} 스킬 +${v}`,
+  tab: (v, a) => `${TREES[cls][a.tab!].name} 탭의 모든 스킬 +${v}`,
   allSkills: (v) => `모든 스킬 +${v}`,
   unique: () => '',
   socket: () => '',
-  keyCd: (v, a) => `${KEY_LABEL[a.key!]} 칸 재사용 대기 −${v}%`,
-  awake: (_, a) => (a.u ? `「${UNIQUES[a.u].name}」 ${UNIQUES[a.u].desc}` : '아직 고르지 않았다 — 대장장이에게서 고른다'),
+  keyCd: (v, a) => `${KEY_LABEL[a.key!]} 칸 스킬의 재사용 대기 −${v}%`,
+  awake: (_, a) => (a.u ? `「${UNIQUES[a.u].name}」 ${UNIQUES[a.u].desc}` : '아직 고르지 않음 — 대장장이에게서 고를 수 있다'),
 };
 // 담금질 줄: ★ 수치, 깨어남들
 const STAR_FULL = (n: number) => '★'.repeat(n) + '☆'.repeat(FORGE.max - n);
@@ -721,7 +721,7 @@ export function runeName(r: Rune): string {
   return `${STAT_RUNES[r].name} 룬`;
 }
 setRuneNamer(runeName);
-const runeEffect = (a: Affix) => (a.kind === 'skill' ? `${SKILL_TEXT[a.skill!].name} +${a.value}${learned[a.skill!] ? '' : ' (배우지 않음)'}` : AFFIX_TEXT[a.kind](a.value, a));
+const runeEffect = (a: Affix) => (a.kind === 'skill' ? `${SKILL_TEXT[a.skill!].name} +${a.value}${learned[a.skill!] ? '' : ' (아직 배우지 않음)'}` : AFFIX_TEXT[a.kind](a.value, a));
 // 소켓 줄: 꽂힌 룬(◆ 이름: 효과)과 빈 소켓(◇)
 const socketLines = (list: Affix[]) => [...runesIn(list).map((a) => `◆ ${runeName(a.r!)}: ${runeEffect(a)}`), ...Array.from({ length: socketsOf(list) - runesIn(list).length }, () => '◇ 빈 소켓')];
 
@@ -733,8 +733,8 @@ const SET_LINES: Record<SetId, [number, string][]> = {
     [4, `정예를 잡으면 ${SET_HUNTER.time}초 동안 그 정예의 특성을 얻는다`],
   ],
   rift: [
-    [2, `결빙의 궤적 — 스킬에 맞은 적의 발밑에 얼음 궤적이 생기고, ${CUT.delay}초 뒤 터지며 냉기 피해를 주고 ${RIFT.freeze}초 얼린다`],
-    [4, `잔상 — 스킬을 쓰면 얼음 분신이 직전에 쓴 다른 스킬을 함께 쓴다(피해 ${Math.round(RIFT.echoMult * 100)}%, 기력·마나와 재사용 대기 없음)`],
+    [2, `결빙의 궤적 — 스킬에 맞은 적의 발밑에 얼음 궤적이 생기고, ${CUT.delay}초 뒤 터져 냉기 피해를 주고 ${RIFT.freeze}초 동안 얼린다`],
+    [4, `잔상 — 스킬을 쓰면 얼음 분신이 바로 전에 쓴 다른 스킬을 함께 쓴다(피해 ${Math.round(RIFT.echoMult * 100)}%, 기력·마나 소모와 재사용 대기 없음)`],
   ],
 };
 
