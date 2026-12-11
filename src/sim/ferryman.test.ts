@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import { createWorld, step, type World } from './world';
 import { generateLakeArena } from './wilds';
-import { FERRYMAN } from './ferryman';
+import { FERRYMAN, readyFerryman } from './ferryman';
 import { touchChest } from './gimmicks';
 import { probe } from './bot';
 
@@ -123,4 +123,20 @@ test('봇(궁수·레벨 50·4단계 옵션 없음)이 바퀴를 돌려 딜 타�
   const rs = [0, 1, 2].map((i) => probe(2000 + i * 31, 'ranger', 'lake', 5, 1, 300));
   expect(rs.some((r) => r.boss <= 0)).toBe(true); // 지금 2판(79초·71초)
   expect(rs.every((r) => r.boss < 0.7)).toBe(true);
+});
+
+test('결전장에 들어서자마자(첫 연출 동안 sim이 서 있어도) 뱃사공은 배 위에 있다 — 배·바퀴가 먼저 준비된다', () => {
+  const w = createWorld(1, generateLakeArena(), 1, 1, { boss: 'plague_ferryman', minion: 'plague_villager' });
+  w.land = 'lake';
+  const b = boss(w);
+  const hp = b.maxHp;
+  readyFerryman(w, b);
+  expect(w.fm).toBeTruthy();
+  expect(wheels(w)).toHaveLength(4);
+  expect(fromC(b)).toBeCloseTo(FERRYMAN.orbit);
+  expect(b.maxHp).toBe(Math.round(hp * FERRYMAN.hp));
+  readyFerryman(w, b); // 두 번 불러도 그대로
+  step(w, []); // 첫 틱에 체력을 다시 줄이지 않는다
+  expect(b.maxHp).toBe(Math.round(hp * FERRYMAN.hp));
+  expect(wheels(w)).toHaveLength(4);
 });

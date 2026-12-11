@@ -83,9 +83,19 @@ export function turnLakeWheel(w: World, ch: Chest) {
   if (!hit && b) w.combos.push({ id: w.nextItem++, x: b.x, z: b.z, kind: 'ward', age: 0 }); // 배가 먼 쪽 깊은 물에 떠 있다 — 헛돌았다
 }
 
+// 결전 준비: 체력 배율, 호수·바퀴, 배 위 자리(북쪽에서 시작). 처음 움직일 때 — 결전장 첫 연출(sim이 서 있다)은 들어설 때 미리 불러 배를 띄워 둔다
+export function readyFerryman(w: World, e: Entity): FerrymanState {
+  if (w.fm) return w.fm;
+  e.hp = e.maxHp = Math.round(e.maxHp * (e.skin === 'plague_boatman' ? POND.hp : FERRYMAN.hp));
+  const fm = (w.fm = setup(w, e));
+  const c = cfgOf(fm);
+  [e.x, e.z] = [fm.cx + Math.sin(fm.ang) * c.orbit, fm.cz + Math.cos(fm.ang) * c.orbit];
+  e.facing = Math.atan2(Math.cos(fm.ang) * fm.spin, -Math.sin(fm.ang) * fm.spin);
+  return fm;
+}
+
 export function ferryman(w: World, e: Entity, t: Entity | null): boolean {
-  if (!w.fm) e.hp = e.maxHp = Math.round(e.maxHp * (e.skin === 'plague_boatman' ? POND.hp : FERRYMAN.hp));
-  const fm = (w.fm ??= setup(w, e));
+  const fm = readyFerryman(w, e);
   const c = cfgOf(fm);
   const hero = w.entities[0];
   if (e.state === 'dead') return true;

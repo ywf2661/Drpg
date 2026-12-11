@@ -1,5 +1,5 @@
 // 게임 흐름: 층 만들기·이동, 저장·이어하기, 입력 연결, 60Hz 고정 틱 루프. 화면 위 HTML은 hud.ts.
-import { FERRYMAN } from './sim/ferryman';
+import { readyFerryman } from './sim/ferryman';
 import { snapshot, soundEvents } from './audio/events';
 import * as sound from './audio/sound';
 import { gearGain } from './sim/core';
@@ -351,7 +351,7 @@ function enterFloor(n: number, carry: Carry) {
   if (wIntro) wardenMet = true, bossCard('time_warden');
   const act2Boss = (land === 'lake' || land === 'raid' || land === 'mine' || land === 'temple') && n === FLOORS ? world.entities.find((e) => e.kind === 'boss' && e.skin) : undefined;
   bIntro = act2Boss ? { t: 0, boss: act2Boss } : null;
-  if (act2Boss?.skin === 'plague_ferryman') [act2Boss.x, act2Boss.z] = [FERRYMAN.center, FERRYMAN.center - FERRYMAN.orbit]; // 나루 끝('M')에서 생기고 첫 틱에 호수를 도는 배(북쪽에서 시작)로 옮겨진다 — 연출 동안은 sim이 서 있으니 미리 옮긴다
+  if (act2Boss?.skin === 'plague_ferryman') readyFerryman(world, act2Boss); // 나루 끝('M')에서 생겨 첫 틱에 배로 옮겨지는데, 연출 동안은 sim이 서 있으니 배·바퀴를 미리 띄운다(배 없이 물 위에 서 있지 않게)
   if (act2Boss) bossCard(act2Boss.skin!);
   setWarpFrozen(false), setWardenHold(false), setIntroGhost(null), $('#boss-title').classList.remove('on');
   outro = null;
