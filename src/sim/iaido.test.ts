@@ -5,7 +5,7 @@ import { addCut } from './iaido';
 import { walkable } from './path';
 import { hurt } from './core';
 import { CUT, DT, type Command, type SkillId, type World } from './rules';
-import { createWorld, learn, learnBlock, markStat, SKILLS, skillCost, step, TREES, useClass, type HeroClass } from './world';
+import { createWorld, learn, learnBlock, markStat, SKILLS, skillCost, step, TREES, useClass } from './world';
 
 const arena = (map: string[], ranks: Partial<Record<SkillId, number>>) => {
   const w = createWorld(1, map); useClass(w, 'knight'); Object.assign(w.ranks, ranks);

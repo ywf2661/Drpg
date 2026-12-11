@@ -591,7 +591,7 @@ export function showTree(w: World, h: { learn(id: SkillId): void; bind(key: Skil
       treeTab = i;
       showTree(w, h);
     });
-    bar.append(b);
+    bar.insertBefore(b, tab.name === '대지' ? bar.lastElementChild : null); // 대지는 잔상 왼쪽에 보인다. TREES 순서는 그대로(장비 옵션이 탭 번호로 저장된다)
   });
   // 빛 루트: 빛 탭(sim/light.ts), 역병 루트: 역병 탭(직업 주력 넷의 검은 판) — 직업 탭 뒤에 하나 더. 둘 다 배우지 않는다(2막 보스를 쓰러뜨리면 열린다)
   const lightTab = w.route === 'light' ? TREES[w.cls].length : -1;
