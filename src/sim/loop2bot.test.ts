@@ -18,5 +18,5 @@ test('2회차: 역병 루트(검은 피 흡수)로도 궁수가 버티고, 빛 �
   expect(deaths(light)).toBeLessThanOrEqual(deaths(none)); // 지금 7 대 9(성역·빛의 사슬·빛벼림·기도의 응답 — 강림한 자리 곁에서 싸운다)
   const knight = runs('knight', 'plague');
   expect(knight.reduce((a, r) => a + r.kings, 0)).toBeGreaterThanOrEqual(5); // 지금 7: 봇이 게이지를 채워 온 판에서 변신한다
-  expect(deaths(knight)).toBeLessThanOrEqual(9); // 지금 8 — 루트 없이(9)보다 자주 죽지 않는다(손톱 있던 때 5)
+  expect(deaths(knight)).toBeLessThanOrEqual(11); // 지금 11 — 변신을 120초 → 30초로 줄인 뒤(ad77347, 그전 8). 루트 없이(9)보다 조금 더 죽는다
 });
