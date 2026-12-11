@@ -203,11 +203,12 @@ export function viewHalf(w: number, h: number): [number, number] {
 }
 
 // 렌더 픽셀 1개를 화면 픽셀 몇 개로 확대할지(정수배라야 도트가 고르다). short = 화면 짧은 변(CSS px)
-// 휴대폰: 짧은 변이 360 렌더 픽셀(약 12m)쯤. PC·태블릿: 세로가 짧은 변이라 같은 기준이면 너무 가까워 보인다 → 560을 넘지 않는 선에서 가장 멀리
+// 휴대폰(작고 촘촘한 화면): 짧은 변이 360 렌더 픽셀(약 12m)쯤. PC·태블릿: 세로가 짧은 변이라 같은 기준이면 너무 가까워 보인다 → 560쯤까지 멀리,
+// 그리고 어떤 창 크기에서도 400(약 13m)보다 가까워지지 않는다(창을 키우다 1배 → 2배로 튀어 확대돼 보이던 것 — VS Code 안 브라우저처럼 작은 창)
 // wide = 휴대폰 기준보다 몇 배 넓게 보이는지(국왕·전경처럼 따로 물러나는 카메라가 두 번 물러나지 않게 render가 나눈다)
 export function pixelScale(short: number, dpr: number): { pixel: number; wide: number } {
   const near = Math.max(1, Math.round((short * dpr) / 360));
-  const pixel = short < 600 ? near : Math.min(near, Math.ceil((short * dpr) / 560));
+  const pixel = short < 600 && dpr >= 2 ? near : Math.min(near, Math.ceil((short * dpr) / 560), Math.max(1, Math.floor((short * dpr) / 400)));
   return { pixel, wide: near / pixel };
 }
 

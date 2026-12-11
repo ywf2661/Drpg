@@ -101,10 +101,13 @@ test('화면 배율: 휴대폰은 짧은 변 360픽셀 그대로, PC는 한 단�
   expect(pixelScale(390, 2)).toEqual({ pixel: 2, wide: 1 });
   expect(pixelScale(950, 1)).toEqual({ pixel: 2, wide: 1.5 }); // 1080p 창
   expect(pixelScale(1300, 1)).toEqual({ pixel: 3, wide: 4 / 3 }); // 1440p 창
-  for (let s = 600; s <= 2200; s += 10) for (const d of [1, 1.25, 1.5, 2]) {
+  expect(pixelScale(628, 1)).toEqual({ pixel: 1, wide: 2 }); // VS Code 안 브라우저
+  for (let s = 400; s <= 2200; s += 10) for (const d of [1, 1.25, 1.5, 2]) {
+    if (s < 600 && d >= 2) continue; // 휴대폰
     const k = pixelScale(s, d);
     expect(k.wide).toBeGreaterThanOrEqual(1); // 전보다 가까워지지 않는다
-    expect((s * d) / k.pixel).toBeLessThanOrEqual(Math.max(560, 360 * 1.5)); // 너무 멀지도 않다
+    expect((s * d) / k.pixel).toBeGreaterThanOrEqual(400); // 창을 키워도 확대돼 보이지 않는다
+    expect((s * d) / k.pixel).toBeLessThan(800); // 작은 창은 1배가 끝이라 여기까지는 멀어진다
   }
 });
 
