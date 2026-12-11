@@ -1229,11 +1229,11 @@ if (new URLSearchParams(location.search).has('test')) {
     [act2, act3, land, hands, came] = [7, ACT3_WAVE0 + 6, 'outskirts', [], 'capital'];
     enterFloor(1, carryOf(world));
   });
-  // 빛 엔딩: 2회차 빛 루트로 치고, 국왕이 선 들판에서 잠시 뒤 쓰러뜨린다(그다음은 실제 길 그대로 — frame이 routeEnding을 부른다)
-  $('#test-ending-light').addEventListener('click', () => {
+  // 빛·역병 엔딩: 2회차 그 루트로 치고, 국왕이 선 들판에서 잠시 뒤 쓰러뜨린다(그다음은 실제 길 그대로 — frame이 routeEnding을 부른다)
+  for (const r of ['light', 'plague'] as const) $(`#test-ending-${r}`).addEventListener('click', () => {
     endings.hidden = true;
     if (!playing()) return;
-    [loop, route, relics] = [Math.max(2, loop), 'light', ALL_RELICS];
+    [loop, route, relics] = [Math.max(2, loop), r, ALL_RELICS];
     for (let i = 0; i < 50 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
     [act2, act3, land, hands, came] = [7, ACT3_WAVE0 + 5, 'outskirts', [], 'capital'];
     enterFloor(1, carryOf(world));
@@ -1661,6 +1661,7 @@ async function tween(sec: number, f: (k: number, t: number, dt: number) => void)
   }, sec + 5);
 }
 const smooth = (k: number) => k * k * (3 - 2 * k);
+const KING_PACE = 0.6; // 국왕이 사람으로 돌아오는 장면은 다른 보스보다 천천히(redeem 시간에 곱하는 배율)
 // 빛기둥 속에서 거인이 사람 크기로 줄어 국왕이 선다. 주인공과 근위대장은 화면 가로로 국왕 양옆에. 반환: 국왕 자리
 async function freeKing(): Promise<Pt> {
   const hero = world.entities[0];
@@ -1675,20 +1676,21 @@ async function freeKing(): Promise<Pt> {
   const from = guard && { x: guard.x, z: guard.z };
   const side = { x: at.x - (stand.x - at.x) * 0.65, z: at.z - (stand.z - at.z) * 0.65 };
   const L = REDEEM.light;
+  const human = L.human / KING_PACE; // 사람으로 서는 때(초)
   sound.playMusic(''); // 싸움이 끝났다
   sound.synth('bell');
   setKingShrink(0);
   startRedeem('light', { id: king?.id ?? -1, ...at }, 'king', () => hero, 1.9);
   setGaze({ x: (at.x + stand.x) / 2, z: (at.z + stand.z) / 2 });
   finWalk = stand;
-  let human = false;
-  await tween(L.say + 0.8, (_, t, dt) => {
-    tickRedeem(dt);
+  let stood = false;
+  await tween(L.say / KING_PACE + 1.2, (_, t, dt) => {
+    tickRedeem(dt * KING_PACE);
     setKingShrink(Math.min(1, Math.max(0, (redeemT() - L.pillar) / (L.human - L.pillar))));
-    if (!human && redeemT() >= L.human) (human = true), sound.synth('swell');
-    folk.forEach((f, i) => f.state === 'down' && t >= L.human + 0.3 + i * 0.22 && Object.assign(f, { state: 'free', t: 0 })); // 쓰러진 사람들이 차례로 일어선다
+    if (!stood && redeemT() >= L.human) (stood = true), sound.synth('swell');
+    folk.forEach((f, i) => f.state === 'down' && t >= human + 0.5 + i * 0.35 && Object.assign(f, { state: 'free', t: 0 })); // 쓰러진 사람들이 차례로 일어선다
     if (guard && from) {
-      const k = Math.min(1, t / L.human);
+      const k = Math.min(1, t / human);
       Object.assign(guard, { x: from.x + (side.x - from.x) * smooth(k), z: from.z + (side.z - from.z) * smooth(k), walk: k < 1, face: k < 1 ? Math.atan2(side.x - from.x, side.z - from.z) : Math.atan2(at.x - side.x, at.z - side.z) });
     }
     if (finWalk && near(stand.x, stand.z, 0.4)) finWalk = null;
@@ -1700,11 +1702,17 @@ async function freeKing(): Promise<Pt> {
   return at;
 }
 // 마지막 빛은 가슴에 들지 않고 성소로 날아간다. 따라 걷는 도중에 어두워지고, 밝아질 때 이미 걷고 있다(ending을 켜지 않아 sim이 흐른다). 검은 화면 속 5층에서 끝난다
-const FOLLOW = { orbit: 0.8, away: 2, fly: 3.6, gate: 6, pit: 2, dusk: 3.4, inside: 9 }; // 빛이 주인공에게 닿는 초·떠나는 초·다 날아간 초 / 입구에서 떨어져 걷기 시작하는 칸·멈추는 m·어두워지기 시작하는 m / 5층 빛기둥에서 떨어져 시작하는 m
+const FOLLOW = {
+  hush: 1.4, orbit: 1.4, away: 3.6, watch: 4.8, fly: 8.4, // 들판(초): 대사 뒤 정적 / 빛이 주인공에게 닿는 때·떠나는 때·떠나는 빛을 바라보다 따라 걷기 시작하는 때·어두워진 때
+  black: 0.6, // 장면 사이 검은 화면에 머무는 초
+  gate: 7, alone: 1, fall: 2.6, gold: 2.2, rim: 3, look: 1.6, pit: 1.9, // 초원: 입구에서 떨어져 걷기 시작하는 칸 / 혼자 걷는 초·빛이 내려앉는 초·금빛이 번지는 초 / 입구 앞에 멈춰 서는 m·바라보는 초·걸어 들어가는 m
+  inside: 12.5, // 5층 빛기둥에서 떨어져 시작하는 m
+};
 async function followLight(king: Pt) {
   const dark = $('#ending').classList;
   const fade = () => (dark.add('on'), sleep(1.2));
   let hero = world.entities[0];
+  await sleep(FOLLOW.hush);
   // 들판: 국왕 → 주인공을 한 바퀴 → 서쪽(성소 쪽)
   redeemOrb(false);
   let orb = lightOrb();
@@ -1724,9 +1732,9 @@ async function followLight(king: Pt) {
     } else if (t < FOLLOW.away) p = ring(a0 + (Math.PI * 2 * (t - FOLLOW.orbit)) / (FOLLOW.away - FOLLOW.orbit));
     else {
       const k = t - FOLLOW.away;
-      [p, y] = [ring(leaveA), 1.2 + k * 0.7];
-      p.x -= 2 * k + 4 * k * k; // 서쪽으로 점점 빠르게
-      if (!finWalk) {
+      [p, y] = [ring(leaveA), 1.2 + k * 0.5];
+      p.x -= 1.2 * k + 1.1 * k * k; // 서쪽으로 점점 빠르게
+      if (!finWalk && t >= FOLLOW.watch) {
         const d = [8, 7, 6, 5, 4, 3, 2].find((n) => hero.x - n > 3 && walkable(world.grid, Math.floor(hero.x - n), Math.floor(hero.z)));
         const z = hero.x > king.x && walkable(world.grid, Math.floor(hero.x - (d ?? 0)), Math.floor(hero.z - 4)) ? hero.z - 4 : hero.z; // 국왕 동쪽에 섰으면 뒤로 돌아간다(그림이 겹치지 않게)
         finWalk = { x: hero.x - (d ?? 0), z };
@@ -1734,11 +1742,12 @@ async function followLight(king: Pt) {
       }
     }
     moveOrb(orb, p.x, y, p.z, Math.floor((t - dt) * 30) !== Math.floor(t * 30));
-    if (t < FOLLOW.away) hero.facing = Math.atan2(p.x - hero.x, p.z - hero.z); // 빛을 눈으로 좇는다
-    if (!faded && t >= FOLLOW.fly - 0.7) faded = fade();
+    if (t < FOLLOW.watch) hero.facing = Math.atan2(p.x - hero.x, p.z - hero.z); // 빛을 눈으로 좇는다
+    if (!faded && t >= FOLLOW.fly - 1.2) faded = fade();
   });
   await faded;
   dropOrb(orb);
+  await sleep(FOLLOW.black);
   // 초원: 무너진 성소 입구. 핏빛 구덩이에 빛이 내려앉는다
   endRedeem();
   finWalk = null;
@@ -1750,17 +1759,26 @@ async function followLight(king: Pt) {
   const d = Math.hypot(at.x - gate.x, at.z - gate.z) || 1;
   Object.assign(hero, { ...at, path: [] });
   setGaze({ x: at.x * 0.35 + gate.x * 0.65, z: at.z * 0.35 + gate.z * 0.65 }, true);
-  finWalk = { x: gate.x + ((at.x - gate.x) / d) * FOLLOW.pit, z: gate.z + ((at.z - gate.z) / d) * FOLLOW.pit };
+  const before = (m: number): Pt => ({ x: gate.x + ((at.x - gate.x) / d) * m, z: gate.z + ((at.z - gate.z) / d) * m }); // 입구 m 앞
+  finWalk = before(FOLLOW.rim);
   dark.remove('on');
+  await sleep(FOLLOW.alone);
   orb = lightOrb();
-  await tween(1.5, (k, t, dt) => moveOrb(orb, at.x + (gate.x - at.x) * smooth(k), 2.4 + Math.sin(Math.PI * k) * 0.8 - 2.2 * k * k, at.z + (gate.z - at.z) * smooth(k), Math.floor((t - dt) * 30) !== Math.floor(t * 30)));
+  await tween(FOLLOW.fall, (k, t, dt) => moveOrb(orb, at.x + (gate.x - at.x) * smooth(k), 2.4 + Math.sin(Math.PI * k) * 0.8 - 2.2 * k * k, at.z + (gate.z - at.z) * smooth(k), Math.floor((t - dt) * 30) !== Math.floor(t * 30)));
   dropOrb(orb);
   burst(gate.x, 0.4, gate.z, 30, 2.6, [0xfff6dc, 0xffd98a, 0xffc860], -1.5, 1.2);
   shockwave(gate.x, gate.z, 3.2, 0xffe0a0, 0.9);
   sound.synth('bell');
-  await tween(1.2, (k) => (setShrineLight({ ...gate, k: 0.2 * smooth(k), on: smooth(k) }), setDreadGold(smooth(k))));
-  await until(() => near(gate.x, gate.z, FOLLOW.dusk), 4);
+  await tween(FOLLOW.gold, (k) => (setShrineLight({ ...gate, k: 0.2 * smooth(k), on: smooth(k) }), setDreadGold(smooth(k))));
+  // 입구 앞에 멈춰 서서 금빛을 바라보다 걸어 들어간다
+  const rim = before(FOLLOW.rim);
+  await until(() => near(rim.x, rim.z, 0.5), 5);
+  finWalk = null;
+  Object.assign(hero, { path: [], state: 'idle', facing: Math.atan2(gate.x - hero.x, gate.z - hero.z) });
+  await sleep(FOLLOW.look);
+  finWalk = before(FOLLOW.pit);
   await fade();
+  await sleep(FOLLOW.black);
   // 성소 5층: 빛기둥이 보이는 곳에서
   finWalk = null;
   land = 'sanctum';
@@ -1778,7 +1796,7 @@ async function lightEnding() {
   $('#ending').classList.remove('on'); // 밝아질 때 이미 걷고 있다
   await walkTo(PILLAR.x - 2, PILLAR.z + 2.4); // 조금 떨어져 선다(그가 걸어 나갈 때 화면에서 겹치지 않는 자리)
   hero.facing = Math.PI;
-  await sleep(1.2);
+  await sleep(2);
   await talkThrough(LIGHT_SHRINE);
   // 속죄의 기도: 성소가 천천히 밝아진다
   sound.playMusic('town1');
