@@ -17,18 +17,17 @@ import { setWarpFrozen } from './render/warp';
 import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setOverview, setPatrol, setVoid, setWorld, veiled } from './render/render';
 import { dirIndex, setHeroDark, setHeroPose } from './render/sprites';
 import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, startlePatrol, tickBack, vanishPatrol } from './render/patrol';
-import { OUTRO, setOutro } from './render/ending';
+import { OUTRO, setOutro, setShrineLight } from './render/ending';
 import { wardenState } from './sim/warden';
 import { endKing, fifthSkill, kingKeys, kingOn, kingRising, kingRoar, kingScene, kingSlot } from './sim/blight';
 import { lit, potionMax } from './sim/light';
 import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
-import { SIZE } from './sim/dungeon';
 import { closeRift, mergeEcho, startHoles, startStitch, stitchState, STITCH } from './sim/stitch';
 import { RIFT_AUTO, riftRadius, riftSpots, type RiftKind } from './sim/riftclose';
 import { clearRiftFx, fadeRiftFx, startRiftFx, tickRiftFx } from './render/riftfx';
 import { scenePerson, setHideBeams, setHideFolk, setHoldHalo, type Person } from './render/props';
 import { burst, glowAt } from './render/fxkit';
-import { ACT3_END, LIGHT_CAMP, LIGHT_FREED, LIGHT_SHRINE, LIGHT_SLEEP, LIGHT_TITLE, LIGHT_WITCH, PLAGUE_PATROL, PLAGUE_PATROL_ASK, PLAGUE_PATROL_PICK, PLAGUE_PATROL_REPLY, PLAGUE_SWALLOW, PLAGUE_TITLE, routed } from './sim/routeend';
+import { ACT3_END, LIGHT_FREED, LIGHT_LEAVE, LIGHT_PATROL, LIGHT_PRAYER, LIGHT_SHRINE, LIGHT_TITLE, PLAGUE_PATROL, PLAGUE_PATROL_ASK, PLAGUE_PATROL_PICK, PLAGUE_PATROL_REPLY, PLAGUE_SWALLOW, PLAGUE_TITLE, routed } from './sim/routeend';
 import { royal2 } from './sim/kingraid2';
 import { walkable } from './sim/path';
 import { loadSlots, saveRun, useSlot, type Keys, type Mods, type Ranks, type Stats } from './save';
@@ -47,11 +46,11 @@ import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, 
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CANAL, CX } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
-import { PRAYER_FIRST, PRAYER_IDLE, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, LOOP2_QUESTS, BOSS_OF, BOSS_LIGHT, BOSS_PLAGUE, BOSS_MEMORY, BOSS_NAME, GIFT, GIFT_END, giftNotice, hasGift, type BossKey } from './sim/loop2';
+import { PRAYER_FIRST, PRAYER_IDLE, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, prayerInTent, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, LOOP2_QUESTS, BOSS_OF, BOSS_LIGHT, BOSS_PLAGUE, BOSS_MEMORY, BOSS_NAME, GIFT, GIFT_END, giftNotice, hasGift, type BossKey } from './sim/loop2';
 import { clearRedeemed, endRedeem, redeemOrb, startRedeem, tickRedeem } from './render/redeem';
 import { BEAR, BEAR_TITLE, CHOOSE, finResume, GIVE, GIVE_EPILOGUE, GIVE_TITLE, LOOP_WAKE, nextLoop, PATROL_A, PATROL_B, PATROL_END, PATROL_PICK, PATROL_REPLY, PATROL_SHAKE, REALIZE, startWreck, stepWreck, WRECK, WRECK_ARRIVE, wreckCine } from './sim/act3end';
 import { flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight, turnKing, type FlightPhase } from './sim/flight';
-import { ALL_RELICS, ARENA, HEART, hasAllRelics, hasHorse, missAfter, nameSalt, prayerDone, PRAYER_FALL, PRAYER_MEET, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
+import { ALL_RELICS, ARENA, HEART, HORSE, hasAllRelics, hasHorse, missAfter, nameSalt, prayerDone, PRAYER_FALL, PRAYER_MEET, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
 
 const credits = document.querySelector<HTMLDialogElement>('#credits')!;
 const help = document.querySelector<HTMLDialogElement>('#help')!;
@@ -173,7 +172,9 @@ function emptySanctum() {
   for (const c of world.chests) if (c.kind === 'altar') c.open = true;
   Object.assign(world, { horseDrop: false, haloDrop: 0, sureLegend: false, calm: SANCTUM_EMPTY });
   [stillSanctum, fell, outro] = [true, true, OUTRO.end];
+  setShrineLight({ ...PILLAR, k: 0 });
 }
+const PILLAR = { x: ARENA.center[0] + 0.5, z: ARENA.center[1] + 0.5 }; // 성소 5층 빛기둥 자리
 // 연출용으로 몬스터를 치운다: 번호(상자 guards 등)가 어긋나지 않게 배열에서 빼지 않고, 죽은 채로 화면 밖에 둔다
 function clearFoes(keep?: unknown) {
   for (const e of world.entities) if (e.kind !== 'hero' && e !== keep) Object.assign(e, { state: 'dead', hp: 0, x: -60, z: -60, target: null, path: [] });
@@ -259,7 +260,7 @@ function makeFloor(n: number, carry: Carry): World {
   // 2회차 1막 보스 층의 구석: 뒤틀린 의뢰 물건
   const spots = loop >= 2 && n === FLOORS && runeRow(land) >= 0 ? corners(map) : [];
   if (spots[1] && questHere() && questOn(stage, took) && marks !== 7) map = putAt(map, spots[1], 'L');
-  const w = createWorld(seed, land === 'tent' && route === 'light' ? withPrayer(map) : fixed && (came === 'snow' || came === 'ruins') ? arriveAt(map, came === 'snow' ? 'S' : 'R') : land === 'outskirts' && came === 'tent' ? arriveAt(map, 'x') : map, floorPower(depth) * loopPower(depth, loop), loopPower(depth, loop), LANDS[land].skins, depth > FLOORS);
+  const w = createWorld(seed, land === 'tent' && prayerInTent(route, act3) ? withPrayer(map) : fixed && (came === 'snow' || came === 'ruins') ? arriveAt(map, came === 'snow' ? 'S' : 'R') : land === 'outskirts' && came === 'tent' ? arriveAt(map, 'x') : map, floorPower(depth) * loopPower(depth, loop), loopPower(depth, loop), LANDS[land].skins, depth > FLOORS);
   w.cls = carry.cls;
   w.stashLegends = stash.map(uniqueOf).filter((u) => u !== undefined); // 수집가의 왕관
   w.hitScale = hitScale(depth, loopCycle(depth, loop)); // 2막·2회차 이상: 몬스터 한 방을 기준 체력의 %로
@@ -351,6 +352,7 @@ function enterFloor(n: number, carry: Carry) {
   setWarpFrozen(false), setWardenHold(false), setIntroGhost(null), $('#boss-title').classList.remove('on');
   outro = null;
   setOutro(null);
+  setShrineLight(null);
   setHoldHalo(world.horseDrop); // 처음 쓰러뜨리는 판: 빛 고리는 마녀 앞에서 떨어질 때 나타난다
   if (land === 'sanctum' && n === FLOORS && prayerGone(route) && !finale) emptySanctum(); // 3막 엔딩(짊어진다)은 아직 쓰러진 모습으로 — 루트 엔딩은 다음 설계
   else if (land === 'sanctum' && n === FLOORS && prayerDone(relics)) fallenSanctum();
@@ -1225,6 +1227,16 @@ if (new URLSearchParams(location.search).has('test')) {
     [act2, act3, land, hands, came] = [7, ACT3_WAVE0 + 6, 'outskirts', [], 'capital'];
     enterFloor(1, carryOf(world));
   });
+  // 빛 엔딩: 2회차 빛 루트로 치고, 국왕을 쓰러뜨린 직후부터
+  $('#test-ending-light').addEventListener('click', () => {
+    endings.hidden = true;
+    if (!playing()) return;
+    [loop, route, relics] = [Math.max(2, loop), 'light', ALL_RELICS];
+    for (let i = 0; i < 50 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
+    [act2, act3, land, hands, came] = [7, ACT3_WAVE0 + 6, 'outskirts', [], 'capital'];
+    enterFloor(1, carryOf(world));
+    void routeEnding();
+  });
   // 엔딩 보기: 결전 준비 → 첫 만남 연출을 건너뛰고 성소를 끈 채 기도하는 자를 한 번에 쓰러뜨린다. 목마가 있어도 "처음 쓰러뜨리는 판"으로
   // 엔딩 보기: 1막·2막 엔딩 목록
   const endings = $('#test-endings');
@@ -1262,7 +1274,7 @@ if (new URLSearchParams(location.search).has('test')) {
   }
 }
 // 헤드리스 확인용: 현재 world, 명령 큐, 층 바로 가기
-if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, get gifts() { return gifts; }, set slow(v: number) { devSlow = v; }, set gifts(v: number) { gifts = world.gifts = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get riftT() { return riftAuto && [riftAuto.phase, +riftAuto.t.toFixed(2)]; }, get smith() { return smithState(world); }, get king() { return kingState(world); }, get kingdom() { return plagueKingdom(world); }, get shrine() { return shrine; }, get finale() { return finale; }, end: () => routeEnding(), get land() { return land; }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, get gifts() { return gifts; }, set slow(v: number) { devSlow = v; }, set gifts(v: number) { gifts = world.gifts = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get riftT() { return riftAuto && [riftAuto.phase, +riftAuto.t.toFixed(2)]; }, get smith() { return smithState(world); }, get king() { return kingState(world); }, get kingdom() { return plagueKingdom(world); }, get finale() { return finale; }, end: () => routeEnding(), bear: () => bear(), get land() { return land; }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
 
 // 뒤틀린 차원 결전장 첫 연출 한 프레임(wIntro 참고). 연출 중엔 sim이 서 있고 명령을 버린다. 클릭하면 이름 카드로 건너뛴다
 function wardenIntroStep(dt: number) {
@@ -1525,10 +1537,10 @@ async function finaleRun() {
     finale = false; // 도중에 오류가 나도 조작이 막힌 채 남지 않게(새로고침하면 깨달음부터)
   }
 }
-// 짊어진다: 초원 1구역 성소 입구 → 성소 5층, 쓰러진 기도하는 자 곁에 무릎 꿇고 기도 → 「3막 / 기도하는 자」
-async function bear() {
+// 성소로 걸어간다(짊어진다·빛 엔딩): 초원 1구역 성소 입구 → 어둠 → 성소 5층 남쪽 복도 끝. need = 켜 둘 귀중품 비트, ready = 5층에 들어선 직후(아직 어두울 때)
+async function toSanctum(need: number, ready?: () => void) {
   await blackOut(() => {
-    relics |= 31; // 성물 넷·목마: 성소 입구가 열려 있고 5층엔 기도하는 자가 쓰러져 있다
+    relics |= need;
     [land, came] = ['field', 'wreck'];
     enterFloor(1, carryOf(world));
     clearFoes(); // 몬스터 없이
@@ -1549,11 +1561,16 @@ async function bear() {
   }
   await blackOut(() => {
     land = 'sanctum';
-    enterFloor(FLOORS, carryOf(world)); // 회차에 한 번: 이미 쓰러진 모습(fallenSanctum)
+    enterFloor(FLOORS, carryOf(world));
+    ready?.();
     sound.playMusic('');
     Object.assign(world.entities[0], { x: ARENA.hero[0] + 0.5, z: ARENA.hero[1] + 0.5, path: [] }); // 남쪽 복도 끝에서 빛기둥까지 천천히 걸어 들어간다
   });
   await blackIn();
+}
+// 짊어진다: 성소 5층, 쓰러진 기도하는 자 곁에 무릎 꿇고 기도 → 「3막 / 기도하는 자」
+async function bear() {
+  await toSanctum(ALL_RELICS | (1 << HORSE)); // 성물 넷·목마: 입구가 열려 있고 5층엔 이미 쓰러진 모습(fallenSanctum)
   const body = world.entities.find((e) => e.kind === 'boss');
   if (body) {
     await walkTo(body.x - 0.3, body.z + 0.8); // 쓰러진 몸 곁(몸은 발에서 화면 오른쪽으로 누워 있다)
@@ -1585,7 +1602,6 @@ async function giveUp() {
   await actCard(GIVE_TITLE);
 }
 // ── 2회차 루트 엔딩(설계 §6, sim/routeend.ts). 도중엔 저장하지 않는다(finale) — 새로고침하면 처음부터 ──
-let shrine: number | null = null; // 빛 엔딩 성소 장면의 마녀 시간(render/ending.ts OUTRO 타임라인을 빌린다)
 const scene: Person[] = [];
 const clearScene = () => (scene.splice(0).forEach((p) => p.remove()), setHideFolk(false));
 const person = (look: Parameters<typeof scenePerson>[0], x: number, z: number) => (scene.push(scenePerson(look, x, z)), scene.at(-1)!);
@@ -1594,35 +1610,32 @@ async function routeEnding() {
   if (finale) return;
   finale = true;
   try {
-    if (route !== 'light') return await plagueEnding(); // 역병: 패트롤·크레딧 뒤 스스로 저장하고 타이틀로
-    await lightEnding();
-    act3 = ACT3_END;
-    entry = carryOf(world);
-    saveRun(progress());
-    showFloor(floor, land, goalLine()); // 임무 줄: 이제 자유롭게
+    await (route === 'light' ? lightEnding() : plagueEnding()); // 둘 다 패트롤·크레딧 뒤 스스로 저장하고 타이틀로(voidPatrol)
   } finally {
     finale = false;
     veiled.delete(0);
     setGaze(null);
     setOverview(null);
     sound.setWind(0);
-    shrine = null;
-    setOutro(null);
+    setShrineLight(null);
+    $('#ending').classList.remove('white', 'slow', 'flash');
     setHeroPose(null);
     setHeroDark(0);
     clearScene();
   }
 }
-// 마녀 시간을 a → b로 흘린다(대화창이 열린 동안은 기다린다)
-async function shrineTo(b: number, at: { x: number; z: number }) {
-  while (shrine! < b) {
-    await sleep(1 / 30);
-    if (talking()) continue;
-    shrine = Math.min(b, shrine! + 1 / 30);
-    setOutro({ t: shrine!, x: at.x, z: at.z, face: Math.PI, hx: world.entities[0].x, hz: world.entities[0].z });
-  }
+// 빛기둥을 sec초에 걸쳐 from → to로 키운다(대화창이 떠 있어도 흐른다)
+async function shine(from: number, to: number, sec: number) {
+  const t0 = performance.now();
+  await until(() => {
+    const k = Math.min(1, (performance.now() - t0) / 1000 / sec);
+    setShrineLight({ ...PILLAR, k: from + (to - from) * k * k * (3 - 2 * k) });
+    return k >= 1;
+  }, sec + 5);
 }
-// 빛 — 놓아주는 자
+// 빛 — 놓아주는 자(설계: docs/superpowers/specs/2026-12-11-light-ending-design.md)
+// 국왕이 사람으로 돌아온다 → 성소로 걷는다 → 먼저 와 있던 기도하는 자의 짧은 속죄의 기도 → 그는 검을 차고 걸어 나간다 → 주인공이 그 자리에 꿇어 기도한다 → 하얀 화면 「4막」 → 패트롤
+const MONK = { x: PILLAR.x + 0.7, z: PILLAR.z + 1.6, walk: 6, speed: 0.8 }; // 선 자리, 걸어 나가는 칸 수·속도(칸/초 — 걷기 한 바퀴 2.3초에 발이 미끄러지지 않는 빠르기)
 async function lightEnding() {
   const king = world.entities.find((e) => e.skin === 'raid_king');
   await sleep(2.8); // 거구가 사람의 크기로 오그라든다
@@ -1630,60 +1643,60 @@ async function lightEnding() {
   await sleep(1);
   await talkThrough(LIGHT_FREED);
   await sleep(1);
-  // 성소 5층 빛기둥 아래: 기도하는 자와 나란히 무릎 꿇는다
-  const [cx, cz] = [ARENA.center[0] + 0.5, ARENA.center[1] + 0.5];
-  await blackOut(() => {
+  let monk: Person | undefined;
+  await toSanctum(ALL_RELICS, () => {
     clearScene();
-    land = 'sanctum';
-    enterFloor(FLOORS, carryOf(world));
     emptySanctum();
-    sound.playMusic('');
-    Object.assign(world.entities[0], { x: cx - 0.7, z: cz + 1.6, path: [], facing: Math.PI });
-    person('prayer', cx + 0.7, cz + 1.6);
-    setGaze({ x: cx, z: cz + 0.8 });
+    monk = person('prayer_calm', MONK.x, MONK.z);
+    monk.set({ dir: dirIndex(Math.PI) }); // 빛기둥을 본다
   });
-  await blackIn();
+  const hero = world.entities[0];
+  await walkTo(PILLAR.x - 2, PILLAR.z + 2.4); // 조금 떨어져 선다(그가 걸어 나갈 때 화면에서 겹치지 않는 자리)
+  hero.facing = Math.PI;
+  setGaze({ x: PILLAR.x, z: PILLAR.z + 1.6 });
+  await sleep(1.6);
   await talkThrough(LIGHT_SHRINE);
-  setHeroPose('kneel');
-  scene[0]?.set({ kneel: 1 });
-  shrine = 0;
-  await shrineTo(OUTRO.say, { x: cx, z: cz });
-  await talkThrough(LIGHT_WITCH);
-  glowAt(cx, cz, 0xfff2d2, 8, 1.5, 14);
-  burst(cx, 1.5, cz, 60, 4, [0xfff2d2, 0xffd070], -1, 1.2, false, 1.6);
-  shrine = OUTRO.turn; // 고리는 떨어지지 않는다: 마녀가 일어나 돌아보고 흐려진다
-  await shrineTo(OUTRO.end, { x: cx, z: cz });
+  // 속죄의 기도: 성소가 천천히 밝아진다
+  sound.playMusic('town1');
+  await sleep(0.8);
+  await Promise.all([talkThrough(LIGHT_PRAYER), shine(0, 0.7, 7)]);
   await sleep(1);
-  // 천막 모닥불가: 구한 일곱
-  await epilogue(() => {
-    shrine = null;
-    setOutro(null);
-    setHeroPose(null);
-    setGaze(null);
-    clearScene();
-    land = 'tent';
-    enterFloor(0, carryOf(world));
-    clearFoes();
-    sound.playMusic('');
-    const fire = world.props.filter((q) => q.kind === 'brazier').sort((a, b) => Math.hypot(a.x - SIZE / 2, a.z - SIZE / 2) - Math.hypot(b.x - SIZE / 2, b.z - SIZE / 2))[0]; // 마당 모닥불
-    const [c, cz] = fire ? [fire.x + 0.5, fire.z + 0.5] : [SIZE / 2, SIZE / 2];
-    setHideFolk(true);
-    const seven = ['ferryman', 'chief', 'foreman', 'priest', 'smith', 'guard', 'king'] as const;
-    seven.forEach((look, i) => {
-      const a = Math.PI * 0.15 + (i / seven.length) * Math.PI * 1.7;
-      person(look, c + Math.sin(a) * 2.4, cz + Math.cos(a) * 2.4);
-    });
-    Object.assign(world.entities[0], { x: c + Math.sin(Math.PI * 1.95) * 2.4, z: cz + Math.cos(Math.PI * 1.95) * 2.4, path: [] });
-    person('prayer', c + Math.sin(Math.PI * 2.1) * 3.2, cz + Math.cos(Math.PI * 2.1) * 3.2).set({ lie: 1 }); // 곁에서 잠든다
-    setGaze({ x: c, z: cz + 0.6 });
-  }, LIGHT_CAMP, false, true);
-  await blackIn();
-  await sleep(2.5);
-  await talkThrough([['', LIGHT_SLEEP]]);
-  await sleep(2.5);
-  await blackOut();
+  // 한 번 환해졌다 잦아들면 검이 허리에 차여 있다
+  const veil = $('#ending').classList;
+  veil.add('white', 'flash', 'on');
+  await sleep(1);
+  monk!.set({ anim: 'belt', dir: dirIndex(0) }); // 돌아서 있다
+  await sleep(0.3);
+  veil.remove('on');
+  await sleep(1.2);
+  veil.remove('white', 'flash');
+  await talkThrough(LIGHT_LEAVE);
+  await sleep(0.5);
+  for (const t0 = performance.now(), T = MONK.walk / MONK.speed; ; await sleep(1 / 60)) {
+    const k = Math.min(1, (performance.now() - t0) / 1000 / T);
+    monk!.set({ x: MONK.x, z: MONK.z + MONK.walk * k, anim: 'move', alpha: Math.min(1, (1 - k) / 0.3) });
+    hero.facing = Math.atan2(MONK.x - hero.x, MONK.z + MONK.walk * k - hero.z); // 나가는 그를 눈으로 좇는다
+    if (k >= 1) break;
+  }
+  clearScene();
+  await sleep(1);
+  // 남은 기도: 그가 섰던 자리에 천천히 무릎 꿇는다
+  await walkTo(MONK.x, MONK.z);
+  hero.facing = Math.PI;
+  await sleep(1);
+  setHeroPose('kneel');
+  await shine(0.7, 1, 4.5);
+  veil.add('white', 'slow', 'on'); // 빛이 화면을 덮는다
+  ending = true;
+  await Promise.all([shine(1, 1.5, 4), sleep(4.3)]);
   await actCard(LIGHT_TITLE);
-  await epilogue(() => (clearScene(), setGaze(null)), [], true);
+  setHeroPose(null);
+  setShrineLight(null);
+  sound.playMusic('');
+  veil.remove('white', 'slow'); // 하양이 검정으로 가라앉는다
+  await sleep(1.8);
+  setGaze(null);
+  await voidPatrol(LIGHT_PATROL);
 }
 // 역병 — 기도하지 않는 자(설계: docs/superpowers/specs/2026-12-09-plague-ending-walk-design.md)
 // 국왕까지 삼킨다 → 살아난 사람들이 달아나고 홀로 남는다(카메라가 물러난다) → 지친 걸음으로 지나온 땅을 거꾸로(호숫가·설원) →
@@ -1817,7 +1830,7 @@ async function plagueEnding() {
   await sleep(2.2); // 빈 입구
   await blackOut(() => (clearScene(), setGaze(null), sound.setWind(0)));
   await actCard(PLAGUE_TITLE);
-  await plaguePatrol();
+  await voidPatrol(PLAGUE_PATROL);
 }
 // 성소 입구까지 걸어올 곳: 입구에서 dist칸 떨어지고 입구까지 곧게 트인 칸(화면 가로 쪽을 먼저)
 function approach(w: World, gate: Pt, dist: number): Pt {
@@ -1831,8 +1844,8 @@ function approach(w: World, gate: Pt, dist: number): Pt {
   }
   return { x: gate.x + 2, z: gate.z };
 }
-// 4막 뒤 칠흑 속 패트롤(역병 루트): 처음부터 화면 밖의 플레이어를 본다 → 만족했어? → 마녀를 쫓는 이야기 → 경례하고 스스로 사라진다(지직거리지 않는다) → 「끝」·크레딧 → 타이틀
-async function plaguePatrol() {
+// 4막 뒤 칠흑 속 패트롤(두 루트 엔딩, lines = 마녀를 쫓는 이야기): 처음부터 화면 밖의 플레이어를 본다 → 만족했어? → 마녀를 쫓는 이야기 → 경례하고 스스로 사라진다(지직거리지 않는다) → 「끝」·크레딧 → 타이틀
+async function voidPatrol(lines: string[]) {
   const hero = world.entities[0];
   const at = { x: hero.x, z: hero.z };
   setVoid(true);
@@ -1844,7 +1857,7 @@ async function plaguePatrol() {
   const talk = async (lines: string[]) => (showTalks(lines.map((l): [string, string] => ['???', l])), await until(() => !talking(), 600));
   const pick = await showChoice(['???', PLAGUE_PATROL_ASK], PLAGUE_PATROL_PICK);
   await talk([PLAGUE_PATROL_REPLY[pick]]);
-  await talk(PLAGUE_PATROL);
+  await talk(lines);
   dismissPatrol();
   await until(patrolGone, 5);
   setPatrol(null);
@@ -2392,7 +2405,7 @@ requestAnimationFrame(function frame(now) {
       if (was < OUTRO.say && outro >= OUTRO.say) showTalks(WITCH_LINES);
       if (outro >= OUTRO.end) setGaze(null);
     }
-    if (outro !== null && boss && shrine === null) setOutro({ t: outro, x: boss.x, z: boss.z, face: boss.facing, hx: world.entities[0].x, hz: world.entities[0].z });
+    if (outro !== null && boss) setOutro({ t: outro, x: boss.x, z: boss.z, face: boss.facing, hx: world.entities[0].x, hz: world.entities[0].z });
   } // 저장은 지우지 않는다(야영지로 가기 전에 탭을 닫아도 캐릭터가 남는다)
   const [hero, st] = [world.entities[0], world.stairs];
   if (stayed && (!st || Math.hypot(hero.x - st[0] - 0.5, hero.z - st[1] - 0.5) > STAIRS_AWAY) && !exitAt(world)) stayed = false; // 계단·출구에서 벗어나야 상점이 다시 열린다

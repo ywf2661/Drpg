@@ -61,7 +61,7 @@ import type { EdgeHit } from '../sim/rules';
 import { edgeColor, mixColor } from './edge';
 import { heroDarkness, ALLY_TINT, blackKnightSprite, soldierSprite, CAST_SHOW, loadSheet, loadSprites, looksOf, makeSprite, heroRingLevel, setHaloGoal, setHeroRing, setHeroGear, updateSprite, viewHalf, type Sprite } from './sprites';
 import { warded } from '../sim/sanctum';
-import { outroFx, outroGroup, outroLight } from './ending';
+import { outroFx, outroGroup, outroLight, shrineGlow } from './ending';
 import { patrolFx, patrolGroup, setPatrol } from './patrol';
 
 const SHORT_PX = 360; // 화면 짧은 변을 이만큼의 렌더 픽셀로 그린다(도트 느낌, 기기와 무관하게 같은 굵기)
@@ -86,6 +86,9 @@ const MOOD: Record<Theme, typeof DARK> = {
   temple: { torch: 0xffd8a0, range: 12, tint: [1.04, 0.94, 0.8], sky: 1.0, sun: 1.5, bg: 0x2a1c10 }, // 사암 신전: 해가 기운 모래 빛(햇빛 줄기가 도드라지게 너무 밝지 않게)
 };
 const CAPITAL_NIGHT = { torch: 0xffa860, range: 14, tint: [1.05, 0.82, 0.66] as [number, number, number], sky: 0.7, sun: 0.75, bg: 0x0c0b1a }; // 해(달빛)를 남겨 시야는 낮처럼 트이게
+let moodSky = 0.1; // 이 땅의 sky 밝기(빛 엔딩이 잠시 덮는다)
+let shrineWas = 0;
+const SHRINE_SKY = { color: new THREE.Color(0xffe0a8), power: 2.6 }; // 빛 엔딩: 성소가 환해졌을 때
 const sky = new THREE.HemisphereLight(0x3a4a66, 0x000000, 0.1); // 시야 밖이 완전한 검정은 아니게
 // 낮의 해: 주인공을 따라다니며 비스듬히 비춘다(그림자는 화면 오른쪽 아래로). 지하에서는 세기 0(빛 개수가 바뀌면 셰이더를 다시 만든다)
 const sun = new THREE.DirectionalLight(0xfff2d8, 0);
@@ -271,7 +274,8 @@ export function setWorld(world: World, theme: Theme) {
   torchBase = mood.torch;
   torch.distance = TORCH_RANGE = mood.range;
   TORCH_TINT.fromArray(mood.tint);
-  sky.intensity = mood.sky;
+  sky.intensity = moodSky = mood.sky;
+  shrineWas = 0;
   view.day = mood.sun > 0;
   view.sight = SIGHT;
   weather = { on: theme === 'snow', t: 0, seed: world.rng };
@@ -337,6 +341,13 @@ export function draw(world: World, dt: number) {
   document.getElementById('blizzard-warn')!.hidden = !(weather.on && warnBlizzard(weather.t, weather.seed));
   sun.position.set(hero.x, 0, hero.z).add(SUN_AT);
   sun.target.position.set(hero.x, 0, hero.z);
+  // 빛 엔딩: 빛기둥이 굵어지는 만큼 성소 전체가 금빛으로 밝아진다
+  const glow = shrineGlow();
+  if (glow > 0 || shrineWas > 0) {
+    sky.color.set(view.day ? 0xdfe8ff : 0x3a4a66).lerp(SHRINE_SKY.color, Math.min(1, glow * 3));
+    sky.intensity = moodSky + (SHRINE_SKY.power - moodSky) * glow;
+    shrineWas = glow;
+  }
   // 세로 판자는 머리 위 불빛을 거의 못 받으므로 횃불(주인공)·화로와의 거리로 밝기를 직접 정한다. 낮엔 어디나 밝다
   const light = (x: number, z: number) => {
     let b = view.day ? 1 : (Math.max(0, 1 - Math.hypot(x - hero.x, z - hero.z) / TORCH_RANGE) ** 1.4 * 1.1 + 0.04) * flicker;

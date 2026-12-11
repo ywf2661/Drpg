@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { ACT1_LANDS, corners, loopFloor, LOOP2_PICK, meetLines, prayerAsks, prayerGone, putAt } from './loop2';
+import { ACT1_LANDS, corners, loopFloor, LOOP2_PICK, meetLines, prayerAsks, prayerGone, prayerInTent, putAt } from './loop2';
+import { ACT3_END, LIGHT_PATROL, PLAGUE_PATROL } from './routeend';
 import { FLOORS } from './dungeon';
 import { makeMap } from './wilds';
 import { ALL_RELICS, HEART, HORSE } from './sanctum';
@@ -95,4 +96,18 @@ test('검게 물든 정예는 검은 심장을 떨구고(성물 비트에는 안
   w.talk = null;
   touchChest(w, lamp);
   expect(w.talk).toBeNull();
+});
+
+test('천막의 기도하는 자: 빛 루트에서만 있고, 엔딩을 보면 떠나서 없다', () => {
+  expect(prayerInTent('light', 0)).toBe(true);
+  expect(prayerInTent('light', ACT3_END - 1)).toBe(true);
+  expect(prayerInTent('light', ACT3_END)).toBe(false);
+  expect(prayerInTent('plague', 0)).toBe(false);
+  expect(prayerInTent(null, 0)).toBe(false);
+});
+
+test('빛 엔딩 패트롤: 역병 엔딩과 같은 이야기에서 두 줄만 다르다', () => {
+  const diff = LIGHT_PATROL.filter((l, i) => l !== PLAGUE_PATROL[i]);
+  expect(LIGHT_PATROL.length).toBe(PLAGUE_PATROL.length);
+  expect(diff).toEqual(['음… 해피엔딩…? 인가? 뭐 아무튼.', '이번에도 놓쳤어. 쳇.']);
 });

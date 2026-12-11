@@ -79,6 +79,9 @@ import { resetWard, syncWard, updateWard, wardFx } from './ward';
 import { cardGeometry, COS30, dirIndex, frameAt, loadSheet, ringTexture, type Clip, type SheetInfo } from './sprites';
 import paladinInfo from '../assets/sprites/fallen_paladin.json';
 import paladinUrl from '../assets/sprites/fallen_paladin.png';
+import calmInfo from '../assets/sprites/prayer_calm.json';
+import calmUrl from '../assets/sprites/prayer_calm.png';
+import calmHeads from '../assets/sprites/prayer_calm_heads.json';
 import fallenInfo from '../assets/sprites/npc_fallen.json';
 // 역병 엔딩의 지친 걸음(tools/weary_walk.py — 직업별 역병의 왕 모습, 고개를 떨구고 두 팔을 늘어뜨린 채 걷는다. 무기 없음)
 import walkHeroInfo from '../assets/sprites/black_hero_walk.json';
@@ -257,8 +260,9 @@ function vomitFx(x: number, z: number, face: number, t: number | undefined) {
 let runaways: Card[] = []; // 도망 행렬(sim/flight.ts flightSpots): 0 국왕, 1 근위대장, 나머지 시민
 let guardSwings = 0;
 const guardSheet: Sheet = { info: guardInfo as SheetInfo, url: guardUrl };
-const prayerSheet: Sheet = { info: paladinInfo as SheetInfo, url: paladinUrl }; // 빛 루트: 천막에 머무는 기도하는 자(성기사 그림)
-const PRAYER_STILL = { ...(paladinInfo as SheetInfo).anims.stance, ms: 1e9 }; // 대기 그림은 칼을 치켜든 전투 자세라 몸을 크게 튼다 — 첫 장에 멈춰 선다(조용한 대기 그림을 구우면 바꾼다)
+const prayerSheet: Sheet = { info: paladinInfo as SheetInfo, url: paladinUrl }; // 기도의 응답(강림): 검을 든 성기사 그림
+const calmSheet: Sheet = { info: calmInfo as unknown as SheetInfo, url: calmUrl }; // 싸우지 않는 기도하는 자(tools/prayer_calm.py): stance 검을 짚고 섬 · belt 허리에 차고 섬 · move 차고 걷기. 천막·빛 엔딩
+const PRAYER_STILL = { ...(paladinInfo as SheetInfo).anims.stance, ms: 1e9 }; // 대기 그림은 칼을 치켜든 전투 자세라 몸을 크게 튼다 — 첫 장에 멈춰 선다
 const kingSheet: Sheet = { info: kingInfo as SheetInfo, url: kingUrl }; // 국왕(사람 크기): 붉은 망토·담비털·금관·홀
 const fallenSheet: Sheet = { info: fallenInfo as SheetInfo, url: fallenUrl }; // 쓰러진 사람(tools/sprites.py fallen): 누운 사람은 누구든 이 한 벌에 그 사람 색만 입힌다
 const walkers: Sheet[] = [[walkHeroInfo, walkHeroUrl], [walkWizardInfo, walkWizardUrl], [walkRangerInfo, walkRangerUrl], [walkNecroInfo, walkNecroUrl]].map(([info, url]) => ({ info: info as SheetInfo, url: url as string }));
@@ -659,7 +663,7 @@ export function wallVariant(x: number, z: number, n: number): number {
 }
 
 export async function loadProps() {
-  for (const s of [...Object.values(npcs), guardSheet, kingSheet, prayerSheet, fallenSheet, ...walkers, ruin, tents, raidSheet, lakeTrees, lakePlants, ...Object.values(capital), ...runners, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
+  for (const s of [...Object.values(npcs), guardSheet, kingSheet, prayerSheet, calmSheet, fallenSheet, ...walkers, ruin, tents, raidSheet, lakeTrees, lakePlants, ...Object.values(capital), ...runners, props, stairs, loot, runeSheet, floorGear, arrow, cleaveFx, fireballFx, blastFx, axeFx, quakeFx, gateFx, flameFx, stuckFx, ...Object.values(wiz)]) {
     s.tex = await loadSheet(s.url);
     s.geo = cardGeometry(s.info);
   }
@@ -686,7 +690,7 @@ function card(s: Sheet, name: string, x: number, z: number, flat: boolean, hero 
 
 // 2회차 보스가 쓰러진 뒤 사람으로 돌아온 모습(render/redeem.ts): 야영지 사람 그림 하나를 그 자리에 세운다.
 // lie: 1이면 쓰러지는 그림(fallenSheet)으로 바꿔 끼워 쓰러져 엎드린다(사람 그림엔 서 있는 동작뿐이라 판을 눕히거나 누르지 않는다)
-export type PersonLook = 'ferryman' | 'chief' | 'foreman' | 'priest' | 'smith' | 'guard' | 'prayer' | 'king' | 'captain' | 'merchant' | 'walk_knight' | 'walk_wizard' | 'walk_ranger' | 'walk_necromancer'; // walk_* = 역병 엔딩의 지친 걸음(역병의 왕 그림과 같은 1.5배 — sim/blight BLIGHT.king.look) // king·captain·merchant = 2회차 루트 엔딩(main routeEnding) // prayer = 기도의 응답으로 내려온 기도하는 자(후광)
+export type PersonLook = 'ferryman' | 'chief' | 'foreman' | 'priest' | 'smith' | 'guard' | 'prayer' | 'prayer_calm' | 'king' | 'walk_knight' | 'walk_wizard' | 'walk_ranger' | 'walk_necromancer'; // walk_* = 역병 엔딩의 지친 걸음(역병의 왕 그림과 같은 1.5배 — sim/blight BLIGHT.king.look) // king = 2회차 루트 엔딩(main routeEnding) // prayer_calm = 검을 짚거나 허리에 찬 기도하는 자(빛 엔딩) // prayer = 기도의 응답으로 내려온 기도하는 자(후광)
 const PERSON: Record<PersonLook, [Sheet, THREE.Color | undefined, number]> = {
   ferryman: [npcs.villager2, new THREE.Color(0.85, 0.95, 1.1), 1],
   chief: [npcs.villager3, new THREE.Color(1.1, 0.88, 0.8), 1.08],
@@ -695,22 +699,24 @@ const PERSON: Record<PersonLook, [Sheet, THREE.Color | undefined, number]> = {
   smith: [npcs.villager3, SMITH_APRON, 1.12],
   guard: [guardSheet, undefined, 1],
   prayer: [prayerSheet, undefined, 1],
+  prayer_calm: [calmSheet, undefined, 1],
   king: [kingSheet, undefined, 1.05],
-  captain: [npcs.captain, undefined, 1],
-  merchant: [npcs.merchant, undefined, 1],
   walk_knight: [walkers[0], undefined, 1.5],
   walk_wizard: [walkers[1], undefined, 1.5],
   walk_ranger: [walkers[2], undefined, 1.5],
   walk_necromancer: [walkers[3], undefined, 1.5],
 };
 const posers = new Set<() => void>(); // 사람 그림의 크기·무릎(updateProps가 돌린다)
+// 차분한 그림의 고리 자리: 머리를 따라간다(걷는 동안 장마다 다르다)
+const calmHead = (anim: keyof typeof calmHeads, dir: number, f: number): [number, number, number] => [calmHeads[anim][dir][f][0], calmHeads[anim][dir][f][1] / COS30, -0.05];
 export type Person = { set: (o: { kneel?: number; lie?: number; alpha?: number; glow?: number; dir?: number; x?: number; z?: number; anim?: string }) => void; remove: () => void };
 export function scenePerson(look: PersonLook, x: number, z: number, scale = 1): Person {
   const [sheet, tint, base] = PERSON[look];
   const size = base * scale;
+  let ring: THREE.Mesh | null = null;
   const ringed = (c: Card) => {
     // 머리 뒤 후광(천막의 기도하는 자와 같은 고리)
-    const ring = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.36 / COS30), new THREE.MeshBasicMaterial({ map: ringTexture(), transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    ring = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.36 / COS30), new THREE.MeshBasicMaterial({ map: ringTexture(), transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
     ring.position.set(0, 1.62 / COS30, -0.05);
     ring.renderOrder = 1;
     c.mesh.add(ring);
@@ -722,6 +728,7 @@ export function scenePerson(look: PersonLook, x: number, z: number, scale = 1): 
     k.mat.opacity = alpha;
     k.mat.alphaTest = Math.max(0.01, 0.5 * alpha);
     if (look === 'prayer' && !lie) ringed(k), (k.clip = PRAYER_STILL);
+    if (look === 'prayer_calm') ringed(k);
     group.add(k.mesh);
     cards.push(k);
     return k;
@@ -732,7 +739,13 @@ export function scenePerson(look: PersonLook, x: number, z: number, scale = 1): 
     cards = cards.filter((k) => k !== c);
     free(c);
   };
-  const pose = () => c.mesh.scale.set(size, size * (1 - 0.38 * kneel), size);
+  const pose = () => {
+    c.mesh.scale.set(size, size * (1 - 0.38 * kneel), size);
+    if (look !== 'prayer_calm' || !ring) return;
+    const anim = (Object.keys(calmHeads) as (keyof typeof calmHeads)[]).find((a) => calmSheet.info.anims[a] === c.clip) ?? 'stance';
+    ring.position.set(...calmHead(anim, c.dir ?? NPC_DIR, frameAt(c.clip, c.t)));
+    (ring.material as THREE.MeshBasicMaterial).opacity = 0.9 * alpha; // 걸어 나가며 함께 옅어진다
+  };
   posers.add(pose);
   pose();
   return {
@@ -1309,15 +1322,14 @@ export function buildProps(world: World): THREE.Group {
     return c;
   });
   chestCards = world.chests.map((ch) => {
-    const npc = ch.kind === 'blacksmith' ? npcs.villager3 : ch.kind === 'bellringer' ? npcs.guild : ch.kind === 'herbalist' ? npcs.villager4 : ch.kind === 'king' ? kingSheet : ch.kind === 'prayer' ? prayerSheet : ch.kind === 'guard' ? guardSheet : ch.kind === 'elder' ? npcs.captain : ch.kind === 'citizen' ? npcs[CROWD_LOOKS[cellHash(ch.x, ch.z) % CROWD_LOOKS.length]] : ch.kind === 'merchant' || ch.kind === 'smith' ? npcs.merchant : ch.kind === 'asker' || ch.kind === 'priest' ? npcs.villager1 : ch.kind === 'villager' || ch.kind === 'sick' ? npcs.villager2 : null;
+    const npc = ch.kind === 'blacksmith' ? npcs.villager3 : ch.kind === 'bellringer' ? npcs.guild : ch.kind === 'herbalist' ? npcs.villager4 : ch.kind === 'king' ? kingSheet : ch.kind === 'prayer' ? calmSheet : ch.kind === 'guard' ? guardSheet : ch.kind === 'elder' ? npcs.captain : ch.kind === 'citizen' ? npcs[CROWD_LOOKS[cellHash(ch.x, ch.z) % CROWD_LOOKS.length]] : ch.kind === 'merchant' || ch.kind === 'smith' ? npcs.merchant : ch.kind === 'asker' || ch.kind === 'priest' ? npcs.villager1 : ch.kind === 'villager' || ch.kind === 'sick' ? npcs.villager2 : null;
     if (npc) {
       const c = Object.assign(card(npc, 'stance', ch.x + 0.5, ch.z + 0.5, false), { dir: NPC_DIR });
       if (ch.kind === 'priest') c.tint = PRIEST_ROBE;
       if (ch.kind === 'prayer') {
-        c.clip = PRAYER_STILL;
         // 머리 뒤 후광(엔딩 고리 그림): 판자에 붙여 함께 선다
         const ring = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.36 / COS30), new THREE.MeshBasicMaterial({ map: ringTexture(), transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
-        ring.position.set(0, 1.62 / COS30, -0.05);
+        ring.position.set(...calmHead('stance', NPC_DIR, 0));
         ring.renderOrder = 1;
         c.mesh.add(ring);
       }

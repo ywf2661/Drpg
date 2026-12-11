@@ -1,0 +1,33 @@
+{
+  "cell": [
+    44,
+    61
+  ],
+  "anchor": [
+    21,
+    57
+  ],
+  "ppm": 30,
+  "cols": 9,
+  "rows": 24,
+  "anims": {
+    "stance": {
+      "row": 0,
+      "frames": 1,
+      "ms": 1000,
+      "loop": "play_once"
+    },
+    "belt": {
+      "row": 8,
+      "frames": 1,
+      "ms": 1000,
+      "loop": "play_once"
+    },
+    "move": {
+      "row": 16,
+      "frames": 9,
+      "ms": 2300,
+      "loop": "looped"
+    }
+  }
+}

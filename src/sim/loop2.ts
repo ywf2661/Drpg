@@ -3,6 +3,7 @@
 // three.js·Math.random 금지.
 import { prayerDone, type Line } from './sanctum';
 import { FLOORS } from './dungeon';
+import { ACT3_END } from './routeend';
 import { DARK, DARK_NAMES, type HeroClass, type Land } from './rules';
 import { josa } from '../name';
 
@@ -13,6 +14,8 @@ export const PLAGUE_MAX = 100; // 역병 게이지 상한
 export const prayerAsks = (loop: number, route: Route, relics: number) => loop >= 2 && route === null && !prayerDone(relics);
 // 빛 루트: 기도하는 자는 천막으로 갔다(성소 5층엔 없다)
 export const prayerGone = (route: Route) => route === 'light';
+// 그가 천막에 있나: 빛 엔딩을 보면 갚으러 떠나서 자리가 빈다(「기도의 응답」으로는 여전히 부른다)
+export const prayerInTent = (route: Route, act3: number) => route === 'light' && act3 < ACT3_END;
 
 const WHO = '기도하는 자';
 // 조우 대사(§2). horse = 가방·창고에 작은 목마가 있다(지금은 2회차로 넘어오며 귀중품이 비워져 늘 없다)

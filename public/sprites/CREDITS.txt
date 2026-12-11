@@ -451,3 +451,4 @@ https://github.com/flareteam/flare-game/wiki/Credits
 왕도 구경꾼(src/assets/sprites/npc_villager3·villager4·guild.png): Flare fantasycore NPC peasant_man2·peasant_woman2·guild_man(CC-BY-SA 3.0)을 줄인 것(tools/citizens.py). 가공 결과물도 CC-BY-SA 3.0.
 가마꾼·군악대(src/assets/sprites/citizen_porter·bandsman.png): Flare 남자 아바타 레이어(CC-BY-SA 3.0)를 조합하고 옷 색을 바꾼 것(tools/citizens.py). 가공 결과물도 CC-BY-SA 3.0.
 퍼레이드 가마(src/assets/sprites/palanquin.png): 스크립트 3D 렌더(tools/boss3d/palanquin.js, three.js 도형). 외부 그림 없음.
+싸우지 않는 기도하는 자(src/assets/sprites/prayer_calm.png): Hormelz의 8 Directional Greatsword Knight(CC0)에서 대검을 땅에 짚은 모습·허리에 찬 모습·찬 채 걷는 모습으로 고쳐 그린 것(tools/prayer_calm.py).

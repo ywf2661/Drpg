@@ -24,6 +24,11 @@ const bodyOf = (o: Outro) => {
 };
 let outro: Outro | null = null;
 export const setOutro = (o: Outro | null) => (outro = o);
+// 마녀 없이 빛기둥만(빛 루트: 빈 성소·빛 엔딩). k = 0 가는 빛 한 줄기 → 1 굵어지고 성소가 환하다. outro보다 먼저다
+let shrine: { x: number; z: number; k: number } | null = null;
+export const setShrineLight = (s: typeof shrine) => (shrine = s);
+export const shrineGlow = () => shrine?.k ?? 0; // render.ts가 성소 전체를 이만큼 밝힌다
+const SHRINE = { base: 0.5, wide: 2.2, reach: 14 }; // 처음 밝기(OUTRO 빛을 1로)·k 1에서 더 굵어지는 배율·빛이 닿는 거리(m)
 export const outroGroup = new THREE.Group();
 
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
@@ -83,19 +88,10 @@ outroGroup.add(pillar, floorGlow, motes, witch, falling);
 outroGroup.visible = false;
 
 // 빛기둥이 판자(시체·주인공·마녀 곁)를 비추는 밝기(render.ts light, 화로처럼 거리로)
-export const outroLight = (px: number, pz: number) => (outro ? (pillar.material.opacity / 0.32) * Math.max(0, 1 - Math.hypot(px - floorGlow.position.x, pz - floorGlow.position.z) / 3.5) ** 1.2 * 1.4 : 0);
+export const outroLight = (px: number, pz: number) => (shrine ? Math.max(0, 1 - Math.hypot(px - shrine.x, pz - shrine.z) / (3.5 + SHRINE.reach * shrine.k)) ** 0.8 * (0.9 + 0.5 * shrine.k) : outro ? (pillar.material.opacity / 0.32) * Math.max(0, 1 - Math.hypot(px - floorGlow.position.x, pz - floorGlow.position.z) / 3.5) ** 1.2 * 1.4 : 0);
 
-const v = new THREE.Vector3();
-// 한 프레임. camera·canvas는 색 빠짐(#still, 화면 덮개)을 시체 자리에 맞추는 데 쓴다
-export function outroFx(camera: THREE.Camera, canvas: HTMLCanvasElement) {
-  const still = document.getElementById('still')!;
-  outroGroup.visible = !!outro;
-  if (!outro) return void (still.style.opacity = '0');
-  const { t, hx, hz } = outro;
-  const [x, z] = bodyOf(outro); // 빛·마녀·색 빠짐은 쓰러진 몸 가운데에
-  // 빛: 내려와서(light → come) 연출 동안 가득, 떠날 때 남은 밝기로
-  const down = ramp(t, OUTRO.light, OUTRO.come);
-  const k = down * (1 - (1 - LIGHT.rest) * ramp(t, OUTRO.leave, OUTRO.end));
+// 빛기둥 한 벌: (x, z) 바닥에, down = 얼마나 내려왔나, k = 밝기, t = 먼지가 흐르는 시간, wide = 먼지가 더 퍼지는 만큼
+function shaft(x: number, z: number, down: number, k: number, t: number, wide = 0) {
   pillar.position.set(x, 0, z).addScaledVector(LIGHT.from, LIGHT.len * (1 - down));
   pillar.scale.y = Math.max(0.001, down);
   pillar.material.opacity = 0.32 * k;
@@ -104,11 +100,31 @@ export function outroFx(camera: THREE.Camera, canvas: HTMLCanvasElement) {
   floorGlow.material.opacity = 0.85 * k * down ** 3;
   for (let i = 0; i < LIGHT.motes; i++) {
     const along = ((hash(i) + t * 0.03) % 1) * 4; // 바닥에서 빛줄기를 따라 4m까지
-    const [a, r] = [hash(i + 99) * Math.PI * 2 + t * 0.2, LIGHT.r * Math.sqrt(hash(i + 7))];
+    const [a, r] = [hash(i + 99) * Math.PI * 2 + t * 0.2, LIGHT.r * (1 + wide) * Math.sqrt(hash(i + 7))];
     motePos.set([x + LIGHT.from.x * along + Math.cos(a) * r, LIGHT.from.y * along + 0.1, z + LIGHT.from.z * along + Math.sin(a) * r], i * 3);
   }
   motes.geometry.attributes.position.needsUpdate = true;
   motes.material.opacity = k * down;
+}
+const v = new THREE.Vector3();
+// 한 프레임. camera·canvas는 색 빠짐(#still, 화면 덮개)을 시체 자리에 맞추는 데 쓴다
+export function outroFx(camera: THREE.Camera, canvas: HTMLCanvasElement) {
+  const still = document.getElementById('still')!;
+  outroGroup.visible = !!(outro || shrine);
+  pillar.scale.x = pillar.scale.z = floorGlow.scale.x = floorGlow.scale.z = shrine ? 1 + SHRINE.wide * shrine.k : 1;
+  if (shrine) {
+    still.style.opacity = '0';
+    witch.visible = falling.visible = false;
+    shaft(shrine.x, shrine.z, 1, SHRINE.base + (1 - SHRINE.base) * shrine.k, performance.now() / 1000, SHRINE.wide * shrine.k);
+    return;
+  }
+  if (!outro) return void (still.style.opacity = '0');
+  const { t, hx, hz } = outro;
+  const [x, z] = bodyOf(outro); // 빛·마녀·색 빠짐은 쓰러진 몸 가운데에
+  // 빛: 내려와서(light → come) 연출 동안 가득, 떠날 때 남은 밝기로
+  const down = ramp(t, OUTRO.light, OUTRO.come);
+  const k = down * (1 - (1 - LIGHT.rest) * ramp(t, OUTRO.leave, OUTRO.end));
+  shaft(x, z, down, k, t);
   // 마녀 자리: 주인공에서 본 시체 너머 비스듬히 나타나, 시체 곁(옆)으로 와 무릎 꿇는다
   const len = Math.hypot(x - hx, z - hz) || 1;
   const [ux, uz] = [(x - hx) / len, (z - hz) / len];
