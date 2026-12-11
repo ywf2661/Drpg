@@ -568,6 +568,9 @@ export const friends = (w: World): Entity[] => [w.entities[0], ...w.allies].filt
 // 대상 id → 엔티티. 해골 병사는 entities 밖이라 id가 음수다. 사라졌으면 null
 export const byId = (w: World, id: number | null): Entity | null => (id === null ? null : (id < 0 ? w.allies.find((a) => a.id === id) : w.entities[id]) ?? null);
 
+// 보스 층을 깼다(outcome의 'clear'와 같은 조건): 그 뒤엔 잡몹에게 맞아도 쓰러지지 않는다 — 죽으면 들어올 때로 돌아가 클리어·전리품이 날아가므로
+export const bossDown = (w: World) => !w.exits.length && !w.stairs && w.entities.find((e) => e.kind === 'boss')?.state === 'dead';
+
 export function damage(w: World, a: Entity, t: Entity) {
   hurt(w, t, roll(w, a), a);
 }
@@ -647,7 +650,7 @@ export function hurt(w: World, t: Entity, raw: number, from?: Entity, sand = fal
     }
     if (t.state !== 'dead' && sandHold(w, dmg)) dmg = 0; // 거꾸로 흐르는 모래: 2초에 걸쳐 흘러내린다
   }
-  if (t.kind === 'hero' && (w.unbowed.t > 0 || w.robe.t > 0)) dmg = Math.min(dmg, t.hp - 1); // 불굴·왕의 예복: 체력 1은 남는다
+  if (t.kind === 'hero' && (w.unbowed.t > 0 || w.robe.t > 0 || bossDown(w))) dmg = Math.min(dmg, t.hp - 1); // 불굴·왕의 예복·보스를 쓰러뜨린 판: 체력 1은 남는다
   const dealt = Math.min(t.hp, dmg);
   t.hp = Math.max(0, t.hp - dmg);
   if (from?.kind === 'hero' && t.kind !== 'hero' && dealt > 0) {

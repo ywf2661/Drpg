@@ -621,6 +621,18 @@ test('보스가 있는 층은 보스가 죽으면 클리어(다른 몬스터 생
   expect(outcome(w)).toBe('clear');
 });
 
+test('보스를 쓰러뜨린 뒤엔 잡몹에게 맞아도 쓰러지지 않는다(클리어·전리품이 날아가지 않게)', () => {
+  const w = createWorld(1, ['.....', '.Hm..', '....M']);
+  const [hero, m] = w.entities;
+  w.entities.find((e) => e.kind === 'boss')!.state = 'dead';
+  hero.hp = 5;
+  run(w, 400);
+  expect(m.state).not.toBe('dead');
+  expect(hero.state).not.toBe('dead');
+  expect(hero.hp).toBe(1);
+  expect(outcome(w)).toBe('clear');
+});
+
 test('보스는 장비·금화를 떨어뜨리지 않는다(룬만 — runes.test)', () => {
   for (let seed = 1; seed <= 100; seed++) {
     const w = createWorld(seed, ['HM']);
