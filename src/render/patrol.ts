@@ -154,7 +154,11 @@ let at: { x: number; z: number } | null = null;
 let shownAt = -1;
 let yaw = 0;
 let look = 0;
-export const setPatrol = (p: { x: number; z: number } | null) => ((at = p), (leave = -1), (noisy = false));
+export const setPatrol = (p: { x: number; z: number } | null) => ((at = p), (leave = -1), (noisy = false), (startle = -1));
+// 놀람(2막 엔딩 2회차): 지직 흔들리며 보던 쪽에서 한 걸음 물러선다. 사라질 때까지 물러선 채로
+const STARTLE = { back: 0.7, t: 0.28, noise: 0.7 };
+let startle = -1;
+export const startlePatrol = () => void (at && (startle = 0));
 let noisy = false; // 인사 없이 지직거리며 꺼진다
 let lookAt: { x: number; z: number } | null = null; // 주인공 대신 이쪽을 본다(3막 엔딩: 등을 보이다가 화면 쪽으로 돌아선다)
 export const setPatrolLook = (p: { x: number; z: number } | null) => (lookAt = p);
@@ -204,15 +208,18 @@ export function patrolFx(hx0: number, hz0: number, time: number, dt: number) {
   const t = time - shownAt;
   // 지지직: 몇 초에 한 번, 아주 잠깐(나타나는 중엔 없다)
   const k = Math.floor(time * 10);
-  const glitch = (noisy && leave >= 0) || (t > 1.5 && Math.sin(k * 91.7) > 0.93) ? (noisy && leave >= 0 && Math.sin(k * 91.7) < 0 ? 0.4 : 1) : 0;
+  const glitch = startle >= 0 && startle < STARTLE.noise ? (Math.sin(k * 91.7) > -0.4 ? 1 : 0) : (noisy && leave >= 0) || (t > 1.5 && Math.sin(k * 91.7) > 0.93) ? (noisy && leave >= 0 && Math.sin(k * 91.7) < 0 ? 0.4 : 1) : 0;
   uni.uTime.value = time;
+  if (startle >= 0) startle += dt;
   if (leave >= 0) leave += dt;
   const out = leave < 0 ? 0 : Math.min(1, Math.max(0, leave - BYE.wave) / BYE.fade); // 0 → 1: 흩어진다
   if (out >= 1) return void ((at = null), (leave = -1), (patrolGroup.visible = false));
   uni.uReveal.value = out > 0 ? (1 - out) ** 1.5 * H.top : Math.min(1, t / H.revealTime) ** 1.5 * H.top + (t > H.revealTime ? 1 : 0);
   uni.uGlitch.value = glitch;
   const jx = glitch * 0.12 * Math.sin(k * 13.3);
-  root.position.set(at.x + jx, 0, at.z - jx);
+  const far = Math.hypot(at.x - hx, at.z - hz) || 1;
+  const back = startle < 0 ? 0 : STARTLE.back * (1 - (1 - Math.min(1, startle / STARTLE.t)) ** 3);
+  root.position.set(at.x + jx + ((at.x - hx) / far) * back, 0, at.z - jx + ((at.z - hz) / far) * back);
 
   // 몸: 주인공을 보되 카메라 쪽으로 조금 틀고, 고개가 나머지를 돈다
   const toHero = Math.atan2(hx - at.x, hz - at.z);

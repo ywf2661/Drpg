@@ -1,6 +1,6 @@
 // 2막 ⑤ 뒤틀린 차원(설계: docs/superpowers/specs/2026-11-26-act2-rift-design.md 2·3절): 메아리·발판·문·불기둥, 1~3층 맵
 import { expect, test } from 'vitest';
-import { RIFT_CLOSED, riftClosed } from './act2';
+import { RIFT_CLOSED, RIFT_OPEN, riftClosed, riftOpen, WARDEN_MEET, wardenMeet } from './act2';
 import { createWorld, step, DT, WARP, type World } from './world';
 import { hurt } from './core';
 import { walkable } from './path';
@@ -150,10 +150,9 @@ test('천막: 문지기 사제를 쓰러뜨리면 북서쪽 길 끝에 차원 �
   expect(w.exits.filter((e) => e.to === 'warp').every((e) => seen[(e.z + 1) * w.grid.w + e.x])).toBe(true);
 });
 
-test('틈을 닫은 뒤 패트롤: 2회차부터는 둘째 줄 뒤가 바뀌고 마녀를 의심하며 사라진다', () => {
-  expect(riftClosed(1)).toEqual(RIFT_CLOSED);
-  const again = riftClosed(2);
-  expect(again.slice(0, 2)).toEqual(RIFT_CLOSED.slice(0, 2));
-  expect(again.some((l) => l.includes('처음이 아니잖아'))).toBe(true);
-  expect(again.at(-1)).toContain('마녀');
+test('결전장·틈 패트롤 대사: 1회차는 그대로, 2회차는 따로이고 마녀를 의심하며 사라진다', () => {
+  expect([wardenMeet(1), riftOpen(1), riftClosed(1)]).toEqual([WARDEN_MEET, RIFT_OPEN, RIFT_CLOSED]);
+  expect(wardenMeet(2).at(-1)).toContain('바닥만');
+  expect(riftOpen(2).at(-1)).toContain('저 틈을 막아야');
+  expect(riftClosed(2).at(-1)).toContain('마녀');
 });

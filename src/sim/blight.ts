@@ -33,7 +33,8 @@ export const BLIGHT = {
 // kinds: leech 처치 흡수, rise 변신(검은 불티), roar 변신 끝의 포효(n = 반지름), pool 역병의 군주(n = 반지름)
 export type BlightFx = { id: number; kind: 'leech' | 'rise' | 'roar' | 'pool'; x: number; z: number; facing: number; n: number; age: number };
 // king: 변신. on = 변신이 시작됐다(시전한 다음 틱에), rise = 남은 변신 장면(초), fearT = 다음 겁주기까지
-export type King = { on: boolean; t: number; rise: number; fearT: number };
+// hush: 변신이 끝나도 포효하지 않는다(2막 엔딩 — 포효는 main이 kingRoar로)
+export type King = { on: boolean; t: number; rise: number; fearT: number; hush?: boolean };
 export type Blight = { fx: BlightFx[]; king?: King | null; lordCd: number };
 export const BLIGHT_FX_AGE = 0.4;
 export const KING_FX_AGE = 0.7; // rise·pool은 길게
@@ -121,7 +122,7 @@ function tickKing(w: World, hero: Entity, B: Blight, K: King) {
   if (K.rise > 0) {
     // 변신 장면: 제자리에 서서(무적 — core.ts hurt) 검은 갑주가 차오른다. 끝나는 순간 포효
     Object.assign(hero, { state: 'idle', path: [], target: null, attackT: 0, skill: false });
-    if ((K.rise -= DT) <= 1e-9) (K.rise = 0), roar(w, hero, B);
+    if ((K.rise -= DT) <= 1e-9) (K.rise = 0), !K.hush && roar(w, hero, B);
     return;
   }
   if ((K.fearT -= DT) <= 0) {
@@ -147,6 +148,9 @@ function roar(w: World, hero: Entity, B: Blight) {
   B.fx.push({ id: w.nextItem++, kind: 'roar', x: hero.x, z: hero.z, facing: hero.facing, n: r.r, age: 0 });
 }
 
+// 2막 엔딩(sim/riftclose.ts): 게이지와 상관없이 변신하고, 포효는 따로
+export const kingScene = (w: World) => void (state(w).king = { on: false, t: BLIGHT.king.time, rise: BLIGHT.king.rise, fearT: BLIGHT.king.fear.every, hush: true });
+export const kingRoar = (w: World) => roar(w, w.entities[0], state(w));
 // 변신이 끝났다: 게이지 0
 export function endKing(w: World) {
   if (!w.blight?.king) return;

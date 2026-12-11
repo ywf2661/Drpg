@@ -15,6 +15,8 @@ let demo: number | null = null;
 export const setStitchDemo = (t: number | null) => (demo = t);
 const C = STITCH.center;
 const MOTES = 260;
+let wind = 1; // 소용돌이 빠르기(2회차 역병: 포효에 멎는다)
+export const setRiftWind = (k: number) => (wind = k);
 const add = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 const MAT = { next: add(0xbfeaff, 0.95), dash: add(0x9fdcff, 0.35), drawn: add(0xffd36a, 0.9), sewn: add(0xdff1ff, 1), hole: add(0x9fdcff, 0.9), gold: add(0xffcf5a, 1), warn: add(0xff4a3a, 1) };
 const STRIP = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -179,9 +181,9 @@ export function tickStitchFx(time: number, dt: number, world: World) {
   }
   // 바람: 소용돌이. ① 정적이면 멈춰 서고, 닫힌 뒤엔 빛 가루가 되어 위로 흘러간다
   const pos = f.motes.geometry.attributes.position as THREE.BufferAttribute;
-  if (!(s.phase === 'closing' && T < M.still)) f.mt += dt;
+  if (!(s.phase === 'closing' && T < M.still)) f.mt += dt * wind;
   const rising = s.phase !== 'sew' && T >= M.sealed;
-  (f.motes.material as THREE.PointsMaterial).opacity = rising ? 0.8 * Math.max(0, 1 - (T - M.sealed) / (CLOSE.scar + CLOSE.tick)) : 0.7;
+  (f.motes.material as THREE.PointsMaterial).opacity = rising ? 0.8 * Math.max(0, 1 - (T - M.sealed) / (CLOSE.scar + CLOSE.tick)) : 0.7 * (s.phase === 'auto' ? Math.min(1, s.r / 2) : 1); // 2회차: 틈과 함께 잦아든다
   for (let i = 0; i < MOTES; i++) {
     const [a0, h, sp] = [f.seeds[i * 3], f.seeds[i * 3 + 1], f.seeds[i * 3 + 2]];
     if (rising) {

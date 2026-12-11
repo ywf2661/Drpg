@@ -10,20 +10,22 @@ import { drawAutomap, initAutomap, resetAutomap, toggleAutomap } from './render/
 import { hitstop } from './render/feel';
 import { drawLabels, initLabels, type Sign } from './render/labels';
 import { drawEcho, initEcho } from './render/echo';
-import { setStitchDemo, STITCH_DEMO } from './render/stitchfx';
+import { setRiftWind, setStitchDemo, STITCH_DEMO } from './render/stitchfx';
 import { rumble } from './render/feel';
 import { setIntroGhost, setWardenHold } from './render/wardenfx';
 import { setWarpFrozen } from './render/warp';
 import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setOverview, setPatrol, setVoid, setWorld, veiled } from './render/render';
 import { dirIndex, setHeroDark, setHeroPose } from './render/sprites';
-import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, tickBack, vanishPatrol } from './render/patrol';
+import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, startlePatrol, tickBack, vanishPatrol } from './render/patrol';
 import { OUTRO, setOutro } from './render/ending';
 import { wardenState } from './sim/warden';
-import { fifthSkill, kingKeys, kingOn, kingRising, kingSlot } from './sim/blight';
+import { endKing, fifthSkill, kingKeys, kingOn, kingRising, kingRoar, kingScene, kingSlot } from './sim/blight';
 import { lit, potionMax } from './sim/light';
 import { act3Land, POTION, SKINS, type Entity, type Skin } from './sim/rules';
 import { SIZE } from './sim/dungeon';
-import { startHoles, startStitch, stitchState, STITCH } from './sim/stitch';
+import { closeRift, mergeEcho, startHoles, startStitch, stitchState, STITCH } from './sim/stitch';
+import { RIFT_AUTO, riftRadius, riftSpots, type RiftKind } from './sim/riftclose';
+import { clearRiftFx, fadeRiftFx, startRiftFx, tickRiftFx } from './render/riftfx';
 import { scenePerson, setHideBeams, setHideFolk, setHoldHalo, type Person } from './render/props';
 import { burst, glowAt } from './render/fxkit';
 import { ACT3_END, LIGHT_CAMP, LIGHT_FREED, LIGHT_SHRINE, LIGHT_SLEEP, LIGHT_TITLE, LIGHT_WITCH, PLAGUE_PATROL, PLAGUE_PATROL_ASK, PLAGUE_PATROL_PICK, PLAGUE_PATROL_REPLY, PLAGUE_SWALLOW, PLAGUE_TITLE, routed } from './sim/routeend';
@@ -36,7 +38,7 @@ import { arriveAt, makeMap, opposite, themeOf, type Side } from './sim/wilds';
 import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear, makeUnique, hurt, bagSpot, type Slot, FREE_AGAIN, FREE_GOAL, runeRow, socketRune, unsocketRune, afterClear, bossHpScale, bossName, MARK_LETTER, markBit, markCount, markGold, captainNews, PROLOGUE, questOn, depthOf, tierOf, openLands, STORY, canAfford, LANDS, LAND_LIST, type Land, BLINK, ROLL, SKILL, CURSE, curseStat, AXE, BOLT, boltStat, PIERCE, RAIN, rainStat, bind, chainStat, COMET, cometStat, copyMods, CORPSE, createWorld, exitAt, sideOf, DASH, GRAZE, dashStat, discardFromBag, DT, equipFromBag, moveGear, BAG, STASH, FIREBALL, FIREFIELD, firefieldStat, fireRainStat, gainXp, KEY_CD, RESOLVE, resolveStat, learn as learnNow, newSkills, PLAGUE, plagueStat, PRISON, prisonStat, respec, xpToNext, moveInBag, outcome, setLevel, step, type BagItem, type Gear, type GearItem, type HeroClass, type SkillId, type SkillName, type World } from './sim/world';
 import { canSummonKnight, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
-import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, PATROL1_LATE, MINE_DONE, HANDLE_HINT, KEEPER_HINT, TEMPLE_DONE, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_OPEN, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, riftClosed, EPILOGUE2, WARP_DONE, WARDEN_MEET } from './sim/act2';
+import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, PATROL1_LATE, MINE_DONE, HANDLE_HINT, KEEPER_HINT, templeDone, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_STARTLE, riftOpen, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, riftClosed, EPILOGUE2, WARP_DONE, wardenMeet } from './sim/act2';
 import { heartOf, KPLAGUE, kingShelled, plagueKingdom } from './sim/kingplague';
 import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, GUARD_MONO, SMITH_MONO, CUT_GO, CUT_WINGS, CUT_ROPE, CHASE, FIELD_ARRIVE, PREP_HINT, REJOIN, KING_TALK, KING_TURN, KING_GOAL, KING_WARD, KING_ROAR, KING_FRENZY, KING_FELL, KING_SPLIT, KING_LAKE, KING_HEART, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_QUENCH, SMITH_WARD } from './sim/act3';
 import { smithState } from './sim/blacksmith';
@@ -129,6 +131,9 @@ let demoT = -1; // 첫 무늬 시범 경과(초), -1 = 아님
 let riftEnd: { phase: 'walk' | 'talk' | 'bye' | 'muse' | 'pan'; t: number } | null = null; // 2막 엔딩 뒤풀이(틈이 닫힌 뒤)
 const RIFT_SPOT: [number, number] = [STITCH.center + 0.5, STITCH.center + 1.2]; // 틈이 있던 자리(가운데에서 카메라 쪽으로 조금)
 const RIFT_END = { walk: 8, dot: 0.9, muse: 3.4, pan: 7.5, zoom: 0.45 }; // 걷기 상한·말없음표 한 마디·말없음표 전체·전경(초), 전경 줌
+// 2회차 2막 엔딩(sim/riftclose.ts): 루트의 힘으로 틈을 닫는 이벤트. spots = 둘이 설 자리, gauge = 끝나면 되돌릴 역병 게이지
+let riftAuto: { kind: RiftKind; phase: 'walk' | 'play' | 'done'; t: number; spots: ReturnType<typeof riftSpots>; gauge: number } | null = null;
+let riftCall = false; // 결과 버튼(야영지로)을 눌렀다: 돌아가려는 순간 틈이 벌어진다(2회차 — 전리품을 주울 시간)
 let skipStitch = false; // 테스트 「2막 엔딩」: 꿰매기가 시작되면 다 꿰맨 순간으로 건너뛴다
 let [stitchGuide, riftDone, riftTalk] = [false, false, false]; // riftTalk = 틈이 벌어지고 신호를 띄울 차례 // 꿰매기 안내를 띄울 차례, 닫혀서 마지막 신호를 닫으면 후일담
 let patrolOn = false; // 신호 형상이 서 있다(대화창이 닫히면 끊긴다)
@@ -349,7 +354,10 @@ function enterFloor(n: number, carry: Carry) {
   setHoldHalo(world.horseDrop); // 처음 쓰러뜨리는 판: 빛 고리는 마녀 앞에서 떨어질 때 나타난다
   if (land === 'sanctum' && n === FLOORS && prayerGone(route) && !finale) emptySanctum(); // 3막 엔딩(짊어진다)은 아직 쓰러진 모습으로 — 루트 엔딩은 다음 설계
   else if (land === 'sanctum' && n === FLOORS && prayerDone(relics)) fallenSanctum();
-  riftCine = false;
+  riftCine = riftCall = false;
+  riftAuto = null;
+  clearRiftFx();
+  setRiftWind(1);
   clearRedeemed();
   redeem = null;
   letterbox(false);
@@ -613,6 +621,7 @@ function restart() {
 // 보스를 잡은 뒤 야영지로: 지금 이야기 단계의 보스면 다음 단계(마지막이면 회차 + 1), 순찰대장이 다음 이야기를 한다
 function backToCamp() {
   if (outcome(world) !== 'clear' || clearT < LOOT_TIME || ending || stitchState(world)) return; // 틈을 꿰매면 후일담이 천막으로 데려간다
+  if (riftWaits()) return void (riftCall = true);
   if (land !== 'sanctum' || !world.horseDrop) return goCamp();
   // 처음 쓰러뜨린 판: 줍지 않은 고유 장비는 가방(자리가 없으면 창고)에 넣고, 어두워진 뒤 야영지로 → 후일담·크레딧
   for (const it of world.items) {
@@ -707,7 +716,7 @@ function goCamp() {
   if (land === 'sanctum' && !stillSanctum) [news, captainLine] = [true, [route === 'light' ? SANCTUM_LIGHT : SANCTUM_DONE, ...(world.horseDrop && !act2 ? [ACT2_OPEN] : [])]]; // 빛 루트: 싸우지 않고 손을 잡고 돌아왔다
   if (land === 'lake') [act2, news, captainLine] = [Math.max(act2, 3), true, [LAKE_DONE]];
   if (land === 'raid') [act2, news, captainLine] = [Math.max(act2, 4), true, [RAID_DONE]];
-  if (land === 'temple') [act2, news, captainLine] = [Math.max(act2, 6), true, [TEMPLE_DONE]]; // 문지기 사제: 틈 너머 이야기
+  if (land === 'temple') [act2, news, captainLine] = [Math.max(act2, 6), true, [templeDone(loop)]]; // 문지기 사제: 틈 너머 이야기
   if (land === 'warp' && act2 >= 7 && stitchState(world)) [act3, news, captainLine] = [Math.max(act3, 1), true, act3 ? [WARP_DONE] : [WARP_DONE, INVITE]]; // 틈을 꿰맸다: 처음이면 국왕의 초대장(3막)
   if (land === 'mine') [act2, news, captainLine] = [Math.max(act2, 5), true, [MINE_DONE]]; // 광산 감독관: 다음 곳(신전) 이야기 // 약탈자 우두머리: 다음 곳(광산) 이야기 // 뱃사공: 원정대 천막의 순찰대장이 다음 길 이야기
   if (land === 'sanctum' && world.horseDrop) act2 = Math.max(act2, 1); // 처음 쓰러뜨렸다: 2막이 열린다(야영지 북쪽 원정길)
@@ -914,6 +923,7 @@ const pickClass = (cls: HeroClass, id: string, n: number) => {
   setHeroName(name);
   stats = newStats();
   pendingDrop = [];
+  wardenMet = false;
   [route, plague, gifts, glow] = [null, 0, 0, 0];
   [cycle, loop, stage, land, from, marks, news, took, beat, marksBy, relics, relicMiss, stash, act2, signal1, fieldSeed] = [0, 1, 0, 'camp', 'w', 0, true, false, 0, [0, 0, 0, 0], 0, [0, 0, 0, 0], [], 0, false, 0];
   // 검은 화면에 1막 머리말 → 그 아래에서 야영지를 열고 밝아진다(건너뛸 수 없다). 처음 하는 사람에게는 그 뒤 조작법
@@ -948,6 +958,7 @@ initHud({
   resume: (n) => {
     const saved = slots[n];
     if (!saved) return;
+    wardenMet = false; // 다른 판: 결전장 첫 연출을 다시
     useSlot(n);
     name = saved.name;
     setHeroName(name);
@@ -1251,7 +1262,7 @@ if (new URLSearchParams(location.search).has('test')) {
   }
 }
 // 헤드리스 확인용: 현재 world, 명령 큐, 층 바로 가기
-if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, get gifts() { return gifts; }, set slow(v: number) { devSlow = v; }, set gifts(v: number) { gifts = world.gifts = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get smith() { return smithState(world); }, get king() { return kingState(world); }, get kingdom() { return plagueKingdom(world); }, get shrine() { return shrine; }, get finale() { return finale; }, end: () => routeEnding(), get land() { return land; }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, get gifts() { return gifts; }, set slow(v: number) { devSlow = v; }, set gifts(v: number) { gifts = world.gifts = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get riftT() { return riftAuto && [riftAuto.phase, +riftAuto.t.toFixed(2)]; }, get smith() { return smithState(world); }, get king() { return kingState(world); }, get kingdom() { return plagueKingdom(world); }, get shrine() { return shrine; }, get finale() { return finale; }, end: () => routeEnding(), get land() { return land; }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
 
 // 뒤틀린 차원 결전장 첫 연출 한 프레임(wIntro 참고). 연출 중엔 sim이 서 있고 명령을 버린다. 클릭하면 이름 카드로 건너뛴다
 function wardenIntroStep(dt: number) {
@@ -1272,7 +1283,7 @@ function wardenIntroStep(dt: number) {
     if (at(WI.tick)) (sound.synth('tick'), setWarpFrozen(false), setWardenHold(false)); // ② 째깍: 시간이 풀린다
     if (boss && w.t >= WI.ghost) boss.facing = Math.atan2(hero.x - boss.x, hero.z - boss.z); // ③ 고개를 들어 주인공을 본다
     setIntroGhost(w.t >= WI.ghost ? Math.min(1, (w.t - WI.ghost) / 1.2) : null); // ③ 잔상이 떨어져 나온다
-    if (at(WI.talk) && !w.talked) (w.talked = true), patrolTalk(WARDEN_MEET); // ④ 패트롤(창이 열린 동안 시간은 멈춘다)
+    if (at(WI.talk) && !w.talked) (w.talked = true), patrolTalk(wardenMeet(loop)); // ④ 패트롤(창이 열린 동안 시간은 멈춘다)
   }
   const tStart = w.short ? 0 : WI.talk;
   if (at(tStart + 0.01) || (w.short && was === 0)) ($('#boss-title').classList.add('on'), sound.synth('sealed')); // ⑤ 이름 카드
@@ -1415,6 +1426,89 @@ function redeemStep(dt: number) {
     const n = giftNotice(route, GIFT[r.key], world.cls);
     if (n) say(n);
   }
+}
+// ── 2회차 2막 엔딩: 루트의 힘으로 틈을 닫는다(설계: docs/superpowers/specs/2026-12-11-loop2-rift-close-design.md) ──
+// 파수꾼을 처음 쓰러뜨린 루트 판에서 틈이 벌어지기를 기다리는 중인가(결과 버튼이 연다)
+const riftWaits = () => land === 'warp' && floor === FLOORS && act2 < 7 && routed(loop, route) && outcome(world) === 'clear' && !stitchState(world);
+function startRiftAuto() {
+  const hero = world.entities[0];
+  riftCall = skipStitch = false;
+  startStitch(world, true);
+  riftCine = true;
+  const gauge = world.blight?.king ? 0 : (world.plague ?? 0);
+  endKing(world); // 변신한 채 쓰러뜨렸으면 여기서 풀린다(이벤트에서 다시 변신한다)
+  riftAuto = { kind: route as RiftKind, phase: 'walk', t: 0, spots: riftSpots(hero.x, hero.z), gauge };
+  setGaze({ x: STITCH.center - RIFT_AUTO.up, z: STITCH.center - RIFT_AUTO.up }); // 틈 꼭대기부터 양옆의 둘까지
+  setOverview(RIFT_AUTO.zoom);
+  sound.synth('untick');
+  rumble(0.6);
+  flashScreen();
+}
+// 한 프레임. 대화창이 떠 있는 동안 시간은 멈춘다(그림의 일렁임만 흐른다)
+function riftAutoStep(dt: number) {
+  const a = riftAuto!;
+  const sw = stitchState(world)!;
+  const hero = world.entities[0];
+  const C = STITCH.center;
+  const toRift = () => Math.atan2(C - hero.x, C - hero.z);
+  if (a.phase === 'done' || talking()) return tickRiftFx(a.t, sw.r, dt);
+  const was = a.t;
+  a.t += dt;
+  const at = (m: number) => was < m && a.t >= m;
+  if (a.phase === 'walk') {
+    sw.r = STITCH.r0 * Math.min(1, a.t / RIFT_AUTO.open) ** 0.5;
+    sound.setWind(0.4 * Math.min(1, a.t / RIFT_AUTO.open));
+    const [x, z] = a.spots.hero;
+    if (a.t > RIFT_AUTO.walkMax) Object.assign(hero, { x, z }); // 못 닿았으면 그 자리로
+    else if (Math.hypot(hero.x - x, hero.z - z) >= 0.3) return void (hero.path.length || commands.push({ type: 'move', x, z }));
+    Object.assign(hero, { path: [], state: 'idle', facing: toRift() });
+    if (a.t < RIFT_AUTO.open + 0.4) return;
+    setPatrol({ x: a.spots.patrol[0], z: a.spots.patrol[1] });
+    sound.synth('static');
+    showTalks(riftOpen(loop).map((l): [string, string] => ['???', l]));
+    return void Object.assign(a, { phase: 'play', t: 0 });
+  }
+  const M = RIFT_AUTO[a.kind];
+  sw.r = riftRadius(a.kind, a.t);
+  if (was === 0) {
+    mergeEcho(sw, world);
+    startRiftFx(a.kind, () => world.entities[0]);
+    if (a.kind === 'plague') kingScene(world);
+    else sound.synth('swell');
+  }
+  // 바람에 조금 끌린다(끝에서 발을 버틴다)
+  if (a.t < RIFT_AUTO.dragT) {
+    const v = ((2 * RIFT_AUTO.drag) / RIFT_AUTO.dragT) * (1 - a.t / RIFT_AUTO.dragT) * dt;
+    Object.assign(hero, { x: hero.x + Math.sin(toRift()) * v, z: hero.z + Math.cos(toRift()) * v });
+  }
+  if (!kingRising(world)) Object.assign(hero, { state: 'idle', path: [], facing: toRift() }); // 끝까지 틈을 본다
+  if (at(M.startle)) startlePatrol(), sound.synth('static'), showTalks([['???', RIFT_STARTLE]]);
+  if (a.kind === 'light') {
+    const L = RIFT_AUTO.light;
+    if (at(L.pillar)) sound.synth('bell');
+    if (at(L.pillar + 0.15)) rumble(0.9), setRiftWind(0.35);
+    for (let i = 0; i < L.n; i++) if (at(L.chain + (i + 0.7) * L.every)) sound.synth('clang'), sound.synth('thread'), rumble(0.1);
+    if (at(L.tight)) sound.synth('swell');
+    if (a.t > L.tight && a.t < L.sealed) rumble(0.12);
+    sound.setWind(a.t < L.pillar ? 0.7 : 0.45 * Math.max(0, 1 - (a.t - L.pillar) / (L.sealed - L.pillar)));
+  } else {
+    const P = RIFT_AUTO.plague;
+    if (at(P.roar)) kingRoar(world), sound.synth('roar');
+    if (a.t > P.roar && a.t < P.roar + 1.5) rumble(0.45 * (1 - (a.t - P.roar) / 1.5)); // 포효가 길게 흔든다
+    if (at(P.roar + 0.4)) setRiftWind(0);
+    if (at(P.thread)) sound.synth('shell'), setRiftWind(-0.6); // 바람이 거꾸로
+    for (const q of P.squeeze) if (at(q)) sound.synth('beat'), sound.synth('drum'), rumble(0.5);
+    if (at(P.back)) sound.synth('inhale');
+    sound.setWind(a.t < P.roar + 0.4 ? 0.7 : a.t < P.thread ? 0 : a.t < P.sealed ? 0.4 : 0);
+  }
+  if (at(M.sealed)) sound.synth(a.kind === 'light' ? 'sealed' : 'heartBreak'), rumble(0.8), a.kind === 'light' && flashScreen();
+  tickRiftFx(a.t, sw.r, dt);
+  if (a.t >= M.end) (a.phase = 'done'), closeRift(sw);
+}
+// 패트롤이 사라졌다: 빛은 잦아들고 변신은 풀린다
+function endRiftAuto() {
+  fadeRiftFx();
+  if (riftAuto!.kind === 'plague') endKing(world), (world.plague = riftAuto!.gauge);
 }
 async function finaleRun() {
   await sleep(1.5);
@@ -1897,7 +1991,7 @@ function kingSound() {
   const [on, rising] = [kingOn(world), kingRising(world)];
   if (kingCue.world !== world) kingCue = { world, on, rising, track: '' }; // 층이 바뀌었다(곡은 새 층이 정했다)
   if (on && !kingCue.on) (kingCue.track = sound.nowPlaying()), sound.synth('inhale');
-  if (kingCue.rising && !rising && on) sound.synth('roar'), sound.playMusic('boss_theme');
+  if (kingCue.rising && !rising && on && !world.blight?.king?.hush) sound.synth('roar'), sound.playMusic('boss_theme'); // hush = 2막 엔딩: 포효는 riftAutoStep이
   if (!on && kingCue.on && kingCue.track) sound.playMusic(kingCue.track);
   Object.assign(kingCue, { on, rising });
 }
@@ -1905,7 +1999,7 @@ requestAnimationFrame(function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.25); // 탭 전환 후 복귀 시 수천 틱 몰아서 돌지 않게
   last = now;
   const paused = credits.open || help.open || bag.open || tree.open || talking() || choosing || shopping !== null || ending || wIntro !== null || bIntro !== null; // 결전장 첫 연출 동안도 sim이 서 있다 // 크레딧·조작법·보관함·상점·이어하기 고르는 동안은 멈춘다
-  const cut = intro === 'walk' || intro === 'look' || intro === 'ask' || outroOn() || wIntro !== null || bIntro !== null || world.flight?.phase === 'cut' || world.wreck?.phase === 'enter' || world.wreck?.phase === 'look' || world.wreck?.phase === 'turn' || finale || patrolLate; // 다리 끊기·3막 엔딩 걷기: 주인공은 대본대로
+  const cut = intro === 'walk' || intro === 'look' || intro === 'ask' || outroOn() || wIntro !== null || bIntro !== null || world.flight?.phase === 'cut' || world.wreck?.phase === 'enter' || world.wreck?.phase === 'look' || world.wreck?.phase === 'turn' || finale || patrolLate || riftAuto !== null; // 다리 끊기·3막 엔딩 걷기: 주인공은 대본대로
   pollInput(world, dt, paused || cut);
   // 대화창(타임패트롤·엔딩 대사 등)이 떠 있거나 엔딩 연출 중이면 주인공은 선다 — 멈춘 sim 속에서 달리기 그림만 돌지 않게
   const me = world.entities[0];
@@ -1915,6 +2009,7 @@ requestAnimationFrame(function frame(now) {
   if (wIntro) wardenIntroStep(dt);
   if (bIntro) bossIntroStep(dt);
   finStep(dt, paused);
+  if (riftAuto) riftAutoStep(dt * devSlow);
   world.hold = cineOn();
   letterbox(world.hold);
   if (aiming && world.entities[0].state === 'dead') cancelAim();
@@ -2150,7 +2245,8 @@ requestAnimationFrame(function frame(now) {
     showTalks(PATROL2.map((l): [string, string] => ['???', l]));
   }
   // 뒤틀린 차원 결전: 파수꾼을 처음 쓰러뜨리면(act2 6) 틈이 벌어진다 → 다급한 신호 → 꿰매기(sim/stitch.ts). 닫히면 신호 → 후일담 → 천막
-  if (o === 'clear' && land === 'warp' && floor === FLOORS && act2 < 7 && !stitchState(world) && clearT >= 0.8) {
+  if (riftWaits() && (riftCall || (skipStitch && clearT >= 0.8))) startRiftAuto();
+  else if (o === 'clear' && land === 'warp' && floor === FLOORS && act2 < 7 && !stitchState(world) && !riftWaits() && clearT >= 0.8) {
     startStitch(world);
     riftCine = true; // 틈이 벌어지는 연출: 띠 + UI 숨김(퍼즐을 시작할 때 걷힌다)
     riftGaze();
@@ -2172,6 +2268,7 @@ requestAnimationFrame(function frame(now) {
       else dismissPatrol();
       Object.assign(r, { phase: 'bye', t: 0 });
     } else if (r.phase === 'bye' && (patrolGone() || r.t > 4)) {
+      if (riftAuto) endRiftAuto();
       Object.assign(r, { phase: 'muse', t: 0 });
       showTalk(name, '…');
     } else if (r.phase === 'muse') {
@@ -2199,7 +2296,7 @@ requestAnimationFrame(function frame(now) {
     setStitchDemo(null);
   }
   if (sw) {
-    if (riftTalk && sw.t >= 2) (riftTalk = false), patrolTalk(RIFT_OPEN); // 틈이 커지는 걸 잠깐 보여 준 뒤 신호
+    if (riftTalk && sw.t >= 2) (riftTalk = false), patrolTalk(riftOpen(loop)); // 틈이 커지는 걸 잠깐 보여 준 뒤 신호
     for (const ev of sw.events.splice(0)) {
       if (ev === 'start') stitchGuide = true;
       else if (ev === 'done' && sw.k >= 4) (riftCine = true), riftGaze(); // 다 꿰맸다: 틈이 닫히는 연출
@@ -2217,10 +2314,11 @@ requestAnimationFrame(function frame(now) {
       else if (ev === 'crumble') hint(STITCH_CRUMBLE);
       else if (ev === 'closed') {
         // 닫혔다: 주인공이 틈이 있던 자리로 걸어가서(riftEnd) 패트롤과 이야기한다
-        riftEnd = { phase: 'walk', t: 0 };
-        setGaze({ x: RIFT_SPOT[0], z: RIFT_SPOT[1] }); // 카메라는 틈 자리에 둔 채, 주인공이 그 안으로 걸어 들어온다
+        riftEnd = { phase: riftAuto ? 'talk' : 'walk', t: 0 };
+        if (riftAuto) showTalks(riftClosed(loop).map((l): [string, string] => ['???', l])); // 2회차: 패트롤이 곁에 서 있다. 선 자리에서 그대로
+        else setGaze({ x: RIFT_SPOT[0], z: RIFT_SPOT[1] }); // 카메라는 틈 자리에 둔 채, 주인공이 그 안으로 걸어 들어온다
         Object.assign(renderer.domElement.style, { transition: 'filter 2.5s ease-out', filter: 'brightness(1.45)' }); // 틈이 닫혀 시간이 다시 흐른다: 짙은 남색 허공이 서서히 밝아진다
-        commands.push({ type: 'move', x: RIFT_SPOT[0], z: RIFT_SPOT[1] });
+        if (!riftAuto) commands.push({ type: 'move', x: RIFT_SPOT[0], z: RIFT_SPOT[1] });
       }
     }
     // 신호가 끝나면 띠 속에서 바늘이 첫 무늬를 한붓으로 그려 보이고(STITCH_DEMO초) → 띠가 걷히고 퍼즐
@@ -2235,7 +2333,7 @@ requestAnimationFrame(function frame(now) {
     // 규칙 문구는 무늬에 따라: 금빛이 보이면(첫 무늬·두 번 끊어진 뒤) 금빛 → 금빛, 숨었으면 홀수 구멍, 해 무늬는 제자리로 돌아오기
     const rule = sw.phase !== 'sew' ? '' : startHoles(sw.k).length === 0 ? '점선을 <b>모두 한 번씩</b> · <b>시작한 구멍으로</b> 돌아온다 · 화살표 줄은 그 방향으로만' : sw.k === 0 || sw.snaps >= 2 ? '점선을 <b>모두 한 번씩</b> · 같은 줄 두 번 ✕ · <b class="gold">금빛</b>에서 시작 → <b class="gold">금빛</b>에서 끝' : '점선을 <b>모두 한 번씩</b> · 같은 줄 두 번 ✕ · 시작은 <b>줄이 홀수 개 모인 구멍</b>';
     if ($('#stitch-rule').innerHTML !== rule) $('#stitch-rule').innerHTML = rule;
-    sound.setWind(sw.phase !== 'sew' ? 0 : sw.k === 0 ? 0.25 : 0.45 + 0.55 * (sw.r / STITCH.rMax)); // 첫 무늬는 잔잔하게, 틈이 클수록 세게
+    if (!riftAuto) sound.setWind(sw.phase !== 'sew' ? 0 : sw.k === 0 ? 0.25 : 0.45 + 0.55 * (sw.r / STITCH.rMax)); // 첫 무늬는 잔잔하게, 틈이 클수록 세게
     if (riftDone && !talking()) {
       riftDone = false;
       act2 = Math.max(act2, 7);

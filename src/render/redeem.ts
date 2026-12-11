@@ -17,7 +17,7 @@ type Pos = { x: number; z: number };
 
 let scene: { kind: RedeemKind; look: PersonLook; at: Pos; hero: () => Pos; id: number; t: number; person?: Person; pillar: THREE.Mesh; threads: THREE.Points[]; orb?: THREE.Sprite; flash: HTMLDivElement; orbT: number } | null = null;
 
-const flashDiv = () => {
+export const flashDiv = () => {
   const d = document.createElement('div');
   d.className = 'redeem-fx'; // 레터박스 중에도 보인다(index.html body.cine)
   Object.assign(d.style, { position: 'fixed', inset: '0', background: '#000', opacity: '0', pointerEvents: 'none', zIndex: '40' });
@@ -38,7 +38,11 @@ export function startRedeem(kind: RedeemKind, boss: { id: number; x: number; z: 
   pillar.add(halo); // 바깥으로 번지는 옅은 금빛
   kitGroup.add(pillar);
   // 역병의 실: 보스에서 주인공 가슴까지 휘어 흐르는 검붉은 점 줄 일곱
-  const threads = kind === 'plague' ? Array.from({ length: 7 }, (_, i) => {
+  const threads = kind === 'plague' ? plagueThreads() : [];
+  scene = { kind, look, at: { x: boss.x, z: boss.z }, hero, id: boss.id, t: 0, pillar, threads, flash: flashDiv(), orbT: -1 };
+}
+export function plagueThreads(count = 7): THREE.Points[] {
+  return Array.from({ length: count }, (_, i) => {
     const n = 70;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
@@ -47,8 +51,25 @@ export function startRedeem(kind: RedeemKind, boss: { id: number; x: number; z: 
     p.userData = { phase: rnd() * Math.PI * 2, bend: (rnd() - 0.5) * 2.4, lift: 0.6 + rnd() * 1.4 };
     kitGroup.add(p);
     return p;
-  }) : [];
-  scene = { kind, look, at: { x: boss.x, z: boss.z }, hero, id: boss.id, t: 0, pillar, threads, flash: flashDiv(), orbT: -1 };
+  });
+}
+// 실이 a → b로 휘어 흐른다
+type Pos3 = Pos & { y: number };
+export function flowThreads(threads: THREE.Points[], from: Pos3, to: Pos3, t: number, opacity: number) {
+  for (const p of threads) {
+    const u = p.userData as { phase: number; bend: number; lift: number };
+    const a = p.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const [dx, dz] = [to.x - from.x, to.z - from.z];
+    const len = Math.hypot(dx, dz) || 1;
+    const [nx, nz] = [-dz / len, dx / len];
+    for (let i = 0; i < a.count; i++) {
+      const f = (i / a.count + t * 0.7) % 1;
+      const side = Math.sin(f * Math.PI) * (u.bend + 0.35 * Math.sin(t * 3 + u.phase + f * 9));
+      a.setXYZ(i, from.x + dx * f + nx * side, from.y + (to.y - from.y) * f + Math.sin(f * Math.PI) * u.lift, from.z + dz * f + nz * side);
+    }
+    a.needsUpdate = true;
+    (p.material as THREE.PointsMaterial).opacity = opacity;
+  }
 }
 
 export const redeemOn = () => scene !== null;
@@ -140,20 +161,7 @@ export function tickRedeem(dt: number): 'say' | 'orbHit' | 'flash' | 'end' | nul
   // 역병
   const P = REDEEM.plague;
   const pull = ramp(t, 0, P.thread) * (1 - ramp(t, P.flash + 0.4, P.flash + 1.4));
-  for (const p of s.threads) {
-    const u = p.userData as { phase: number; bend: number; lift: number };
-    const a = p.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const [dx, dz] = [hero.x - s.at.x, hero.z - s.at.z];
-    const len = Math.hypot(dx, dz) || 1;
-    const [nx, nz] = [-dz / len, dx / len];
-    for (let i = 0; i < a.count; i++) {
-      const f = (i / a.count + t * 0.7) % 1; // 보스 → 주인공으로 흐른다
-      const side = Math.sin(f * Math.PI) * (u.bend + 0.35 * Math.sin(t * 3 + u.phase + f * 9));
-      a.setXYZ(i, s.at.x + dx * f + nx * side, 0.6 + Math.sin(f * Math.PI) * u.lift + 0.4 * f, s.at.z + dz * f + nz * side);
-    }
-    a.needsUpdate = true;
-    (p.material as THREE.PointsMaterial).opacity = pull * 0.95;
-  }
+  flowThreads(s.threads, { ...s.at, y: 0.6 }, { x: hero.x, y: 1, z: hero.z }, t, pull * 0.95); // 보스 → 주인공
   if (pull > 0.05) holdGlow(hero.x, hero.z, 0x8a1020, 3 * pull, 5);
   if (t < P.human && Math.floor(was * 6) !== Math.floor(t * 6)) burst(s.at.x, 0.8 + rnd(), s.at.z, 4, 0.8, [0x120a10, 0x3a0a12], -1, 0.8, true, 1.2);
   if (cross(P.human)) {

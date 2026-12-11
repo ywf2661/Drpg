@@ -43,7 +43,7 @@ export type StitchState = {
   holes: [number, number][]; // 지금 무늬 구멍의 월드 자리
   // drawn = 그은 줄(그은 시각), cur = 마지막으로 닿은 구멍, skip = 처음부터가 된 순간 발밑에 있던 구멍(벗어날 때까지 시작점으로 잡지 않는다), snaps = 끊어진 수, lost = 빨려 든 구멍
   drawn: { e: number; at: number }[]; start: number; cur: number; skip: number; snaps: number; crumbleT: number; lost: number[];
-  phase: 'sew' | 'closing' | 'closed'; closeT: number; echoFrom: [number, number] | null; echoLook: boolean; zipFrom: number | null; events: StitchEvent[]; ver: number;
+  phase: 'sew' | 'auto' | 'closing' | 'closed'; closeT: number; echoFrom: [number, number] | null; echoLook: boolean; zipFrom: number | null; events: StitchEvent[]; ver: number;
 };
 const state = new WeakMap<World, StitchState>();
 export const stitchState = (w: World) => state.get(w) ?? null;
@@ -58,11 +58,17 @@ export function holesOf(k: number): [number, number][] {
   return p.holes.map(([lx, ly]) => [c + ox * STITCH.at + rx * lx + ux * ly, c + oz * STITCH.at + rz * lx + uz * ly]);
 }
 
-export function startStitch(w: World): StitchState {
-  const s: StitchState = { t: 0, r: STITCH.r0, k: 0, holes: holesOf(0), drawn: [], start: -1, cur: -1, skip: -1, snaps: 0, crumbleT: 0, lost: [], phase: 'sew', closeT: 0, echoFrom: null, echoLook: false, zipFrom: null, events: ['start'], ver: 0 };
+// auto: 2회차 루트 엔딩(sim/riftclose.ts) — 무늬도 바람도 없이 틈만 서 있고, 반지름과 끝은 main이 정한다
+export function startStitch(w: World, auto = false): StitchState {
+  const s: StitchState = { t: 0, r: STITCH.r0, k: 0, holes: holesOf(0), drawn: [], start: -1, cur: -1, skip: -1, snaps: 0, crumbleT: 0, lost: [], phase: auto ? 'auto' : 'sew', closeT: 0, echoFrom: null, echoLook: false, zipFrom: null, events: auto ? [] : ['start'], ver: 0 };
+  if (auto) s.r = 0;
   state.set(w, s);
   return s;
 }
+// auto: 메아리(4초 전의 나)를 주인공에게 겹쳐 거둔다 — 1회차처럼 틈에 바치지 않는다
+export const ECHO_MERGE = 0.9;
+export const mergeEcho = (s: StitchState, w: World) => void (s.echoFrom ??= w.warp?.echo ?? [w.entities[0].x, w.entities[0].z]);
+export const closeRift = (s: StitchState) => void (Object.assign(s, { phase: 'closed', r: 0 }), s.events.push('closed'), s.ver++);
 
 const sewn = (s: StitchState) => s.drawn.filter((d) => s.t - d.at >= STITCH.echo).length;
 function reset(s: StitchState, ev: StitchEvent, under = -1) {
@@ -93,6 +99,13 @@ export function tickStitch(w: World) {
   s.t += DT;
   const hero = w.entities[0];
   const c = STITCH.center;
+  if (s.phase === 'auto') {
+    if (!s.echoFrom || !w.warp) return;
+    s.closeT += DT;
+    const k = Math.min(1, s.closeT / ECHO_MERGE) ** 2;
+    w.warp.echo = k < 1 ? [s.echoFrom[0] + (hero.x - s.echoFrom[0]) * k, s.echoFrom[1] + (hero.z - s.echoFrom[1]) * k] : null;
+    return;
+  }
   if (s.phase === 'closing') {
     const was = s.closeT;
     s.closeT += DT;
