@@ -26,7 +26,9 @@ import { closeRift, mergeEcho, startHoles, startStitch, stitchState, STITCH } fr
 import { RIFT_AUTO, riftRadius, riftSpots, type RiftKind } from './sim/riftclose';
 import { clearRiftFx, fadeRiftFx, startRiftFx, tickRiftFx } from './render/riftfx';
 import { scenePerson, setDreadGold, setHideBeams, setHideFolk, setHoldHalo, type Person } from './render/props';
-import { burst, glowAt, shockwave } from './render/fxkit';
+import { burst, glowAt, holdGlow, shockwave } from './render/fxkit';
+import { setIris } from './render/iris';
+import { smokePuff } from './render/legendfx';
 import { setKingShrink } from './render/kingmodel';
 import { lightKing } from './sim/kinglight';
 import { ACT3_END, LIGHT_FREED, LIGHT_LEAVE, LIGHT_PATROL, LIGHT_PRAYER, LIGHT_SHRINE, LIGHT_TITLE, PLAGUE_PATROL, PLAGUE_PATROL_ASK, PLAGUE_PATROL_PICK, PLAGUE_PATROL_REPLY, PLAGUE_SWALLOW, PLAGUE_TITLE, routed } from './sim/routeend';
@@ -1629,6 +1631,8 @@ async function routeEnding() {
     sound.setWind(0);
     setShrineLight(null);
     setKingShrink(null);
+    setIris(camera, renderer.domElement, null); // 역병 엔딩의 닫히는 어둠·색 빠짐
+    renderer.domElement.style.filter = '';
     finWalk = null;
     $('#ending').classList.remove('white', 'slow', 'flash');
     setHeroPose(null);
@@ -1840,69 +1844,29 @@ async function lightEnding() {
   setGaze(null);
   await voidPatrol(LIGHT_PATROL);
 }
-// 역병 — 기도하지 않는 자(설계: docs/superpowers/specs/2026-12-09-plague-ending-walk-design.md)
-// 국왕까지 삼킨다 → 살아난 사람들이 달아나고 홀로 남는다(카메라가 물러난다) → 지친 걸음으로 지나온 땅을 거꾸로(호숫가·설원) →
-// 초원의 무너진 성소 입구 어둠 속으로 → 「4막 / 기도하지 않는 자」 → 칠흑 속 패트롤 → 크레딧 → 타이틀. 장면 사이에 글은 없다(사용자)
-const WEARY = { speed: 0.95, len: 7, shot: 5.2, fade: 1.2 }; // 걸음 속도(칸/초)·한 장면에서 걷는 최대 칸·장면 길이(초)·어두워지기 시작(끝나기 몇 초 전)
-const MONTAGE: { land: Land; n: number; wind?: number }[] = [{ land: 'lake', n: 1 }, { land: 'snow', n: 1, wind: 0.7 }]; // 그다음 초원 1(무너진 성소 입구가 있는 곳)
+// 역병 — 기도하지 않는 자(설계: docs/superpowers/specs/2026-12-11-plague-ending-void-design.md, 처음: 2026-12-09-plague-ending-walk-design.md)
+// 국왕까지 삼킨다 → 살아난 사람들이 달아나고 홀로 남는다 → 돌아서서 짐을 진 걸음으로 카메라에서 멀어진다(한 장면, 멈추지 않는다):
+// 색이 빠지고, 그를 가운데 둔 어둠이 화면 가장자리부터 닫혀 와 그만 남았다가 묻힌다 → 1초 검은 화면 → 「4막 / 기도하지 않는 자」 → 칠흑 속 패트롤 → 크레딧 → 타이틀.
+// 장면 사이에 글은 없다(사용자). 예전의 호숫가·설원·성소 입구 몽타주는 검은 화면이 길어 뺐다(사용자 2026-12-11)
+const VOID = {
+  speed: 1.03, // 걸음 속도(칸/초): 보폭 62%·한 바퀴 1500ms(tools/weary_walk.py)에 발이 미끄러지지 않게
+  walk: 26, // 걷는 초
+  drain: [2, 15], close: [5, 21], gone: [21, 26], // 색이 빠지는·어둠이 닫히는·묻히는 때(걷기 시작부터 초)
+  zoom: [0.55, 0.45], // 카메라가 더 물러난다
+  iris: [60, 2.4], // 칠흑이 되는 반지름(m): 처음(화면 밖 — 0.45배 줌의 화면 대각선보다 크다) → 끝(그 둘레만). 비율로 줄어 고르게 좁혀 온다
+  smoke: 0.08, // 등 뒤로 검은 연기(떠오르는 검은 불티)를 뿌리는 틈(초)
+  black: 1, // 제목 앞 검은 화면(초)
+} as const;
 const walkLook = () => `walk_${world.cls}` as const;
 type Pt = { x: number; z: number };
-// 지친 걸음으로 from → to(시간 = 거리 / 속도). 주인공 판자는 숨기고(veiled) 자리만 따라가게 둔다 — 횃불 빛·시야가 걷는 사람을 따른다
-async function trudge(p: Person, from: Pt, to: Pt, onT?: (k: number) => void) {
-  const hero = world.entities[0];
-  const d = Math.hypot(to.x - from.x, to.z - from.z);
-  const dir = dirIndex(Math.atan2(to.x - from.x, to.z - from.z));
-  const T = d / WEARY.speed;
-  for (let t = 0; t <= T; t += 1 / 30) {
-    const k = Math.min(1, t / T);
-    const [x, z] = [from.x + (to.x - from.x) * k, from.z + (to.z - from.z) * k];
-    p.set({ x, z, dir, anim: 'move' });
-    const [cx, cz] = [Math.floor(x), Math.floor(z)];
-    if (!world.exits.some((e) => e.x === cx && e.z === cz) && !(world.stairs?.[0] === cx && world.stairs?.[1] === cz)) Object.assign(hero, { x, z, path: [], state: 'idle' }); // 출구·계단은 밟지 않는다(밟으면 땅을 옮기거나 상인 창이 뜬다)
-    onT?.(k);
-    await sleep(1 / 30);
-  }
-  p.set({ anim: 'stance' });
-}
-// 걸을 길: 서 있는 칸에서 8방향 중 가장 길게 트인 곧은 길(화면 가로 — 오른쪽 아래·왼쪽 위 — 를 먼저). 가운데가 서 있는 칸
-function crossing(w: World): [Pt, Pt] {
+// 걸어갈 쪽(단위 벡터): 카메라에서 멀어지는 세 방향 — 화면 위 (-1,-1)·왼쪽 위 (-1,0)·오른쪽 위 (0,-1) — 가운데 곧게 가장 멀리 트인 쪽(같으면 화면 위)
+function awayDir(w: World): Pt {
   const h = w.entities[0];
   const [cx, cz] = [Math.floor(h.x), Math.floor(h.z)];
-  const ways: [number, number][] = [[1, -1], [-1, 1], [1, 0], [0, -1], [-1, 0], [0, 1], [1, 1], [-1, -1]];
-  const reach = (dx: number, dz: number) => { let i = 0; while (i < WEARY.len && walkable(w.grid, cx + dx * (i + 1), cz + dz * (i + 1))) i++; return i; };
-  let best: [Pt, Pt] = [{ x: cx + 0.5, z: cz + 0.5 }, { x: cx + 1.5, z: cz + 0.5 }];
-  let score = -1;
-  ways.forEach(([dx, dz], i) => {
-    const [a, b] = [reach(dx, dz), reach(-dx, -dz)];
-    const back = Math.min(b, Math.floor(WEARY.len / 2)), on = Math.min(a, WEARY.len - back);
-    const sc = (back + on) * Math.hypot(dx, dz) * (i < 2 ? 1.6 : 1);
-    if (sc > score) [score, best] = [sc, [{ x: cx + 0.5 - dx * back, z: cz + 0.5 - dz * back }, { x: cx + 0.5 + dx * on, z: cz + 0.5 + dz * on }]];
-  });
-  return best;
-}
-// 한 장면: 검은 화면 속에서 땅을 바꾸고 → 밝아지며 이미 걷고 있다 → 끝나기 전에 어두워진다
-async function walkShot(l: Land, n: number, wind = 0) {
-  let p: Person | undefined;
-  let path: [Pt, Pt] = [{ x: 0, z: 0 }, { x: 0, z: 0 }];
-  await blackOut(() => {
-    clearScene();
-    land = l;
-    enterFloor(n, carryOf(world));
-    clearFoes();
-    sound.playMusic('');
-    sound.setWind(wind);
-    setHideFolk(true);
-    veiled.add(0);
-    path = crossing(world);
-    p = person(walkLook(), path[0].x, path[0].z);
-    setGaze({ x: (path[0].x + path[1].x) / 2, z: (path[0].z + path[1].z) / 2 }, true);
-  });
-  void blackIn();
-  const d = Math.hypot(path[1].x - path[0].x, path[1].z - path[0].z);
-  const to = d / WEARY.speed > WEARY.shot ? { x: path[0].x + ((path[1].x - path[0].x) * WEARY.shot * WEARY.speed) / d, z: path[0].z + ((path[1].z - path[0].z) * WEARY.shot * WEARY.speed) / d } : path[1];
-  const T = Math.hypot(to.x - path[0].x, to.z - path[0].z) / WEARY.speed;
-  await Promise.all([trudge(p!, path[0], to), (async () => (await sleep(Math.max(1, T - WEARY.fade)), (ending = true), $('#ending').classList.add('on')))()]);
-  await sleep(0.4);
+  const reach = ([dx, dz]: readonly [number, number]) => { let i = 0; while (i < 40 && walkable(w.grid, cx + dx * (i + 1), cz + dz * (i + 1))) i++; return i * Math.hypot(dx, dz); };
+  const [dx, dz] = ([[-1, -1], [-1, 0], [0, -1]] as const).reduce((a, b) => (reach(b) > reach(a) ? b : a));
+  const n = Math.hypot(dx, dz);
+  return { x: dx / n, z: dz / n };
 }
 async function plagueEnding() {
   const hero = world.entities[0];
@@ -1939,38 +1903,50 @@ async function plagueEnding() {
     await sleep(1 / 30);
   }
   await sleep(2.5); // 텅 빈 들판에 혼자
-  // 돌아서서 천천히 걸어 나간다
-  const [from, to] = crossing(world);
+  // 돌아선다: 옆을 거쳐 등을 보인다
+  const way = awayDir(world);
+  const face = Math.atan2(way.x, way.z);
+  me.set({ dir: dirIndex(face + Math.PI / 2) });
+  await sleep(0.35);
+  me.set({ dir: dirIndex(face) });
+  await sleep(0.45);
+  // 걸어간다: 등 뒤로 검은 연기, 발밑에 붉은 기운. 색이 빠지고 어둠이 닫혀 와 그만 남았다가 묻힌다
   const start = { x: hero.x, z: hero.z };
-  const away = { x: start.x + (to.x - from.x), z: start.z + (to.z - from.z) };
-  await Promise.all([trudge(me, start, walkable(world.grid, Math.floor(away.x), Math.floor(away.z)) ? away : to), (async () => (await sleep(3.6), (ending = true), $('#ending').classList.add('on')))()]);
-  await sleep(0.6);
-  setOverview(null);
-  // 지나온 땅을 거꾸로: 호숫가 → 설원
-  for (const m of MONTAGE) await walkShot(m.land, m.n, m.wind);
-  // 초원 1: 무너진 성소 입구로 걸어 들어가 어둠에 삼켜진다
-  let p: Person | undefined;
-  let gate: Pt = { x: 0, z: 0 }, from2: Pt = { x: 0, z: 0 };
-  await blackOut(() => {
-    clearScene();
-    land = 'field';
-    enterFloor(1, carryOf(world));
-    clearFoes();
-    sound.playMusic('');
-    sound.setWind(0.25);
-    setHideFolk(true);
-    veiled.add(0);
-    const ex = world.exits.filter((e) => e.to === 'sanctum'); // 2×2 입구의 가운데
-    const at = ex.length ? { x: ex.reduce((a, e) => a + e.x, 0) / ex.length, z: ex.reduce((a, e) => a + e.z, 0) / ex.length } : world.stairs && { x: world.stairs[0], z: world.stairs[1] }; // 성물이 없으면(개발용) 동굴 입구로
-    gate = at ? { x: at.x + 0.5, z: at.z + 0.5 } : { x: world.entities[0].x, z: world.entities[0].z };
-    from2 = approach(world, gate, 6);
-    p = person(walkLook(), from2.x, from2.z);
-    setGaze({ x: from2.x * 0.4 + gate.x * 0.6, z: from2.z * 0.4 + gate.z * 0.6 }, true);
+  const cv = renderer.domElement;
+  const ramp = (t: number, [a, b]: readonly [number, number]) => smooth(Math.min(1, Math.max(0, (t - a) / (b - a))));
+  let [safe, puff, calm] = [start, 0, false];
+  sound.setWind(0.35);
+  await tween(VOID.walk, (_, t, dt) => {
+    const d = t * VOID.speed;
+    const at = { x: start.x + way.x * d, z: start.z + way.z * d };
+    const [drain, close, gone] = [ramp(t, VOID.drain), ramp(t, VOID.close), ramp(t, VOID.gone)];
+    me.set({ ...at, dir: dirIndex(face), anim: 'move', alpha: 1 - gone });
+    const [cx, cz] = [Math.floor(at.x), Math.floor(at.z)];
+    if (walkable(world.grid, cx, cz) && !world.exits.some((e) => e.x === cx && e.z === cz) && !(world.stairs?.[0] === cx && world.stairs?.[1] === cz)) safe = at; // 주인공 자리(횃불·패트롤)는 땅 위에만 — 출구·계단은 밟지 않는다
+    Object.assign(hero, { x: safe.x, z: safe.z, path: [], state: 'idle' });
+    setGaze({ x: start.x + (at.x - start.x) * 0.55, z: start.z + (at.z - start.z) * 0.55 }); // 그는 화면 위쪽으로 조금씩 멀어진다
+    setOverview(VOID.zoom[0] + (VOID.zoom[1] - VOID.zoom[0]) * ramp(t, [0, VOID.walk]));
+    cv.style.filter = `saturate(${1 - 0.95 * drain}) brightness(${1 - 0.4 * drain})`;
+    const r1 = VOID.iris[0] * (VOID.iris[1] / VOID.iris[0]) ** close * (1 - gone);
+    setIris(camera, cv, at, r1 * (0.5 - 0.3 * close), r1);
+    holdGlow(at.x, at.z, 0xa01828, 6 * (1 - gone), 6);
+    if ((puff += dt) >= VOID.smoke && gone < 0.9) {
+      puff = 0;
+      const j = () => (Math.random() - 0.5) * 0.5;
+      smokePuff(at.x - way.x * 0.3 + j(), 1.1 + Math.random() * 0.7, at.z - way.z * 0.3 + j(), -way.x * 0.35, 0.45, -way.z * 0.35, 0.16 + Math.random() * 0.12, 2.6, 0.6 * (1 - gone)); // 등에서 피어올라 뒤로 처진다
+      if (Math.random() < 0.4) burst(at.x, 1.2, at.z, 1, 0.4, [0x601018, 0xe02838], -0.6, 0.5, true, 1.4); // 붉은 불티 한 점
+    }
+    if (!calm && t >= VOID.close[1] - 4) (calm = true), sound.setWind(0); // 바람이 잦아든다
   });
-  void blackIn();
-  await trudge(p!, from2, gate, (k) => p!.set({ alpha: Math.min(1, Math.max(0, (1 - k) / 0.3)) })); // 입구 앞 마지막 걸음에서 어둠에 묻힌다
-  await sleep(2.2); // 빈 입구
-  await blackOut(() => (clearScene(), setGaze(null), sound.setWind(0)));
+  // 이미 칠흑(덮개)이다: 검은 화면을 올린 뒤 덮개를 걷는다 → 「4막」
+  ending = true;
+  $('#ending').classList.add('on');
+  await sleep(VOID.black);
+  setIris(camera, cv, null);
+  cv.style.filter = '';
+  clearScene();
+  setGaze(null);
+  setOverview(null);
   await actCard(PLAGUE_TITLE);
   await voidPatrol(PLAGUE_PATROL);
 }

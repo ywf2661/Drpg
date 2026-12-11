@@ -26,6 +26,9 @@ function spark(p: THREE.Vector3, v: THREE.Vector3, o: { color: number; size: num
   legendGroup.add(m);
   bits.push({ m, v, t: 0, life: o.life, grow: o.grow ?? 0, fall: o.fall ?? 0, o: o.opacity ?? 1 });
 }
+// 검은 연기 한 덩어리(역병 엔딩: 걷는 사람 등 뒤로 끌린다, main.ts plagueEnding). 천천히 커지며 옅어진다
+export const smokePuff = (x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, opacity: number) =>
+  spark(new THREE.Vector3(x, y, z), new THREE.Vector3(vx, vy, vz), { color: 0x0c0306, size, life, smoke: true, grow: 0.7, opacity });
 function tickBits(dt: number) {
   bits = bits.filter((b) => {
     b.t += dt;

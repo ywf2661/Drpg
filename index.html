@@ -163,7 +163,7 @@
       #letterbox::after { bottom: 0; }
       #letterbox.on::before, #letterbox.on::after { height: 12vh; }
       /* 연출 중: 화면 그림·레터박스·대화창·자막(#toast)만 남기고 UI를 숨긴다 */
-      body.cine > :not(canvas, #letterbox, dialog, #toast, #still, #boss-title, #ending, .redeem-fx) { visibility: hidden !important; }
+      body.cine > :not(canvas, #letterbox, dialog, #toast, #still, #iris, #boss-title, #ending, .redeem-fx) { visibility: hidden !important; }
       body.cine #automap { visibility: hidden !important; } /* 지도도 canvas라 위 규칙에 안 걸린다 */
       #boss-title { position: fixed; left: 0; right: 0; top: 60%; z-index: 52; text-align: center; pointer-events: none; color: #e8ecff; text-shadow: 0 0 18px #6a4aff, 0 2px 6px #000; opacity: 0; transition: opacity 0.8s ease; }
       #boss-title.on { opacity: 1; }
@@ -173,6 +173,7 @@
       /* 엔딩 1: 시체 둘레만 색이 빠진다(--at·--r은 render/ending.ts가 매 프레임) */
       #still { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; backdrop-filter: grayscale(1) brightness(0.85); -webkit-backdrop-filter: grayscale(1) brightness(0.85);
         mask-image: radial-gradient(circle var(--r, 0px) at var(--at, 50% 50%), #000 60%, transparent); -webkit-mask-image: radial-gradient(circle var(--r, 0px) at var(--at, 50% 50%), #000 60%, transparent); }
+      #iris { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; } /* 역병 엔딩: 걷는 사람 둘레만 남기고 닫히는 어둠(render/iris.ts가 radial-gradient를 그린다) */
       /* 시간의 마녀의 한 줄: 이름 없이, 지문과 다르게 보랏빛 가운데 정렬 */
       #talk.shout #talk-text { font-size: 1.9em; font-weight: bold; letter-spacing: 2px; color: #ffe2b0; } /* 패트롤 마지막 한마디: 소리 지르듯 */
       #talk.mono #talk-text { color: #b8b0a2; font-style: italic; } /* 주인공 속마음: 괄호 + 흐린 기울임꼴(지문·NPC 대사와 구별) */
@@ -751,6 +752,7 @@
     </dialog>
     <div id="letterbox"></div>
     <div id="still"></div>
+    <div id="iris"></div>
     <div id="ending"><p id="ending-line"></p><div id="ending-roll"></div></div>
     <dialog id="talk">
       <p><b id="talk-who"></b></p>

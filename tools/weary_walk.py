@@ -1,5 +1,5 @@
-"""역병 엔딩의 「지친 걸음」 시트(직업별): black_<직업>_walk.png/.json — 역병의 왕 모습으로 고개를 떨구고 두 팔을 늘어뜨린 채 걷는다. 무기 없음.
-설계: docs/superpowers/specs/2026-12-09-plague-ending-walk-design.md
+"""역병 엔딩의 「짐을 진 걸음」 시트(직업별): black_<직업>_walk.png/.json — 역병의 왕 모습으로 등은 짐에 눌려 굽고 고개는 들어 앞을 보며 걷는다. 무기 없음.
+설계: docs/superpowers/specs/2026-12-11-plague-ending-void-design.md(처음: 2026-12-09-plague-ending-walk-design.md)
 
 FLARE 원본 그림에는 걷기가 없어서(달리기만) 원본 3D 파일(flare-game art_src/characters/hero/*.blend, CC-BY-SA 3.0 / GPL — 원본 그림과 같은 출처)을
 받아 Blender로 직접 굽는다(tools/blender_weary.py). 부위(발·다리·손·몸통·머리)마다 따로 굽고 원본 그림처럼 겹친다.
@@ -10,6 +10,7 @@ FLARE 원본 그림에는 걷기가 없어서(달리기만) 원본 3D 파일(fla
     python tools/weary_walk.py pray-bake         # 구운 기도 장을 주인공 레이어 시트(hit 줄 빈 칸)와 hero.json(pray)에 넣는다
     python tools/weary_walk.py pray-render       # 빛 루트 엔딩의 무릎 꿇고 기도: 모든 직업·장비 단계의 몸 부위(27개)를 굽는다(blender_weary.py POSE=pray)
 직업: hero(기사) wizard ranger necromancer. Blender 경로는 BLENDER 환경 변수(기본: Program Files의 최신 Blender).
+리눅스 우분투 패키지 Blender(노이즈 제거 없음): BLENDER=/usr/bin/blender DENOISE=0 SAMPLES=40 python tools/weary_walk.py render
 """
 import glob
 import json
@@ -31,7 +32,7 @@ SRC = S.CACHE / 'flare_src'  # 받은 .blend
 OUT = S.CACHE / 'weary'      # 구운 장(부위_방향_프레임.png, 700px)
 PRAY_DIR = S.CACHE / 'pray'  # 무릎 꿇고 기도하는 장(부위_방향_프레임.png, 5장: 대기 → 꿇음)
 ART = f'https://raw.githubusercontent.com/flareteam/flare-game/{S.COMMIT}/art_src/characters/hero/'
-WALK_MS = 1100  # 8장 한 바퀴(달리기 533ms의 두 배쯤 — 지쳐서 느리다)
+WALK_MS = 1500  # 8장 한 바퀴(달리기 533ms의 세 배쯤 — 짐이 무거워 느리다)
 PLACE = (78, 114)  # 700px 렌더를 반으로 줄여 FLARE 합성 캔버스(512, 발 = FOOT)에 놓는 자리(원본 대기 그림과 맞춰 잰 값)
 
 
