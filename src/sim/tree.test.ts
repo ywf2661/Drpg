@@ -4,7 +4,7 @@ import { shaft } from './ranger';
 import { hookStuck } from './abilities';
 import { hurt, skillHit } from './core';
 import { CHAIN_AXE, type Fire } from './rules';
-import { light } from './wizard';
+import { light, tickStorm } from './wizard';
 import { axeStat, BASIC, BOUNCE, bind, bonesStat, cleaveStat, createWorld, critStat, DT, isPassive, KEY_CD, KEYS, PLATE, UNBOWED, heroMax, learn, learnBlock, newSkills, RESPEC, respec, setLevel, SPREAD, step, TIER_LEVEL, TREES, useClass, type Command, type HeroClass, type SkillId, type World } from './world';
 
 const run = (w: World, sec: number, cmds: Command[] = []) => {
@@ -301,19 +301,39 @@ test('마법사: 전하는 번개에 걸리고, 다른 주문에 맞으면 터�
   expect(n.charge).toEqual({});
 });
 
-test('마법사: 뇌운은 따라다니며 가까운 적에게 벼락을 내리고, 전하가 걸린 적을 먼저 노린다', () => {
-  const t = make(['H.m...m'], 'wizard', { tempest: 1 }, 'tempest');
-  t.charge[2] = 30;
+test('마법사: 뇌운은 전하가 걸린 적에게만 벼락을 내린다. 친 적의 전하는 사라지고 옆으로 옮겨 붙지 않는다', () => {
+  const t = make(['H.m...m'], 'wizard', { static: 1, tempest: 1 }, 'tempest');
   step(t, [{ type: 'skill' }]);
   expect(t.storm).toHaveLength(1);
-  step(t, []);
-  expect([lost(t, 1), lost(t, 2) > 0]).toEqual([0, true]);
+  run(t, 2);
+  expect([t.storm[0].n, lost(t, 1), lost(t, 2)]).toEqual([0, 0, 0]); // 전하가 없으면 기다린다
+  t.charge[2] = 3;
+  step(t, []); // 걸리는 순간 바로 친다
+  expect([t.storm[0].n, lost(t, 1), lost(t, 2) > 0, t.charge]).toEqual([1, 0, true, {}]);
+  run(t, 2);
+  expect(t.storm[0].n).toBe(1); // 전하 하나에 벼락 하나
   run(t, 10);
   expect(t.storm).toEqual([]);
-  expect(lost(t, 1)).toBeGreaterThan(0);
+  // 둘레의 적은 감전되지만 전하는 옮겨 붙지 않는다. 이미 걸려 있던 전하는 그대로
+  const g = make(['H..m.m'], 'wizard', { static: 1, tempest: 1 }, 'tempest');
+  step(g, [{ type: 'skill' }]);
+  g.charge[1] = 3;
+  step(g, []);
+  expect([lost(g, 2) > 0, g.charge]).toEqual([true, {}]);
   const none = make(['H'], 'wizard', { tempest: 1 }, 'tempest');
   step(none, [{ type: 'skill' }]);
   expect([none.storm.length, none.skillCd]).toEqual([0, 0]);
+});
+
+test('마법사: 뇌운의 벼락은 적의 공격을 끊지 않는다', () => {
+  const t = make(['H..m'], 'wizard', { static: 1, tempest: 1 }, 'tempest');
+  step(t, [{ type: 'skill' }]);
+  const m = t.entities[1];
+  Object.assign(m, { hp: 1e6, maxHp: 1e6, phase: 'windup', phaseT: 0.5, stunT: 0 });
+  t.charge[1] = 3;
+  tickStorm(t, t.entities[0]);
+  tickStorm(t, t.entities[0]);
+  expect([t.storm[0].n, m.hp < 1e6, m.phase, m.stunT]).toEqual([1, true, 'windup', 0]);
 });
 
 test('궁수: 세 갈래는 셋(5단계 다섯), 치명은 화살을 2배로', () => {
