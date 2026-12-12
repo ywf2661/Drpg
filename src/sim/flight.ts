@@ -49,7 +49,7 @@ export const FLIGHT = {
   guard: [HEAD - 0.3, 19.6] as [number, number], // 근위대장이 남는 자리(다리 머리 북쪽)
   ambush: [{ d: 20, n: 4 }, { d: 35, n: 5 }], // 행렬 머리가 이만큼 왔을 때 꼬리 뒤 골목에서 무리가 튀어나온다
   // 다리 머리에 남은 근위대장도 웨이브 3 동안 싸운다(사용자 2026-12-02): 자리에서 leash m 안의 감염자에게 다가가 every초마다 벤다(그 적 최대 체력의 hit 몫 — 졸개는 세 번)
-  ally: { leash: 5, speed: 3.2, reach: 1.4, every: 0.9, hit: 0.34 },
+  ally: { leash: 8, speed: 3.2, reach: 1.4, every: 0.9, hit: 0.34 },
 };
 const LEN = FLIGHT.path.slice(1).map((p, i) => Math.hypot(p[0] - FLIGHT.path[i][0], p[1] - FLIGHT.path[i][1]));
 const AT_HEAD = LEN[0] + LEN[1]; // 다리 머리까지 거리

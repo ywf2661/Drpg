@@ -216,3 +216,15 @@ test('성문 앞 광장 남쪽의 부서진 대장간(모루)과 창고는 다�
     expect(findPath(w.grid, [Math.floor(hero.x), Math.floor(hero.z)], next)).not.toBeNull();
   }
 });
+
+test('다리 머리의 근위대장은 자리에서 7.5m 떨어진 감염자에게도 달려가 벤다(사용자 2026-12-12: 감지 범위가 좁다)', () => {
+  const { w, f } = capital();
+  Object.assign(f, { phase: 'hold', t: 0 });
+  Object.assign(w.entities[0], { x: FLIGHT.guard[0] - 1.5, z: FLIGHT.guard[1] + 2 });
+  const [fx, fz] = [FLIGHT.guard[0] + 7.5, FLIGHT.guard[1]];
+  const foe = spawnNear(w, 'minion', fx, fz, 0.01)!;
+  Object.assign(w.siege!, { on: 3, ids: [foe.id], queue: [] });
+  for (let t = 0; t < 60 * 4 && foe.state !== 'dead'; t++) step(w, []), Object.assign(foe, { x: fx, z: fz, path: [], target: null });
+  expect(f.ally!.swings).toBeGreaterThan(0);
+  expect(FLIGHT.ally.leash).toBe(8);
+});
