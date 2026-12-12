@@ -14,7 +14,7 @@ import { setRiftWind, setStitchDemo, STITCH_DEMO } from './render/stitchfx';
 import { rumble } from './render/feel';
 import { setIntroGhost, setWardenHold } from './render/wardenfx';
 import { setWarpFrozen } from './render/warp';
-import { CUT, landAt, setForgeCut } from './render/raidfx';
+import { CUT, FORGE_FIRE, landAt, setForgeCut } from './render/raidfx';
 import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setOverview, setPatrol, setVoid, setWorld, veiled } from './render/render';
 import { dirIndex, setHeroDark, setHeroPose } from './render/sprites';
 import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, startlePatrol, tickBack, vanishPatrol } from './render/patrol';
@@ -49,7 +49,7 @@ import { smithState } from './sim/blacksmith';
 import { guardState } from './sim/guardcap';
 import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, PALANQUIN, startInfection, startRide, talkedCount } from './sim/parade';
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
-import { CANAL, CX, FORGE_MOUTH } from './sim/capitalmap';
+import { CANAL, CX } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
 import { PRAYER_FIRST, PRAYER_IDLE, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, prayerInTent, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, LOOP2_QUESTS, BOSS_OF, BOSS_LIGHT, BOSS_PLAGUE, BOSS_MEMORY, BOSS_NAME, GIFT, GIFT_END, giftNotice, hasGift, type BossKey } from './sim/loop2';
 import { clearRedeemed, dropOrb, endRedeem, lightOrb, moveOrb, REDEEM, redeemOrb, redeemT, startRedeem, tickRedeem } from './render/redeem';
@@ -1335,7 +1335,7 @@ function forgeStep(dt: number) {
   f.t += dt;
   setForgeCut(f.t);
   const hero = world.entities[0];
-  const [fx, fz] = FORGE_MOUTH;
+  const [fx, fz] = FORGE_FIRE;
   const k = Math.min(1, Math.max(0, (f.t - CUT.fly) / (CUT.dur + 0.4)));
   setGaze(f.t < CUT.out ? { x: fx + (CX + 33.5 - fx) * k * 0.5, z: fz - 1 + (22 - fz + 1) * k * 0.55 } : { x: f.boss.x, z: f.boss.z }); // 대장간 → 대장간과 광장 사이(덩이가 박히는 곳까지 함께) → 다시 대장간
   const boom = (name: 'blast' | 'anvil' | 'boss_attack') => sound.play([{ name, x: hero.x, z: hero.z }], hero.x, hero.z);

@@ -556,6 +556,10 @@ export function raidLive(world: World, dt: number, sp: Sprite | null) {
 // 박힌 덩이는 계속 타며 둘레를 비춘다. 그 곁에 서 있으면 칼이 달궈진다(고리가 차오른다) — 글로 설명하지 않고 모습으로 보여 준다(사용자 2026-12-12)
 export const CUT = { glow: 0.8, fly: 1.0, gap: 0.15, dur: 1.3, out: 3.0, end: 3.4, peak: [7, 6.2, 7.8] }; // 화덕이 달아오름 → 터짐 → 날기 시작(덩이마다 gap씩 늦게) → 대장장이가 걸어 나옴 → 이름 카드로
 let cutT: number | null = null;
+export const FORGE_FIRE: [number, number] = [FORGE_MOUTH[0] + 5, FORGE_MOUTH[1]]; // 터지는 화덕: 대장간 건물 한가운데(지붕을 뚫고 덩이가 솟는다). FORGE_MOUTH는 문 앞 땅
+const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), glowMat(0xff7a20, 0.9)); // 터질 때 부풀어 오르는 불덩이
+ball.material.blending = THREE.AdditiveBlending;
+ball.visible = false;
 export const setForgeCut = (t: number | null) => (cutT = t);
 export const landAt = (i: number) => CUT.fly + CUT.gap * i + CUT.dur; // 덩이 i가 땅에 닿는 연출 시각
 let cutZoom = 1;
@@ -592,7 +596,7 @@ function chunk(kind: 'anvil' | 'brick' | 'coal'): Chunk {
     add(new THREE.DodecahedronGeometry(0.26), coal, 0.35, 0.22, 0.15);
     add(new THREE.DodecahedronGeometry(0.22), coal, -0.3, 0.2, -0.12);
   }
-  g.scale.setScalar(1.25);
+  g.scale.setScalar(1.9);
   const light = new THREE.PointLight(0xff7a30, 0, 6, 1.6);
   const pool = new THREE.Mesh(new THREE.CircleGeometry(1.3, 28), glowMat(0xff5a18, 0.3));
   pool.rotation.x = -Math.PI / 2;
@@ -601,6 +605,7 @@ function chunk(kind: 'anvil' | 'brick' | 'coal'): Chunk {
 }
 const chunks = (['anvil', 'brick', 'coal'] as const).map(chunk); // EMBERS[0]이 모루
 for (const c of chunks) fx.add(c.g, c.light, c.pool);
+fx.add(ball);
 // 달구는 고리(불덩이 둘레에서 차오른다)·달군 칼이 식기까지 남은 고리(주인공 발밑에서 줄어든다)·쇳물 예고 원·쇳물·웅덩이·불 금
 const floor = (geo: THREE.BufferGeometry, c: number, o: number, add = false) => {
   const m = new THREE.Mesh(geo, glowMat(c, o));
@@ -639,7 +644,8 @@ function forgeLive(world: World, dt: number) {
     return;
   }
   const dead = e!.state === 'dead';
-  const [fx0, fz0] = FORGE_MOUTH;
+  const [fx0, fz0] = FORGE_FIRE;
+  ball.visible = false;
   // ── 화덕 폭발 연출 ──
   if (cutT !== null) {
     const t = cutT;
@@ -648,19 +654,28 @@ function forgeLive(world: World, dt: number) {
       const k = t / CUT.glow;
       holdGlow(fx0, fz0 - 0.5, 0xff4a18, 1 + k * 5, 7);
       if (Math.floor(t * 12) !== Math.floor(cutWas * 12)) {
-        burst(fx0 + (rnd() - 0.5) * 1.5, 1.2 + rnd(), fz0 - 0.3, 2, 0.8, [0x2a2220, 0x3a302a], -1.5, 1.2, true, 2.2);
-        burst(fx0, 0.6, fz0 - 0.3, 3, 1.5 + k * 2, [0xff6a20, 0xffa040], 6, 0.6);
+        burst(fx0 + (rnd() - 0.5) * 2.5, 3 + rnd(), fz0 + (rnd() - 0.5) * 2.5, 2, 0.8, [0x2a2220, 0x3a302a], -1.5, 1.2, true, 2.6); // 지붕 틈으로 검은 연기
+        burst(FORGE_MOUTH[0] + 0.5, 0.8, FORGE_MOUTH[1], 3, 1.5 + k * 2.5, [0xff6a20, 0xffa040], 6, 0.6); // 문으로 불똥이 튄다
         rumble(0.04 + k * 0.08);
       }
     }
     if (cutWas < CUT.glow && t >= CUT.glow) {
       // ② 터진다
-      shockwave(fx0, fz0, 6, 0xff5020, 0.8);
-      shockwave(fx0, fz0, 3.5, 0xffe0a0, 0.5);
-      burst(fx0, 1.2, fz0, 90, 8, [0xff4a10, 0xff9a30, 0xffe080, 0xffffff], 9, 0.9);
-      burst(fx0, 1.5, fz0, 30, 3, [0x1e1816, 0x2e2420, 0x403530], -2, 1.2, true, 3);
+      shockwave(fx0, fz0, 8, 0xff5020, 0.9);
+      shockwave(fx0, fz0, 5, 0xffe0a0, 0.6);
+      for (const y of [1, 2.5, 4]) burst(fx0, y, fz0, 50, 7 + y, [0xff4a10, 0xff9a30, 0xffe080, 0xffffff], 9, 0.9);
+      burst(fx0, 3.5, fz0, 40, 3.5, [0x1e1816, 0x2e2420, 0x403530], -2, 1.4, true, 3.4); // 검은 연기 기둥
+      burst(fx0, 3, fz0, 24, 6, [0x5a3020, 0x3a2a22, 0x7a3524], 12, 1.2, true, 1.8); // 지붕 기와·벽돌 조각
       glowAt(fx0, fz0, 0xff6020, 10, 1, 16);
       rumble(0.6);
+    }
+    if (t >= CUT.glow && t < CUT.glow + 0.6) {
+      // 부풀어 오르는 불덩이(0.6초)
+      const k = (t - CUT.glow) / 0.6;
+      ball.visible = true;
+      ball.position.set(fx0, 2.2, fz0);
+      ball.scale.setScalar(1 + 3.2 * Math.sqrt(k));
+      ball.material.opacity = 0.9 * (1 - k);
     }
     // ③ 덩이 셋이 불꼬리를 끌며 포물선으로 날아간다. ④ 0.15초씩 엇갈려 박힌다
     chunks.forEach((c, i) => {
@@ -671,15 +686,16 @@ function forgeLive(world: World, dt: number) {
       c.pool.visible = k >= 1;
       if (k <= 0) return void (c.light.intensity = 0);
       if (k < 1) {
-        const x = lerp(fx0, tx, k), z = lerp(fz0 - 0.5, tz, k), y = lerp(1.2, 0.1, k) + 4 * CUT.peak[i] * k * (1 - k);
+        const x = lerp(fx0, tx, k), z = lerp(fz0, tz, k), y = lerp(3, 0.1, k) + 4 * CUT.peak[i] * k * (1 - k);
         c.g.position.set(x, y, z);
         c.g.rotation.set(c.spin.x * t, c.spin.y * t, c.spin.z * t);
         c.light.position.set(x, y, z);
         c.light.intensity = 4;
         c.light.distance = 8;
-        burst(x, y, z, 2, 0.6, [0xff6a10, 0xffb040, 0xffe080], -0.5, 0.2, false, 1.6); // 불꼬리
-        if (Math.floor(t * 20) !== Math.floor(cutWas * 20)) burst(x, y, z, 1, 0.3, [0x2a2220, 0x3a302a], -1, 0.3, true, 2.4); // 연기 꼬리
-        for (const m of c.mats) m.emissiveIntensity = 1.4;
+        const [bx, bz] = [x + (fx0 - tx) * 0.04, z + (fz0 - tz) * 0.04]; // 꼬리는 덩이 조금 뒤에서
+        burst(bx, y + 0.3, bz, 2, 0.5, [0xff6a10, 0xffb040, 0xffe080], -0.5, 0.2, false, 1.1); // 불꼬리
+        if (Math.floor(t * 20) !== Math.floor(cutWas * 20)) burst(bx, y + 0.5, bz, 1, 0.3, [0x2a2220, 0x3a302a], -1, 0.3, true, 2.6); // 연기 꼬리
+        for (const m of c.mats) m.emissiveIntensity = 0.55; // 날 때는 검은 쇳덩이 모양이 보이게(모서리만 붉게)
       }
       if (cutWas < landAt(i) && t >= landAt(i)) {
         shockwave(tx, tz, 2.6, 0xc8a070, 0.6); // 흙먼지 고리
@@ -708,7 +724,7 @@ function forgeLive(world: World, dt: number) {
     c.g.rotation.copy(c.tilt);
     c.pool.position.set(tx, 0.04, tz);
     const f = 0.8 + 0.2 * Math.sin(clock * 9 + i * 2) + 0.1 * Math.sin(clock * 23 + i);
-    for (const m of c.mats) m.emissiveIntensity = lit ? f : Math.max(0, m.emissiveIntensity - dt * 0.6);
+    for (const m of c.mats) m.emissiveIntensity = lit ? 0.3 + 0.35 * f : Math.max(0, m.emissiveIntensity - dt * 0.3); // 검은 쇠·벽돌 모양이 보이게, 속불만 일렁인다
     c.pool.material.opacity = lit ? 0.3 * f : Math.max(0, c.pool.material.opacity - dt * 0.4);
     c.light.position.set(tx, 1.3, tz);
     c.light.distance = 6;
@@ -720,7 +736,7 @@ function forgeLive(world: World, dt: number) {
     } else if (!lit && (c.fireT -= dt) <= 0) (c.fireT = 0.4 + rnd() * 0.3), burst(tx, 0.8, tz, 1, 0.3, [0x6a6460, 0x4a4440], -1, 1, true, 2); // 꺼진 덩이: 가는 연기만
   });
   // 터진 화덕은 대장장이가 살아 있는 동안 타오른다
-  if (!dead && (forgeFireT -= dt) <= 0) (forgeFireT = 0.12), burst(fx0 + (rnd() - 0.5) * 1.6, 0.6, fz0 - 0.4, 2, 0.8, [0xff5a10, 0xffa030], -2, 1.3, false, 1.5);
+  if (!dead && (forgeFireT -= dt) <= 0) (forgeFireT = 0.12), burst(fx0 + (rnd() - 0.5) * 2.4, 2.6, fz0 + (rnd() - 0.5) * 2.4, 2, 0.8, [0xff5a10, 0xffa030], -2, 1.3, false, 1.5);
   if (!s) return;
   // ── 달구는 중: 그 자리 둘레에 고리가 차오른다 ──
   if (s.heating) {
