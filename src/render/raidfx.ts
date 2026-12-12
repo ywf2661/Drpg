@@ -4,7 +4,7 @@
 // ponytail: 동작이 시간표(t)에 묶여 있다. sim이 생기면 단계(phase)·단계 안 시간을 넘겨 같은 pose를 부르게 바꾼다.
 import * as THREE from 'three';
 import { rumble } from './feel';
-import { burst, shockwave } from './fxkit';
+import { burst, glowAt, holdGlow, shockwave } from './fxkit';
 import { SMITH, smithState } from '../sim/blacksmith';
 import { cardGeometry, dirIndex, loadSheet, type SheetInfo, type Sprite } from './sprites';
 import smithInfo from '../assets/sprites/raid_smith.json';
@@ -12,7 +12,7 @@ import smithUrl from '../assets/sprites/raid_smith.png';
 import smithSkillInfo from '../assets/sprites/raid_smith_skill.json';
 import smithSkillUrl from '../assets/sprites/raid_smith_skill.png';
 import { GUARD, guardState } from '../sim/guardcap';
-import { CANAL } from '../sim/capitalmap';
+import { CANAL, EMBERS, FORGE_MOUTH } from '../sim/capitalmap';
 import { FLIGHT } from '../sim/flight';
 import guardInfo from '../assets/sprites/raid_guard.json';
 import guardUrl from '../assets/sprites/raid_guard.png';
@@ -389,7 +389,7 @@ const MAKE: Record<RaidKind, () => Boss> = { smith, bell: bellRinger, guard: gua
 let cur: { kind: RaidKind; b: Boss; t: number } | null = null;
 export const raidShown = () => cur?.kind ?? null;
 // 카메라: 보스가 있으면 줌, 없으면 null
-export const raidView = () => (cur ? { zoom: Math.min(1, cur.b.zoom / (RAID_SCALE * (cur.b.size ?? 1))) } : null); // 미리보기만 멀리 뺀다(실전 대장장이는 사람 크기라 평소 카메라)
+export const raidView = () => (cur ? { zoom: Math.min(1, cur.b.zoom / (RAID_SCALE * (cur.b.size ?? 1))) } : forgeZoom() !== null ? { zoom: forgeZoom()! } : null); // 미리보기만 멀리 뺀다(실전 대장장이는 사람 크기라 평소 카메라)
 export function showRaid(kind: RaidKind | null, x = 0, z = 0) {
   if (cur) raidGroup.remove(cur.b.g);
   cur = null;
@@ -430,8 +430,8 @@ export function raidFx(dt: number) {
 // ======================= 실전: sim의 레이드 보스를 따라 그린다 =======================
 // 대장장이(sim/blacksmith.ts)는 사람 크기 덩치 스프라이트다(사용자 2026-12-01: 거인은 칠 곳이 안 보이고 타격감이 없다 — 국왕만 거인으로).
 // 판자는 sprites.ts가 만들고(맞으면 하얗게 번쩍·밀림), 여기서는 단계마다 시트·동작·프레임을 고르고(기술 시트 raid_smith_skill), 예고·불티·담금질 김을 그린다.
-// 달아오른 몸은 주황으로 일렁이고(칼이 튕긴다), 물통으로 식히면 잿빛(지금 쳐라), 다시 달아오르기 직전엔 깜빡인다.
-type Live = { id: number; phase: string; pt: number; clock: number; seen: number; tubs: number };
+// 몸은 늘 달아올라 주황으로 일렁인다(달구지 않은 칼은 튕긴다). 불덩이·쇳물·젖음·달군 칼은 아래 forgeLive가 그린다.
+type Live = { id: number; phase: string; pt: number; clock: number; seen: number };
 let live: Live | null = null;
 type Sheet = { info: SheetInfo; tex: THREE.Texture; geo: THREE.BufferGeometry };
 let sheets: { main: Sheet; skill: Sheet } | null = null;
@@ -472,12 +472,14 @@ const at = (x: number, z: number, f: number, fwd: number, side: number): [number
 export function raidLive(world: World, dt: number, sp: Sprite | null) {
   const e = world.entities.find((x) => x.skin === 'raid_smith');
   const s = smithState(world);
+  forgeLive(world, dt);
+  if (e && sp && cutT !== null && cutT < CUT.out) sp.mesh.visible = false; // 화덕이 터지는 동안 대장장이는 아직 불길 속
   if (!e || !s || !sp) {
     live = null;
     warnStrip.visible = warnFan.visible = false;
     return;
   }
-  if (!live || live.id !== e.id) live = { id: e.id, phase: '', pt: 0, clock: 0, seen: 0, tubs: 0 };
+  if (!live || live.id !== e.id) live = { id: e.id, phase: '', pt: 0, clock: 0, seen: 0 };
   const L = live;
   L.clock += dt;
   const dead = e.state === 'dead';
@@ -496,6 +498,8 @@ export function raidLive(world: World, dt: number, sp: Sprite | null) {
     else if (phase === 'sweepWind') show(sp, main, 'attack', k(SMITH.sweep.wind) * 0.35, e.facing);
     else if (phase === 'sweepSwing') show(sp, main, 'attack', 0.35 + k(SMITH.sweep.swing) * 0.25, e.facing);
     else if (phase === 'sweepRec') show(sp, main, 'attack', 0.6 + k(SMITH.sweep.rec) * 0.4, e.facing);
+    else if (phase === 'pourWind') show(sp, skill, 'slam', k(SMITH.pour.wind) * 0.45, e.facing); // 도가니를 머리 위로 치켜든다
+    else if (phase === 'pour') show(sp, skill, 'slam', 0.45 + k(0.35) * 0.55, e.facing); // 쏟아붓는다
     else if (phase === 'stagger') show(sp, main, 'hit', Math.min(0.999, k(1.2)), e.facing);
     else if (phase === 'dead') show(sp, main, 'die', k(1.6), e.facing);
     else if (phase === 'walk') show(sp, main, 'move', loop('move'), e.facing);
@@ -516,6 +520,13 @@ export function raidLive(world: World, dt: number, sp: Sprite | null) {
       const [x, z] = at(e.x, e.z, e.facing, 1.3, 0.2);
       burst(x, 0.6, z, 20, 4, [0xffd070, 0xffffff], 6, 0.2);
       rumble(0.06);
+    } else if (ev === 'pour') {
+      const [x, z] = s.pourAt;
+      shockwave(x, z, SMITH.pour.r, 0xff6020, 0.8);
+      shockwave(x, z, SMITH.pour.r * 0.6, 0xffc060, 0.6);
+      burst(x, 2.4, z, 60, 6, [0xff6a10, 0xffa030, 0xffe080], 9, 0.8);
+      glowAt(x, z, 0xff6020, 9, 1.2, 14);
+      rumble(0.4);
     }
   }
   // 예고
@@ -537,6 +548,261 @@ export function raidLive(world: World, dt: number, sp: Sprite | null) {
     embersT = 0.15;
     const [x, z] = at(e.x, e.z, e.facing, 0.55, 0);
     burst(x, 1.3, z, 1, 0.6, [0xff8a2a, 0xffc060], -1.2, 1.5);
+  }
+}
+
+// ======================= 대장장이: 화덕 불덩이·폭발 연출·쇳물·젖음·달군 칼(sim/blacksmith.ts, 설계 2026-12-12-smith-rework 1~4절) =======================
+// 웨이브 2가 열리면 남쪽 골목 화덕이 터지고(main.ts가 cutT를 넘긴다), 덩이 셋(모루·화덕 벽돌·석탄)이 포물선으로 날아와 광장의 불덩이 칸(EMBERS)에 비스듬히 박힌다.
+// 박힌 덩이는 계속 타며 둘레를 비춘다. 그 곁에 서 있으면 칼이 달궈진다(고리가 차오른다) — 글로 설명하지 않고 모습으로 보여 준다(사용자 2026-12-12)
+export const CUT = { glow: 0.8, fly: 1.0, gap: 0.15, dur: 1.3, out: 3.0, end: 3.4, peak: [7, 6.2, 7.8] }; // 화덕이 달아오름 → 터짐 → 날기 시작(덩이마다 gap씩 늦게) → 대장장이가 걸어 나옴 → 이름 카드로
+let cutT: number | null = null;
+export const setForgeCut = (t: number | null) => (cutT = t);
+export const landAt = (i: number) => CUT.fly + CUT.gap * i + CUT.dur; // 덩이 i가 땅에 닿는 연출 시각
+let cutZoom = 1;
+export const forgeZoom = () => (cutZoom < 0.999 ? cutZoom : null); // 덩이가 나는 동안 카메라를 조금 뺀다(대장간과 광장을 함께)
+
+type Chunk = { g: THREE.Group; mats: THREE.MeshLambertMaterial[]; light: THREE.PointLight; pool: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>; tilt: THREE.Euler; spin: THREE.Vector3; fireT: number };
+const hot = (c: number) => new THREE.MeshLambertMaterial({ color: c, emissive: 0xff4a10, emissiveIntensity: 0.8, flatShading: true });
+function chunk(kind: 'anvil' | 'brick' | 'coal'): Chunk {
+  const g = new THREE.Group();
+  const mats: THREE.MeshLambertMaterial[] = [];
+  const add = (geo: THREE.BufferGeometry, mat: THREE.MeshLambertMaterial, x: number, y: number, z: number, rz = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.z = rz;
+    g.add(m);
+    if (!mats.includes(mat)) mats.push(mat);
+  };
+  if (kind === 'anvil') {
+    // 모루: 넓은 발 → 잘록한 허리 → 넓은 머리 + 뿔. 검은 쇠가 달아올라 모서리부터 붉다
+    const iron = hot(0x2e2c30);
+    add(new THREE.BoxGeometry(0.95, 0.22, 0.62), iron, 0, 0.11, 0);
+    add(new THREE.BoxGeometry(0.5, 0.36, 0.36), iron, 0, 0.4, 0);
+    add(new THREE.BoxGeometry(1.0, 0.26, 0.46), iron, -0.05, 0.71, 0);
+    add(new THREE.ConeGeometry(0.2, 0.55, 8), iron, 0.7, 0.72, 0, -Math.PI / 2);
+    add(new THREE.BoxGeometry(0.5, 0.04, 0.4), hot(0xff9a40), -0.15, 0.85, 0); // 달아오른 윗면
+  } else if (kind === 'brick') {
+    // 화덕 벽돌 덩이: 벽돌 넷이 회반죽째 뭉쳐 떨어져 나왔다
+    const brick = hot(0x7a3524);
+    for (const [x, y, z, r] of [[0, 0.15, 0, 0], [0.42, 0.15, 0.05, 0.1], [0.2, 0.43, 0, -0.08], [-0.25, 0.4, 0.08, 0.2]]) add(new THREE.BoxGeometry(0.42, 0.26, 0.3), brick, x, y, z, r);
+  } else {
+    // 석탄 덩이: 울퉁불퉁 검은 덩이 속이 시뻘겋다
+    const coal = hot(0x1c1612);
+    add(new THREE.DodecahedronGeometry(0.42), coal, 0, 0.36, 0);
+    add(new THREE.DodecahedronGeometry(0.26), coal, 0.35, 0.22, 0.15);
+    add(new THREE.DodecahedronGeometry(0.22), coal, -0.3, 0.2, -0.12);
+  }
+  g.scale.setScalar(1.25);
+  const light = new THREE.PointLight(0xff7a30, 0, 6, 1.6);
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(1.3, 28), glowMat(0xff5a18, 0.3));
+  pool.rotation.x = -Math.PI / 2;
+  pool.material.blending = THREE.AdditiveBlending;
+  return { g, mats, light, pool, tilt: new THREE.Euler(0.25 - rnd() * 0.5, rnd() * Math.PI * 2, 0.2 + rnd() * 0.15), spin: V(5 + rnd() * 3, 2 + rnd() * 2, 4 + rnd() * 3), fireT: 0 };
+}
+const chunks = (['anvil', 'brick', 'coal'] as const).map(chunk); // EMBERS[0]이 모루
+for (const c of chunks) fx.add(c.g, c.light, c.pool);
+// 달구는 고리(불덩이 둘레에서 차오른다)·달군 칼이 식기까지 남은 고리(주인공 발밑에서 줄어든다)·쇳물 예고 원·쇳물·웅덩이·불 금
+const floor = (geo: THREE.BufferGeometry, c: number, o: number, add = false) => {
+  const m = new THREE.Mesh(geo, glowMat(c, o));
+  m.rotation.x = -Math.PI / 2;
+  if (add) m.material.blending = THREE.AdditiveBlending;
+  m.visible = false;
+  fx.add(m);
+  return m;
+};
+const heatRing = floor(new THREE.RingGeometry(1, 1.2, 40), 0xffb040, 0.85, true);
+const heatBack = floor(new THREE.RingGeometry(1, 1.2, 40), 0x3a1a08, 0.45);
+const heldRing = floor(new THREE.RingGeometry(0.62, 0.78, 40), 0xff7a20, 0.85, true);
+const pourEdge = floor(new THREE.RingGeometry(SMITH.pour.r - 0.25, SMITH.pour.r, 64), 0xff3010, 0.7);
+const pourFill = floor(new THREE.CircleGeometry(1, 64), 0xff3010, 0.25);
+const lava = floor(new THREE.CircleGeometry(SMITH.pour.r, 64), 0xff6010, 0.75, true);
+const slags = [0, 1, 2].map(() => floor(new THREE.CircleGeometry(1.2, 24), 0xff6a18, 0.8, true));
+const cracks = [0, 1, 2, 3].map(() => floor(new THREE.PlaneGeometry(1, 1), 0xff4010, 0.7, true));
+const ring = (m: THREE.Mesh, r0: number, r1: number, k: number) => {
+  m.geometry.dispose();
+  m.geometry = new THREE.RingGeometry(r0, r1, 40, 1, Math.PI / 2, Math.max(0.001, k) * Math.PI * 2);
+};
+let forgeFireT = 0, dripT = 0, sparkT = 0, cutWas = -1;
+let fSeen = 0, fState: object | null = null;
+
+function forgeLive(world: World, dt: number) {
+  const s = smithState(world);
+  const e = world.entities.find((x) => x.skin === 'raid_smith');
+  const hero = world.entities[0];
+  const on = world.land === 'capital' && !!e && (cutT !== null || !!s);
+  const clock = performance.now() / 1000;
+  cutZoom += ((cutT !== null && cutT > CUT.fly - 0.2 && cutT < CUT.out ? 0.72 : 1) - cutZoom) * (1 - Math.exp(-3 * dt));
+  for (const m of [heatRing, heatBack, heldRing, pourEdge, pourFill, lava, ...slags, ...cracks]) m.visible = false;
+  if (!on) {
+    for (const c of chunks) (c.g.visible = c.pool.visible = false), (c.light.intensity = 0);
+    cutWas = -1;
+    return;
+  }
+  const dead = e!.state === 'dead';
+  const [fx0, fz0] = FORGE_MOUTH;
+  // ── 화덕 폭발 연출 ──
+  if (cutT !== null) {
+    const t = cutT;
+    if (t < CUT.glow) {
+      // ① 화덕이 붉게 달아오르며 떨리고 연기가 샌다
+      const k = t / CUT.glow;
+      holdGlow(fx0, fz0 - 0.5, 0xff4a18, 1 + k * 5, 7);
+      if (Math.floor(t * 12) !== Math.floor(cutWas * 12)) {
+        burst(fx0 + (rnd() - 0.5) * 1.5, 1.2 + rnd(), fz0 - 0.3, 2, 0.8, [0x2a2220, 0x3a302a], -1.5, 1.2, true, 2.2);
+        burst(fx0, 0.6, fz0 - 0.3, 3, 1.5 + k * 2, [0xff6a20, 0xffa040], 6, 0.6);
+        rumble(0.04 + k * 0.08);
+      }
+    }
+    if (cutWas < CUT.glow && t >= CUT.glow) {
+      // ② 터진다
+      shockwave(fx0, fz0, 6, 0xff5020, 0.8);
+      shockwave(fx0, fz0, 3.5, 0xffe0a0, 0.5);
+      burst(fx0, 1.2, fz0, 90, 8, [0xff4a10, 0xff9a30, 0xffe080, 0xffffff], 9, 0.9);
+      burst(fx0, 1.5, fz0, 30, 3, [0x1e1816, 0x2e2420, 0x403530], -2, 1.2, true, 3);
+      glowAt(fx0, fz0, 0xff6020, 10, 1, 16);
+      rumble(0.6);
+    }
+    // ③ 덩이 셋이 불꼬리를 끌며 포물선으로 날아간다. ④ 0.15초씩 엇갈려 박힌다
+    chunks.forEach((c, i) => {
+      const [tx, tz] = [EMBERS[i][0] + 0.5, EMBERS[i][1] + 0.5];
+      const t0 = CUT.fly + CUT.gap * i;
+      const k = (t - t0) / CUT.dur;
+      c.g.visible = k > 0;
+      c.pool.visible = k >= 1;
+      if (k <= 0) return void (c.light.intensity = 0);
+      if (k < 1) {
+        const x = lerp(fx0, tx, k), z = lerp(fz0 - 0.5, tz, k), y = lerp(1.2, 0.1, k) + 4 * CUT.peak[i] * k * (1 - k);
+        c.g.position.set(x, y, z);
+        c.g.rotation.set(c.spin.x * t, c.spin.y * t, c.spin.z * t);
+        c.light.position.set(x, y, z);
+        c.light.intensity = 4;
+        c.light.distance = 8;
+        burst(x, y, z, 2, 0.6, [0xff6a10, 0xffb040, 0xffe080], -0.5, 0.2, false, 1.6); // 불꼬리
+        if (Math.floor(t * 20) !== Math.floor(cutWas * 20)) burst(x, y, z, 1, 0.3, [0x2a2220, 0x3a302a], -1, 0.3, true, 2.4); // 연기 꼬리
+        for (const m of c.mats) m.emissiveIntensity = 1.4;
+      }
+      if (cutWas < landAt(i) && t >= landAt(i)) {
+        shockwave(tx, tz, 2.6, 0xc8a070, 0.6); // 흙먼지 고리
+        shockwave(tx, tz, 1.6, 0xffb050, 0.4);
+        burst(tx, 0.3, tz, 26, 4.5, [0xff7a20, 0xffc060, 0xffffff], 9, 0.8);
+        burst(tx, 0.3, tz, 14, 2.5, [0x5a4a3a, 0x7a6a58], 6, 0.5, true, 2);
+        glowAt(tx, tz, 0xff6020, 6, 0.5, 9);
+        rumble(i === 0 ? 0.3 : 0.18);
+      }
+    });
+    if (cutWas < CUT.out && t >= CUT.out && e) {
+      // ⑤ 불길 속에서 대장장이가 걸어 나온다
+      burst(e.x, 1, e.z, 40, 4, [0xff5a10, 0xffa030, 0xffe080], 4, 0.9);
+      shockwave(e.x, e.z, 3, 0xff6020, 0.6);
+    }
+    cutWas = t;
+  } else cutWas = -1;
+  // ── 박힌 불덩이: 비스듬히 박혀 계속 탄다(대장장이가 쓰러지면 꺼져 검게 식는다) ──
+  chunks.forEach((c, i) => {
+    if (cutT !== null && cutT < landAt(i)) return;
+    const ch = s ? world.chests[s.embers[i]] : null;
+    const lit = !dead && !(ch?.open ?? false);
+    const [tx, tz] = [EMBERS[i][0] + 0.5, EMBERS[i][1] + 0.5];
+    c.g.visible = c.pool.visible = true;
+    c.g.position.set(tx, -0.08, tz);
+    c.g.rotation.copy(c.tilt);
+    c.pool.position.set(tx, 0.04, tz);
+    const f = 0.8 + 0.2 * Math.sin(clock * 9 + i * 2) + 0.1 * Math.sin(clock * 23 + i);
+    for (const m of c.mats) m.emissiveIntensity = lit ? f : Math.max(0, m.emissiveIntensity - dt * 0.6);
+    c.pool.material.opacity = lit ? 0.3 * f : Math.max(0, c.pool.material.opacity - dt * 0.4);
+    c.light.position.set(tx, 1.3, tz);
+    c.light.distance = 6;
+    c.light.intensity = lit ? 2.2 * f : Math.max(0, c.light.intensity - dt * 3);
+    if (lit && (c.fireT -= dt) <= 0) {
+      c.fireT = 0.07 + rnd() * 0.05;
+      burst(tx + (rnd() - 0.5) * 0.6, 0.9, tz + (rnd() - 0.5) * 0.6, 2, 0.7, [0xff6a10, 0xffa030, 0xffd070], -2.2, 1.3, false, 1.4);
+      if (rnd() < 0.2) burst(tx, 1.4, tz, 1, 0.4, [0x2a2220, 0x3a302a], -1.2, 1.2, true, 2.2);
+    } else if (!lit && (c.fireT -= dt) <= 0) (c.fireT = 0.4 + rnd() * 0.3), burst(tx, 0.8, tz, 1, 0.3, [0x6a6460, 0x4a4440], -1, 1, true, 2); // 꺼진 덩이: 가는 연기만
+  });
+  // 터진 화덕은 대장장이가 살아 있는 동안 타오른다
+  if (!dead && (forgeFireT -= dt) <= 0) (forgeFireT = 0.12), burst(fx0 + (rnd() - 0.5) * 1.6, 0.6, fz0 - 0.4, 2, 0.8, [0xff5a10, 0xffa030], -2, 1.3, false, 1.5);
+  if (!s) return;
+  // ── 달구는 중: 그 자리 둘레에 고리가 차오른다 ──
+  if (s.heating) {
+    const id = s.heating.id;
+    const p = id < 0 ? s.slag[-1 - id] : null;
+    const ch = id >= 0 ? world.chests[id] : null;
+    const [x, z] = p ? [p.x, p.z] : [ch!.x + 0.5, ch!.z + 0.5];
+    const k = clamp(s.heating.t / SMITH.heat.stand);
+    ring(heatRing, 1.05, 1.3, k);
+    heatBack.visible = heatRing.visible = true;
+    heatBack.position.set(x, 0.05, z);
+    heatRing.position.set(x, 0.06, z);
+    if ((sparkT -= dt) <= 0) (sparkT = 0.06), burst(hero.x, 1.0, hero.z, 1, 1.2 * k + 0.3, [0xff8a2a, 0xffc060], 4, 0.5); // 칼끝이 점점 붉어진다
+  }
+  // ── 달군 칼: 주인공 발밑 고리가 식을 때까지 줄어들고, 칼에서 불티가 흩날린다 ──
+  if (s.heatT > 0 && hero.state !== 'dead') {
+    ring(heldRing, 0.62, 0.8, s.heatT / SMITH.heat.time);
+    heldRing.visible = true;
+    heldRing.position.set(hero.x, 0.06, hero.z);
+    heldRing.material.opacity = s.heatT < 2 ? 0.45 + 0.4 * Math.sin(clock * 18) : 0.85; // 식기 직전 깜빡
+    holdGlow(hero.x, hero.z, 0xff7a30, 1.4, 4);
+    if ((sparkT -= dt) <= 0) (sparkT = 0.05), burst(hero.x + Math.sin(hero.facing) * 0.4, 1.0, hero.z + Math.cos(hero.facing) * 0.4, 2, 0.9, [0xff8a2a, 0xffd070, 0xffffff], -1, 0.8, false, 1.1);
+  }
+  // ── 젖음: 머리에서 물이 뚝뚝 ──
+  if (s.wetT > 0 && hero.state !== 'dead' && (dripT -= dt) <= 0) (dripT = 0.1), burst(hero.x + (rnd() - 0.5) * 0.5, 1.7, hero.z + (rnd() - 0.5) * 0.5, 2, 0.4, [0x7ac4ff, 0xc8e8ff, 0xffffff], 10, 0.05);
+  // ── 쇳물 예고: 붉은 원 테두리 + 안이 차오른다(3초) → 쇳물이 1.5초 덮는다 ──
+  const [px, pz] = s.pourAt;
+  if (!dead && s.phase === 'pourWind') {
+    const k = clamp(s.t / SMITH.pour.wind);
+    pourEdge.visible = pourFill.visible = true;
+    pourEdge.position.set(px, 0.07, pz);
+    pourEdge.material.opacity = 0.55 + 0.3 * Math.sin(clock * (8 + k * 14));
+    pourFill.position.set(px, 0.06, pz);
+    pourFill.scale.setScalar(Math.max(0.01, SMITH.pour.r * k));
+    pourFill.material.opacity = 0.18 + 0.2 * k;
+    if (Math.floor(s.t * 6) !== Math.floor((s.t - dt) * 6)) e && burst(e.x, 2.6, e.z, 6, 1.5, [0xff6a10, 0xffa030], 9, 0.6); // 치켜든 도가니에서 쇳물이 넘친다
+  }
+  if (!dead && s.phase === 'pour') {
+    lava.visible = true;
+    lava.position.set(px, 0.065, pz);
+    lava.material.opacity = 0.7 * (1 - clamp(s.t / SMITH.pour.stay) * 0.5) + 0.1 * Math.sin(clock * 20);
+    for (let n = 0; n < 3; n++) {
+      const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * SMITH.pour.r;
+      burst(px + Math.cos(a) * r, 0.15, pz + Math.sin(a) * r, 2, 1.6, [0xff6a10, 0xffb040, 0xffe080], 9, 0.7);
+    }
+  }
+  // ── 쇳물 웅덩이(식기 전엔 그 위에서도 달군다)·모루가 남긴 불 금 ──
+  s.slag.forEach((p, i) => {
+    const m = slags[i];
+    if (!m || p.t <= 0) return;
+    m.visible = true;
+    m.position.set(p.x, 0.055, p.z);
+    m.material.opacity = (0.35 + 0.5 * clamp(p.t / 3)) * (0.85 + 0.15 * Math.sin(clock * 6 + i));
+    if (rnd() < dt * 6) burst(p.x + (rnd() - 0.5) * 1.6, 0.1, p.z + (rnd() - 0.5) * 1.6, 1, 0.8, [0xff7a20, 0xffc060], 6, 0.8); // 부글부글
+  });
+  s.cracks.filter((c) => c.t > 0).slice(-cracks.length).forEach((c, i) => {
+    const m = cracks[i];
+    m.visible = true;
+    m.position.set(c.x, 0.058, c.z);
+    m.rotation.z = c.f;
+    m.scale.set(SMITH.slam.half * 2, SMITH.slam.to - SMITH.slam.from, 1);
+    m.material.opacity = (0.35 + 0.35 * clamp(c.t / SMITH.crack.time)) * (0.8 + 0.2 * Math.sin(clock * 14 + i));
+    if (rnd() < dt * 10) {
+      const [x, z] = at(c.x, c.z, c.f, (rnd() - 0.5) * (SMITH.slam.to - SMITH.slam.from), (rnd() - 0.5) * SMITH.slam.half * 2);
+      burst(x, 0.1, z, 2, 1, [0xff6a10, 0xffb040], -1.5, 1.2);
+    }
+  });
+  // ── sim 사건: 물을 뒤집어씀(물보라)·쇳물을 물로 막음(김) ──
+  if (fState !== s) (fState = s), (fSeen = s.events.length);
+  for (; fSeen < s.events.length; fSeen++) {
+    const ev = s.events[fSeen];
+    if (ev === 'douse') {
+      burst(hero.x, 2.6, hero.z, 40, 2.2, [0x5ab0ff, 0x9ad4ff, 0xd8f0ff, 0xffffff], 12, 0.1);
+      shockwave(hero.x, hero.z, 1.8, 0x9ad4ff, 0.5);
+    } else if (ev === 'steam') {
+      burst(hero.x, 0.8, hero.z, 50, 2.6, [0xffffff, 0xe6ecf2, 0xc8d0d8], -2.5, 1.1, false, 2.2);
+      shockwave(hero.x, hero.z, 2.4, 0xffffff, 0.6);
+    } else if (ev === 'heated') {
+      burst(hero.x, 1.0, hero.z, 30, 3, [0xff7a20, 0xffc060, 0xffffff], 6, 0.6);
+      shockwave(hero.x, hero.z, 1.6, 0xffa040, 0.5);
+      glowAt(hero.x, hero.z, 0xff7a30, 5, 0.5, 6);
+    } else if (ev === 'cool') burst(hero.x, 1.0, hero.z, 10, 1, [0x8a8f9a, 0xc8ccd4], -1, 1, true, 1.6);
   }
 }
 

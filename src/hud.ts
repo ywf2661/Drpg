@@ -10,6 +10,7 @@ import wizardGearIcons from './assets/sprites/wizard_gear_icons.png';
 import rangerGearIcons from './assets/sprites/ranger_gear_icons.png';
 import potionIcon from './assets/sprites/potion_icon.png';
 import anvilImg from './assets/sprites/anvil.png';
+import { SMITH, smithState } from './sim/blacksmith';
 import hammerImg from './assets/sprites/smith_hammer.png';
 import runesUrl from './assets/sprites/runes.png';
 import runesInfo from './assets/sprites/runes.json';
@@ -1643,7 +1644,9 @@ export function updateHud(world: World, hovered: number | null, choosing: boolea
   if (boss && introT >= 0) {
     const ward = !altar ? '' : world.bareT > 0 ? ' — 고리가 깨졌다' : ' — 빛 고리';
     const offer = world.offer ? ` · 성물을 바치는 중 ${Math.min(100, Math.round((world.offer.t / SANCTUM.offer) * 100))}%` : '';
-    bossLabel.textContent = monsterName(boss) + ward + offer;
+    const ss = boss.skin === 'raid_smith' ? smithState(world) : null; // 대장장이: 칼을 달구는 진행·달군 칼이 식기까지
+    const heat = !ss ? '' : ss.heatT > 0 ? ` · 칼이 달궈졌다 ${Math.ceil(ss.heatT)}초` : ss.heating ? ` · 칼을 달구는 중 ${Math.min(100, Math.round((ss.heating.t / SMITH.heat.stand) * 100))}%` : '';
+    bossLabel.textContent = monsterName(boss) + ward + offer + heat;
     // 레이드 보스(skin raid_*): 체력을 기존 보스 한 마리 몫씩 여러 줄로(사용자: 던파 보스처럼 ×n, 줄마다 색). 그 밖의 보스는 한 줄
     const n = boss.bars ?? (boss.skin?.startsWith('raid_') ? Math.max(1, Math.round(SKINS[boss.skin].hp)) : 1);
     const left = (boss.hp / boss.maxHp) * n * fillK; // 남은 줄(소수). 나타날 때는 0에서 차오른다

@@ -77,6 +77,8 @@ export const WAVE_START = '골목마다 검은 딱지가 번진 사람들이 몰
 export const WAVE2_START = '쾅! 남쪽 골목 대장간 화덕이 검게 터진다. 불길 속에서 등에 굴뚝이 박힌 대장장이가 망치를 질질 끌며 걸어 나온다!';
 export const SMITH_WARD = '칼이 시뻘건 몸에 튕겨 나온다. 광장에 박힌 화덕 불덩이 곁에 서서 칼을 달궈라!';
 export const SMITH_HEATED = '칼이 시뻘겋게 달아올랐다. 지금이다!';
+export const SMITH_POUR = '대장장이가 쇳물 도가니를 치켜든다! 물통으로 달려가 물을 뒤집어써라!';
+export const SMITH_SLAG = '쇳물이 식기 전에, 그 위에서도 칼을 달굴 수 있다.';
 export const SMITH_FELL = '대장장이가 무너진다. 화덕의 불이… 꺼졌다.';
 // 도망(flight.ts): 대장장이를 쓰러뜨리면 성당에서 사람들이 나와 퍼레이드 길을 거꾸로 달린다 → 운하 다리 앞에서 근위대장과 웨이브 3
 export const FLIGHT_OUT = '근위대장이 성당 문을 연다. "모두 나오시오! 성문으로! 폐하를 모셔라!"';

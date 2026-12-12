@@ -14,6 +14,7 @@ import { setRiftWind, setStitchDemo, STITCH_DEMO } from './render/stitchfx';
 import { rumble } from './render/feel';
 import { setIntroGhost, setWardenHold } from './render/wardenfx';
 import { setWarpFrozen } from './render/warp';
+import { CUT, landAt, setForgeCut } from './render/raidfx';
 import { camera, draw, headOf, initRender, renderer, setAim, setGaze, setOverview, setPatrol, setVoid, setWorld, veiled } from './render/render';
 import { dirIndex, setHeroDark, setHeroPose } from './render/sprites';
 import { dismissPatrol, patrolGone, setPatrolLook, setVoidClock, startlePatrol, tickBack, vanishPatrol } from './render/patrol';
@@ -43,12 +44,12 @@ import { canSummonKnight, spawnNear, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, PATROL1_LATE, MINE_DONE, HANDLE_HINT, KEEPER_HINT, templeDone, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_STARTLE, riftOpen, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, riftClosed, EPILOGUE2, WARP_DONE, wardenMeet } from './sim/act2';
 import { heartOf, KPLAGUE, kingShelled, plagueKingdom } from './sim/kingplague';
-import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, GUARD_MONO, SMITH_MONO, CUT_GO, CUT_WINGS, CUT_ROPE, CHASE, FIELD_ARRIVE, PREP_HINT, REJOIN, KING_TALK, KING_TURN, KING_GOAL, KING_WARD, KING_ROAR, KING_FRENZY, KING_FELL, KING_SPLIT, KING_LAKE, KING_HEART, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_HEATED, SMITH_WARD } from './sim/act3';
+import { ACT3_MAX, ACT3_WAVE0, act3Step, ALIGHT, ARRIVE, BOARD_GOAL, GATE_ARRIVE, BELL_FEAST, BELL_STOP, CEREMONY, CHEERS, FEAST_ARRIVE, FEAST_GOAL, GUARD_FEAST, GUARD_LINE, HERB_FEAST, INFECTED_HELD, INFECTED_NONE, MIDNIGHT, SMITH_FEAST, HAND_HINT, INVITE, KING_AGAIN, PARADE_ARRIVE, PARADE_GOAL, PYRE_FESTIVE, PYRE_LIT, FLIGHT_OUT, FLIGHT_GOAL, FLIGHT_AMBUSH, BRIDGE_START, BRIDGE_ARRIVE, BRIDGE_AGAIN, GUARD_TURN, GUARD_WARD, GUARD_BRIDGE, GUARD_BREACH, GUARD_RETRY, GUARD_PRONE, GUARD_GOAL, GUARD_FELL, GUARD_MONO, SMITH_MONO, CUT_GO, CUT_WINGS, CUT_ROPE, CHASE, FIELD_ARRIVE, PREP_HINT, REJOIN, KING_TALK, KING_TURN, KING_GOAL, KING_WARD, KING_ROAR, KING_FRENZY, KING_FELL, KING_SPLIT, KING_LAKE, KING_HEART, WAVE_START, WAVE2_START, SMITH_FELL, SMITH_HEATED, SMITH_POUR, SMITH_SLAG, SMITH_WARD } from './sim/act3';
 import { smithState } from './sim/blacksmith';
 import { guardState } from './sim/guardcap';
 import { addCrowd, addHosts, board, FEAST_TALK, handsOf, infectionEnd, inReach, PALANQUIN, startInfection, startRide, talkedCount } from './sim/parade';
 import { SIEGE, siegeLeft, startWave } from './sim/siege';
-import { CANAL, CX } from './sim/capitalmap';
+import { CANAL, CX, FORGE_MOUTH } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
 import { PRAYER_FIRST, PRAYER_IDLE, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, prayerInTent, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, LOOP2_QUESTS, BOSS_OF, BOSS_LIGHT, BOSS_PLAGUE, BOSS_MEMORY, BOSS_NAME, GIFT, GIFT_END, giftNotice, hasGift, type BossKey } from './sim/loop2';
 import { clearRedeemed, dropOrb, endRedeem, lightOrb, moveOrb, REDEEM, redeemOrb, redeemT, startRedeem, tickRedeem } from './render/redeem';
@@ -156,6 +157,7 @@ let wardenMet = false; // 이번 실행에서 첫 연출을 봤다(저장하지 
 const WI = { tick: 2.5, ghost: 3.5, talk: 5.5, title: 1.6 };
 // 2막 결전장(호숫가·약탈자 진지·광산·신전)에 들어서면: 레터박스 → 카메라가 보스 쪽으로(pan초) → 가운데에 이름 카드(title초) → 돌아온다. 연출 중엔 sim이 서 있고, 누르면 이름 카드로 건너뛴다
 let bIntro: { t: number; boss: Entity } | null = null;
+let forgeCut: { t: number; boss: Entity } | null = null; // 대장장이 등장: 남쪽 골목 화덕이 터지고 불덩이 셋이 광장에 박힌다(render/raidfx CUT) → 이름 카드(bIntro)
 const BI = { pan: 1.8, title: 2 };
 const BOSS_CARD: Partial<Record<Skin, string>> = { plague_ferryman: '검은 물을 건너는 자', raider_chief: '화약 진지의 주인', mine_foreman: '결정을 두른 자', temple_keeper: '해를 섬기는 자', time_warden: '틈을 지키는 자', raid_smith: '꺼지지 않는 화덕', raid_guard: '다리를 지키던 자' };
 const bossCard = (skin: Skin) => $('#boss-title').replaceChildren(Object.assign(document.createElement('b'), { textContent: SKINS[skin].name }), Object.assign(document.createElement('span'), { textContent: BOSS_CARD[skin] ?? '' }));
@@ -193,7 +195,7 @@ const letterbox = (on: boolean) => ($('#letterbox').classList.toggle('on', on), 
 let redeem: { key: BossKey; id: number; wait: number; say: boolean } | null = null;
 let riftCine = false; // 틈이 벌어질 때(꿰매기 안내 전까지)·다 꿰맨 뒤 닫히는 연출
 // 지금 연출 중인가: 매 프레임 이것으로 띠를 켜고 끈다(여러 연출이 겹쳐도 하나가 끝났다고 띠가 걷히지 않게). 연출 동안 적은 제자리에 선다(world.hold)
-const cineOn = () => redeem !== null || (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0 || flightCine(world.flight ?? null) || wreckCine(world.wreck) || finale || patrolLate; // 웨이브 시작: 주민들이 성당으로 피신하는 장면
+const cineOn = () => redeem !== null || (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || forgeCut !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0 || flightCine(world.flight ?? null) || wreckCine(world.wreck) || finale || patrolLate; // 웨이브 시작: 주민들이 성당으로 피신하는 장면
 let entry: Carry = startOf('knight'); // 이 층에 들어올 때의 물약·장비·레벨(사망 후 다시 시작하면 이것으로)
 // 지역 의뢰: 지금 이야기 단계의 지역에서만. 이 구역에 놓을 대상 글자(2·3·4구역, 아직 안 끝낸 구역)
 const questHere = () => STORY[stage].land === land;
@@ -351,6 +353,7 @@ function enterFloor(n: number, carry: Carry) {
   if (wIntro) wardenMet = true, bossCard('time_warden');
   const act2Boss = (land === 'lake' || land === 'raid' || land === 'mine' || land === 'temple') && n === FLOORS ? world.entities.find((e) => e.kind === 'boss' && e.skin) : undefined;
   bIntro = act2Boss ? { t: 0, boss: act2Boss } : null;
+  (forgeCut = null), setForgeCut(null);
   if (act2Boss?.skin === 'plague_ferryman') readyFerryman(world, act2Boss); // 나루 끝('M')에서 생겨 첫 틱에 배로 옮겨지는데, 연출 동안은 sim이 서 있으니 배·바퀴를 미리 띄운다(배 없이 물 위에 서 있지 않게)
   if (act2Boss) bossCard(act2Boss.skin!);
   setWarpFrozen(false), setWardenHold(false), setIntroGhost(null), $('#boss-title').classList.remove('on');
@@ -1325,7 +1328,23 @@ function bossIntroStep(dt: number) {
   if (b.t >= BI.pan + BI.title * 0.7) $('#boss-title').classList.remove('on');
   if (b.t >= BI.pan + BI.title) (bIntro = null), setGaze(null);
 }
+// 대장장이 등장: 화덕이 달아오름 → 터짐(폭음) → 덩이 셋이 포물선으로 날아 엇갈려 박힘(쿵·쨍) → 카메라가 대장간으로 → 이름 카드(bIntro 남은 몫)
+function forgeStep(dt: number) {
+  const f = forgeCut!;
+  const was = f.t;
+  f.t += dt;
+  setForgeCut(f.t);
+  const hero = world.entities[0];
+  const [fx, fz] = FORGE_MOUTH;
+  const k = Math.min(1, Math.max(0, (f.t - CUT.fly) / (CUT.dur + 0.4)));
+  setGaze(f.t < CUT.out ? { x: fx + (CX + 33.5 - fx) * k * 0.5, z: fz - 1 + (22 - fz + 1) * k * 0.55 } : { x: f.boss.x, z: f.boss.z }); // 대장간 → 대장간과 광장 사이(덩이가 박히는 곳까지 함께) → 다시 대장간
+  const boom = (name: 'blast' | 'anvil' | 'boss_attack') => sound.play([{ name, x: hero.x, z: hero.z }], hero.x, hero.z);
+  if (was < CUT.glow && f.t >= CUT.glow) boom('blast'), sound.synth('drum');
+  (['anvil', 'boss_attack', 'blast'] as const).forEach((n, i) => was < landAt(i) && f.t >= landAt(i) && boom(n));
+  if (f.t >= CUT.end) (forgeCut = null), setForgeCut(null), (bIntro = { t: BI.pan - 1, boss: f.boss });
+}
 addEventListener('pointerdown', () => {
+  if (forgeCut && forgeCut.t > 0) (bIntro = { t: BI.pan - 1e-3, boss: forgeCut.boss }), (forgeCut = null), setForgeCut(null); // 건너뛰기: 덩이는 이미 박힌 채로, 이름 카드로
   if (bIntro && bIntro.t > 0 && bIntro.t < BI.pan) bIntro.t = BI.pan - 1e-3; // 건너뛰기: 이름 카드로
   if (wIntro && !talking() && !wIntro.short && wIntro.t < WI.talk && wIntro.t > 0) [wIntro.t, wIntro.talked] = [WI.talk, true]; // 건너뛰기: 이름 카드로(패트롤 대사도 건너뛴다)
 });
@@ -2129,8 +2148,8 @@ function kingSound() {
 requestAnimationFrame(function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.25); // 탭 전환 후 복귀 시 수천 틱 몰아서 돌지 않게
   last = now;
-  const paused = credits.open || help.open || bag.open || tree.open || talking() || choosing || shopping !== null || ending || wIntro !== null || bIntro !== null; // 결전장 첫 연출 동안도 sim이 서 있다 // 크레딧·조작법·보관함·상점·이어하기 고르는 동안은 멈춘다
-  const cut = intro === 'walk' || intro === 'look' || intro === 'ask' || outroOn() || wIntro !== null || bIntro !== null || world.flight?.phase === 'cut' || world.wreck?.phase === 'enter' || world.wreck?.phase === 'look' || world.wreck?.phase === 'turn' || finale || patrolLate || riftAuto !== null; // 다리 끊기·3막 엔딩 걷기: 주인공은 대본대로
+  const paused = credits.open || help.open || bag.open || tree.open || talking() || choosing || shopping !== null || ending || wIntro !== null || bIntro !== null || forgeCut !== null; // 결전장 첫 연출 동안도 sim이 서 있다 // 크레딧·조작법·보관함·상점·이어하기 고르는 동안은 멈춘다
+  const cut = intro === 'walk' || intro === 'look' || intro === 'ask' || outroOn() || wIntro !== null || bIntro !== null || forgeCut !== null || world.flight?.phase === 'cut' || world.wreck?.phase === 'enter' || world.wreck?.phase === 'look' || world.wreck?.phase === 'turn' || finale || patrolLate || riftAuto !== null; // 다리 끊기·3막 엔딩 걷기: 주인공은 대본대로
   pollInput(world, dt, paused || cut);
   // 대화창(타임패트롤·엔딩 대사 등)이 떠 있거나 엔딩 연출 중이면 주인공은 선다 — 멈춘 sim 속에서 달리기 그림만 돌지 않게
   const me = world.entities[0];
@@ -2138,6 +2157,7 @@ requestAnimationFrame(function frame(now) {
   if (cut) commands.length = 0;
   if (intro) introStep(dt, cut);
   if (wIntro) wardenIntroStep(dt);
+  if (forgeCut) forgeStep(dt);
   if (bIntro) bossIntroStep(dt);
   finStep(dt, paused);
   if (riftAuto) riftAutoStep(dt * devSlow);
@@ -2269,7 +2289,7 @@ requestAnimationFrame(function frame(now) {
     else if (!inf) hint(WAVE_START); // 감염 연출 바로 뒤면 그 한 줄(INFECTED_*)이 이미 떠 있다
   }
   const smith = world.entities.find((e) => e.skin === 'raid_smith' && e.state !== 'dead');
-  if (smith && !smithSaid.has('intro')) smithSaid.add('intro'), (bIntro = { t: 0, boss: smith }), bossCard('raid_smith');
+  if (smith && !smithSaid.has('intro')) smithSaid.add('intro'), (forgeCut = { t: 0, boss: smith }), bossCard('raid_smith');
   const guard = world.entities.find((e) => e.skin === 'raid_guard' && e.state !== 'dead');
   if (guard && !smithSaid.has('guard')) smithSaid.add('guard'), (bIntro = { t: 0, boss: guard }), bossCard('raid_guard');
   const gs = guardState(world);
@@ -2337,7 +2357,12 @@ requestAnimationFrame(function frame(now) {
   // 레이드 보스 대장장이: 공략의 실마리만(처음 칼을 달궜을 때 한 줄, 쓰러짐)
   const ss = smithState(world);
   if (ss) {
-    for (; smithSeen < ss.events.length; smithSeen++) if (ss.events[smithSeen] === 'heated' && !smithSaid.has('heated')) smithSaid.add('heated'), hint(SMITH_HEATED); // 처음 달궜을 때 한 줄
+    for (; smithSeen < ss.events.length; smithSeen++) {
+      const ev = ss.events[smithSeen];
+      if (ev === 'heated' && !smithSaid.has('heated')) smithSaid.add('heated'), hint(SMITH_HEATED); // 처음 달궜을 때 한 줄
+      if (ev === 'slag' && !smithSaid.has('slag')) smithSaid.add('slag'), hint(SMITH_SLAG); // 처음 쇳물 웅덩이가 남았을 때
+    }
+    if (ss.phase === 'pourWind' && !smithSaid.has('pour')) smithSaid.add('pour'), hint(SMITH_POUR); // 처음 쇳물 도가니를 치켜들 때
     if (world.entities.some((e) => e.skin === 'raid_smith' && e.state === 'dead') && !smithSaid.has('fell')) {
       smithSaid.add('fell'), hint(SMITH_FELL);
       if (act3 < ACT3_WAVE0 + 3) mono = { t: 2, text: SMITH_MONO }; // 처음 쓰러뜨린 판만(그 뒤엔 진행 번호가 넘어가 있다)

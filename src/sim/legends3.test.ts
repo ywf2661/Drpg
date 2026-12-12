@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { createWorld, hurt, makeUnique, rollUnique, uniqueOf, type World } from './world';
 import { UNIQUES, UNIQUE_LIST, type HeroClass } from './rules';
 import { decodeSave, encodeSave } from '../save';
+import { smithState } from './blacksmith';
 
 const uOf = (it: { affixes?: Parameters<typeof uniqueOf>[0]['affixes'] }) => uniqueOf({ affixes: it.affixes ?? [] });
 const legendsOf = (w: World) => [...w.items, ...w.bag].map((it) => uOf(it)).filter(Boolean);
@@ -33,6 +34,8 @@ const smithKill = (seed: number, cls: HeroClass) => {
   w.cls = cls;
   const b = w.entities.find((e) => e.kind === 'boss')!;
   Object.assign(b, { skin: 'raid_smith', hp: 1 });
+  hurt(w, b, 999, w.entities[0]); // 달구지 않은 칼은 튕긴다(대장장이 상태가 이때 생긴다)
+  smithState(w)!.heatT = 8; // 칼을 달궜다
   hurt(w, b, 999, w.entities[0]);
   return legendsOf(w);
 };

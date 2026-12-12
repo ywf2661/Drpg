@@ -801,7 +801,6 @@ export function syncChests(world: World) {
     if (ch.open && c) c.card.clip = c.open;
     if (ch.open && c && ch.kind === 'beacon') Object.assign(c.card, { glow: 1, tint: undefined }); // 켜진 봉화
     if (ch.open && c && ch.kind === 'lamp') Object.assign(c.card, { glow: 1, tint: KEEPER_GOLD }); // 밝힌 제단
-    if (c && ch.kind === 'tub') c.card.mesh.visible = !ch.open; // 왕도 물통: 모루에 깨지면 사라졌다가 다시 채워진다
     if (c?.pool) {
       // 대장장이전 동안 물통 발밑에 푸른 물빛이 일렁여 시체 더미 속에서도 보인다
       c.pool.visible = !ch.open && world.entities.some((e) => e.skin === 'raid_smith' && e.state !== 'dead');
