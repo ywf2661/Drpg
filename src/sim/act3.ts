@@ -75,8 +75,8 @@ export const ARRIVE = '성문을 넘자 비명이 들린다. 잔치 깃발 아�
 export const WAVE_START = '골목마다 검은 딱지가 번진 사람들이 몰려온다! 멀쩡한 사람들은 비명을 지르며 성당으로 뛰어든다.';
 // 웨이브 2: 대장장이(blacksmith.ts). 안내는 공략을 다 말하지 않는다 — 몸이 달아올라 칼이 튕기는 것, 물통이 있다는 것까지만
 export const WAVE2_START = '쾅! 남쪽 골목 대장간 화덕이 검게 터진다. 불길 속에서 등에 굴뚝이 박힌 대장장이가 망치를 질질 끌며 걸어 나온다!';
-export const SMITH_WARD = '칼이 시뻘겋게 달아오른 몸에 튕겨 나온다. 광장의 물통으로 저 쇠를 식힐 수만 있다면…';
-export const SMITH_QUENCH = '모루가 물통을 깨뜨렸다! 김이 치솟고 대장장이의 몸이 잿빛으로 식었다. 지금이다!';
+export const SMITH_WARD = '칼이 시뻘건 몸에 튕겨 나온다. 광장에 박힌 화덕 불덩이 곁에 서서 칼을 달궈라!';
+export const SMITH_HEATED = '칼이 시뻘겋게 달아올랐다. 지금이다!';
 export const SMITH_FELL = '대장장이가 무너진다. 화덕의 불이… 꺼졌다.';
 // 도망(flight.ts): 대장장이를 쓰러뜨리면 성당에서 사람들이 나와 퍼레이드 길을 거꾸로 달린다 → 운하 다리 앞에서 근위대장과 웨이브 3
 export const FLIGHT_OUT = '근위대장이 성당 문을 연다. "모두 나오시오! 성문으로! 폐하를 모셔라!"';

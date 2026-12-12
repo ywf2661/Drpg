@@ -1,21 +1,20 @@
-// 3막 레이드 보스 「대장장이」(웨이브 1, 설계: docs/superpowers/specs/2026-12-01-act3-flight-design.md 2절, 세 안 중 ① 담금질). three.js·Math.random 금지.
+// 3막 레이드 보스 「대장장이」(웨이브 2, 설계: docs/superpowers/specs/2026-12-12-smith-rework-design.md — 예전 ① 담금질은 2026-12-01-act3-flight-design.md 2절). three.js·Math.random 금지.
 // 잔치에서 칼을 갈아 준 그 대장장이가 굴뚝·화덕·모루와 엉겨 붙은 덩치(키 약 2.6m)가 됐다. 그림은 render/raidfx.ts raidLive(스프라이트 시트, 이 상태를 읽는다).
-// 단순한 보스 + 무대 기믹: 기술은 둘(망치 휘두르기 — 부채꼴, 모루 내려치기 — 앞쪽 띠). 판·약점은 없다.
-// 달아오른 몸은 칼을 절반쯤 튕겨 낸다(SMITH.hot). 광장의 물통('Θ', chest 'tub') 곁으로 꾀어 모루가 물통을 깨게 하면 김이 터지며 몸이 식는다 → cool초 동안 두 배로 들어간다.
-// 깨진 물통은 tub.refill초 뒤 다시 채워진다.
+// 기술: 망치 휘두르기(부채꼴), 모루 내려치기(앞쪽 띠).
+// 달아오른 몸은 달군 칼에만 베어진다. 웨이브 2가 열리며 화덕이 터져 광장에 불덩이 셋(chest 'ember', capitalmap EMBERS)이 박힌다.
+// 불덩이 곁에서 heat.stand초 가만히 서 있으면(성소 바치기처럼 움직이거나 맞으면 끊긴다) heat.time초 동안 칼이 달궈진다 — 그동안만 피해가 들어간다.
+// 대장장이가 쓰러지면 불덩이가 꺼진다.
 import { face, hitOf, hurt } from './core';
-import { DT, type Entity, type World } from './rules';
+import { EMBERS } from './capitalmap';
+import { CHEST, DT, type Entity, type World } from './rules';
 
 export const SMITH = {
   hp: 5.5, // 기존 보스 체력의 배수(SKINS raid_smith)
   body: 0.6, // 몸 반지름(m): 이만큼 더 멀리서도 칼이 닿는다(core canHit)
-  hot: 0.5, // 달아오른 몸에 들어가는 피해 몫
-  cold: 2, // 식은 몸에 들어가는 피해 배율
-  cool: 6, // 물통을 깨고 식어 있는 초
   rest: 1.6, // 기술 사이 쉬는 초
-  slam: { cd: 8, wind: 1.6, stuck: 2.5, miss: 1.2, pull: 0.6, side: -0.62, from: 1.2, to: 3.6, half: 0.6, hit: 0.55, reach: 3.6 }, // 모루: 왼팔(side m 옆) 앞쪽 띠. 물통을 깨면 stuck초, 헛치면 miss초 박혀 있다
+  slam: { cd: 8, wind: 1.6, stuck: 1.2, pull: 0.6, side: -0.62, from: 1.2, to: 3.6, half: 0.6, hit: 0.55, reach: 3.6 }, // 모루: 왼팔(side m 옆) 앞쪽 띠. 내려친 뒤 stuck초 박혀 있다
   sweep: { wind: 1.0, swing: 0.5, rec: 0.8, r0: 0.4, r1: 2.2, half: 1.3, hit: 0.42, reach: 1.9 }, // 망치: 앞쪽 부채꼴
-  tub: { r: 0.5, refill: 30 }, // 물통 반지름(띠에 걸치면 깨진다), 다시 채워지는 초
+  heat: { stand: 2, time: 8 }, // 불덩이 곁에 서 있는 초, 칼이 달궈져 있는 초
 };
 
 export type SmithPhase = 'idle' | 'slamWind' | 'slamStuck' | 'slamPull' | 'sweepWind' | 'sweepSwing' | 'sweepRec';
@@ -24,29 +23,52 @@ export type SmithState = {
   t: number; // 이 단계에서 흐른 초
   rest: number;
   slamCd: number; // 다음 모루 내려치기까지(초)
-  stuck: number; // 이번 내려치기로 모루가 박혀 있는 초
-  coolT: number; // 식어 있는 남은 초(0 = 달아올랐다)
-  refill: Map<number, number>; // 깨진 물통(chest id) → 다시 채워지기까지 남은 초
-  events: ('slam' | 'swing' | 'quench' | 'reheat')[];
-  quenched: [number, number][]; // 깨진 물통 자리(그림이 김·나무 조각을 튀긴다)
+  heatT: number; // 칼이 달궈져 남은 초(0 = 달궈지지 않았다)
+  heating: { id: number; t: number } | null; // 달구는 중(불덩이 chest id, 흐른 초)
+  embers: number[]; // 불덩이 chest id
+  events: ('slam' | 'swing' | 'heat' | 'heated' | 'cool')[];
 };
 const states = new WeakMap<World, SmithState>();
 export const smithState = (w: World) => states.get(w) ?? null;
 
 function stateOf(w: World): SmithState {
   let s = states.get(w);
-  if (!s) states.set(w, (s = { phase: 'idle', t: 0, rest: SMITH.rest, slamCd: 0, stuck: SMITH.slam.miss, coolT: 0, refill: new Map(), events: [], quenched: [] }));
+  if (!s) states.set(w, (s = { phase: 'idle', t: 0, rest: SMITH.rest, slamCd: 0, heatT: 0, heating: null, embers: plantEmbers(w), events: [] }));
   return s;
 }
+
+// 화덕 불덩이: 왕도 광장에 셋(이미 박혀 있으면 그대로). 그 칸에 서 있던 이는 가까운 빈 칸으로 비킨다
+function plantEmbers(w: World): number[] {
+  const had = w.chests.filter((c) => c.kind === 'ember');
+  if (had.length || w.land !== 'capital') return had.map((c) => c.id);
+  const g = w.grid;
+  return EMBERS.map(([x, z]) => {
+    const ch = { id: w.chests.length, x, z, open: false, kind: 'ember' as const };
+    w.chests.push(ch);
+    g.blocked[z * g.w + x] = 1;
+    for (const e of [...w.entities, ...w.allies]) if (e.state !== 'dead' && Math.floor(e.x) === x && Math.floor(e.z) === z) [e.x, e.z] = freeNear(w, x, z), (e.path = []);
+    return ch.id;
+  });
+}
+const freeNear = (w: World, x: number, z: number): [number, number] => {
+  const g = w.grid;
+  for (let r = 1; r < 6; r++)
+    for (let dz = -r; dz <= r; dz++)
+      for (let dx = -r; dx <= r; dx++) {
+        const [cx, cz] = [x + dx, z + dz];
+        if (cx >= 0 && cz >= 0 && cx < g.w && cz < g.h && !g.blocked[cz * g.w + cx]) return [cx + 0.5, cz + 0.5];
+      }
+  return [x + 0.5, z + 1.5];
+};
 const to = (s: SmithState, phase: SmithPhase) => Object.assign(s, { phase, t: 0 });
 // 대장장이 몸 기준 좌표(앞 = 바라보는 쪽, 옆 = 오른쪽 +)
 const local = (e: Entity, x: number, z: number) => {
   const [dx, dz] = [x - e.x, z - e.z];
   return { fwd: dx * Math.sin(e.facing) + dz * Math.cos(e.facing), side: dx * Math.cos(e.facing) - dz * Math.sin(e.facing) };
 };
-const inStrip = (e: Entity, x: number, z: number, r: number) => {
+const inStrip = (e: Entity, x: number, z: number) => {
   const p = local(e, x, z);
-  return p.fwd >= SMITH.slam.from - 1 - r && p.fwd <= SMITH.slam.to + r && Math.abs(p.side - SMITH.slam.side) <= SMITH.slam.half + r;
+  return p.fwd >= SMITH.slam.from - 1 && p.fwd <= SMITH.slam.to && Math.abs(p.side - SMITH.slam.side) <= SMITH.slam.half;
 };
 
 // world.ts act에서 부른다. true = 이번 틱은 이것으로 끝(평소 걷기·휘두르기를 건너뛴다). 걷기(쫓기)는 false로 평소대로
@@ -59,21 +81,12 @@ export function blacksmith(w: World, e: Entity, t: Entity | null): boolean {
   if (s.phase === 'slamWind') {
     if (s.t < SMITH.slam.wind) return true;
     s.events.push('slam');
-    if (hero.state !== 'dead' && inStrip(e, hero.x, hero.z, 0)) hurt(w, hero, hitOf(w, e, 2.2, SMITH.slam.hit), e); // 구르는 중이면 hurt가 막는다
-    const tubs = w.chests.filter((c) => c.kind === 'tub' && !c.open && inStrip(e, c.x + 0.5, c.z + 0.5, SMITH.tub.r));
-    for (const c of tubs) {
-      c.open = true;
-      w.grid.blocked[c.z * w.grid.w + c.x] = 0;
-      s.refill.set(c.id, SMITH.tub.refill);
-      s.quenched.push([c.x + 0.5, c.z + 0.5]);
-    }
-    if (tubs.length) s.coolT = SMITH.cool, s.events.push('quench');
-    s.stuck = tubs.length ? SMITH.slam.stuck : SMITH.slam.miss;
+    if (hero.state !== 'dead' && inStrip(e, hero.x, hero.z)) hurt(w, hero, hitOf(w, e, 2.2, SMITH.slam.hit), e); // 구르는 중이면 hurt가 막는다
     s.slamCd = SMITH.slam.cd;
     return to(s, 'slamStuck'), true;
   }
   if (s.phase === 'slamStuck') {
-    if (s.t >= s.stuck) to(s, 'slamPull');
+    if (s.t >= SMITH.slam.stuck) to(s, 'slamPull');
     return true;
   }
   if (s.phase === 'slamPull') {
@@ -105,29 +118,34 @@ export function blacksmith(w: World, e: Entity, t: Entity | null): boolean {
   return false;
 }
 
-// 매 틱(gimmicks.ts — 기절해 있어도): 식은 몸이 다시 달아오르고, 깨진 물통이 다시 채워진다
+// 매 틱(gimmicks.ts — 기절해 있어도): 칼 달구기(성소 바치기와 같은 규칙), 달군 시간, 쓰러지면 불덩이가 꺼진다
 export function tickSmith(w: World) {
   const s = states.get(w);
   if (!s) return;
-  if (s.coolT > 0 && (s.coolT -= DT) <= 0) (s.coolT = 0), s.events.push('reheat');
-  for (const [id, left] of s.refill) {
-    const c = w.chests[id];
-    if (left - DT > 0) s.refill.set(id, left - DT);
-    else if (!w.entities.some((e) => e.state !== 'dead' && Math.hypot(e.x - c.x - 0.5, e.z - c.z - 0.5) < 0.9)) {
-      c.open = false; // 누가 그 칸에 서 있으면 비킬 때까지 기다린다
-      w.grid.blocked[c.z * w.grid.w + c.x] = 1;
-      s.refill.delete(id);
-    }
+  const hero = w.entities[0];
+  const boss = w.entities.find((e) => e.skin === 'raid_smith' && e.state !== 'dead');
+  if (!boss) {
+    for (const id of s.embers) w.chests[id].open = true;
+    return void Object.assign(s, { heatT: 0, heating: null });
   }
+  if (s.heatT > 0 && (s.heatT -= DT) <= 0) (s.heatT = 0), s.events.push('cool');
+  const spot = (id: number) => w.chests[id];
+  const near = (id: number, r: number) => Math.hypot(hero.x - spot(id).x - 0.5, hero.z - spot(id).z - 0.5) <= r;
+  if (!s.heating && hero.state === 'idle' && !hero.path.length) {
+    const id = s.embers.find((k) => !spot(k).open && near(k, CHEST.reach));
+    if (id !== undefined) (s.heating = { id, t: 0 }), s.events.push('heat');
+  }
+  if (!s.heating) return;
+  const h = s.heating;
+  h.t += DT;
+  if (hero.state !== 'idle' || hero.path.length > 0 || w.calmT < h.t - DT || spot(h.id).open || !near(h.id, CHEST.reach + 0.5)) s.heating = null;
+  else if (h.t >= SMITH.heat.stand) (s.heating = null), (s.heatT = SMITH.heat.time), s.events.push('heated');
 }
 
-// core.ts hurt에서 부른다: 몸에 실제로 들어갈 피해
+// core.ts hurt에서 부른다: 몸에 실제로 들어갈 피해. 달군 칼(소환수도 그동안)만 들어가고, 아니면 튕긴다
 export function smithTake(w: World, e: Entity, raw: number, hero: boolean): number {
   const s = stateOf(w);
-  if (s.coolT > 0) {
-    if (hero && !w.combos.some((c) => c.kind === 'stunned' && c.age < 0.5)) w.combos.push({ id: w.nextItem++, x: e.x, z: e.z, kind: 'stunned', age: 0 }); // "약점!"
-    return Math.round(raw * SMITH.cold);
-  }
+  if (s.heatT > 0) return raw;
   if (hero && !w.combos.some((c) => c.kind === 'ward' && c.age < 0.5)) w.combos.push({ id: w.nextItem++, x: e.x, z: e.z, kind: 'ward', age: 0 }); // 달아오른 몸에 튕긴다
-  return Math.max(1, Math.round(raw * SMITH.hot));
+  return 0;
 }

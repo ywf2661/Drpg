@@ -1,70 +1,98 @@
-// 3막 레이드 보스 대장장이(blacksmith.ts, ① 담금질): 달아오른 몸은 절반만 맞고, 모루가 물통을 깨면 식어서 두 배로 맞는다. 깨진 물통은 다시 채워진다
+// 3막 레이드 보스 대장장이(blacksmith.ts, 설계: docs/superpowers/specs/2026-12-12-smith-rework-design.md)
+// 달아오른 몸은 달군 칼에만 베어진다: 화덕 불덩이 곁에 2초 서 있으면 8초 달궈진다
 import { expect, test } from 'vitest';
 import { createWorld, step } from './world';
-import { CX, generateCapital } from './capitalmap';
-import { spawnNear } from './gimmicks';
+import { CX, EMBERS, generateCapital } from './capitalmap';
+import { spawnNear, touchChest } from './gimmicks';
 import { hurt } from './core';
 import { SMITH, smithState } from './blacksmith';
+import type { Entity } from './rules';
 
-// 물통(CX + 33, 28) 남쪽에 대장장이, 북쪽에 주인공: 대장장이가 주인공을 노려 모루를 내려치면 물통이 띠에 걸린다
-const arena = (heroZ = 27) => {
+// 불덩이 (CX + 29, 19) 곁에 주인공, 대장장이는 남쪽 멀리(쫓아와도 2초 안엔 못 닿는다)
+const arena = () => {
   const w = createWorld(7, generateCapital());
   w.land = 'capital';
   const hero = w.entities[0];
-  Object.assign(hero, { x: CX + 33.5, z: heroZ, maxHp: 1e9, hp: 1e9 });
-  const boss = spawnNear(w, 'boss', CX + 33.5, 30.3, 0.01, -1, 'raid_smith')!;
+  Object.assign(hero, { x: CX + 29.5, z: 20.7, maxHp: 1e9, hp: 1e9 });
+  const boss = spawnNear(w, 'boss', CX + 33.5, 38.5, 0.01, -1, 'raid_smith')!;
   step(w, []);
   const s = smithState(w)!;
-  Object.assign(boss, { x: CX + 33.5, z: 30.3 });
-  s.rest = 0;
-  return { w, hero, boss, s, tub: w.chests.find((c) => c.kind === 'tub' && c.x === CX + 33 && c.z === 28)! };
+  return { w, hero, boss, s };
 };
 const run = (w: ReturnType<typeof arena>['w'], sec: number) => { for (let i = 0; i < sec * 60; i++) step(w, []); };
+const embers = (w: ReturnType<typeof arena>['w']) => w.chests.filter((c) => c.kind === 'ember');
 
-test('달아오른 몸은 절반만 맞고 튕긴다(ward)', () => {
-  const { w, hero, boss } = arena(20);
+test('달구지 않은 칼은 달아오른 몸에 튕긴다(피해 0, ward)', () => {
+  const { w, hero, boss } = arena();
   const hp = boss.hp;
   hurt(w, boss, 1000, hero);
-  expect(hp - boss.hp).toBe(Math.round(1000 * SMITH.hot));
+  expect(boss.hp).toBe(hp);
   expect(w.combos.some((c) => c.kind === 'ward')).toBe(true);
 });
 
-test('물통 뒤에 서면 모루가 물통을 깨고, 식은 동안 두 배로 맞다가 다시 달아오른다', () => {
-  const { w, hero, boss, s, tub } = arena();
-  expect(tub.open).toBe(false);
-  for (let i = 0; i < 60 * 3 && s.phase !== 'slamWind'; i++) step(w, []);
-  expect(s.phase).toBe('slamWind');
-  run(w, SMITH.slam.wind + 0.05);
-  expect(s.events).toContain('quench');
-  expect(tub.open).toBe(true);
-  expect(w.grid.blocked[tub.z * w.grid.w + tub.x]).toBe(0);
-  expect(s.coolT).toBeGreaterThan(SMITH.cool - 0.2);
-  expect(s.stuck).toBe(SMITH.slam.stuck);
+test('불덩이 곁에서 2초 서 있으면 8초 달궈지고, 그동안 제 피해가 들어간다', () => {
+  const { w, hero, boss, s } = arena();
+  run(w, SMITH.heat.stand + 0.05);
+  expect(s.heatT).toBeGreaterThan(SMITH.heat.time - 0.2);
+  expect(s.events).toContain('heated');
   const hp = boss.hp;
   hurt(w, boss, 1000, hero);
-  expect(hp - boss.hp).toBe(1000 * SMITH.cold);
-  run(w, SMITH.cool);
-  expect(s.coolT).toBe(0);
-  expect(s.events).toContain('reheat');
+  expect(hp - boss.hp).toBe(1000);
+  Object.assign(hero, { x: CX + 26.5, z: 26.5 }); // 불덩이에서 떨어져(곁에 그대로 서 있으면 다시 달군다)
+  run(w, SMITH.heat.time);
+  expect(s.heatT).toBe(0);
 });
 
-test('물통 없이 헛치면 식지 않고 모루도 잠깐만 박힌다', () => {
-  const { w, s, tub } = arena();
-  Object.assign(tub, { open: true }); // 물통을 미리 치운다
-  w.grid.blocked[tub.z * w.grid.w + tub.x] = 0;
-  for (let i = 0; i < 60 * 3 && s.phase !== 'slamStuck'; i++) step(w, []);
-  expect(s.phase).toBe('slamStuck');
-  expect(s.coolT).toBe(0);
-  expect(s.stuck).toBe(SMITH.slam.miss);
+test('움직이거나 맞으면 달구기가 처음부터', () => {
+  const { w, s } = arena();
+  run(w, 1);
+  expect(s.heating).not.toBeNull();
+  step(w, [{ type: 'move', x: CX + 26.5, z: 22.5 }]);
+  run(w, 0.2);
+  expect(s.heating).toBeNull();
+  expect(s.heatT).toBe(0);
 });
 
-test('깨진 물통은 refill초 뒤 다시 채워진다(막힘도 다시)', () => {
-  const { w, hero, s, tub } = arena();
-  for (let i = 0; i < 60 * 5 && !tub.open; i++) step(w, []);
-  expect(tub.open).toBe(true);
-  Object.assign(hero, { x: 3, z: 21.5 }); // 멀리
-  run(w, SMITH.tub.refill + 2);
+test('소환수의 피해도 달궈진 동안만 들어간다', () => {
+  const { w, boss, s } = arena();
+  const ally = { ...w.entities[0], id: -5, kind: 'minion' } as Entity;
+  const hp = boss.hp;
+  hurt(w, boss, 500, ally);
+  expect(boss.hp).toBe(hp);
+  s.heatT = 3;
+  hurt(w, boss, 500, ally);
+  expect(hp - boss.hp).toBe(500);
+});
+
+test('웨이브 2 첫 틱에 불덩이 셋이 박히고(그 칸은 막힘), 상태를 다시 만들어도 늘지 않는다', () => {
+  const w = createWorld(7, generateCapital());
+  w.land = 'capital';
+  const [ex, ez] = EMBERS[1];
+  const m = spawnNear(w, 'minion', ex + 0.5, ez + 0.5, 0.01)!; // 박힐 칸에 서 있던 감염자
+  spawnNear(w, 'boss', CX + 33.5, 38.5, 0.01, -1, 'raid_smith');
+  step(w, []);
+  expect(embers(w)).toHaveLength(3);
+  for (const c of embers(w)) expect(w.grid.blocked[c.z * w.grid.w + c.x]).toBe(1);
+  expect(Math.floor(m.x) === ex && Math.floor(m.z) === ez).toBe(false); // 비켜 섰다
+  step(w, []);
+  expect(embers(w)).toHaveLength(3);
+});
+
+test('대장장이가 쓰러지면 불덩이가 꺼져 더는 달궈지지 않는다', () => {
+  const { w, boss, s } = arena();
+  Object.assign(boss, { hp: 0, state: 'dead' });
+  run(w, SMITH.heat.stand + 0.5);
+  expect(embers(w).every((c) => c.open)).toBe(true);
+  expect(s.heatT).toBe(0);
+});
+
+test('물통은 모루에 깨지지 않는다', () => {
+  const { w, boss, s } = arena();
+  const tub = w.chests.find((c) => c.kind === 'tub')!;
+  Object.assign(boss, { x: tub.x + 0.5, z: tub.z + 3.5, facing: Math.PI });
+  s.phase = 'slamWind';
+  s.t = SMITH.slam.wind;
+  step(w, []);
   expect(tub.open).toBe(false);
-  expect(w.grid.blocked[tub.z * w.grid.w + tub.x]).toBe(1);
-  expect(s.refill.size).toBe(0);
+  expect(touchChest(w, tub)).toBe(true);
 });

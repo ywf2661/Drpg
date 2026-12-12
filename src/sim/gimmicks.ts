@@ -65,7 +65,7 @@ export function touchChest(w: World, ch: Chest): boolean {
     w.talk = ch.kind;
     return true;
   }
-  if (ch.kind === 'tub') return true; // 왕도 물통: 누르는 게 아니라 대장장이 모루로 깨는 것(blacksmith.ts)
+  if (ch.kind === 'tub' || ch.kind === 'ember') return true; // 왕도 물통·화덕 불덩이(대장장이 결전 — blacksmith.ts): 곁에 서면 저절로
   if (ch.kind === 'wheel') return (w.fm ? turnLakeWheel(w, ch) : turnWheel(w, ch)), true; // 뱃사공 결전장의 바퀴는 물을 뺀다
   if (ch.kind === 'keg') return igniteKeg(w, w.kegs.find((k) => k.chest === ch.id)), true;
   if (ch.kind === 'crystal') return pressCrystal(w, ch), true;

@@ -489,10 +489,10 @@ export function raidLive(world: World, dt: number, sp: Sprite | null) {
     const { main, skill } = sheets;
     const k = (dur: number) => L.pt / dur;
     const loop = (clip: string) => (L.clock / (main.info.anims[clip].ms / 1000)) % 1;
-    const stuck = s.stuck + SMITH.slam.pull;
+    const stuck = SMITH.slam.stuck + SMITH.slam.pull;
     if (phase === 'slamWind') show(sp, skill, 'slam', k(SMITH.slam.wind), e.facing);
     else if (phase === 'slamStuck') show(sp, skill, 'stuck', (L.pt / stuck) * 0.999, e.facing);
-    else if (phase === 'slamPull') show(sp, skill, 'stuck', (s.stuck + L.pt) / stuck, e.facing);
+    else if (phase === 'slamPull') show(sp, skill, 'stuck', (SMITH.slam.stuck + L.pt) / stuck, e.facing);
     else if (phase === 'sweepWind') show(sp, main, 'attack', k(SMITH.sweep.wind) * 0.35, e.facing);
     else if (phase === 'sweepSwing') show(sp, main, 'attack', 0.35 + k(SMITH.sweep.swing) * 0.25, e.facing);
     else if (phase === 'sweepRec') show(sp, main, 'attack', 0.6 + k(SMITH.sweep.rec) * 0.4, e.facing);
@@ -501,20 +501,8 @@ export function raidLive(world: World, dt: number, sp: Sprite | null) {
     else if (phase === 'walk') show(sp, main, 'move', loop('move'), e.facing);
     else show(sp, main, 'stance', loop('stance'), e.facing);
   }
-  // 몸빛: 달아오름(주황 일렁임) ↔ 식음(잿빛, 다시 달아오르기 1.5초 전부터 깜빡인다)
-  if (!dead) {
-    if (s.coolT > 0) {
-      sp.mat.color.lerp(COLD, s.coolT < 1.5 && Math.sin(L.clock * 18) > 0 ? 0.3 : 0.85);
-      if (rnd() < dt * 14) burst(e.x + (rnd() - 0.5) * 0.8, 1 + rnd() * 1.4, e.z + (rnd() - 0.5) * 0.8, 1, 0.4, [0xe8eef2, 0xc8d0d8], -1.2, 1.6); // 식는 동안 김이 피어오른다
-    } else sp.mat.color.lerp(OPEN, 0.55 + 0.15 * Math.sin(L.clock * 5));
-  }
-  // 깨진 물통: 나무 조각·물보라·김
-  for (; L.tubs < s.quenched.length; L.tubs++) {
-    const [x, z] = s.quenched[L.tubs];
-    burst(x, 0.5, z, 18, 3, [0x8a6a44, 0x6a4a2a], 9, 0.8);
-    burst(x, 0.3, z, 30, 4, [0x9ad4ff, 0xd8f0ff, 0xffffff], 7, 0.9);
-    shockwave(x, z, 2.2, 0xcfe8ff);
-  }
+  // 몸빛: 늘 달아올라 주황으로 일렁인다
+  if (!dead) sp.mat.color.lerp(OPEN, 0.55 + 0.15 * Math.sin(L.clock * 5));
   // sim 사건: 내려치기 충격파·불티, 휘두르기 불티, 고꾸라짐 쇳물 튐
   for (; L.seen < s.events.length; L.seen++) {
     const ev = s.events[L.seen];
@@ -528,11 +516,6 @@ export function raidLive(world: World, dt: number, sp: Sprite | null) {
       const [x, z] = at(e.x, e.z, e.facing, 1.3, 0.2);
       burst(x, 0.6, z, 20, 4, [0xffd070, 0xffffff], 6, 0.2);
       rumble(0.06);
-    } else if (ev === 'quench') {
-      for (let i = 0; i < 4; i++) burst(e.x, 0.8 + i * 0.4, e.z, 14, 1.6, [0xe8eef2, 0xc8d0d8, 0xffffff], -1.5, 1.4); // 치이익 — 몸에서 김이 솟는다
-      rumble(0.2);
-    } else if (ev === 'reheat') {
-      burst(e.x, 1.2, e.z, 24, 3, [0xff7a20, 0xffc060], 4, 0.8);
     }
   }
   // 예고
@@ -550,7 +533,7 @@ export function raidLive(world: World, dt: number, sp: Sprite | null) {
     warnFan.material.opacity = 0.2 + 0.35 * clamp(L.pt / SMITH.sweep.wind) + 0.1 * Math.sin(L.clock * 16);
   }
   // 화덕 불씨(달아올라 있는 동안 가슴에서 피어오른다)
-  if (!dead && !s.coolT && (embersT -= dt) <= 0) {
+  if (!dead && (embersT -= dt) <= 0) {
     embersT = 0.15;
     const [x, z] = at(e.x, e.z, e.facing, 0.55, 0);
     burst(x, 1.3, z, 1, 0.6, [0xff8a2a, 0xffc060], -1.2, 1.5);
