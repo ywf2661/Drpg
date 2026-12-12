@@ -719,7 +719,7 @@ export const SKINS: Record<Skin, { name: string; hp: number; speed: number }> = 
   king_plague: { name: '왕의 역병', hp: 1, speed: 1 }, // 체력은 kinglight.ts가 정한다 // 체력은 kingraid2.ts가 정한다
   raid_king: { name: '국왕', hp: 7, speed: 0.5 }, // 3막 마지막 레이드 보스(성문 밖 들판): 기존 보스의 7배(kingraid.ts ROYAL.hp와 같게)
   raid_guard: { name: '근위대장', hp: 5, speed: 0.95 }, // 3막 레이드 보스(운하 다리 앞): 기존 보스의 5배(guardcap.ts GUARD.hp와 같게)
-  raid_smith: { name: '대장장이', hp: 5.5, speed: 1 }, // 3막 레이드 보스(웨이브 2): 기존 보스의 5.5배(blacksmith.ts SMITH.hp와 같게) // 2막 최종 보스: 뒤틀린 차원 결전장(warden.ts). 그림: tools/boss3d/time_warden.js
+  raid_smith: { name: '대장장이', hp: 4, speed: 1 }, // 3막 레이드 보스(웨이브 2): 기존 보스의 4배(blacksmith.ts SMITH.hp와 같게) // 2막 최종 보스: 뒤틀린 차원 결전장(warden.ts). 그림: tools/boss3d/time_warden.js
 };
 export const LANDS: Record<Land, { name: string; unit: string; skins: Partial<Record<Kind, Skin>> }> = {
   dungeon: { name: '지하', unit: '층', skins: {} },

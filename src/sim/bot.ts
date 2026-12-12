@@ -14,6 +14,9 @@ import { KLIGHT, kingSpared, lightKing } from './kinglight';
 import { kingShelled, plagueKingdom } from './kingplague';
 import { startField, turnKing } from './flight';
 import { walkable } from './path';
+import { CX, generateCapital } from './capitalmap';
+import { SMITH, smithState } from './blacksmith';
+import { spawnNear } from './gimmicks';
 
 type Carry = { pity: number; cls: HeroClass; potions: number; gear: Gear; mods: World['mods']; level: number; xp: number; gold: number; ranks: World['ranks']; keys: World['keys']; points: number; bag: BagItem[] };
 const START = (cls: HeroClass): Carry => ({ pity: 0, cls, potions: 2, gear: { weapon: 2, armor: 2, helm: 2, boots: 2 }, mods: { weapon: [], armor: [], helm: [], boots: [] }, level: 1, xp: 0, gold: 0, ...newSkills(cls), points: 0, bag: [] });
@@ -562,4 +565,26 @@ export function probeKing(seed: number, cls: HeroClass, route: Route, time = 480
   const ev = kingState(w)?.events ?? [];
   const count = (k: string) => ev.filter((e) => e === k).length;
   return { won: king.state === 'dead', dead: hero.state === 'dead', time: t * DT, second, kingHp: king.hp / king.maxHp, taken, healed, kings, maxHp: hero.maxHp, cut: count('cut'), seep: count('seep'), hearts: count('heartBreak'), sunk: count('heartSink') };
+}
+
+// 대장장이 체력 재기(설계: 2026-12-12-smith-rework-design.md 8절): 게임과 같은 세기의 왕도에서 레벨 50·장비 4단계(옵션 없음) 봇이
+// heat.time초 동안 대장장이 곁에서 싸운다(heated: 칼을 달군 채). 돌려주는 값 = 깎은 체력 몫(1 / 이 값 = 쓰러뜨리는 데 드는 달굼 수)
+// 옵션·전설·룬이 없는 봇이라 실제 플레이보다 훨씬 약하다(2026-12-12: 달굼 약 120번) — 체력은 예전 공략과 싸움 길이가 비슷하게 잡았다(SMITH.hp)
+export function probeSmith(seed: number, heated = true, cls: HeroClass = 'knight') {
+  const depth = depthOf('capital', 1);
+  const w = createWorld(seed, generateCapital(), floorPower(depth) * loopPower(depth, 1), loopPower(depth, 1), LANDS.capital.skins, depth > FLOORS);
+  w.hitScale = hitScale(depth, loopCycle(depth, 1));
+  loadCarry(w, { ...START(cls), potions: 8, gear: { weapon: 4, armor: 4, helm: 4, boots: 4 }, level: MAX_LEVEL, points: MAX_LEVEL - 1 }, 'capital', tierOf(depth));
+  for (let c = think(w, true, true, 'capital').find((c) => c.type === 'learn'); c?.type === 'learn'; c = think(w, true, true, 'capital').find((c) => c.type === 'learn')) learn(w, c.skill);
+  const hero = w.entities[0];
+  Object.assign(hero, { x: CX + 33.5, z: 24.5 });
+  hero.maxHp = hero.hp = 1e9; // 재는 동안 쓰러지지 않게
+  const boss = spawnNear(w, 'boss', CX + 33.5, 26.5, 0.01, -1, 'raid_smith')!;
+  step(w, []);
+  const s = smithState(w)!;
+  Object.assign(s, { pourCd: 1e9, heatT: heated ? SMITH.heat.time : 0 });
+  if (!heated) w.chests.forEach((c) => c.kind === 'ember' && (c.open = true)); // 불덩이를 꺼 둔다(곁에 서서 달구지 않게)
+  const hp = boss.hp;
+  for (let t = 0; t < SMITH.heat.time / DT; t++) step(w, t % THINK === 0 ? think(w, true, true, 'capital') : []);
+  return (hp - boss.hp) / boss.maxHp;
 }

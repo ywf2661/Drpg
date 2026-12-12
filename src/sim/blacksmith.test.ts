@@ -6,6 +6,7 @@ import { CX, EMBERS, generateCapital } from './capitalmap';
 import { spawnNear, touchChest } from './gimmicks';
 import { hurt } from './core';
 import { SMITH, smithState } from './blacksmith';
+import { probeSmith } from './bot';
 import { SKINS, type Entity } from './rules';
 
 // 불덩이 (CX + 29, 19) 곁에 주인공, 대장장이는 남쪽 멀리(쫓아와도 2초 안엔 못 닿는다)
@@ -228,4 +229,11 @@ test('더 빠르게: 기술 사이 쉼 0.9초, 걷기 1.0, 예고는 망치 0.6�
   expect(SKINS.raid_smith.speed).toBe(1);
   expect(SMITH.sweep).toMatchObject({ wind: 0.6, swing: 0.3, rec: 0.5, r1: 3.2, half: 1.6, reach: 2.8 });
   expect(SMITH.slam).toMatchObject({ cd: 5, wind: 1.1, from: 1.2, to: 6.2, half: 1 });
+});
+
+test('봇이 싸워 보면: 달군 칼로만 깎이고, 체력 배율은 체력 줄 수와 같다', () => {
+  expect(probeSmith(1, true)).toBeGreaterThan(0);
+  expect(probeSmith(1, false)).toBe(0);
+  expect(SMITH.hp).toBe(4);
+  expect(SKINS.raid_smith.hp).toBe(SMITH.hp);
 });

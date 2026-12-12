@@ -9,7 +9,7 @@ import { EMBERS } from './capitalmap';
 import { CHEST, DT, type Entity, type World } from './rules';
 
 export const SMITH = {
-  hp: 5.5, // 기존 보스 체력의 배수(SKINS raid_smith)
+  hp: 4, // 기존 보스 체력의 배수(SKINS raid_smith와 같게 — 보스 체력 줄 수). 예전 공략(늘 절반 + 식으면 두 배, 5.5배)과 싸움 길이가 비슷하게: 이제 달군 동안(한 바퀴의 약 60%)만 제 피해
   body: 0.6, // 몸 반지름(m): 이만큼 더 멀리서도 칼이 닿는다(core canHit)
   rest: 0.9, // 기술 사이 쉬는 초
   slam: { cd: 5, wind: 1.1, stuck: 1.2, pull: 0.6, side: 0, from: 1.2, to: 6.2, half: 1, hit: 0.55, reach: 5.5 }, // 모루: 몸 앞쪽 띠(폭 half × 2, from~to m). 내려친 뒤 stuck초 박혀 있다
