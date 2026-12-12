@@ -1337,7 +1337,7 @@ function forgeStep(dt: number) {
   const hero = world.entities[0];
   const [fx, fz] = FORGE_FIRE;
   const k = Math.min(1, Math.max(0, (f.t - CUT.fly) / (CUT.dur + 0.4)));
-  setGaze(f.t < CUT.out ? { x: fx + (CX + 33.5 - fx) * k * 0.5, z: fz - 1 + (22 - fz + 1) * k * 0.55 } : { x: f.boss.x, z: f.boss.z }); // 대장간 → 대장간과 광장 사이(덩이가 박히는 곳까지 함께) → 다시 대장간
+  setGaze(f.t < CUT.out ? { x: fx + (CX + 33.5 - fx) * k * 0.75, z: fz - 2 + (22 - fz + 2) * k * 0.75 } : { x: f.boss.x, z: f.boss.z }); // 대장간 → 대장간과 광장 사이(덩이가 박히는 곳까지 함께) → 다시 대장간
   const boom = (name: 'blast' | 'anvil' | 'boss_attack') => sound.play([{ name, x: hero.x, z: hero.z }], hero.x, hero.z);
   if (was < CUT.glow && f.t >= CUT.glow) boom('blast'), sound.synth('drum');
   (['anvil', 'boss_attack', 'blast'] as const).forEach((n, i) => was < landAt(i) && f.t >= landAt(i) && boom(n));

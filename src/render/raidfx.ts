@@ -566,7 +566,7 @@ let cutZoom = 1;
 export const forgeZoom = () => (cutZoom < 0.999 ? cutZoom : null); // 덩이가 나는 동안 카메라를 조금 뺀다(대장간과 광장을 함께)
 
 type Chunk = { g: THREE.Group; mats: THREE.MeshLambertMaterial[]; light: THREE.PointLight; pool: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>; tilt: THREE.Euler; spin: THREE.Vector3; fireT: number };
-const hot = (c: number) => new THREE.MeshLambertMaterial({ color: c, emissive: 0xff4a10, emissiveIntensity: 0.8, flatShading: true });
+const hot = (c: number, e = 0x6a1606) => new THREE.MeshLambertMaterial({ color: c, emissive: e, emissiveIntensity: 0.8, flatShading: true }); // 검붉은 속불(덩이 모양이 보이게 — 밝은 주황은 달아오른 면만)
 function chunk(kind: 'anvil' | 'brick' | 'coal'): Chunk {
   const g = new THREE.Group();
   const mats: THREE.MeshLambertMaterial[] = [];
@@ -584,7 +584,7 @@ function chunk(kind: 'anvil' | 'brick' | 'coal'): Chunk {
     add(new THREE.BoxGeometry(0.5, 0.36, 0.36), iron, 0, 0.4, 0);
     add(new THREE.BoxGeometry(1.0, 0.26, 0.46), iron, -0.05, 0.71, 0);
     add(new THREE.ConeGeometry(0.2, 0.55, 8), iron, 0.7, 0.72, 0, -Math.PI / 2);
-    add(new THREE.BoxGeometry(0.5, 0.04, 0.4), hot(0xff9a40), -0.15, 0.85, 0); // 달아오른 윗면
+    add(new THREE.BoxGeometry(0.5, 0.04, 0.4), hot(0xff9a40, 0xff6a20), -0.15, 0.85, 0); // 달아오른 윗면
   } else if (kind === 'brick') {
     // 화덕 벽돌 덩이: 벽돌 넷이 회반죽째 뭉쳐 떨어져 나왔다
     const brick = hot(0x7a3524);
@@ -636,7 +636,7 @@ function forgeLive(world: World, dt: number) {
   const hero = world.entities[0];
   const on = world.land === 'capital' && !!e && (cutT !== null || !!s);
   const clock = performance.now() / 1000;
-  cutZoom += ((cutT !== null && cutT > CUT.fly - 0.2 && cutT < CUT.out ? 0.72 : 1) - cutZoom) * (1 - Math.exp(-3 * dt));
+  cutZoom += ((cutT !== null && cutT > CUT.fly - 0.3 && cutT < CUT.out ? 0.6 : 1) - cutZoom) * (1 - Math.exp(-3 * dt));
   for (const m of [heatRing, heatBack, heldRing, pourEdge, pourFill, lava, ...slags, ...cracks]) m.visible = false;
   if (!on) {
     for (const c of chunks) (c.g.visible = c.pool.visible = false), (c.light.intensity = 0);
