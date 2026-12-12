@@ -4,7 +4,7 @@
 // 달아오른 몸은 달군 칼에만 베어진다. 웨이브 2가 열리며 화덕이 터져 광장에 불덩이 셋(chest 'ember', capitalmap EMBERS)이 박힌다.
 // 불덩이 곁에서 heat.stand초 가만히 서 있으면(성소 바치기처럼 움직이거나 맞으면 끊긴다) heat.time초 동안 칼이 달궈진다 — 그동안만 피해가 들어간다.
 // 대장장이가 쓰러지면 불덩이가 꺼진다.
-import { face, hitOf, hurt } from './core';
+import { face, hitOf, hurt, rand } from './core';
 import { EMBERS } from './capitalmap';
 import { CHEST, DT, type Entity, type World } from './rules';
 
@@ -15,25 +15,33 @@ export const SMITH = {
   slam: { cd: 8, wind: 1.6, stuck: 1.2, pull: 0.6, side: -0.62, from: 1.2, to: 3.6, half: 0.6, hit: 0.55, reach: 3.6 }, // 모루: 왼팔(side m 옆) 앞쪽 띠. 내려친 뒤 stuck초 박혀 있다
   sweep: { wind: 1.0, swing: 0.5, rec: 0.8, r0: 0.4, r1: 2.2, half: 1.3, hit: 0.42, reach: 1.9 }, // 망치: 앞쪽 부채꼴
   heat: { stand: 2, time: 8 }, // 불덩이 곁에 서 있는 초, 칼이 달궈져 있는 초
+  pour: { first: 10, cd: 20, wind: 3, stay: 1.5, r: 10, hurt: 0.5 }, // 쇳물 붓기: 첫 회·다음까지(초), 예고, 쇳물이 남는 초, 반지름(m), 젖지 않은 주인공이 잃는 최대 체력 몫
+  wet: 6, // 물통에서 물을 뒤집어쓰고 젖어 있는 초
+  slag: { n: 2, time: 10, near: 2, far: 5, gap: 2 }, // 쇳물이 빠진 뒤 남는 웅덩이(곁에서 칼을 달군다): 수, 초, 대장장이에게서 거리, 서로 거리
 };
 
-export type SmithPhase = 'idle' | 'slamWind' | 'slamStuck' | 'slamPull' | 'sweepWind' | 'sweepSwing' | 'sweepRec';
+export type SmithPhase = 'idle' | 'slamWind' | 'slamStuck' | 'slamPull' | 'sweepWind' | 'sweepSwing' | 'sweepRec' | 'pourWind' | 'pour';
 export type SmithState = {
   phase: SmithPhase;
   t: number; // 이 단계에서 흐른 초
   rest: number;
   slamCd: number; // 다음 모루 내려치기까지(초)
   heatT: number; // 칼이 달궈져 남은 초(0 = 달궈지지 않았다)
-  heating: { id: number; t: number } | null; // 달구는 중(불덩이 chest id, 흐른 초)
+  heating: { id: number; t: number } | null; // 달구는 중(불덩이 chest id, 쇳물 웅덩이는 -1 - 번호. 흐른 초)
   embers: number[]; // 불덩이 chest id
-  events: ('slam' | 'swing' | 'heat' | 'heated' | 'cool')[];
+  pourCd: number; // 다음 쇳물 붓기까지(초)
+  pourAt: [number, number]; // 이번 쇳물의 가운데(대장장이 자리)
+  burned: boolean; // 이번 쇳물이 주인공에게 닿았다(한 번만)
+  wetT: number; // 물을 뒤집어쓰고 젖어 남은 초
+  slag: { x: number; z: number; t: number }[]; // 쇳물 웅덩이(t = 남은 초, 0 이하면 식었다)
+  events: ('slam' | 'swing' | 'heat' | 'heated' | 'cool' | 'pour' | 'douse' | 'steam' | 'slag')[];
 };
 const states = new WeakMap<World, SmithState>();
 export const smithState = (w: World) => states.get(w) ?? null;
 
 function stateOf(w: World): SmithState {
   let s = states.get(w);
-  if (!s) states.set(w, (s = { phase: 'idle', t: 0, rest: SMITH.rest, slamCd: 0, heatT: 0, heating: null, embers: plantEmbers(w), events: [] }));
+  if (!s) states.set(w, (s = { phase: 'idle', t: 0, rest: SMITH.rest, slamCd: 0, heatT: 0, heating: null, embers: plantEmbers(w), pourCd: SMITH.pour.first, pourAt: [0, 0], burned: false, wetT: 0, slag: [], events: [] }));
   return s;
 }
 
@@ -78,6 +86,19 @@ export function blacksmith(w: World, e: Entity, t: Entity | null): boolean {
   if (!t && hero.state !== 'dead') [e.target, t] = [0, hero];
   s.t += DT;
   s.slamCd = Math.max(0, s.slamCd - DT);
+  s.pourCd = Math.max(0, s.pourCd - DT);
+  const still = () => Object.assign(e, { path: [], state: 'idle' });
+  if (s.phase === 'pourWind') {
+    still();
+    if (s.t >= SMITH.pour.wind) to(s, 'pour'), (s.burned = false), s.events.push('pour'), scorch(w, e, s);
+    return true;
+  }
+  if (s.phase === 'pour') {
+    still();
+    burn(w, e, s);
+    if (s.t >= SMITH.pour.stay) to(s, 'idle'), (s.rest = SMITH.rest), (s.pourCd = SMITH.pour.cd), leaveSlag(w, s), s.events.push('slag');
+    return true;
+  }
   if (s.phase === 'slamWind') {
     if (s.t < SMITH.slam.wind) return true;
     s.events.push('slam');
@@ -110,12 +131,48 @@ export function blacksmith(w: World, e: Entity, t: Entity | null): boolean {
     if (s.t >= SMITH.sweep.rec) to(s, 'idle'), (s.rest = SMITH.rest);
     return true;
   }
+  if (s.phase === 'idle' && !s.pourCd) return still(), to(s, 'pourWind'), (s.pourAt = [e.x, e.z]), true; // 쉬는 중이어도 도가니를 치켜든다
   if (!t || t.state === 'dead') return false;
   const d = Math.hypot(t.x - e.x, t.z - e.z);
   if ((s.rest -= DT) > 0) return d <= SMITH.sweep.reach ? (face(e, t), Object.assign(e, { path: [], state: 'idle' }), true) : false; // 쉬는 동안: 가까우면 노려보며 선다
   if (d <= SMITH.sweep.reach) return face(e, t), Object.assign(e, { path: [], state: 'idle' }), to(s, 'sweepWind'), true;
   if (d <= SMITH.slam.reach && !s.slamCd) return face(e, t), Object.assign(e, { path: [], state: 'idle' }), to(s, 'slamWind'), true;
   return false;
+}
+
+// 쇳물이 쏟아지는 순간: 원 안의 감염자는 타 죽는다
+function scorch(w: World, boss: Entity, s: SmithState) {
+  for (const m of w.entities) if (m.kind !== 'hero' && m !== boss && m.id >= 0 && m.state !== 'dead' && Math.hypot(m.x - s.pourAt[0], m.z - s.pourAt[1]) <= SMITH.pour.r) hurt(w, m, m.hp + 1);
+}
+// 쇳물이 남아 있는 동안: 원 안에 든 주인공 — 젖었으면 김만, 아니면 최대 체력의 몫을 한 번(구르기·무적으로 못 막는다)
+function burn(w: World, boss: Entity, s: SmithState) {
+  const hero = w.entities[0];
+  if (s.burned || hero.state === 'dead' || Math.hypot(hero.x - s.pourAt[0], hero.z - s.pourAt[1]) > SMITH.pour.r) return;
+  s.burned = true;
+  if (s.wetT > 0) return void s.events.push('steam');
+  hurt(w, hero, Math.round(hero.maxHp * SMITH.pour.hurt), boss, true);
+}
+// 쇳물이 빠지면 대장장이 둘레에 웅덩이가 남는다(걸을 수 있는 칸, 서로 떨어져)
+function leaveSlag(w: World, s: SmithState) {
+  const g = w.grid;
+  const { n, time, near, far, gap } = SMITH.slag;
+  s.slag = [];
+  for (let tries = 0; tries < 60 && s.slag.length < n; tries++) {
+    const a = rand(w) * Math.PI * 2;
+    const d = near + rand(w) * (far - near);
+    const [cx, cz] = [Math.floor(s.pourAt[0] + Math.sin(a) * d), Math.floor(s.pourAt[1] + Math.cos(a) * d)];
+    if (cx < 0 || cz < 0 || cx >= g.w || cz >= g.h || g.blocked[cz * g.w + cx]) continue;
+    const [x, z] = [cx + 0.5, cz + 0.5];
+    if (s.slag.some((p) => Math.hypot(p.x - x, p.z - z) <= gap)) continue;
+    s.slag.push({ x, z, t: time });
+  }
+}
+// 물통을 눌렀다(gimmicks touchChest): 머리 위로 물을 끼얹는다. 달군 칼은 그대로
+export function douse(w: World) {
+  const s = states.get(w);
+  if (!s) return;
+  s.wetT = SMITH.wet;
+  s.events.push('douse');
 }
 
 // 매 틱(gimmicks.ts — 기절해 있어도): 칼 달구기(성소 바치기와 같은 규칙), 달군 시간, 쓰러지면 불덩이가 꺼진다
@@ -126,19 +183,33 @@ export function tickSmith(w: World) {
   const boss = w.entities.find((e) => e.skin === 'raid_smith' && e.state !== 'dead');
   if (!boss) {
     for (const id of s.embers) w.chests[id].open = true;
-    return void Object.assign(s, { heatT: 0, heating: null });
+    if (s.phase !== 'idle') to(s, 'idle');
+    return void Object.assign(s, { heatT: 0, heating: null, slag: [] });
   }
   if (s.heatT > 0 && (s.heatT -= DT) <= 0) (s.heatT = 0), s.events.push('cool');
-  const spot = (id: number) => w.chests[id];
-  const near = (id: number, r: number) => Math.hypot(hero.x - spot(id).x - 0.5, hero.z - spot(id).z - 0.5) <= r;
+  s.wetT = Math.max(0, s.wetT - DT);
+  for (const p of s.slag) p.t -= DT;
+  // 달굴 자리: 불덩이(chest id) 또는 식지 않은 쇳물 웅덩이(-1 - 번호)
+  const spot = (id: number): [number, number] | null => {
+    if (id < 0) {
+      const p = s.slag[-1 - id];
+      return p && p.t > 0 ? [p.x, p.z] : null;
+    }
+    const c = w.chests[id];
+    return c.open ? null : [c.x + 0.5, c.z + 0.5];
+  };
+  const near = (id: number, r: number) => {
+    const p = spot(id);
+    return !!p && Math.hypot(hero.x - p[0], hero.z - p[1]) <= r;
+  };
   if (!s.heating && hero.state === 'idle' && !hero.path.length) {
-    const id = s.embers.find((k) => !spot(k).open && near(k, CHEST.reach));
+    const id = [...s.embers, ...s.slag.map((_, k) => -1 - k)].find((k) => near(k, CHEST.reach));
     if (id !== undefined) (s.heating = { id, t: 0 }), s.events.push('heat');
   }
   if (!s.heating) return;
   const h = s.heating;
   h.t += DT;
-  if (hero.state !== 'idle' || hero.path.length > 0 || w.calmT < h.t - DT || spot(h.id).open || !near(h.id, CHEST.reach + 0.5)) s.heating = null;
+  if (hero.state !== 'idle' || hero.path.length > 0 || w.calmT < h.t - DT || !near(h.id, CHEST.reach + 0.5)) s.heating = null;
   else if (h.t >= SMITH.heat.stand) (s.heating = null), (s.heatT = SMITH.heat.time), s.events.push('heated');
 }
 

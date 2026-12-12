@@ -96,3 +96,93 @@ test('물통은 모루에 깨지지 않는다', () => {
   expect(tub.open).toBe(false);
   expect(touchChest(w, tub)).toBe(true);
 });
+
+// 쇳물 붓기: 주인공을 대장장이 곁(원 안)에 두고 바로 붓게 한다
+const pouring = () => {
+  const a = arena();
+  Object.assign(a.boss, { x: CX + 33.5, z: 27.5 });
+  Object.assign(a.hero, { x: CX + 33.5, z: 22.5 }); // 5m 북쪽(원 안)
+  a.s.pourCd = 0;
+  step(a.w, []);
+  return a;
+};
+const lost = (h: Entity) => (h.maxHp - h.hp) / h.maxHp;
+
+test('처음 쇳물은 10초 뒤, 그 뒤 20초마다', () => {
+  const { s } = arena();
+  expect(s.pourCd).toBeGreaterThan(SMITH.pour.first - 0.1);
+  expect(SMITH.pour).toMatchObject({ first: 10, cd: 20, wind: 3, stay: 1.5, r: 10, hurt: 0.5 });
+});
+
+test('예고 3초 뒤 원 안의 젖지 않은 주인공은 최대 체력 50%를 한 번 잃는다', () => {
+  const { w, hero, s } = pouring();
+  expect(s.phase).toBe('pourWind');
+  run(w, SMITH.pour.wind + SMITH.pour.stay + 0.1);
+  expect(lost(hero)).toBeCloseTo(SMITH.pour.hurt, 2);
+  expect(s.events).toContain('pour');
+  expect(s.pourCd).toBeGreaterThan(SMITH.pour.cd - 1);
+});
+
+test('구르는 중이어도 젖지 않았으면 쇳물에 맞는다', () => {
+  const { w, hero } = pouring();
+  run(w, SMITH.pour.wind - 0.02);
+  Object.assign(hero, { phase: 'roll', phaseT: 1 });
+  run(w, 0.1);
+  expect(lost(hero)).toBeCloseTo(SMITH.pour.hurt, 2);
+});
+
+test('물통을 누르면 6초 젖고, 젖은 채면 쇳물을 버틴다(김이 치솟는다)', () => {
+  const { w, hero, s } = pouring();
+  const tub = w.chests.find((c) => c.kind === 'tub')!;
+  touchChest(w, tub);
+  expect(s.wetT).toBeGreaterThan(SMITH.wet - 0.1);
+  expect(s.events).toContain('douse');
+  run(w, SMITH.pour.wind + SMITH.pour.stay + 0.1);
+  expect(lost(hero)).toBeLessThan(0.01);
+  expect(s.events).toContain('steam');
+});
+
+test('젖어도 달군 칼은 그대로', () => {
+  const { w, s } = pouring();
+  s.heatT = 5;
+  touchChest(w, w.chests.find((c) => c.kind === 'tub')!);
+  expect(s.heatT).toBe(5);
+});
+
+test('원 안의 감염자는 쇳물에 타 죽는다', () => {
+  const { w, boss } = pouring();
+  const m = spawnNear(w, 'minion', boss.x + 4, boss.z, 0.01)!;
+  m.maxHp = m.hp = 1e6;
+  run(w, SMITH.pour.wind + 0.1);
+  expect(m.state).toBe('dead');
+});
+
+test('쇳물이 빠지면 웅덩이 둘이 10초 남고, 그 곁에 2초 서 있으면 칼이 달궈진다', () => {
+  const { w, hero, boss, s } = pouring();
+  run(w, SMITH.pour.wind + SMITH.pour.stay + 0.05);
+  expect(s.events).toContain('slag');
+  expect(s.slag).toHaveLength(SMITH.slag.n);
+  for (const p of s.slag) {
+    const d = Math.hypot(p.x - s.pourAt[0], p.z - s.pourAt[1]);
+    expect(d).toBeGreaterThanOrEqual(SMITH.slag.near - 0.8);
+    expect(d).toBeLessThanOrEqual(SMITH.slag.far + 0.8);
+    expect(w.grid.blocked[Math.floor(p.z) * w.grid.w + Math.floor(p.x)]).toBe(0);
+  }
+  expect(Math.hypot(s.slag[0].x - s.slag[1].x, s.slag[0].z - s.slag[1].z)).toBeGreaterThan(SMITH.slag.gap);
+  Object.assign(boss, { x: CX + 26.5, z: 16.5, state: 'idle', path: [] }); // 대장장이를 멀리(때리지 않게)
+  s.rest = 99;
+  Object.assign(hero, { x: s.slag[0].x, z: s.slag[0].z, path: [], state: 'idle' });
+  w.calmT = 99;
+  run(w, SMITH.heat.stand + 0.1);
+  expect(s.heatT).toBeGreaterThan(0);
+  run(w, SMITH.slag.time);
+  expect(s.slag.every((p) => p.t <= 0)).toBe(true);
+});
+
+test('대장장이가 쓰러지면 예고 중인 쇳물은 사라진다', () => {
+  const { w, hero, boss, s } = pouring();
+  Object.assign(boss, { hp: 0, state: 'dead' });
+  run(w, SMITH.pour.wind + SMITH.pour.stay + 0.1);
+  expect(s.phase).toBe('idle');
+  expect(lost(hero)).toBeLessThan(0.01);
+});

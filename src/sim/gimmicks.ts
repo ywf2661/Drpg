@@ -14,7 +14,7 @@ import { tickWarp } from './warp';
 import { tickStitch } from './stitch';
 import { tickSiege } from './siege';
 import { tickFlight } from './flight';
-import { tickSmith } from './blacksmith';
+import { douse, tickSmith } from './blacksmith';
 import { holdHand, tickInfection, tickRide } from './parade';
 import { bossScale, FLOORS } from './dungeon';
 import { isHub, depthOf, FIERCE, AGGRO, CHEST, BUFF_LIST, DMG_SCALE, DT, FERRY, LURK, PUDDLE, GOLD_CHEST, GRAVE, ICICLE, MAGE, MONSTER_DMG, HIT, hitBase, PIT, SHRINE, SLEEP, SPIKE, TREASURE, TRIAL, QUEST, type Chest, type Entity, type Kind, type Skin, type World } from './rules';
@@ -65,7 +65,8 @@ export function touchChest(w: World, ch: Chest): boolean {
     w.talk = ch.kind;
     return true;
   }
-  if (ch.kind === 'tub' || ch.kind === 'ember') return true; // 왕도 물통·화덕 불덩이(대장장이 결전 — blacksmith.ts): 곁에 서면 저절로
+  if (ch.kind === 'tub') return douse(w), true; // 왕도 물통: 머리 위로 물을 뒤집어쓴다(대장장이 쇳물을 버틴다 — blacksmith.ts)
+  if (ch.kind === 'ember') return true; // 화덕 불덩이: 곁에 서 있으면 저절로 칼을 달군다
   if (ch.kind === 'wheel') return (w.fm ? turnLakeWheel(w, ch) : turnWheel(w, ch)), true; // 뱃사공 결전장의 바퀴는 물을 뺀다
   if (ch.kind === 'keg') return igniteKeg(w, w.kegs.find((k) => k.chest === ch.id)), true;
   if (ch.kind === 'crystal') return pressCrystal(w, ch), true;
