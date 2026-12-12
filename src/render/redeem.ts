@@ -195,3 +195,42 @@ export function tickRedeem(dt: number): 'say' | 'orbHit' | 'flash' | 'end' | nul
   if (cross(P.end)) return 'end';
   return null;
 }
+
+// 2회차 성소 5층(역병): 야영지로 가려는 순간 성소 사방에서 역병의 기운(2막 보스에게서 빨아들이던 그 실)이 주인공에게 몰려와 스며든다(사용자 2026-12-12)
+export const SOAK = { pull: 1.2, flash: 3.2, end: 4.2 };
+let soak: { t: number; from: Pos[]; threads: THREE.Points[][]; hero: () => Pos; flash: HTMLDivElement } | null = null;
+export function startSoak(from: Pos[], hero: () => Pos) {
+  endSoak();
+  soak = { t: 0, from, threads: from.map(() => plagueThreads(3)), hero, flash: flashDiv() };
+}
+export function endSoak() {
+  if (!soak) return;
+  for (const p of soak.threads.flat()) kitGroup.remove(p), p.geometry.dispose(), (p.material as THREE.Material).dispose();
+  soak.flash.remove();
+  soak = null;
+}
+// 매 프레임. 'flash' = 다 스며들어 검게 깜빡, 'end' = 끝
+export function tickSoak(dt: number): 'flash' | 'end' | null {
+  const s = soak;
+  if (!s) return null;
+  const was = s.t;
+  s.t += dt;
+  const t = s.t;
+  const hero = s.hero();
+  const pull = ramp(t, 0, SOAK.pull) * (1 - ramp(t, SOAK.flash, SOAK.flash + 0.5));
+  const near = ramp(t, 0.6, SOAK.flash); // 실이 나오는 자리가 점점 주인공 쪽으로 좁혀 온다
+  s.from.forEach((p, i) => {
+    const at = { x: p.x + (hero.x - p.x) * near * 0.55, z: p.z + (hero.z - p.z) * near * 0.55 };
+    flowThreads(s.threads[i], { ...at, y: 0.4 }, { x: hero.x, y: 1, z: hero.z }, t + i * 0.37, pull * 0.95);
+    if (Math.floor(was * 5) !== Math.floor(t * 5) && t < SOAK.flash) burst(at.x, 0.4 + rnd(), at.z, 3, 0.6, [0x120a10, 0x3a0a12], -1, 0.8, true, 1.3); // 바닥에서 검은 것이 피어오른다
+  });
+  if (pull > 0.05) holdGlow(hero.x, hero.z, 0x8a1020, 4 * pull, 6);
+  s.flash.style.opacity = String(t < SOAK.flash ? 0 : t < SOAK.flash + 0.12 ? 1 : Math.max(0, 1 - (t - SOAK.flash - 0.12) / 0.7) * 0.9);
+  if (was < SOAK.flash && t >= SOAK.flash) {
+    burst(hero.x, 1.0, hero.z, 40, 2.4, [0x1a0508, 0x6a0a14, 0xb01828], -1, 1, true, 1.4);
+    shockwave(hero.x, hero.z, 2.4, 0x8a1020, 0.7);
+    return 'flash';
+  }
+  if (was < SOAK.end && t >= SOAK.end) return endSoak(), 'end';
+  return null;
+}

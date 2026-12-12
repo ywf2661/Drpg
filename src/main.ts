@@ -52,10 +52,10 @@ import { SIEGE, siegeLeft, startWave } from './sim/siege';
 import { CANAL, CX } from './sim/capitalmap';
 import { kingState } from './sim/kingraid';
 import { PRAYER_FIRST, PRAYER_IDLE, withPrayer, LIGHT_EPILOGUE, LOOP2_ASK, LOOP2_NO, LOOP2_PICK, LOOP2_YES, MEET_HUSH, meetLines, prayerAsks, prayerGone, prayerInTent, SANCTUM_EMPTY, SANCTUM_LIGHT, PLAGUE_MAX, type Route, corners, putAt, loopFloor, LOOP2_QUESTS, BOSS_OF, BOSS_LIGHT, BOSS_PLAGUE, BOSS_MEMORY, BOSS_NAME, GIFT, GIFT_END, giftNotice, hasGift, type BossKey } from './sim/loop2';
-import { clearRedeemed, dropOrb, endRedeem, lightOrb, moveOrb, REDEEM, redeemOrb, redeemT, startRedeem, tickRedeem } from './render/redeem';
+import { clearRedeemed, dropOrb, endRedeem, endSoak, lightOrb, moveOrb, REDEEM, redeemOrb, redeemT, startRedeem, startSoak, tickRedeem, tickSoak } from './render/redeem';
 import { BEAR, BEAR_TITLE, CHOOSE, finResume, GIVE, GIVE_EPILOGUE, GIVE_TITLE, LOOP_WAKE, nextLoop, PATROL_A, PATROL_B, PATROL_END, PATROL_PICK, PATROL_REPLY, PATROL_SHAKE, REALIZE, startWreck, stepWreck, WRECK, WRECK_ARRIVE, wreckCine } from './sim/act3end';
 import { flightCine, flightSpots, restoreChase, restoreFlight, startField, startFlight, turnKing, type FlightPhase } from './sim/flight';
-import { ALL_RELICS, ARENA, HEART, HORSE, hasAllRelics, hasHorse, missAfter, nameSalt, prayerDone, PRAYER_FALL, PRAYER_MEET, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_LINES, EPILOGUE } from './sim/sanctum';
+import { ALL_RELICS, ARENA, HEART, HORSE, hasAllRelics, hasHorse, missAfter, nameSalt, prayerDone, PRAYER_FALL, PRAYER_MEET, PRAYER_RISE, relicCount, relicDue, RELICS, RELICS_READY, RELICS_AGAIN, RELICS_GOAL, SANCTUM, SANCTUM_DONE, TRACES, WITCH_AGAIN, WITCH_LINES, EPILOGUE } from './sim/sanctum';
 
 const credits = document.querySelector<HTMLDialogElement>('#credits')!;
 const help = document.querySelector<HTMLDialogElement>('#help')!;
@@ -157,6 +157,7 @@ let wardenMet = false; // 이번 실행에서 첫 연출을 봤다(저장하지 
 const WI = { tick: 2.5, ghost: 3.5, talk: 5.5, title: 1.6 };
 // 2막 결전장(호숫가·약탈자 진지·광산·신전)에 들어서면: 레터박스 → 카메라가 보스 쪽으로(pan초) → 가운데에 이름 카드(title초) → 돌아온다. 연출 중엔 sim이 서 있고, 누르면 이름 카드로 건너뛴다
 let bIntro: { t: number; boss: Entity } | null = null;
+let soaking = false; // 2회차 성소 5층(역병): 야영지로 가려는 순간 사방의 역병 기운이 주인공에게 스며드는 동안
 let forgeCut: { t: number; boss: Entity } | null = null; // 대장장이 등장: 남쪽 골목 화덕이 터지고 불덩이 셋이 광장에 박힌다(render/raidfx CUT) → 이름 카드(bIntro)
 const BI = { pan: 1.8, title: 2 };
 const BOSS_CARD: Partial<Record<Skin, string>> = { plague_ferryman: '검은 물을 건너는 자', raider_chief: '화약 진지의 주인', mine_foreman: '결정을 두른 자', temple_keeper: '해를 섬기는 자', time_warden: '틈을 지키는 자', raid_smith: '꺼지지 않는 화덕', raid_guard: '다리를 지키던 자' };
@@ -195,7 +196,7 @@ const letterbox = (on: boolean) => ($('#letterbox').classList.toggle('on', on), 
 let redeem: { key: BossKey; id: number; wait: number; say: boolean } | null = null;
 let riftCine = false; // 틈이 벌어질 때(꿰매기 안내 전까지)·다 꿰맨 뒤 닫히는 연출
 // 지금 연출 중인가: 매 프레임 이것으로 띠를 켜고 끈다(여러 연출이 겹쳐도 하나가 끝났다고 띠가 걷히지 않게). 연출 동안 적은 제자리에 선다(world.hold)
-const cineOn = () => redeem !== null || (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || forgeCut !== null || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0 || flightCine(world.flight ?? null) || wreckCine(world.wreck) || finale || patrolLate; // 웨이브 시작: 주민들이 성당으로 피신하는 장면
+const cineOn = () => redeem !== null || (intro !== null && intro !== 'wait') || wIntro !== null || bIntro !== null || forgeCut !== null || soaking || outroOn() || riftCine || ceremony || (!!world.infection && world.infection.risen <= world.infection.spots.length) || (world.siege?.flee ?? 0) > 0 || flightCine(world.flight ?? null) || wreckCine(world.wreck) || finale || patrolLate; // 웨이브 시작: 주민들이 성당으로 피신하는 장면
 let entry: Carry = startOf('knight'); // 이 층에 들어올 때의 물약·장비·레벨(사망 후 다시 시작하면 이것으로)
 // 지역 의뢰: 지금 이야기 단계의 지역에서만. 이 구역에 놓을 대상 글자(2·3·4구역, 아직 안 끝낸 구역)
 const questHere = () => STORY[stage].land === land;
@@ -629,7 +630,7 @@ function restart() {
 
 // 보스를 잡은 뒤 야영지로: 지금 이야기 단계의 보스면 다음 단계(마지막이면 회차 + 1), 순찰대장이 다음 이야기를 한다
 function backToCamp() {
-  if (outcome(world) !== 'clear' || clearT < LOOT_TIME || ending || stitchState(world)) return; // 틈을 꿰매면 후일담이 천막으로 데려간다
+  if (outcome(world) !== 'clear' || clearT < LOOT_TIME || ending || soaking || stitchState(world)) return; // 틈을 꿰매면 후일담이 천막으로 데려간다
   if (riftWaits()) return void (riftCall = true);
   if (land !== 'sanctum' || !world.horseDrop) return goCamp();
   // 처음 쓰러뜨린 판: 줍지 않은 고유 장비는 가방(자리가 없으면 창고)에 넣고, 어두워진 뒤 야영지로 → 후일담·크레딧
@@ -639,7 +640,24 @@ function backToCamp() {
     const [box, at] = bagSpot(world.bag, g) ? [world.bag, bagSpot(world.bag, g)!] : [stash, bagSpot(stash, g, STASH)];
     if (at) box.push({ ...g, x: at[0], y: at[1] });
   }
+  if (loop >= 2) return void plagueSoak(); // 2회차(손을 뿌리치고 그를 쓰러뜨렸다): 후일담·크레딧 없이
   void epilogue(goCamp);
+}
+// 2회차 성소 5층: 성소 사방에서 역병의 기운이 몰려와 주인공에게 스며든다 → 화면이 어두워지며 1막이 끝나고 → 곧바로 야영지(후일담·크레딧 없음, 사용자 2026-12-12)
+async function plagueSoak() {
+  soaking = true;
+  const hero = world.entities[0];
+  Object.assign(hero, { path: [], state: 'idle' });
+  setGaze({ x: hero.x, z: hero.z });
+  const [cx, cz] = ARENA.center;
+  const from = Array.from({ length: 8 }, (_, i) => ({ x: cx + 0.5 + Math.cos((i * Math.PI) / 4) * (ARENA.r - 1.5), z: cz + 0.5 + Math.sin((i * Math.PI) / 4) * (ARENA.r - 1.5) }));
+  startSoak(from, () => world.entities[0]);
+  sound.synth('inhale');
+  await until(() => !soaking, 10);
+  endSoak();
+  soaking = false;
+  sound.synth('drum');
+  await epilogue(() => (setGaze(null), goCamp()), [], false);
 }
 
 // 엔딩 2: 화면이 어두워지면 go(야영지로) → 후일담 한 줄씩 → 크레딧이 올라간다(아무 키나 누르면 건너뜀) → 밝아진다
@@ -2148,8 +2166,8 @@ function kingSound() {
 requestAnimationFrame(function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.25); // 탭 전환 후 복귀 시 수천 틱 몰아서 돌지 않게
   last = now;
-  const paused = credits.open || help.open || bag.open || tree.open || talking() || choosing || shopping !== null || ending || wIntro !== null || bIntro !== null || forgeCut !== null; // 결전장 첫 연출 동안도 sim이 서 있다 // 크레딧·조작법·보관함·상점·이어하기 고르는 동안은 멈춘다
-  const cut = intro === 'walk' || intro === 'look' || intro === 'ask' || outroOn() || wIntro !== null || bIntro !== null || forgeCut !== null || world.flight?.phase === 'cut' || world.wreck?.phase === 'enter' || world.wreck?.phase === 'look' || world.wreck?.phase === 'turn' || finale || patrolLate || riftAuto !== null; // 다리 끊기·3막 엔딩 걷기: 주인공은 대본대로
+  const paused = credits.open || help.open || bag.open || tree.open || talking() || choosing || shopping !== null || ending || wIntro !== null || bIntro !== null || forgeCut !== null || soaking; // 결전장 첫 연출 동안도 sim이 서 있다 // 크레딧·조작법·보관함·상점·이어하기 고르는 동안은 멈춘다
+  const cut = intro === 'walk' || intro === 'look' || intro === 'ask' || outroOn() || wIntro !== null || bIntro !== null || forgeCut !== null || soaking || world.flight?.phase === 'cut' || world.wreck?.phase === 'enter' || world.wreck?.phase === 'look' || world.wreck?.phase === 'turn' || finale || patrolLate || riftAuto !== null; // 다리 끊기·3막 엔딩 걷기: 주인공은 대본대로
   pollInput(world, dt, paused || cut);
   // 대화창(타임패트롤·엔딩 대사 등)이 떠 있거나 엔딩 연출 중이면 주인공은 선다 — 멈춘 sim 속에서 달리기 그림만 돌지 않게
   const me = world.entities[0];
@@ -2158,6 +2176,7 @@ requestAnimationFrame(function frame(now) {
   if (intro) introStep(dt, cut);
   if (wIntro) wardenIntroStep(dt);
   if (forgeCut) forgeStep(dt);
+  if (soaking && tickSoak(dt) === 'end') soaking = false;
   if (bIntro) bossIntroStep(dt);
   finStep(dt, paused);
   if (riftAuto) riftAutoStep(dt * devSlow);
@@ -2546,6 +2565,7 @@ requestAnimationFrame(function frame(now) {
       const was = outro!;
       outro = Math.min(OUTRO.end, was + dt);
       if (was < OUTRO.say && outro >= OUTRO.say) showTalks(WITCH_LINES);
+      if (loop >= 2 && was < OUTRO.turn + 0.6 && outro >= OUTRO.turn + 0.6) showTalks(WITCH_AGAIN); // 2회차: 눈을 감겨 준 뒤 주인공을 돌아보며 한마디 → 사라진다
       if (outro >= OUTRO.end) setGaze(null);
     }
     if (outro !== null && boss) setOutro({ t: outro, x: boss.x, z: boss.z, face: boss.facing, hx: world.entities[0].x, hz: world.entities[0].z });

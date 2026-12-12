@@ -87,7 +87,7 @@ export function nextLoop(r: Run, start: Pick<Run, 'potions' | 'gear' | 'mods' | 
 }
 
 // 2회차를 처음 이어할 때 야영지에서 주인공 독백(영겁의 기도·괴물로 보낸 세월 끝에 시간이 돌았다)
-export const LOOP_WAKE = ['…여긴.', '처음 그 자리다. 전부 여기서 시작됐지.', '…한 번 더 하라는 거군.']; // 주인공은 무뚝뚝하다(사용자 2026-12-12)
+export const LOOP_WAKE = ['…여긴…?', '…모든 게 시작됐던 그 장소다…', '어떻게 돌아온 거지…?']; // 사용자 2026-12-12
 // 짊어진다 → 3막 「기도하는 자」 / 포기한다 → 후일담 → 3막 「슬피 우는 자」(§3·§4)
 export const BEAR_TITLE: [string, string] = ['3막', '기도하는 자'];
 export const GIVE_TITLE: [string, string] = ['3막', '슬피 우는 자'];
