@@ -1096,27 +1096,31 @@ if (new URLSearchParams(location.search).has('test')) {
     if (playing() && canSummonKnight(world)) summonKnight(world, loopPower(depthOf('sanctum', FLOORS), loop)); // 그 회차의 성소 5층 기도하는 자와 같은 수치
   });
   // 파수꾼 결전: 레벨 50 + 틈에서 나온 자 세트 4부위(4단계, 입던 것은 사라진다) → 뒤틀린 차원 결전장
-  $('#test-warden').addEventListener('click', () => {
+  $('#test-warden').addEventListener('click', () => goWarden(true));
+  // wear = 틈에서 나온 자 세트를 입힌다(엔딩 보기 버튼은 입던 장비 그대로 — 사용자 2026-12-12)
+  function goWarden(wear: boolean) {
     if (!playing()) return;
     for (let i = 0; i < 50 && world.level < 50; i++) gainXp(world, xpToNext(world.level) - world.xp);
     const hero = world.entities[0];
-    for (const u of ['riftWeapon', 'riftArmor', 'riftHelm', 'riftBoots'] as const) {
-      const it = makeUnique(world, u, hero.x, hero.z, 4);
-      wearGear(world, { kind: it.kind as Slot, tier: it.tier, affixes: it.affixes! });
-    }
+    if (wear)
+      for (const u of ['riftWeapon', 'riftArmor', 'riftHelm', 'riftBoots'] as const) {
+        const it = makeUnique(world, u, hero.x, hero.z, 4);
+        wearGear(world, { kind: it.kind as Slot, tier: it.tier, affixes: it.affixes! });
+      }
     act2 = 6; // 처음 쓰러뜨리는 판으로(2막을 이미 마친 저장이어도 쓰러뜨리면 틈이 벌어진다 — 2회차면 빛·역병 2막 엔딩)
     land = 'warp';
     enterFloor(FLOORS, carryOf(world));
-  });
+  }
   // 틈 꿰매기: 파수꾼 결전 → 파수꾼을 바로 쓰러뜨린다(2막 엔딩, act2 6으로 되돌려 처음 쓰러뜨리는 판으로)
-  $('#test-rift').addEventListener('click', () => {
+  $('#test-rift').addEventListener('click', () => goRift(true));
+  function goRift(wear: boolean) {
     if (!playing()) return;
-    $('#test-warden').click();
+    goWarden(wear);
     act2 = 6;
     wIntro = null; // 결전장 첫 연출은 건너뛴다(바로 엔딩)
     const boss = world.entities.find((e) => e.skin === 'time_warden');
     if (boss) Object.assign(boss, { hp: 0, state: 'dead' });
-  });
+  }
   // 왕도: 2막을 마친 것으로 치고 3막 왕도 성문 앞(웨이브 1 전)
   $('#test-capital').addEventListener('click', () => {
     if (!playing()) return;
@@ -1275,13 +1279,13 @@ if (new URLSearchParams(location.search).has('test')) {
   $('#test-ending2').addEventListener('click', () => {
     endings.hidden = true;
     if (!playing()) return;
-    $('#test-rift').click();
+    goRift(false); // 입던 장비 그대로
     skipStitch = true;
   });
   $('#test-ending1').addEventListener('click', () => {
     endings.hidden = true;
     if (!playing()) return;
-    readyPrayer();
+    readyPrayer(false); // 입던 장비 그대로
     Object.assign(world, { horseDrop: true, haloDrop: 1 });
     setHoldHalo(true);
     intro = null;
@@ -1291,10 +1295,10 @@ if (new URLSearchParams(location.search).has('test')) {
     const boss = world.entities.find((e) => e.kind === 'boss')!;
     hurt(world, boss, boss.hp, hero);
   });
-  function readyPrayer() {
+  function readyPrayer(wear = true) {
     for (let i = 0; i < 40 && world.level < 40; i++) gainXp(world, xpToNext(world.level) - world.xp);
     const hero = world.entities[0];
-    for (const u of ['hunterWeapon', 'hunterArmor', 'hunterHelm', 'hunterBoots'] as const) {
+    if (wear) for (const u of ['hunterWeapon', 'hunterArmor', 'hunterHelm', 'hunterBoots'] as const) {
       const it = makeUnique(world, u, hero.x, hero.z, 4);
       wearGear(world, { kind: it.kind as Slot, tier: it.tier, affixes: it.affixes! });
     }
