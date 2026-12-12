@@ -24,7 +24,7 @@ const OLD: Building[] = [
   { kind: 'house1', x: 9, z: 4, dir: 0 }, { kind: 'tall', x: 16, z: 4, dir: 1 }, { kind: 'manor', x: 9, z: 11, dir: 2 }, { kind: 'house2', x: 17, z: 12, dir: 3 },
   { kind: 'house3', x: 9, z: 25, dir: 1 }, { kind: 'shed', x: 16, z: 25, dir: 0 }, { kind: 'house1', x: 19, z: 25, dir: 2 }, { kind: 'smith', x: 9, z: 33, dir: 0 }, { kind: 'tall', x: 17, z: 33, dir: 3 },
   { kind: 'barracks', x: 46, z: 4, dir: 0 }, { kind: 'house2', x: 47, z: 12, dir: 1 }, { kind: 'manor', x: 46, z: 25, dir: 0 }, { kind: 'house3', x: 47, z: 33, dir: 3 },
-  { kind: 'tall', x: 25, z: 34, dir: 2 }, { kind: 'house1', x: 37, z: 34, dir: 1 },
+  { kind: 'tall', x: 25, z: 34, dir: 2 }, { kind: 'smith', x: 37, z: 34, dir: 3 }, // 남쪽 골목 대장간: 웨이브 2에 화덕이 터진다(대장장이 결전)
 ];
 export const BUILDINGS: Building[] = [
   ...OLD.map((b) => ({ ...b, x: b.x + CX })),
@@ -33,7 +33,10 @@ export const BUILDINGS: Building[] = [
   { kind: 'house1', x: 28, z: 5, dir: 3 }, { kind: 'shed', x: 35, z: 7, dir: 1 }, { kind: 'tall', x: 28, z: 33, dir: 0 }, { kind: 'house2', x: 34, z: 34, dir: 2 },
 ];
 
-export const TUBS = [[27, 17], [39, 17], [33, 18], [26, 26], [40, 26], [33, 28]].map(([x, z]) => [x + CX, z]);
+// 대장장이 결전(설계: docs/superpowers/specs/2026-12-12-smith-rework-design.md): 물통 넷(누르면 물을 뒤집어쓴다), 화덕이 터지며 날아와 박히는 불덩이 셋(첫째가 모루, sim이 웨이브 2에 만든다)
+export const TUBS = [[33, 16], [26, 22], [40, 22], [33, 29]].map(([x, z]) => [x + CX, z]);
+export const EMBERS = [[33, 25], [29, 19], [37, 19]].map(([x, z]) => [x + CX, z]);
+export const FORGE_MOUTH: [number, number] = [CX + 34.5, 36.5]; // 대장간 문 앞(남쪽 골목): 화덕이 터지는 자리
 
 export function generateCapital(): string[] {
   const { w: W, h: H } = CAPITAL;
