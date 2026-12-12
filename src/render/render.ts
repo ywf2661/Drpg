@@ -508,7 +508,7 @@ export function draw(world: World, dt: number) {
   focus.lerp(tmp.set(gaze?.x ?? hero.x, 0, gaze?.z ?? hero.z), 1 - Math.exp((gaze ? -2 : -8) * dt));
   camera.position.copy(focus).add(CAM_OFFSET);
   camera.lookAt(focus);
-  const zoom = Math.min(1, (raid?.zoom ?? kingZoom() ?? overview ?? 1) * wide); // 국왕 거인: 멀리 뺀다. PC는 이미 넓게 보므로 그만큼 덜 뺀다
+  const zoom = raid && 'cut' in raid ? Math.min(1, wide) * raid.zoom : Math.min(1, (raid?.zoom ?? kingZoom() ?? overview ?? 1) * wide); // 대장장이 화덕 연출: 평소 화면에서 그만큼 뺀다(PC도 같은 몫) // 국왕 거인: 멀리 뺀다. PC는 이미 넓게 보므로 그만큼 덜 뺀다
   const nz = overview !== null ? camera.zoom + (zoom - camera.zoom) * (1 - Math.exp(-0.28 * dt)) : zoom; // 전경은 천천히 멀어진다(7초쯤에 거의 다)
   if (camera.zoom !== nz) (camera.zoom = Math.abs(nz - zoom) < 1e-3 ? zoom : nz), camera.updateProjectionMatrix();
   updateFeel(dt, camera);

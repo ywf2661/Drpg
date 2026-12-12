@@ -389,7 +389,7 @@ const MAKE: Record<RaidKind, () => Boss> = { smith, bell: bellRinger, guard: gua
 let cur: { kind: RaidKind; b: Boss; t: number } | null = null;
 export const raidShown = () => cur?.kind ?? null;
 // 카메라: 보스가 있으면 줌, 없으면 null
-export const raidView = () => (cur ? { zoom: Math.min(1, cur.b.zoom / (RAID_SCALE * (cur.b.size ?? 1))) } : forgeZoom() !== null ? { zoom: forgeZoom()! } : null); // 미리보기만 멀리 뺀다(실전 대장장이는 사람 크기라 평소 카메라)
+export const raidView = () => (cur ? { zoom: Math.min(1, cur.b.zoom / (RAID_SCALE * (cur.b.size ?? 1))) } : forgeZoom() !== null ? { zoom: forgeZoom()!, cut: true } : null); // 미리보기만 멀리 뺀다(실전 대장장이는 사람 크기라 평소 카메라)
 export function showRaid(kind: RaidKind | null, x = 0, z = 0) {
   if (cur) raidGroup.remove(cur.b.g);
   cur = null;
@@ -579,7 +579,7 @@ function chunk(kind: 'anvil' | 'brick' | 'coal'): Chunk {
   };
   if (kind === 'anvil') {
     // 모루: 넓은 발 → 잘록한 허리 → 넓은 머리 + 뿔. 검은 쇠가 달아올라 모서리부터 붉다
-    const iron = hot(0x2e2c30);
+    const iron = hot(0x5a565e);
     add(new THREE.BoxGeometry(0.95, 0.22, 0.62), iron, 0, 0.11, 0);
     add(new THREE.BoxGeometry(0.5, 0.36, 0.36), iron, 0, 0.4, 0);
     add(new THREE.BoxGeometry(1.0, 0.26, 0.46), iron, -0.05, 0.71, 0);
@@ -627,7 +627,7 @@ const ring = (m: THREE.Mesh, r0: number, r1: number, k: number) => {
   m.geometry.dispose();
   m.geometry = new THREE.RingGeometry(r0, r1, 40, 1, Math.PI / 2, Math.max(0.001, k) * Math.PI * 2);
 };
-let forgeFireT = 0, dripT = 0, sparkT = 0, cutWas = -1;
+let forgeFireT = 0, dripT = 0, sparkT = 0, cutWas = -1, lastNow = 0;
 let fSeen = 0, fState: object | null = null;
 
 function forgeLive(world: World, dt: number) {
@@ -636,7 +636,10 @@ function forgeLive(world: World, dt: number) {
   const hero = world.entities[0];
   const on = world.land === 'capital' && !!e && (cutT !== null || !!s);
   const clock = performance.now() / 1000;
-  cutZoom += ((cutT !== null && cutT > CUT.fly - 0.3 && cutT < CUT.out ? 0.6 : 1) - cutZoom) * (1 - Math.exp(-3 * dt));
+  const real = Math.min(0.1, Math.max(0, clock - lastNow)); // 연출 동안은 sim이 서서 dt가 0으로 온다 — 카메라 빼기는 실제 시간으로
+  lastNow = clock;
+  if (cutT !== null) dt = real;
+  cutZoom += ((cutT !== null && cutT > CUT.fly - 0.3 && cutT < CUT.out ? 0.6 : 1) - cutZoom) * (1 - Math.exp(-3 * real));
   for (const m of [heatRing, heatBack, heldRing, pourEdge, pourFill, lava, ...slags, ...cracks]) m.visible = false;
   if (!on) {
     for (const c of chunks) (c.g.visible = c.pool.visible = false), (c.light.intensity = 0);
