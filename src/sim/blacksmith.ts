@@ -11,9 +11,10 @@ import { CHEST, DT, type Entity, type World } from './rules';
 export const SMITH = {
   hp: 5.5, // 기존 보스 체력의 배수(SKINS raid_smith)
   body: 0.6, // 몸 반지름(m): 이만큼 더 멀리서도 칼이 닿는다(core canHit)
-  rest: 1.6, // 기술 사이 쉬는 초
-  slam: { cd: 8, wind: 1.6, stuck: 1.2, pull: 0.6, side: -0.62, from: 1.2, to: 3.6, half: 0.6, hit: 0.55, reach: 3.6 }, // 모루: 왼팔(side m 옆) 앞쪽 띠. 내려친 뒤 stuck초 박혀 있다
-  sweep: { wind: 1.0, swing: 0.5, rec: 0.8, r0: 0.4, r1: 2.2, half: 1.3, hit: 0.42, reach: 1.9 }, // 망치: 앞쪽 부채꼴
+  rest: 0.9, // 기술 사이 쉬는 초
+  slam: { cd: 5, wind: 1.1, stuck: 1.2, pull: 0.6, side: 0, from: 1.2, to: 6.2, half: 1, hit: 0.55, reach: 5.5 }, // 모루: 몸 앞쪽 띠(폭 half × 2, from~to m). 내려친 뒤 stuck초 박혀 있다
+  sweep: { wind: 0.6, swing: 0.3, rec: 0.5, r0: 0.4, r1: 3.2, half: 1.6, hit: 0.42, reach: 2.8 }, // 망치: 앞쪽 부채꼴(거의 반원)
+  crack: { time: 2, dps: 0.06, every: 0.25 }, // 모루가 남기는 불붙은 금: 남는 초, 위에 서 있으면 초당 최대 체력 몫(every초마다 나눠서)
   heat: { stand: 2, time: 8 }, // 불덩이 곁에 서 있는 초, 칼이 달궈져 있는 초
   pour: { first: 10, cd: 20, wind: 3, stay: 1.5, r: 10, hurt: 0.5 }, // 쇳물 붓기: 첫 회·다음까지(초), 예고, 쇳물이 남는 초, 반지름(m), 젖지 않은 주인공이 잃는 최대 체력 몫
   wet: 6, // 물통에서 물을 뒤집어쓰고 젖어 있는 초
@@ -34,6 +35,8 @@ export type SmithState = {
   burned: boolean; // 이번 쇳물이 주인공에게 닿았다(한 번만)
   wetT: number; // 물을 뒤집어쓰고 젖어 남은 초
   slag: { x: number; z: number; t: number }[]; // 쇳물 웅덩이(t = 남은 초, 0 이하면 식었다)
+  cracks: { x: number; z: number; f: number; t: number }[]; // 모루가 남긴 불붙은 금(띠 가운데, 방향, 남은 초)
+  crackT: number; // 금 위에서 탄 다음 몫까지(초)
   events: ('slam' | 'swing' | 'heat' | 'heated' | 'cool' | 'pour' | 'douse' | 'steam' | 'slag')[];
 };
 const states = new WeakMap<World, SmithState>();
@@ -41,7 +44,7 @@ export const smithState = (w: World) => states.get(w) ?? null;
 
 function stateOf(w: World): SmithState {
   let s = states.get(w);
-  if (!s) states.set(w, (s = { phase: 'idle', t: 0, rest: SMITH.rest, slamCd: 0, heatT: 0, heating: null, embers: plantEmbers(w), pourCd: SMITH.pour.first, pourAt: [0, 0], burned: false, wetT: 0, slag: [], events: [] }));
+  if (!s) states.set(w, (s = { phase: 'idle', t: 0, rest: SMITH.rest, slamCd: 0, heatT: 0, heating: null, embers: plantEmbers(w), pourCd: SMITH.pour.first, pourAt: [0, 0], burned: false, wetT: 0, slag: [], cracks: [], crackT: 0, events: [] }));
   return s;
 }
 
@@ -104,6 +107,8 @@ export function blacksmith(w: World, e: Entity, t: Entity | null): boolean {
     s.events.push('slam');
     if (hero.state !== 'dead' && inStrip(e, hero.x, hero.z)) hurt(w, hero, hitOf(w, e, 2.2, SMITH.slam.hit), e); // 구르는 중이면 hurt가 막는다
     s.slamCd = SMITH.slam.cd;
+    const mid = (SMITH.slam.from + SMITH.slam.to) / 2;
+    s.cracks = [...s.cracks.filter((c) => c.t > 0), { x: e.x + Math.sin(e.facing) * mid + Math.cos(e.facing) * SMITH.slam.side, z: e.z + Math.cos(e.facing) * mid - Math.sin(e.facing) * SMITH.slam.side, f: e.facing, t: SMITH.crack.time }];
     return to(s, 'slamStuck'), true;
   }
   if (s.phase === 'slamStuck') {
@@ -167,6 +172,20 @@ function leaveSlag(w: World, s: SmithState) {
     s.slag.push({ x, z, t: time });
   }
 }
+// 불붙은 금 위에 선 주인공: every초마다 최대 체력의 몫(갑옷을 거치지 않는다)
+function scald(w: World, boss: Entity, s: SmithState) {
+  const hero = w.entities[0];
+  const len = (SMITH.slam.to - SMITH.slam.from) / 2;
+  const on = hero.state !== 'dead' && s.cracks.some((c) => {
+    if (c.t <= 0) return false;
+    const [dx, dz] = [hero.x - c.x, hero.z - c.z];
+    return Math.abs(dx * Math.sin(c.f) + dz * Math.cos(c.f)) <= len && Math.abs(dx * Math.cos(c.f) - dz * Math.sin(c.f)) <= SMITH.slam.half;
+  });
+  if (!on) return void (s.crackT = 0);
+  if ((s.crackT -= DT) > 0) return;
+  s.crackT = SMITH.crack.every;
+  hurt(w, hero, Math.round(hero.maxHp * SMITH.crack.dps * SMITH.crack.every), boss, true);
+}
 // 물통을 눌렀다(gimmicks touchChest): 머리 위로 물을 끼얹는다. 달군 칼은 그대로
 export function douse(w: World) {
   const s = states.get(w);
@@ -184,11 +203,13 @@ export function tickSmith(w: World) {
   if (!boss) {
     for (const id of s.embers) w.chests[id].open = true;
     if (s.phase !== 'idle') to(s, 'idle');
-    return void Object.assign(s, { heatT: 0, heating: null, slag: [] });
+    return void Object.assign(s, { heatT: 0, heating: null, slag: [], cracks: [] });
   }
   if (s.heatT > 0 && (s.heatT -= DT) <= 0) (s.heatT = 0), s.events.push('cool');
   s.wetT = Math.max(0, s.wetT - DT);
   for (const p of s.slag) p.t -= DT;
+  for (const c of s.cracks) c.t -= DT;
+  scald(w, boss, s);
   // 달굴 자리: 불덩이(chest id) 또는 식지 않은 쇳물 웅덩이(-1 - 번호)
   const spot = (id: number): [number, number] | null => {
     if (id < 0) {

@@ -6,7 +6,7 @@ import { CX, EMBERS, generateCapital } from './capitalmap';
 import { spawnNear, touchChest } from './gimmicks';
 import { hurt } from './core';
 import { SMITH, smithState } from './blacksmith';
-import type { Entity } from './rules';
+import { SKINS, type Entity } from './rules';
 
 // 불덩이 (CX + 29, 19) 곁에 주인공, 대장장이는 남쪽 멀리(쫓아와도 2초 안엔 못 닿는다)
 const arena = () => {
@@ -185,4 +185,47 @@ test('대장장이가 쓰러지면 예고 중인 쇳물은 사라진다', () => 
   run(w, SMITH.pour.wind + SMITH.pour.stay + 0.1);
   expect(s.phase).toBe('idle');
   expect(lost(hero)).toBeLessThan(0.01);
+});
+
+// 망치·모루: 북쪽(-z)을 보는 대장장이 앞 n m에 주인공
+const facing = (ahead: number) => {
+  const a = arena();
+  Object.assign(a.boss, { x: CX + 33.5, z: 27.5, facing: Math.PI });
+  Object.assign(a.hero, { x: CX + 33.5, z: 27.5 - ahead });
+  return a;
+};
+
+test('모루 띠는 앞으로 6m까지(7m는 안 닿는다), 망치 부채꼴은 3m까지 닿는다', () => {
+  for (const [ahead, hit] of [[6, true], [7, false]] as const) {
+    const { w, hero, s } = facing(ahead);
+    Object.assign(s, { phase: 'slamWind', t: SMITH.slam.wind });
+    step(w, []);
+    expect(hero.hp < hero.maxHp).toBe(hit);
+  }
+  const { w, hero, s } = facing(3);
+  Object.assign(s, { phase: 'sweepSwing', t: SMITH.sweep.swing });
+  step(w, []);
+  expect(hero.hp).toBeLessThan(hero.maxHp);
+});
+
+test('모루 자리에 불붙은 금이 2초 남고, 그 위에 서 있으면 초당 최대 체력 6%씩 탄다', () => {
+  const { w, hero, s } = facing(3.5);
+  Object.assign(s, { phase: 'slamWind', t: SMITH.slam.wind });
+  step(w, []);
+  expect(s.cracks).toHaveLength(1);
+  expect(s.cracks[0].t).toBeCloseTo(SMITH.crack.time, 1);
+  hero.hp = hero.maxHp;
+  run(w, 1);
+  const lost1 = (hero.maxHp - hero.hp) / hero.maxHp;
+  expect(lost1).toBeGreaterThan(0.04);
+  expect(lost1).toBeLessThan(0.08);
+  run(w, SMITH.crack.time);
+  expect(s.cracks.every((c) => c.t <= 0)).toBe(true);
+});
+
+test('더 빠르게: 기술 사이 쉼 0.9초, 걷기 1.0, 예고는 망치 0.6초·모루 1.1초', () => {
+  expect(SMITH.rest).toBe(0.9);
+  expect(SKINS.raid_smith.speed).toBe(1);
+  expect(SMITH.sweep).toMatchObject({ wind: 0.6, swing: 0.3, rec: 0.5, r1: 3.2, half: 1.6, reach: 2.8 });
+  expect(SMITH.slam).toMatchObject({ cd: 5, wind: 1.1, from: 1.2, to: 6.2, half: 1 });
 });
