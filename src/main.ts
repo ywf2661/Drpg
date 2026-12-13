@@ -39,7 +39,7 @@ import { loadSlots, saveRun, useSlot, type Keys, type Mods, type Ranks, type Sta
 import { buy, deathGold, sell } from './shop';
 import { bossScale, FLOORS, floorPower, hitScale, loopBossBars, loopCycle, loopPower } from './sim/dungeon';
 import { arriveAt, makeMap, opposite, themeOf, type Side } from './sim/wilds';
-import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear, makeUnique, hurt, bagSpot, type Slot, FREE_AGAIN, FREE_GOAL, runeRow, socketRune, unsocketRune, afterClear, bossHpScale, bossName, MARK_LETTER, markBit, markCount, markGold, captainNews, PROLOGUE, questOn, depthOf, tierOf, openLands, STORY, canAfford, LANDS, LAND_LIST, type Land, BLINK, ROLL, SKILL, CURSE, curseStat, AXE, BOLT, boltStat, PIERCE, RAIN, rainStat, bind, chainStat, COMET, cometStat, copyMods, CORPSE, createWorld, exitAt, sideOf, DASH, GRAZE, dashStat, discardFromBag, DT, equipFromBag, moveGear, BAG, STASH, FIREBALL, FIREFIELD, firefieldStat, fireRainStat, gainXp, KEY_CD, RESOLVE, resolveStat, learn as learnNow, newSkills, PLAGUE, plagueStat, PRISON, prisonStat, respec, xpToNext, moveInBag, outcome, setLevel, step, type BagItem, type Gear, type GearItem, type HeroClass, type SkillId, type SkillName, type World } from './sim/world';
+import { isHub, UNIQUES, UNIQUE_LIST, type UniqueId, uniqueOf, wear as wearGear, makeUnique, hurt, bagSpot, type Slot, FREE_AGAIN, FREE_GOAL, runeRow, socketRune, unsocketRune, afterClear, bossHpScale, bossName, MARK_LETTER, markBit, markCount, markGold, captainNews, PROLOGUE, questOn, depthOf, tierOf, openLands, STORY, canAfford, LANDS, LAND_LIST, type Land, BLINK, ROLL, SKILL, CURSE, curseStat, AXE, BOLT, boltStat, PIERCE, RAIN, rainStat, bind, chainStat, COMET, cometStat, copyMods, CORPSE, createWorld, exitAt, sideOf, DASH, GRAZE, dashStat, discardFromBag, DT, equipFromBag, moveGear, BAG, STASH, FIREBALL, FIREFIELD, firefieldStat, EARTH, rockSpikeStat, spikeLineStat, fireRainStat, gainXp, KEY_CD, RESOLVE, resolveStat, learn as learnNow, newSkills, PLAGUE, plagueStat, PRISON, prisonStat, respec, xpToNext, moveInBag, outcome, setLevel, step, type BagItem, type Gear, type GearItem, type HeroClass, type SkillId, type SkillName, type World } from './sim/world';
 import { canSummonKnight, spawnNear, summonKnight } from './sim/gimmicks';
 import { toughenBoss, gearDiff } from './sim/world';
 import { ACT2_OPEN, ACT2_TITLE, act2Step, CHIEF_HINT, CLEANSED, KEG_HINT, LAKE_DONE, RAID_DONE, PRIEST, PRIEST_AGAIN, SICK, WELL, CRYSTAL_HINT, FOREMAN_HINT, PATROL1, PATROL1_LATE, MINE_DONE, HANDLE_HINT, KEEPER_HINT, templeDone, PATROL2, ECHO_HINT, WARDEN_HINT, RIFT_STARTLE, riftOpen, STITCH_GUIDE, STITCH_DRAWN, STITCH_NOPOTION, STITCH_ERASED, STITCH_SUN, STITCH_DONE, STITCH_SNAP, STITCH_HINT, STITCH_PULLED, STITCH_CRUMBLE, riftClosed, EPILOGUE2, WARP_DONE, wardenMeet } from './sim/act2';
@@ -886,6 +886,9 @@ const AIM: Partial<Record<SkillId, (w: World) => AimShape>> = {
   plague: (w) => ({ kind: 'circle', range: PLAGUE.range, r: plagueStat(w).radius }),
   corpseBlast: () => ({ kind: 'circle', range: CORPSE.range, r: CORPSE.radius }),
   prison: (w) => ({ kind: 'circle', range: PRISON.range, r: prisonStat(w).radius }),
+  rockSpike: (w) => ({ kind: 'circle', range: EARTH.spike.range, r: rockSpikeStat(w).r }),
+  spikeLine: (w) => ({ kind: 'line', len: spikeLineStat(w).len, width: EARTH.hitR * 2 }),
+  worm: () => ({ kind: 'circle', range: EARTH.worm.range, r: 1 }), // 조준점에서 가장 가까운 적을 쫓는다
 };
 // 칸에 끼운 스킬의 조준 모양(표에 없으면 null = 누르면 바로 쓴다)
 function aimShape(cmd: AimCmd): AimShape | null {
