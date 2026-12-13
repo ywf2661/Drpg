@@ -144,7 +144,14 @@ export function initSound() {
     if (document.hidden) away();
   });
   const start = () => {
-    if (ctx && !stale) return;
+    if (document.hidden) return;
+    // 아이폰은 터치의 pointerdown을 소리 허락으로 치지 않는 일이 있어 만든 엔진이 멈춘 채 남는다(그러다 어느 순간 켜졌다).
+    // 그래서 한 번으로 끝내지 않고, 소리가 실제로 날 때까지 입력마다 다시 깨운다
+    if (ctx && !stale) {
+      if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+      if (track && music?.paused) playMusic(track);
+      return;
+    }
     const at = music?.currentTime ?? 0;
     if (ctx) {
       void ctx.close().catch(() => {});
@@ -170,8 +177,7 @@ export function initSound() {
         .catch(() => {}); // 둘 다 실패 = 그 소리만 무음
     }
   };
-  addEventListener('pointerdown', start);
-  addEventListener('keydown', start);
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, start);
 }
 
 export function play(events: SoundEvent[], hx: number, hz: number) {
