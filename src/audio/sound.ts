@@ -158,6 +158,7 @@ export function initSound() {
       music?.removeAttribute('src');
       music = musicGain = wind = null;
       loaded = '';
+      lastAt.clear(); // 새 엔진의 시계는 0부터: 옛 시계로 적어 둔 시각이 남으면 효과음이 그 시간만큼 막힌다
     }
     ctx = new AudioContext();
     playMusic(track);
