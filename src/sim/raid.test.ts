@@ -113,3 +113,15 @@ test('우두머리 돌진: 내려찍기 시간이 멀리서 지나 있어도 돌
   }
   expect(phases.has('charge')).toBe(true);
 });
+
+test('통을 들이받은 우두머리의 기절(딜 틈): 1회차 3초, 2회차 5초', () => {
+  for (const [loop, sec] of [[1, 3], [2, 5]]) {
+    const w = createWorld(1, generateRaidArena(), 1, 1, { boss: 'raider_chief' });
+    w.loop = loop;
+    const boss = w.entities.find((e) => e.kind === 'boss')!;
+    w.kegs.push({ x: Math.floor(boss.x), z: Math.floor(boss.z) + 1, fx: boss.x, fz: boss.z + 0.6, fuse: 9, lit: false, wall: false, done: false, chest: -1 });
+    Object.assign(boss, { phase: 'charge', phaseT: 5, dx: 0, dz: 1, stunT: 0 });
+    step(w, []);
+    expect(boss.openT).toBeCloseTo(sec, 1);
+  }
+});

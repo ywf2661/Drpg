@@ -10,7 +10,7 @@ import { spawnNear } from './gimmicks';
 import { kegAt } from './powder';
 import { DT, HIT, POWDER, type Entity, type World } from './rules';
 
-export const CHIEF = { kegs: 3, rollEvery: 5, rollFirst: 1.5, stun: 3, bump: 1.3, throwEvery: 5, throwHalf: 3.5, slamEvery: 4, slamR: 1.7, slamAt: 1.5, windup: 0.8, slamMult: 1.6, raiders: 4 };
+export const CHIEF = { kegs: 3, rollEvery: 5, rollFirst: 1.5, stun: 3, stun2: 5, bump: 1.3, throwEvery: 5, throwHalf: 3.5, slamEvery: 4, slamR: 1.7, slamAt: 1.5, windup: 0.8, slamMult: 1.6, raiders: 4 };
 type ChiefState = { throwT: number; slamT: number; raised: boolean; rollT: number; slam: boolean }; // slam: 내려찍기 예고 중(돌진 예고와 가른다)
 const state = new WeakMap<World, ChiefState>();
 
@@ -29,7 +29,8 @@ export function chief(w: World, e: Entity, t: Entity | null): boolean {
     const keg = w.kegs.find((k) => !k.done && Math.hypot(kegAt(k)[0] - e.x, kegAt(k)[1] - e.z) <= CHIEF.bump);
     if (keg) {
       Object.assign(keg, { lit: true, fuse: 0.05, bump: true }); // 꾀어낸 주인공은 통 바로 뒤에 서 있다 — 그 폭발로 벌받지 않게
-      Object.assign(e, { phase: 'none', state: 'idle', stunT: CHIEF.stun, openT: CHIEF.stun, path: [] });
+      const stun = (w.loop ?? 1) >= 2 ? CHIEF.stun2 : CHIEF.stun; // 2회차는 딜할 틈을 길게
+      Object.assign(e, { phase: 'none', state: 'idle', stunT: stun, openT: stun, path: [] });
       w.combos.push({ id: w.nextItem++, x: e.x, z: e.z, kind: 'stunned', age: 0 }); // "약점!" — 이제 때릴 때
       return true;
     }
