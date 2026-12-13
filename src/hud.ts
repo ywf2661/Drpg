@@ -495,7 +495,7 @@ const DARK_TEXT: Partial<Record<SkillId, string>> = {
   fireball: '터진 자리에 검은 불길이 3초 동안 남는다',
   frost: '얼었던 적이 깨질 때 검은 가시 파편이 사방으로 튄다',
   lightning: '세 줄기가 연달아 떨어진다',
-  chain: '튈 때마다 피해가 줄지 않고 늘어난다',
+  rockSpike: '솟은 자리를 작은 검은 가시가 빙 둘러 솟아, 가운데 적을 3초 동안 가둔다',
   pierce: '굵은 검은 화살. 꿰뚫은 적마다 가시가 터진다',
   spread: '일곱 갈래로 쏜다',
   rain: '떨어진 자리에 가시 장판이 남는다',

@@ -19,7 +19,7 @@ export const DARKV = {
   fireball: { t: 3, r: 1.5, mult: 0.3 }, // 터진 자리에 검은 불길 t초(반경 r, 불 한 번에 무기 × mult)
   frost: { r: 2.2, mult: 0.7 }, // 얼었던 적이 깨질 때(얼림이 풀리는 순간) 둘레 r m에 검은 가시 파편(무기 × mult)
   lightning: { n: 2, gap: 0.28 }, // 벼락 n줄기가 gap초 간격으로 더 떨어진다(같은 피해·기절)
-  chain: { grow: 1.2 }, // 튈 때마다 피해 ×grow(줄지 않고 늘어난다)
+  rockSpike: { n: 8, r: 2.2, at: 0.15, life: 3, mult: 0.5 }, // 솟은 자리를 작은 검은 가시 n개가 반지름 r m로 빙 둘러 at초 뒤 솟아 life초 가둔다(가시마다 바위 가시 × mult)
   pierce: { r: 1.2, mult: 0.5 }, // 꿰뚫은 적마다 그 자리 r m에 검은 가시(무기 × mult)
   spread: { n: 7 }, // 일곱 갈래
   rain: { t: 3, tick: 0.5, mult: 0.25 }, // 떨어진 자리에 가시 장판 t초(tick초마다 무기 × mult)

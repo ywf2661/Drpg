@@ -6,7 +6,7 @@ import { steady, LEGEND_FX, BLINK, BLIZZARD, BOLT, CHAIN, COMET, EARTH, DT, EMBE
 import { darkOn } from './blight';
 import { heatRocks, rod, shatterRocks } from './earth';
 import { segDist } from './iaido';
-import { darkBolt, darkFire, darkFrost, DARKV } from './dark';
+import { darkBolt, darkFire, darkFrost } from './dark';
 import { emberLine, hasUnique, clearLine, dist, cdExt, ext, heroMax, hurt, keyOf, knock, mastered, rank, roll, skillHit, syn } from './core';
 
 // 스킬 단계별 수치(1단계 = 기본값). 5단계가 바꾸는 수치도 여기서. 피해 배율에는 시너지가 붙는다
@@ -278,7 +278,6 @@ export function chainLightning(w: World, hero: Entity, x?: number, z?: number): 
   const before = new Set(foes(w, hero).filter((e) => charged(w, e)).map((e) => e.id));
   const struck = strike(w, hero, at[0], at[1], st.radius, st.mult, st.stun);
   let heads = struck.slice(0, 1);
-  const black = darkOn(w, 'chain'); // 역병 번개: 튈 때마다 피해가 늘어난다
   for (let k = 0; heads.length && k < st.count; k++) {
     const next: Entity[] = [];
     for (const from of heads)
@@ -286,8 +285,8 @@ export function chainLightning(w: World, hero: Entity, x?: number, z?: number): 
         .filter((e) => !struck.includes(e) && dist(e, from) <= CHAIN.range && clearLine(w, from, e))
         .sort((a, b) => dist(a, from) - dist(b, from))
         .slice(0, before.has(from.id) ? 2 : 1)) {
-        w.blasts.push({ id: w.nextItem++, x: e.x, z: e.z, fx: from.x, fz: from.z, age: 0, kind: 'spark', ...(black ? { n: k + 1 } : {}) });
-        skillHit(w, e, Math.round(roll(w, hero) * st.mult * (black ? DARKV.chain.grow ** (k + 1) : CHAIN.hop)));
+        w.blasts.push({ id: w.nextItem++, x: e.x, z: e.z, fx: from.x, fz: from.z, age: 0, kind: 'spark' });
+        skillHit(w, e, Math.round(roll(w, hero) * st.mult * CHAIN.hop));
         charge(w, e);
         struck.push(e);
         next.push(e);

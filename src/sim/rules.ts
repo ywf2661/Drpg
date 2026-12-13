@@ -65,13 +65,13 @@ export type SkillCls = HeroClass | 'plague';
 // 검은 판은 원래 스킬로 친다(단계·룬·전설이 그대로 붙는다). 2막 보스를 하나 쓰러뜨릴 때마다 하나씩 기억한다(이 순서). 스킬 창에서는 직업 탭 뒤 「역병」 탭
 export const DARK: Record<HeroClass, [SkillId, SkillId, SkillId, SkillId]> = {
   knight: ['cleave', 'dash', 'throw', 'graze'],
-  wizard: ['fireball', 'frost', 'lightning', 'chain'],
+  wizard: ['fireball', 'frost', 'lightning', 'rockSpike'],
   ranger: ['pierce', 'spread', 'rain', 'swoop'],
   necromancer: ['bones', 'curse', 'spear', 'corpseBlast'],
 };
 export const DARK_NAMES: Partial<Record<SkillId, string>> = {
   cleave: '검은 가르기', dash: '검은 돌진', throw: '검은 도끼', graze: '그림자 베기',
-  fireball: '검은 불덩이', frost: '검은 서리', lightning: '검붉은 낙뢰', chain: '역병 번개',
+  fireball: '검은 불덩이', frost: '검은 서리', lightning: '검붉은 낙뢰', rockSpike: '검은 가시 우리',
   pierce: '검은 창 화살', spread: '일곱 갈래', rain: '검은 비', swoop: '검은 까마귀',
   bones: '검은 기사단', curse: '역병 표식', spear: '검은 창', corpseBlast: '검은 폭발',
 };
@@ -383,7 +383,7 @@ export type Combo = { id: number; x: number; z: number; kind: 'counter' | 'stunn
 // r: 폭(반경), mult: 한 번 피해 배율(× 주인공 굴림). 불바다·잔불·운석은 점(x0 = x1)에 넓은 r
 // 대지(마법사 다섯째 탭): 땅속을 기어다니는 땅굴벌레가 지나간 자리에 바위 가시가 솟는다. sim/earth.ts
 // Rock: 바위 가시(t 남은 초, full 처음 초, small = 벌레가 지나며 흘린 작은 가시, hot = 불에 달아올라 둘레를 태운다)
-export type Rock = { id: number; x: number; z: number; t: number; full: number; small?: true; hot?: true };
+export type Rock = { id: number; x: number; z: number; t: number; full: number; small?: true; hot?: true; black?: true }; // black: 검은 가시 우리(역병)
 export type Trail = { id: number; x0: number; z0: number; x1: number; z1: number; t: number; full: number; soft: boolean };
 // target: 쫓는 적 id, t 남은 초, acc 다음 물기까지, walked 마지막 작은 가시 뒤로 기어간 거리
 export type Worm = { id: number; x: number; z: number; target: number; t: number; acc: number; mult: number; walked: number; bite: number };
@@ -584,7 +584,7 @@ export type World = {
   zapped: number[]; // 이번 틱에 전하가 옮겨 붙은 적(같은 순간에 다시 터지지 않게)
   rocks: Rock[]; // 대지: 솟아 있는 바위 가시
   trails: Trail[]; // 대지: 땅속 벌레가 지나간 자국(무른 땅을 배웠으면 soft — 그 위의 적이 느려진다)
-  rises: { x: number; z: number; at: number; mult: number; down: number; life: number; small?: true }[]; // 대지: 곧 솟을 가시(가시 길이 차례로 솟는다, at 남은 초)
+  rises: { x: number; z: number; at: number; mult: number; down: number; life: number; small?: true; black?: true }[]; // 대지: 곧 솟을 가시(가시 길이 차례로 솟는다, at 남은 초)
   worm: Worm | null; // 대지 궁극: 적 하나를 쫓는 땅굴벌레
   chilled: Record<number, number>; // 서리 갑옷: 적 id → 다시 얼리기까지 남은 초
   focusT: number; // 궁수 집중 남은 시간(초)

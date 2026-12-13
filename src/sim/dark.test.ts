@@ -106,12 +106,17 @@ test('검붉은 낙뢰: 같은 자리에 벼락이 세 줄기', () => {
   expect(w.blasts.filter((b) => b.kind === 'thunder').length + w.dark!.fx.filter((f) => f.kind === 'bolt').length).toBeGreaterThan(1);
 });
 
-test('역병 번개: 튈 때마다 피해가 늘어난다(검붉은 줄기에 몇 번째 튐인지)', () => {
-  const w = blackWorld(['H..m..m..m..m'], 'wizard');
-  step(w, [{ type: 'throw', x: 3.5, z: 0.5 }]); // R 칸 = 넷째 검은 판(연쇄 번개)
-  const hops = w.blasts.filter((b) => b.kind === 'spark').map((b) => b.n);
-  expect(hops).toEqual([1, 2, 3]);
-  expect(lost(w, 4)).toBeGreaterThan(lost(w, 1));
+test('검은 가시 우리: 솟은 자리를 작은 검은 가시가 빙 둘러 솟아 가둔다', () => {
+  const w = blackWorld(['...........', '...........', '...........', 'H......m...', '...........', '...........', '...........'], 'wizard');
+  step(w, [{ type: 'throw', x: 7.5, z: 3.5 }]); // R 칸 = 넷째 검은 판(바위 가시)
+  expect(lost(w, 1)).toBeGreaterThan(0);
+  run(w, DARKV.rockSpike.at + 0.05);
+  const ring = w.rocks.filter((r) => r.black && r.small);
+  expect(ring).toHaveLength(DARKV.rockSpike.n);
+  for (const r of ring) expect(Math.hypot(r.x - 7.5, r.z - 3.5)).toBeCloseTo(DARKV.rockSpike.r, 5);
+  run(w, DARKV.rockSpike.life);
+  expect(w.rocks.some((r) => r.small)).toBe(false); // 우리는 잠깐, 가운데 가시는 남는다
+  expect(w.rocks.some((r) => r.black && !r.small)).toBe(true);
 });
 
 test('검은 창 화살: 꿰뚫은 적마다 그 자리에 검은 가시가 터진다', () => {

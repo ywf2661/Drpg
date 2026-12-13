@@ -7,6 +7,8 @@ import { steady, DT, EARTH, RADIUS, type Entity, type Rock, type World } from '.
 import { cdExt, dist, ext, heavy, knock, mastered, rank, roll, skillHit, syn } from './core';
 import { aimDir, blast, foes, spot } from './wizard';
 import { segDist } from './iaido';
+import { darkOn } from './blight';
+import { DARKV } from './dark';
 
 const E = EARTH;
 export const rockSpikeStat = (w: World) => ({ cd: E.spike.cd - 0.3 * cdExt(w, 'rockSpike'), mult: (E.spike.mult + 0.3 * ext(w, 'rockSpike')) * syn(w, 'rockSpike'), r: E.hitR * (mastered(w, 'rockSpike') ? 1.5 : 1), down: E.spike.down * (mastered(w, 'rockSpike') ? 1.5 : 1) });
@@ -33,9 +35,9 @@ function trail(w: World, x0: number, z0: number, x1: number, z1: number) {
 }
 
 // 가시 하나가 솟는다: 반지름 r 안의 적에게 피해 + 넘어뜨림. 가시는 life초 남는다
-export function rise(w: World, hero: Entity, x: number, z: number, mult: number, down: number, life: number, small = false, r = small ? E.smallR : E.hitR) {
+export function rise(w: World, hero: Entity, x: number, z: number, mult: number, down: number, life: number, small = false, r = small ? E.smallR : E.hitR, black = false) {
   if (!walkable(w.grid, Math.floor(x), Math.floor(z))) return;
-  w.rocks.push({ id: w.nextItem++, x, z, t: life, full: life, ...(small ? { small: true as const } : {}) });
+  w.rocks.push({ id: w.nextItem++, x, z, t: life, full: life, ...(small ? { small: true as const } : {}), ...(black ? { black: true as const } : {}) });
   for (const e of foes(w, hero)) {
     if (Math.hypot(e.x - x, e.z - z) > r) continue;
     skillHit(w, e, Math.round(roll(w, hero) * mult));
@@ -49,7 +51,16 @@ export function rockSpike(w: World, hero: Entity, x?: number, z?: number): numbe
   if (!at) return 0;
   const st = rockSpikeStat(w);
   trail(w, hero.x, hero.z, at[0], at[1]);
-  rise(w, hero, at[0], at[1], st.mult, st.down, E.spike.life, false, st.r);
+  const black = darkOn(w, 'rockSpike');
+  rise(w, hero, at[0], at[1], st.mult, st.down, E.spike.life, false, st.r, black);
+  if (black) {
+    // 검은 가시 우리: 둘레를 작은 검은 가시가 빙 둘러 솟아 가운데 적을 가둔다(가시 사이가 적 몸보다 좁다)
+    const v = DARKV.rockSpike;
+    for (let i = 0; i < v.n; i++) {
+      const a = (i / v.n) * Math.PI * 2;
+      w.rises.push({ x: at[0] + Math.sin(a) * v.r, z: at[1] + Math.cos(a) * v.r, at: v.at, mult: st.mult * v.mult, down: 0, life: v.life, small: true, black: true });
+    }
+  }
   w.casts++;
   return st.cd;
 }
@@ -124,7 +135,7 @@ export function tickEarth(w: World, hero: Entity) {
   if (w.rises.length) {
     const due = w.rises.filter((r) => (r.at -= DT) <= 0);
     w.rises = w.rises.filter((r) => r.at > 0);
-    for (const r of due) rise(w, hero, r.x, r.z, r.mult, r.down, r.life, r.small);
+    for (const r of due) rise(w, hero, r.x, r.z, r.mult, r.down, r.life, r.small, undefined, r.black);
   }
   if (w.worm) hero.state === 'dead' ? (w.worm = null) : tickWorm(w, hero);
   if (w.rocks.length) {

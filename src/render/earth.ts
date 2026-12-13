@@ -16,6 +16,7 @@ const info = rockInfo as SheetInfo;
 const R = { up: 0.1, down: 0.08, small: 0.72, ridgeW: 1.3 }; // 프레임 간격(초), 작은 가시 크기, 흙 둔덕 폭(m)
 const ROCK_TINT = new THREE.Color(0.85, 0.82, 0.78);
 const HOT = new THREE.Color(2.2, 0.9, 0.45);
+const BLACK = new THREE.Color(0.16, 0.05, 0.06); // 검은 가시 우리(역병): 검붉은 숯빛
 let tex: THREE.Texture | null = null;
 let geo: THREE.BufferGeometry | null = null;
 export async function loadEarth() {
@@ -96,6 +97,7 @@ export function earthFx(world: World, time: number, dt: number, light: (x: numbe
     const f = r.t < info.cols * R.down ? Math.floor(r.t / R.down) : Math.min(info.cols - 1, Math.floor(age / R.up));
     v.mat.map!.offset.set(f / info.cols, 1 - (v.mesh.userData.row + 1) / info.rows);
     v.mat.color.copy(ROCK_TINT).multiplyScalar(light(r.x, r.z));
+    if (r.black) v.mat.color.copy(BLACK);
     if (r.hot) v.mat.color.lerp(HOT, 0.55 + 0.2 * Math.sin(time * 7 + r.id)); // 달아오른 가시는 제 빛으로
   }
   for (const [id, v] of rocks)
