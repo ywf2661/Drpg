@@ -140,19 +140,19 @@ export function tickEarth(w: World, hero: Entity) {
   }
   if (w.worm) hero.state === 'dead' ? (w.worm = null) : tickWorm(w, hero);
   if (w.rocks.length) {
-    w.rocks = w.rocks.filter((r) => (r.t -= DT) > 0 && !(r.m !== undefined && r.full - r.t >= E.dart.at && pluck(w, hero, r)));
+    w.rocks = w.rocks.filter((r) => ((r.t -= DT) > 0 && r.m !== undefined && r.full - r.t >= E.dart.at && pluck(w, hero, r), r.t > 0));
     w.shots = w.shots.filter((s) => (s.kind !== 'arrow' && s.kind !== 'fire') || !w.rocks.some((r) => Math.hypot(s.x - r.x, s.z - r.z) <= E.rockR));
   }
   if (w.trails.length) w.trails = w.trails.filter((t) => (t.t -= DT) > 0);
   if (w.darts.length) w.darts = w.darts.filter((d) => flyDart(w, hero, d));
 }
 
-// 뽑혀 나는 가시(전설): 솟은 가시가 땅에서 뽑혀 무작위 방향으로 날아간다. 달군 가시면 둘레를 태우던 불도 함께 가져간다. 늘 true(가시 목록에서 뺀다)
-function pluck(w: World, hero: Entity, r: Rock): true {
+// 뽑혀 나는 가시(전설): 솟은 가시 끝이 무작위 방향으로 쏘아지고, 남은 바위는 그 자리에서 무너진다. 달군 가시면 둘레를 태우던 불도 함께 가져간다
+function pluck(w: World, hero: Entity, r: Rock) {
   const a = rand(w) * Math.PI * 2;
   if (r.hot) w.fires = w.fires.filter((f) => !(f.x0 === r.x && f.z0 === r.z && f.x1 === r.x && f.z1 === r.z && f.r === E.hot.r));
-  w.darts.push({ id: r.id, x: r.x, z: r.z, dx: Math.sin(a), dz: Math.cos(a), left: E.dart.len, dmg: Math.round(roll(w, hero) * r.m! * E.dart.mult), hit: [], ...(r.small ? { small: true as const } : {}), ...(r.hot ? { hot: true as const } : {}) });
-  return true;
+  w.darts.push({ id: w.nextItem++, x: r.x, z: r.z, dx: Math.sin(a), dz: Math.cos(a), left: E.dart.len, dmg: Math.round(roll(w, hero) * r.m! * E.dart.mult), hit: [], ...(r.small ? { small: true as const } : {}), ...(r.hot ? { hot: true as const } : {}) });
+  Object.assign(r, { t: Math.min(r.t, E.dart.sink), m: undefined, hot: undefined });
 }
 
 // 날아가는 가시: 지나는 적을 한 번씩 꿰뚫는다(달군 가시는 맞힌 자리를 태운다). 벽이나 끝에 닿으면 사라진다

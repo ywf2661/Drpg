@@ -105,15 +105,14 @@ test('얼어 터짐: 서리 고리에 닿은 가시는 부서지며 둘레 적�
   expect(lost(w)).toBeGreaterThan(before);
 });
 
-test('뽑혀 나는 가시(전설): 솟은 가시가 1.5초 뒤 뽑혀 날아가며 지나는 적을 모두 꿰뚫는다. 검은 가시와 전설이 없을 때는 남는다', () => {
+test('뽑혀 나는 가시(전설): 솟은 가시 1.5초 뒤 가시 끝이 날아가며 지나는 적을 모두 꿰뚫고, 뽑힌 자리는 무너진다. 전설 없이 솟은 가시는 남는다', () => {
   const w = make(['H........', '.........', '.....m...', '.........', '.m..m....'], { rockSpike: 1 }, 'rockSpike'); // 가운데 적: 어느 쪽으로 날아도 벽까지 2m 넘게
   w.mods.weapon = [{ kind: 'unique', value: 0, u: 'thornStaff' }];
   step(w, [{ type: 'skill', x: w.entities[1].x, z: w.entities[1].z }]);
   w.rocks.push({ id: 98, x: 8.5, z: 0.5, t: 99, full: 99 }); // 전설 없이 놓인 가시
   run(w, EARTH.dart.at - 0.1);
-  expect(w.rocks.length).toBe(2);
-  run(w, 0.15);
-  expect(w.rocks.map((r) => r.id), '뽑힌 가시는 길을 막지 않는다').toEqual([98]);
+  expect(w.darts.length).toBe(0);
+  run(w, 0.11);
   expect(w.darts.length).toBe(1);
   // 아래 줄의 두 적을 지나가게 쏜다
   const [a, b] = [w.entities[2], w.entities[3]];
@@ -121,9 +120,10 @@ test('뽑혀 나는 가시(전설): 솟은 가시가 1.5초 뒤 뽑혀 날아가
   Object.assign(b, { x: 4.5, z: 4.5, stunT: 9 });
   Object.assign(w.darts[0], { x: 0.5, z: 4.5, dx: 1, dz: 0, left: EARTH.dart.len });
   const hp = [a.hp, b.hp];
-  run(w, 0.6);
+  run(w, EARTH.dart.len / EARTH.dart.speed + 0.05);
   expect(a.hp).toBeLessThan(hp[0]);
   expect(b.hp, '꿰뚫고 다음 적도').toBeLessThan(hp[1]);
-  run(w, 1);
   expect(w.darts.length, '끝까지 날면 사라진다').toBe(0);
+  run(w, EARTH.dart.sink);
+  expect(w.rocks.map((r) => r.id), '뽑힌 자리는 무너져 사라진다').toEqual([98]);
 });

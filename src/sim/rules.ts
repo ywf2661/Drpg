@@ -385,7 +385,7 @@ export type Combo = { id: number; x: number; z: number; kind: 'counter' | 'stunn
 // 대지(마법사 다섯째 탭): 땅속을 기어다니는 땅굴벌레가 지나간 자리에 바위 가시가 솟는다. sim/earth.ts
 // Rock: 바위 가시(t 남은 초, full 처음 초, small = 벌레가 지나며 흘린 작은 가시, hot = 불에 달아올라 둘레를 태운다)
 export type Rock = { id: number; x: number; z: number; t: number; full: number; small?: true; hot?: true; black?: true; m?: number }; // black: 검은 가시 우리(역병), m: 뽑혀 나는 가시(전설)로 날아갈 가시의 배율
-export type Dart = { id: number; x: number; z: number; dx: number; dz: number; left: number; dmg: number; hit: number[]; small?: true; hot?: true }; // 날아가는 가시(id는 뽑힌 가시 그대로 — 그림이 이어진다)
+export type Dart = { id: number; x: number; z: number; dx: number; dz: number; left: number; dmg: number; hit: number[]; small?: true; hot?: true }; // 날아가는 가시 끝(뽑힌 자리의 바위는 그 자리에서 무너진다)
 export type Trail = { id: number; x0: number; z0: number; x1: number; z1: number; t: number; full: number; soft: boolean };
 // target: 쫓는 적 id, t 남은 초, acc 다음 물기까지, walked 마지막 작은 가시 뒤로 기어간 거리
 export type Worm = { id: number; x: number; z: number; target: number; t: number; acc: number; mult: number; walked: number; bite: number };
@@ -402,7 +402,7 @@ export const EARTH = {
   rod: { r: 3, spread: 3 }, // 피뢰침: 가시 r m 안에 떨어진 번개가 가시로 끌려가 둘레 spread m에 퍼진다
   hot: { r: 1.2, mult: 0.35 }, // 달군 가시: 불에 닿으면 남은 시간 동안 둘레 r m가 탄다(0.5초마다 배율)
   shard: { r: 2.5, mult: 1.5 }, // 얼어 터짐: 냉기에 닿은 가시가 부서지며 둘레 r m에 큰 피해
-  dart: { at: 1.5, speed: 12, len: 7, mult: 0.8, hitR: 0.7, burn: 2 }, // 뽑혀 나는 가시(전설): 솟고 at초 뒤 무작위 방향으로 len m, 솟을 때 배율 × mult로 꿰뚫는다. 달군 가시는 맞힌 자리를 burn초 태운다
+  dart: { at: 1.5, speed: 26, len: 7, mult: 0.8, hitR: 0.7, burn: 2, sink: 0.47 }, // 뽑혀 나는 가시(전설): 솟고 at초 뒤 가시 끝이 무작위 방향으로 화살보다 빠르게 len m, 솟을 때 배율 × mult로 꿰뚫는다. 달군 가시는 맞힌 자리를 burn초 태운다. 뽑힌 자리는 sink초 동안 무너진다(바위 그림 무너지는 6프레임)
 };
 export type Fire = { id: number; x0: number; z0: number; x1: number; z1: number; t: number; acc: number; r: number; mult: number; spot?: true }; // spot: 번지는 불길이 잇는 불타는 자리(화염구·불벽·운석)
 

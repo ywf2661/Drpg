@@ -13,7 +13,7 @@ import { cardGeometry, loadSheet, type SheetInfo } from './sprites';
 
 export const earthGroup = new THREE.Group();
 const info = rockInfo as SheetInfo;
-const R = { up: 0.1, down: 0.08, small: 0.72, ridgeW: 1.3, lift: 0.35 }; // 프레임 간격(초), 작은 가시 크기, 흙 둔덕 폭(m), 날아가는 가시의 높이(m)
+const R = { up: 0.1, down: 0.08, small: 0.72, ridgeW: 1.3, lift: 0.6 }; // 프레임 간격(초), 작은 가시 크기, 흙 둔덕 폭(m), 날아가는 가시 끝의 높이(m)
 const ROCK_TINT = new THREE.Color(0.85, 0.82, 0.78);
 const HOT = new THREE.Color(2.2, 0.9, 0.45);
 const BLACK = new THREE.Color(0.16, 0.05, 0.06); // 검은 가시 우리(역병): 검붉은 숯빛
@@ -60,6 +60,21 @@ const WHITE = new THREE.Color(1, 1, 1);
 
 type RockView = { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial };
 const rocks = new Map<number, RockView>();
+const darts = new Map<number, RockView>(); // 날아가는 가시 끝
+const TIP = (() => {
+  // 다섯 모 돌 촉(+x를 가리킨다). 면마다 명암을 구워 바위 가시처럼 짙은 잿빛 돌로 보이게
+  const g = new THREE.ConeGeometry(0.11, 0.95, 5).rotateZ(-Math.PI / 2).toNonIndexed();
+  g.computeVertexNormals();
+  const n = g.getAttribute('normal');
+  const c = new Float32Array(n.count * 3);
+  for (let i = 0; i < n.count; i++) {
+    const k = 0.45 + 0.4 * Math.max(0, n.getY(i) * 0.8 + n.getZ(i) * 0.3);
+    c.set([0.42 * k, 0.39 * k, 0.36 * k], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return g;
+})();
+const TAIL = new THREE.PlaneGeometry(1.2, 0.12).rotateX(-Math.PI / 2).translate(-1, 0, 0); // 뒤로 끌리는 돌가루 꼬리
 const ridges = new Map<number, { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }>();
 const seen = new Set<number>();
 let mound: THREE.Mesh | null = null;
@@ -100,21 +115,32 @@ export function earthFx(world: World, time: number, dt: number, light: (x: numbe
     if (r.black) v.mat.color.copy(BLACK);
     if (r.hot) v.mat.color.lerp(HOT, 0.55 + 0.2 * Math.sin(time * 7 + r.id)); // 달아오른 가시는 제 빛으로
   }
-  // 뽑혀 날아가는 가시(전설): 솟아 있던 그림(같은 id) 그대로 떠올라 날아간다. 뽑히는 순간 흙이 튀고, 나는 동안 돌가루가 흩날린다
+  // 뽑혀 날아가는 가시 끝(전설): 뾰족한 돌 촉이 화살처럼 날아가고 뒤로 짧은 돌가루 꼬리. 뽑힌 자리(바위)는 그 자리에서 무너진다
+  const flying = new Set<number>();
   for (const d of world.darts) {
-    live.add(d.id);
-    let v = rocks.get(d.id);
-    if (!v) rocks.set(d.id, (v = rockView(d.id, !!d.small)));
-    if (!v.mesh.userData.flying) {
-      v.mesh.userData.flying = true;
-      burst(d.x, 0.15, d.z, 8, 2.4, [0x6a5642, 0x8a7458, 0x4a3c2e], 10, 0.4, true, 1.2);
+    flying.add(d.id);
+    let v = darts.get(d.id);
+    if (!v) {
+      const mat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+      const mesh = new THREE.Mesh(TIP, mat);
+      const tail = new THREE.Mesh(TAIL, new THREE.MeshBasicMaterial({ color: 0x8a7a64, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
+      mesh.add(tail);
+      mesh.scale.setScalar(d.small ? R.small : 1);
+      earthGroup.add(mesh);
+      darts.set(d.id, (v = { mesh, mat }));
+      burst(d.x, 0.5, d.z, 5, 2.2, [0x6a5642, 0x8a7458], 10, 0.4, true, 1); // 뽑히는 순간 돌 부스러기
     }
-    v.mesh.position.set(d.x, R.lift * (d.small ? R.small : 1), d.z);
-    v.mat.map!.offset.set((info.cols - 1) / info.cols, 1 - (v.mesh.userData.row + 1) / info.rows);
-    v.mat.color.copy(ROCK_TINT).multiplyScalar(light(d.x, d.z));
-    if (d.hot) v.mat.color.lerp(HOT, 0.6);
-    if (Math.random() < dt * 20) burst(d.x, 0.4, d.z, 1, 0.6, [0x8a7458, 0x6a5642], 6, 0.3, false, 0.8);
+    v.mesh.position.set(d.x, R.lift, d.z);
+    v.mesh.rotation.y = -Math.atan2(d.dz, d.dx);
+    if (d.hot) v.mat.color.copy(HOT).multiplyScalar(1.6); // 달군 촉은 제 빛으로
+    else v.mat.color.setScalar(0.45 * light(d.x, d.z)); // 출력이 sRGB라 낮게 줘야 바위 가시만큼 짙다
   }
+  for (const [id, v] of darts)
+    if (!flying.has(id)) {
+      v.mesh.removeFromParent();
+      v.mat.dispose();
+      darts.delete(id);
+    }
   for (const [id, v] of rocks)
     if (!live.has(id)) {
       v.mesh.removeFromParent();
