@@ -2,9 +2,9 @@
 // 바위 가시(벌레가 지정한 곳에서 뚫고 나온다) · 가시 길(내 앞으로 내달린다) · 무른 땅(패시브: 지나간 자국이 무른 흙으로 남아 적이 느려진다) · 땅굴벌레(궁극: 적 하나를 쫓는다).
 // 솟는 가시는 적을 넘어뜨리고(무거운 적은 휘청), 남은 가시는 적의 길과 화살을 막는다.
 // 다른 원소와 만나면: 번개는 가시로 끌려가 퍼지고(피뢰침), 불은 가시를 달군다(달군 가시), 냉기는 가시를 터뜨린다(얼어 터짐) — wizard.ts가 부른다.
-import { walkable } from './path';
-import { steady, DT, EARTH, RADIUS, type Entity, type Rock, type World } from './rules';
-import { cdExt, dist, ext, heavy, knock, mastered, rank, roll, skillHit, syn } from './core';
+import { seeThrough, walkable } from './path';
+import { steady, DT, EARTH, RADIUS, type Dart, type Entity, type Rock, type World } from './rules';
+import { cdExt, dist, ext, hasUnique, heavy, knock, mastered, rand, rank, roll, skillHit, syn } from './core';
 import { aimDir, blast, foes, spot } from './wizard';
 import { segDist } from './iaido';
 import { darkOn } from './blight';
@@ -37,7 +37,8 @@ function trail(w: World, x0: number, z0: number, x1: number, z1: number) {
 // 가시 하나가 솟는다: 반지름 r 안의 적에게 피해 + 넘어뜨림. 가시는 life초 남는다
 export function rise(w: World, hero: Entity, x: number, z: number, mult: number, down: number, life: number, small = false, r = small ? E.smallR : E.hitR, black = false) {
   if (!walkable(w.grid, Math.floor(x), Math.floor(z))) return;
-  w.rocks.push({ id: w.nextItem++, x, z, t: life, full: life, ...(small ? { small: true as const } : {}), ...(black ? { black: true as const } : {}) });
+  const m = !black && hasUnique(w, 'thornStaff') ? { m: mult } : {}; // 뽑혀 나는 가시: 검은 가시 우리는 가두는 게 일이라 남는다
+  w.rocks.push({ id: w.nextItem++, x, z, t: life, full: life, ...(small ? { small: true as const } : {}), ...(black ? { black: true as const } : {}), ...m });
   for (const e of foes(w, hero)) {
     if (Math.hypot(e.x - x, e.z - z) > r) continue;
     skillHit(w, e, Math.round(roll(w, hero) * mult));
@@ -139,10 +140,34 @@ export function tickEarth(w: World, hero: Entity) {
   }
   if (w.worm) hero.state === 'dead' ? (w.worm = null) : tickWorm(w, hero);
   if (w.rocks.length) {
-    w.rocks = w.rocks.filter((r) => (r.t -= DT) > 0);
+    w.rocks = w.rocks.filter((r) => (r.t -= DT) > 0 && !(r.m !== undefined && r.full - r.t >= E.dart.at && pluck(w, hero, r)));
     w.shots = w.shots.filter((s) => (s.kind !== 'arrow' && s.kind !== 'fire') || !w.rocks.some((r) => Math.hypot(s.x - r.x, s.z - r.z) <= E.rockR));
   }
   if (w.trails.length) w.trails = w.trails.filter((t) => (t.t -= DT) > 0);
+  if (w.darts.length) w.darts = w.darts.filter((d) => flyDart(w, hero, d));
+}
+
+// 뽑혀 나는 가시(전설): 솟은 가시가 땅에서 뽑혀 무작위 방향으로 날아간다. 달군 가시면 둘레를 태우던 불도 함께 가져간다. 늘 true(가시 목록에서 뺀다)
+function pluck(w: World, hero: Entity, r: Rock): true {
+  const a = rand(w) * Math.PI * 2;
+  if (r.hot) w.fires = w.fires.filter((f) => !(f.x0 === r.x && f.z0 === r.z && f.x1 === r.x && f.z1 === r.z && f.r === E.hot.r));
+  w.darts.push({ id: r.id, x: r.x, z: r.z, dx: Math.sin(a), dz: Math.cos(a), left: E.dart.len, dmg: Math.round(roll(w, hero) * r.m! * E.dart.mult), hit: [], ...(r.small ? { small: true as const } : {}), ...(r.hot ? { hot: true as const } : {}) });
+  return true;
+}
+
+// 날아가는 가시: 지나는 적을 한 번씩 꿰뚫는다(달군 가시는 맞힌 자리를 태운다). 벽이나 끝에 닿으면 사라진다
+function flyDart(w: World, hero: Entity, d: Dart): boolean {
+  const step = E.dart.speed * DT;
+  const [nx, nz] = [d.x + d.dx * step, d.z + d.dz * step];
+  if ((d.left -= step) <= 0 || !seeThrough(w.grid, Math.floor(nx), Math.floor(nz))) return false;
+  [d.x, d.z] = [nx, nz];
+  for (const e of foes(w, hero)) {
+    if (d.hit.includes(e.id) || Math.hypot(e.x - d.x, e.z - d.z) > E.dart.hitR * (d.small ? 0.7 : 1)) continue;
+    d.hit.push(e.id);
+    skillHit(w, e, d.dmg);
+    if (d.hot) w.fires.push({ id: w.nextItem++, x0: e.x, z0: e.z, x1: e.x, z1: e.z, t: E.dart.burn, acc: 0, r: E.hot.r, mult: E.hot.mult * syn(w, 'rockSpike') });
+  }
+  return true;
 }
 
 // 가시는 적을 막는다(separate 뒤). 보스·국왕은 뚫고 지나간다

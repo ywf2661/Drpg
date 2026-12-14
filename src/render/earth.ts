@@ -13,7 +13,7 @@ import { cardGeometry, loadSheet, type SheetInfo } from './sprites';
 
 export const earthGroup = new THREE.Group();
 const info = rockInfo as SheetInfo;
-const R = { up: 0.1, down: 0.08, small: 0.72, ridgeW: 1.3 }; // 프레임 간격(초), 작은 가시 크기, 흙 둔덕 폭(m)
+const R = { up: 0.1, down: 0.08, small: 0.72, ridgeW: 1.3, lift: 0.35 }; // 프레임 간격(초), 작은 가시 크기, 흙 둔덕 폭(m), 날아가는 가시의 높이(m)
 const ROCK_TINT = new THREE.Color(0.85, 0.82, 0.78);
 const HOT = new THREE.Color(2.2, 0.9, 0.45);
 const BLACK = new THREE.Color(0.16, 0.05, 0.06); // 검은 가시 우리(역병): 검붉은 숯빛
@@ -99,6 +99,21 @@ export function earthFx(world: World, time: number, dt: number, light: (x: numbe
     v.mat.color.copy(ROCK_TINT).multiplyScalar(light(r.x, r.z));
     if (r.black) v.mat.color.copy(BLACK);
     if (r.hot) v.mat.color.lerp(HOT, 0.55 + 0.2 * Math.sin(time * 7 + r.id)); // 달아오른 가시는 제 빛으로
+  }
+  // 뽑혀 날아가는 가시(전설): 솟아 있던 그림(같은 id) 그대로 떠올라 날아간다. 뽑히는 순간 흙이 튀고, 나는 동안 돌가루가 흩날린다
+  for (const d of world.darts) {
+    live.add(d.id);
+    let v = rocks.get(d.id);
+    if (!v) rocks.set(d.id, (v = rockView(d.id, !!d.small)));
+    if (!v.mesh.userData.flying) {
+      v.mesh.userData.flying = true;
+      burst(d.x, 0.15, d.z, 8, 2.4, [0x6a5642, 0x8a7458, 0x4a3c2e], 10, 0.4, true, 1.2);
+    }
+    v.mesh.position.set(d.x, R.lift * (d.small ? R.small : 1), d.z);
+    v.mat.map!.offset.set((info.cols - 1) / info.cols, 1 - (v.mesh.userData.row + 1) / info.rows);
+    v.mat.color.copy(ROCK_TINT).multiplyScalar(light(d.x, d.z));
+    if (d.hot) v.mat.color.lerp(HOT, 0.6);
+    if (Math.random() < dt * 20) burst(d.x, 0.4, d.z, 1, 0.6, [0x8a7458, 0x6a5642], 6, 0.3, false, 0.8);
   }
   for (const [id, v] of rocks)
     if (!live.has(id)) {

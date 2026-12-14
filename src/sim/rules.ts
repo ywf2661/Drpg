@@ -182,7 +182,7 @@ export type AffixKind = 'dmg' | 'speed' | 'leech' | 'crit' | 'life' | 'guard' | 
 export type Affix = { kind: AffixKind; value: number; skill?: SkillId; tab?: number; u?: UniqueId; key?: SkillName; r?: Rune; star?: number; awake?: true };
 
 // 고유 장비(전설·세트). 설계: docs/superpowers/specs/2026-11-16-legendary-design.md
-export type UniqueId = 'crackedHalo' | 'boomerang' | 'splitOrb' | 'hawkHood' | 'boneShroud' | 'duelist' | 'emberStep' | 'berserker' | 'crownless' | 'hunterWeapon' | 'hunterArmor' | 'hunterHelm' | 'hunterBoots' | 'caliburx' | 'elemStaff' | 'graveSkull' | 'stormBow' | 'giantBlade'
+export type UniqueId = 'crackedHalo' | 'boomerang' | 'splitOrb' | 'hawkHood' | 'boneShroud' | 'duelist' | 'emberStep' | 'berserker' | 'crownless' | 'hunterWeapon' | 'hunterArmor' | 'hunterHelm' | 'hunterBoots' | 'caliburx' | 'elemStaff' | 'graveSkull' | 'stormBow' | 'giantBlade' | 'thornStaff'
   | 'powderHammer' | 'bannerSpear' | 'wellScepter' | 'plagueStaff' | 'boneFlute' | 'galeBow' | 'twinBows' | 'collectorCrown' | 'runnerBoots' | 'lootSack' | 'flowWings' // 2막 전설(act2), flowWings = 2막 엔딩 보상
   | 'riftWeapon' | 'riftArmor' | 'riftHelm' | 'riftBoots' // 2막 세트 「틈에서 나온 자」
   | 'rack' | 'moltenMail' | 'wallBow' | 'lantern' | 'loyalFlag' | 'sheath' | 'fireworks' | 'blackThread' | 'kingRobe' // 3막 전설(act3, boss = 주인 레이드 보스)
@@ -209,6 +209,7 @@ export const UNIQUES: Record<UniqueId, { name: string; slot: Slot; cls?: HeroCla
   elemStaff: { name: '엘리멘탈 스태프', slot: 'weapon', cls: 'wizard', only: true, fixed: [{ kind: 'allSkills', value: 1 }], desc: '마지막으로 쓴 스킬의 속성으로 빛나며, 스킬이 적중하면 그 속성으로 한 번 더 피해를 준다' },
   graveSkull: { name: '갇힌 왕의 두개골', slot: 'weapon', cls: 'necromancer', only: true, fixed: [{ kind: 'tab', value: 1, tab: 0 }], desc: '소환 탭에 「무덤 왕의 귀환」이 생긴다' },
   stormBow: { name: '천둥새의 장궁', slot: 'weapon', cls: 'ranger', only: true, fixed: [{ kind: 'skill', value: 2, skill: 'pierce' }], desc: '화살에 맞은 적 주변의 모든 적에게 번개가 튄다' },
+  thornStaff: { name: '뽑혀 나는 가시', slot: 'weapon', cls: 'wizard', fixed: [{ kind: 'skill', value: 2, skill: 'rockSpike' }], look: '#9a7a52', desc: '솟은 가시가 1.5초 뒤 땅에서 뽑혀 사방으로 날아가며 지나는 적을 꿰뚫는다. 날아간 가시는 길을 막지 않는다' }, // 대지 전설: 가시는 EARTH.dart, earth.ts
   giantBlade: { name: '거인의 대검', slot: 'weapon', cls: 'knight', fixed: [{ kind: 'tab', value: 1, tab: 0 }], desc: '검술 탭에 「거인의 칼」이 생긴다' }, // 검술 궁극기였던 거인의 칼(2026-11-30 결단의 일격으로 바뀜)
   hunterWeapon: { name: '정예 사냥꾼의 %', slot: 'weapon', set: 'hunter', fixed: [{ kind: 'dmg', value: 20 }], look: '#b8322a', desc: '' },
   hunterArmor: { name: '정예 사냥꾼의 흉갑', slot: 'armor', set: 'hunter', fixed: [{ kind: 'life', value: 25 }], look: '#b8322a', desc: '' },
@@ -383,7 +384,8 @@ export type Combo = { id: number; x: number; z: number; kind: 'counter' | 'stunn
 // r: 폭(반경), mult: 한 번 피해 배율(× 주인공 굴림). 불바다·잔불·운석은 점(x0 = x1)에 넓은 r
 // 대지(마법사 다섯째 탭): 땅속을 기어다니는 땅굴벌레가 지나간 자리에 바위 가시가 솟는다. sim/earth.ts
 // Rock: 바위 가시(t 남은 초, full 처음 초, small = 벌레가 지나며 흘린 작은 가시, hot = 불에 달아올라 둘레를 태운다)
-export type Rock = { id: number; x: number; z: number; t: number; full: number; small?: true; hot?: true; black?: true }; // black: 검은 가시 우리(역병)
+export type Rock = { id: number; x: number; z: number; t: number; full: number; small?: true; hot?: true; black?: true; m?: number }; // black: 검은 가시 우리(역병), m: 뽑혀 나는 가시(전설)로 날아갈 가시의 배율
+export type Dart = { id: number; x: number; z: number; dx: number; dz: number; left: number; dmg: number; hit: number[]; small?: true; hot?: true }; // 날아가는 가시(id는 뽑힌 가시 그대로 — 그림이 이어진다)
 export type Trail = { id: number; x0: number; z0: number; x1: number; z1: number; t: number; full: number; soft: boolean };
 // target: 쫓는 적 id, t 남은 초, acc 다음 물기까지, walked 마지막 작은 가시 뒤로 기어간 거리
 export type Worm = { id: number; x: number; z: number; target: number; t: number; acc: number; mult: number; walked: number; bite: number };
@@ -400,6 +402,7 @@ export const EARTH = {
   rod: { r: 3, spread: 3 }, // 피뢰침: 가시 r m 안에 떨어진 번개가 가시로 끌려가 둘레 spread m에 퍼진다
   hot: { r: 1.2, mult: 0.35 }, // 달군 가시: 불에 닿으면 남은 시간 동안 둘레 r m가 탄다(0.5초마다 배율)
   shard: { r: 2.5, mult: 1.5 }, // 얼어 터짐: 냉기에 닿은 가시가 부서지며 둘레 r m에 큰 피해
+  dart: { at: 1.5, speed: 12, len: 7, mult: 0.8, hitR: 0.7, burn: 2 }, // 뽑혀 나는 가시(전설): 솟고 at초 뒤 무작위 방향으로 len m, 솟을 때 배율 × mult로 꿰뚫는다. 달군 가시는 맞힌 자리를 burn초 태운다
 };
 export type Fire = { id: number; x0: number; z0: number; x1: number; z1: number; t: number; acc: number; r: number; mult: number; spot?: true }; // spot: 번지는 불길이 잇는 불타는 자리(화염구·불벽·운석)
 
@@ -583,6 +586,7 @@ export type World = {
   charge: Record<number, number>; // 전하: 적 id → 남은 초
   zapped: number[]; // 이번 틱에 전하가 옮겨 붙은 적(같은 순간에 다시 터지지 않게)
   rocks: Rock[]; // 대지: 솟아 있는 바위 가시
+  darts: Dart[]; // 대지: 뽑혀 날아가는 가시(전설 뽑혀 나는 가시)
   trails: Trail[]; // 대지: 땅속 벌레가 지나간 자국(무른 땅을 배웠으면 soft — 그 위의 적이 느려진다)
   rises: { x: number; z: number; at: number; mult: number; down: number; life: number; small?: true; black?: true }[]; // 대지: 곧 솟을 가시(가시 길이 차례로 솟는다, at 남은 초)
   worm: Worm | null; // 대지 궁극: 적 하나를 쫓는 땅굴벌레
