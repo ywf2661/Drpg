@@ -63,7 +63,7 @@ const rocks = new Map<number, RockView>();
 const darts = new Map<number, RockView>(); // 날아가는 가시 끝
 const TIP = (() => {
   // 다섯 모 돌 촉(+x를 가리킨다). 면마다 명암을 구워 바위 가시처럼 짙은 잿빛 돌로 보이게
-  const g = new THREE.ConeGeometry(0.11, 0.95, 5).rotateZ(-Math.PI / 2).toNonIndexed();
+  const g = new THREE.ConeGeometry(0.18, 1.5, 5).rotateZ(-Math.PI / 2).toNonIndexed();
   g.computeVertexNormals();
   const n = g.getAttribute('normal');
   const c = new Float32Array(n.count * 3);
@@ -74,7 +74,7 @@ const TIP = (() => {
   g.setAttribute('color', new THREE.BufferAttribute(c, 3));
   return g;
 })();
-const TAIL = new THREE.PlaneGeometry(1.2, 0.12).rotateX(-Math.PI / 2).translate(-1, 0, 0); // 뒤로 끌리는 돌가루 꼬리
+const TAIL = new THREE.PlaneGeometry(1.6, 0.2).rotateX(-Math.PI / 2).translate(-1.4, 0, 0); // 뒤로 끌리는 돌가루 꼬리
 const ridges = new Map<number, { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }>();
 const seen = new Set<number>();
 let mound: THREE.Mesh | null = null;
