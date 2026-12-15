@@ -5,7 +5,7 @@ export type SoundName =
   | 'swing' | 'hero_hit' | 'hero_die'
   | 'skel_attack' | 'skel_hit' | 'skel_die'
   | 'boss_attack' | 'boss_hit' | 'boss_die'
-  | 'gold' | 'summon' | 'dash' | 'shout' | 'throw' | 'shoot' | 'fireball' | 'freeze' | 'blast' | 'cleave' | 'chest' | 'potion' | 'loot' | 'equip_weapon' | 'equip_armor' | 'level_up' | 'anvil';
+  | 'gold' | 'summon' | 'dash' | 'shout' | 'throw' | 'shoot' | 'fireball' | 'freeze' | 'blast' | 'cleave' | 'chest' | 'potion' | 'loot' | 'equip_weapon' | 'equip_armor' | 'level_up' | 'anvil' | 'fire_strike' | 'fire_wave' | 'fire_storm';
 export type SoundEvent = { name: SoundName; x: number; z: number };
 export type Snapshot = {
   world: World;
@@ -19,6 +19,7 @@ export type Snapshot = {
   shots: Set<number>;
   blasts: Set<number>;
   zones: Set<number>;
+  fires: Set<number>;
   level: number;
   cleaves: number;
   cutN: number; // 칼끝 빛줄기 수
@@ -44,6 +45,7 @@ export function snapshot(w: World): Snapshot {
     shots: new Set(w.shots.map((s) => s.id)),
     blasts: new Set(w.blasts.map((b) => b.id)),
     zones: new Set(w.zones.map((z) => z.id)),
+    fires: new Set(w.fires.map((f) => f.id)),
     level: w.level,
     cleaves: w.cleaves,
     cutN: w.cutFx.n,
@@ -82,7 +84,16 @@ export function soundEvents(prev: Snapshot, w: World): SoundEvent[] {
   // 내려찍기가 떨어짐 / 서리 고리 / 폭발·벼락 / 화살비. 얼음·번개 튐·순간이동(구르기 소리)·치유는 따로 소리가 없다
   const BLAST_SOUND: Partial<Record<Blast['kind'], SoundName>> = { slam: 'skel_attack', frost: 'freeze', fire: 'blast', thunder: 'blast', nova: 'blast', heal: 'potion', slash: 'blast', rain: 'shoot', curse: 'shout' };
   const blastSound = (b: Blast) => BLAST_SOUND[b.kind] ?? (b.kind === 'ice' && b.r ? 'freeze' : undefined); // 얼음은 덧벼림 폭발(반경 있음)만 — 얼어붙은 적마다 울리지 않게
-  for (const b of w.blasts) if (!prev.blasts.has(b.id) && blastSound(b)) at(blastSound(b)!, b.x, b.z);
+  // 마법사 화염(예전 게임 dungeon-crawler의 pact_fire_*): 화염구 폭발 → strike, 불벽 → wave, 운석(반경 있는 불 폭발) → storm
+  const wiz = w.cls === 'wizard';
+  const wall = wiz ? w.fires.find((f) => f.spot && !prev.fires.has(f.id) && (f.x0 !== f.x1 || f.z0 !== f.z1)) : undefined; // 불벽(화염구·운석 자리는 점)
+  if (wall) at('fire_wave', (wall.x0 + wall.x1) / 2, (wall.z0 + wall.z1) / 2);
+  const fireSound = (b: Blast): SoundName | undefined => (b.r ? 'fire_storm' : wall ? undefined : 'fire_strike'); // 불벽이 함께 터뜨리는 불꽃은 wave 하나로
+  for (const b of w.blasts) {
+    if (prev.blasts.has(b.id)) continue;
+    const name = wiz && b.kind === 'fire' ? fireSound(b) : blastSound(b);
+    if (name) at(name, b.x, b.z);
+  }
   const edgeHit = w.edgeHits.find((h) => !prev.edgeHits.has(h.id)); // 벼림: 여러 적이 맞아도 프레임에 하나
   if (edgeHit) at(edgeHit.kind === 'frost' ? 'freeze' : 'fireball', edgeHit.x, edgeHit.z);
   for (const z of w.zones) if (z.owner < 0 && !prev.zones.has(z.id)) at('fireball', z.x, z.z); // 불기둥 예고
