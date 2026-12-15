@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
-import { createWorld, useClass } from '../sim/world';
-import { blast, fireBurst, firefield } from '../sim/wizard';
+import { createWorld } from '../sim/world';
 import { snapshot, soundEvents } from './events';
 
 const names = (e: { name: string }[]) => e.map((x) => x.name);
@@ -228,24 +227,4 @@ test('벼림: 강화 타격은 프레임에 소리 하나(불·해방 = 불 소�
   expect(names(soundEvents(prev, w))).toEqual(['fireball']);
   prev = snapshot(w);
   expect(names(soundEvents(prev, w))).toEqual([]);
-});
-
-test('마법사 화염: 화염구 폭발은 fire_strike, 불벽은 fire_wave 한 번, 운석(반경 있는 불 폭발)은 fire_storm. 다른 직업 불 폭발은 그대로 blast', () => {
-  const w = createWorld(1, ['H...m']);
-  useClass(w, 'wizard');
-  const hero = w.entities[0];
-  let prev = snapshot(w);
-  fireBurst(w, hero, 3.5, 0.5, 10);
-  expect(names(soundEvents(prev, w))).toContain('fire_strike');
-  expect(names(soundEvents(prev, w))).not.toContain('blast');
-  prev = snapshot(w);
-  firefield(w, hero, 3.5, 0.5);
-  expect(names(soundEvents(prev, w)).filter((n) => n.startsWith('fire'))).toEqual(['fire_wave']); // 불벽이 함께 터뜨리는 불꽃은 따로 울리지 않는다
-  prev = snapshot(w);
-  blast(w, 'fire', 3.5, 0.5, 2.5); // 운석이 떨어짐(tickVolleys가 반경을 넣는다)
-  expect(names(soundEvents(prev, w))).toEqual(['fire_storm']);
-  const k = createWorld(1, ['H...m']); // 기사(벼림 폭발도 반경이 있다)
-  const kp = snapshot(k);
-  blast(k, 'fire', 3.5, 0.5, 2.5);
-  expect(names(soundEvents(kp, k))).toEqual(['blast']);
 });

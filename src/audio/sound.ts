@@ -44,9 +44,6 @@ const FILES: Record<SoundName, string[]> = {
   equip_armor: ['inventory_maille'],
   level_up: ['level_up'],
   anvil: ['anvil'], // 담금질(tools/forge_art.py가 FLARE anvil_loop에서 한 번 치는 소리만 잘랐다)
-  fire_strike: ['pact_fire_strike'], // 마법사 화염 셋: 예전 게임(dungeon-crawler audio/sfx)에서 가져와 음량을 맞췄다
-  fire_wave: ['pact_fire_wave'],
-  fire_storm: ['pact_fire_storm'],
 };
 const VOLUME = 0.5;
 const HEAR = 12; // 이 거리(m) 밖의 소리는 들리지 않는다
