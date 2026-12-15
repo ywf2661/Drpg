@@ -2,6 +2,7 @@
 import { readyFerryman } from './sim/ferryman';
 import { snapshot, soundEvents } from './audio/events';
 import * as sound from './audio/sound';
+import { bossCue } from './audio/bossmusic';
 import { gearGain } from './sim/core';
 import { $, hint, initHud, monoLines, showChoice, setHeroName, say, sayLocked, sayShort, showBag, showPick, showTalk, showTalks, showTitle, showTree, showFloor, showLoadError, showShop, showSound, talking, updateHud, showForge } from './hud';
 import { awaken, temper } from './sim/forge';
@@ -157,6 +158,7 @@ let wardenMet = false; // 이번 실행에서 첫 연출을 봤다(저장하지 
 const WI = { tick: 2.5, ghost: 3.5, talk: 5.5, title: 1.6 };
 // 2막 결전장(호숫가·약탈자 진지·광산·신전)에 들어서면: 레터박스 → 카메라가 보스 쪽으로(pan초) → 가운데에 이름 카드(title초) → 돌아온다. 연출 중엔 sim이 서 있고, 누르면 이름 카드로 건너뛴다
 let bIntro: { t: number; boss: Entity } | null = null;
+let bossTune: Entity | null = null; // 결전 곡을 튼 보스(층이 바뀌면 새 엔티티라 다시)
 let soaking = false; // 2회차 성소 5층(역병): 야영지로 가려는 순간 사방의 역병 기운이 주인공에게 스며드는 동안
 let forgeCut: { t: number; boss: Entity } | null = null; // 대장장이 등장: 남쪽 골목 화덕이 터지고 불덩이 셋이 광장에 박힌다(render/raidfx CUT) → 이름 카드(bIntro)
 const BI = { pan: 1.8, title: 2 };
@@ -375,7 +377,8 @@ function enterFloor(n: number, carry: Carry) {
   setOverview(null);
   if (riftEnd || renderer.domElement.style.filter.startsWith('brightness(1.45')) Object.assign(renderer.domElement.style, { transition: '', filter: '' }); // 2막 엔딩 뒤풀이의 밝기를 걷는다
   riftEnd = null;
-  sound.playMusic(land === 'warp' && n === FLOORS ? 'timeguardian' : sound.musicFor(n)); // 시간의 파수꾼 결전장
+  sound.playMusic(bossCue(world, true) ? '' : sound.musicFor(n)); // 결전 보스가 있으면 레터박스 연출이 끝날 때까지 고요하게(곡은 bossMusic)
+  bossTune = null;
   questText = '';
   if (land === 'capital' && (act3 <= ACT3_WAVE0 + 1 || act3 === ACT3_WAVE0 + 3)) say(act3 === 1 ? GATE_ARRIVE : act3 === 2 ? FEAST_ARRIVE : act3 === ACT3_WAVE0 + 3 ? BRIDGE_ARRIVE : ARRIVE);
   if (land === 'outskirts' && act3 === ACT3_WAVE0 + 4) hint(FIELD_ARRIVE);
@@ -1311,7 +1314,7 @@ if (new URLSearchParams(location.search).has('test')) {
   }
 }
 // 헤드리스 확인용: 현재 world, 명령 큐, 층 바로 가기
-if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, get gifts() { return gifts; }, set slow(v: number) { devSlow = v; }, set gifts(v: number) { gifts = world.gifts = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get riftT() { return riftAuto && [riftAuto.phase, +riftAuto.t.toFixed(2)]; }, get smith() { return smithState(world); }, get king() { return kingState(world); }, get kingdom() { return plagueKingdom(world); }, get finale() { return finale; }, end: () => routeEnding(), bear: () => bear(), get land() { return land; }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { get world() { return world; }, get guard() { return guardState(world); }, commands, goto: (n: number, l: Land = land) => ((land = l), enterFloor(n, world)), get played() { return sound.played; }, get music() { return sound.nowPlaying(); }, get relics() { return relics; }, set relics(v: number) { relics = v; }, get act3() { return act3; }, set act3(v: number) { act3 = v; }, get loop() { return loop; }, set loop(v: number) { loop = v; }, set route(v: Route) { route = v; }, get gifts() { return gifts; }, set slow(v: number) { devSlow = v; }, set gifts(v: number) { gifts = world.gifts = v; }, choice: showChoice, dark: (k: number) => setHeroDark(k), pose: (p: "kneel" | "fall" | null) => setHeroPose(p), mono: (t: string) => showTalks(monoLines([t])), get outro() { return outro; }, get warden() { return wardenState(world); }, get stitch() { return stitchState(world); }, get riftT() { return riftAuto && [riftAuto.phase, +riftAuto.t.toFixed(2)]; }, get smith() { return smithState(world); }, get king() { return kingState(world); }, get kingdom() { return plagueKingdom(world); }, get finale() { return finale; }, end: () => routeEnding(), bear: () => bear(), get land() { return land; }, wearWings: () => { const it = makeUnique(world, 'flowWings', 0, 0, 4); wearGear(world, { kind: 'armor', tier: it.tier, affixes: it.affixes! }); } } });
 
 // 뒤틀린 차원 결전장 첫 연출 한 프레임(wIntro 참고). 연출 중엔 sim이 서 있고 명령을 버린다. 클릭하면 이름 카드로 건너뛴다
 function wardenIntroStep(dt: number) {
@@ -2161,6 +2164,14 @@ let last = performance.now();
 const KING_SLOW = 0.3;
 let clangAt = 0, beatAt = 0; // 호수의 심장 소리(막힘이 겹치면 한 번, 고동 간격)
 let devSlow = 1; // 개발용(window.__game.slow): 스크린샷이 순간을 잡도록 시간을 느리게
+// 보스 결전 곡(audio/bossmusic.ts): 연출(레터박스·첫 만남 대화)이 끝나면 그 보스 곡. 연출 동안은 고요하게. 한 번 튼 뒤엔 싸움 중 대사가 떠도 끊지 않는다
+function bossMusic() {
+  const c = bossCue(world, cineOn() || intro !== null || talking());
+  if (!c || (c.boss && c.boss === bossTune)) return;
+  if (c.wait) return void (sound.nowPlaying() && sound.playMusic(''));
+  bossTune = c.boss!;
+  sound.playMusic(c.track);
+}
 let kingCue = { world: null as World | null, on: false, rising: false, track: '' };
 function kingSound() {
   const [on, rising] = [kingOn(world), kingRising(world)];
@@ -2584,6 +2595,7 @@ requestAnimationFrame(function frame(now) {
     else leave();
   }
   setHideBeams(land === 'sanctum' && floor === FLOORS && world.horseDrop && o === 'clear' && (outro ?? 0) < OUTRO.end); // 엔딩 1(쓰러진 뒤~마녀가 떠날 때까지)
+  bossMusic();
   heard = snapshot(world);
   if (bag.open) return void requestAnimationFrame(frame); // 보관함: 게임이 멈춰 있으니 뒤 장면은 마지막 그림 그대로(오래된 폰에서 장비 그림 위로 매 프레임 다시 합성하지 않게)
   draw(world, dt);
